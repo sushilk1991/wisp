@@ -29,7 +29,7 @@ import type {
   WispEvent,
   WispInstance,
 } from "./types.ts";
-import { formatColor, parseColor } from "./color.ts";
+import { formatColor, resolveColor } from "./color.ts";
 import { trimPathSegs } from "./trim.ts";
 import {
   DEFAULT_STRING_MAX_LENGTH,
@@ -91,6 +91,15 @@ const MAX_TRANSITIONS_PER_STEP = 8;
 const SMOOTH_OMEGA_FACTOR = 2.14619322; // (1 + x) * e^-x = e^-1 => 63.21% at t = T
 const REST_EPS = 1e-3;
 
+const NODE_PROP_SUFFIXES =
+  "x,y,rotation,skewX,scaleX,scaleY,opacity,visible,fill,stroke.color,stroke.width,stroke.dashOffset,stroke.trimStart,stroke.trimEnd,stroke.trimOffset,d,cx,cy,rx,ry,width,height,radius,size,letterSpacing,rate".split(",");
+const K_X = 0, K_Y = 1, K_ROT = 2, K_SKEWX = 3, K_SX = 4, K_SY = 5, K_OP = 6, K_VIS = 7;
+const K_FILL = 8, K_SCOL = 9, K_SW = 10, K_DOFF = 11, K_TS = 12, K_TE = 13, K_TO = 14;
+const K_D = 15, K_CX = 16, K_CY = 17, K_RX = 18, K_RY = 19, K_W = 20, K_H = 21, K_RAD = 22, K_SIZE = 23, K_LS = 24, K_RATE = 25;
+
+const D_PTR = 1, D_TRIG = 2, D_STATE = 4, D_ACT = 8, D_EV = 16, D_MAP = 32;
+const DIRTY_REASONS = ["pointer event", "trigger pending", "state changed", "action ran", "event emitted", "mapped input changed"];
+
 // ─────────────────────────── Compiled Scene Templates (shared across instances) ───────────────────────────
 
 type CompiledInputMapping =
@@ -125,6 +134,8 @@ interface CompiledNodeTemplate {
   hasGradientFill: boolean;
   staticStroke?: ResolvedStroke;
   staticShadow?: { color: RGBA; blur: number; x: number; y: number };
+  staticOpacity: number;
+  staticLocalMat: Mat | null;
   fillRule: "nonzero" | "evenodd";
   blend?: string;
   particleCompiled?: CompiledParticleTemplate;
@@ -135,6 +146,10 @@ interface CompiledNodeTemplate {
   instanceOf?: string;
   inputMappings?: CompiledInputMapping[];
   mappingClockMask: number;
+  // Precomputed property lookup keys indexed by K_* ("" when never driven by any pose, clip, or binding)
+  k: string[];
+  gk?: string[];
+  sk?: [string, string][];
 }
 
 interface CompiledTransition {
@@ -159,7 +174,8 @@ type CompiledAction =
         childId?: string;
         inputName: string;
         targetType: InputDef["type"];
-        spec: { kind: "literal"; val: number | boolean | string } | { kind: "expr"; ast: ExprNode };
+        ast?: ExprNode;
+        val?: number | boolean | string;
       }[];
     }
   | { kind: "emit"; name: string; data?: unknown };
@@ -341,23 +357,12 @@ interface RuntimeScope {
   currentSegs: PathSeg[][];
   textCache: (TextLayoutCache | undefined)[];
 
-  localPointerX: number;
-  localPointerY: number;
-  localPointerVx: number;
-  localPointerVy: number;
-  localPointerSpeed: number;
-
   activeLayerConsumedTriggers: Set<string> | null;
   activeWhenReadTriggers: Set<string> | null;
   readLivePropsInExpr: boolean;
   evalEnv: ExprEvalEnv;
 
-  stepPointerDispatched: boolean;
-  stepTriggerPending: boolean;
-  stepStateChanged: boolean;
-  stepActionRan: boolean;
-  stepEventEmitted: boolean;
-  stepMappedInputChanged: boolean;
+  stepDirty: number;
   lastStepQuiet: boolean;
   lastStepQuietReason: string | null;
 }
@@ -378,10 +383,12 @@ interface HitGeometryEntry {
   hasFill: boolean;
   hasStroke: boolean;
   strokeWidth: number;
-  worldBounds: Bounds | null;
+  worldBounds: Bounds | null | undefined;
   flattened: FlattenedSubpath[] | null;
   activeClips: ActiveClip[];
 }
+
+const EMPTY_CLIPS: ActiveClip[] = [];
 
 interface GlobalPointerListener {
   scope: RuntimeScope;
@@ -412,6 +419,15 @@ export interface InstanceSubtreeInfo {
 
 const instanceRootScopes = new WeakMap<WispInstance, RuntimeScope>();
 
+function formatLayerStatus(l: RuntimeLayer): LayerStatus {
+  const st: LayerStatus = { state: l.currentState, time: l.stateTime };
+  if (l.transition) {
+    const { from, to, elapsed, duration, easeFn } = l.transition;
+    st.transition = { from, to, progress: duration <= 0 ? 1 : easeFn(clamp(elapsed / duration, 0, 1)) };
+  }
+  return st;
+}
+
 /** Internal inspection helper used by `wisp inspect` to display component subtrees. */
 export function getInstanceSubtrees(inst: WispInstance): InstanceSubtreeInfo[] {
   const root = instanceRootScopes.get(inst);
@@ -431,17 +447,8 @@ export function getInstanceSubtrees(inst: WispInstance): InstanceSubtreeInfo[] {
     const layers: Record<string, LayerStatus> = {};
     for (const l of scope.layers) {
       states[l.tpl.name] = l.currentState;
-      const st: LayerStatus = { state: l.currentState, time: l.stateTime };
-      if (l.transition) {
-        const progress =
-          l.transition.duration <= 0
-            ? 1
-            : l.transition.easeFn(clamp(l.transition.elapsed / l.transition.duration, 0, 1));
-        st.transition = { from: l.transition.from, to: l.transition.to, progress };
-      }
-      layers[l.tpl.name] = st;
+      layers[l.tpl.name] = formatLayerStatus(l);
     }
-    const nodeIds = scope.compiled.nodes.map((n) => n.id);
     return {
       id: scope.nodeId,
       path: scope.path,
@@ -449,7 +456,7 @@ export function getInstanceSubtrees(inst: WispInstance): InstanceSubtreeInfo[] {
       inputs,
       states,
       layers,
-      nodeIds,
+      nodeIds: scope.compiled.nodes.map((n) => n.id),
       children: scope.childrenInOrder.map(buildInfo),
     };
   };
@@ -465,27 +472,23 @@ function deriveStreamSeed(docSeed: number, label: string): number {
   return mixed >>> 0;
 }
 
+function resolveRgba(raw: string, palette: Record<string, string> | undefined, fallback: RGBA): RGBA {
+  const r = resolveColor(raw, palette);
+  return Array.isArray(r) ? r : fallback;
+}
+
 function resolvePaintStatic(
   paint: Paint | null | undefined,
   palette?: Record<string, string>,
 ): ResolvedPaint | undefined {
   if (paint === null || paint === undefined) return undefined;
   if (typeof paint === "string") {
-    const r = parseColor(paint, palette);
-    return r.ok ? { type: "solid", color: r.color } : undefined;
+    const r = resolveColor(paint, palette);
+    return Array.isArray(r) ? { type: "solid", color: r } : undefined;
   }
+  const stops = paint.stops.map((s) => ({ offset: s.offset, color: resolveRgba(s.color, palette, [0, 0, 0, 1]) }));
   if (paint.type === "linear") {
-    return {
-      type: "linear",
-      x1: paint.x1,
-      y1: paint.y1,
-      x2: paint.x2,
-      y2: paint.y2,
-      stops: paint.stops.map((s) => {
-        const r = parseColor(s.color, palette);
-        return { offset: s.offset, color: r.ok ? r.color : ([0, 0, 0, 1] as RGBA) };
-      }),
-    };
+    return { type: "linear", x1: paint.x1, y1: paint.y1, x2: paint.x2, y2: paint.y2, stops };
   }
   return {
     type: "radial",
@@ -494,11 +497,17 @@ function resolvePaintStatic(
     r: paint.r,
     fx: paint.fx ?? paint.cx,
     fy: paint.fy ?? paint.cy,
-    stops: paint.stops.map((s) => {
-      const r = parseColor(s.color, palette);
-      return { offset: s.offset, color: r.ok ? r.color : ([0, 0, 0, 1] as RGBA) };
-    }),
+    stops,
   };
+}
+
+function resolveShadowStatic(
+  shadow: { color: string; blur: number; x?: number; y?: number } | undefined,
+  palette?: Record<string, string>,
+): { color: RGBA; blur: number; x: number; y: number } | undefined {
+  return shadow
+    ? { color: resolveRgba(shadow.color, palette, [0, 0, 0, 1]), blur: shadow.blur, x: shadow.x ?? 0, y: shadow.y ?? 0 }
+    : undefined;
 }
 
 function resolveStrokeStatic(
@@ -506,9 +515,8 @@ function resolveStrokeStatic(
   palette?: Record<string, string>,
 ): ResolvedStroke | undefined {
   if (!stroke) return undefined;
-  const r = parseColor(stroke.color, palette);
   return {
-    color: r.ok ? r.color : [0, 0, 0, 1],
+    color: resolveRgba(stroke.color, palette, [0, 0, 0, 1]),
     width: stroke.width,
     cap: stroke.cap ?? "butt",
     join: stroke.join ?? "miter",
@@ -633,21 +641,13 @@ function compileScene(
         hasGradientFill = typeof node.fill === "object" && node.fill !== null;
         staticStroke = resolveStrokeStatic(node.stroke, palette);
         fillRule = node.type === "text" ? "nonzero" : (node.fillRule ?? "nonzero");
-        if (node.shadow) {
-          const sc = parseColor(node.shadow.color, palette);
-          staticShadow = {
-            color: sc.ok ? sc.color : [0, 0, 0, 1],
-            blur: node.shadow.blur,
-            x: node.shadow.x ?? 0,
-            y: node.shadow.y ?? 0,
-          };
-        }
+        staticShadow = resolveShadowStatic(node.shadow, palette);
       } else if (node.type === "emitter") {
         emitterResolvedColors = [];
         if (node.colors && node.colors.length > 0) {
           for (const c of node.colors) {
-            const parsed = parseColor(c, palette);
-            if (parsed.ok) emitterResolvedColors.push({ type: "solid", color: parsed.color });
+            const parsed = resolveColor(c, palette);
+            if (Array.isArray(parsed)) emitterResolvedColors.push({ type: "solid", color: parsed });
           }
         }
       } else if (node.type === "instance") {
@@ -659,35 +659,26 @@ function compileScene(
           for (const [inName, rawVal] of Object.entries(inst.inputs)) {
             const def = childDefs.get(inName);
             if (!def) continue;
-            if (def.type === "number" || def.type === "bool") {
-              if (typeof rawVal === "string") {
-                const ast = compileExprOrNull(rawVal);
-                if (ast) {
-                  const cm = analyzeExprClockMask(ast);
-                  mappingClockMask |= cm;
-                  inputMappings.push({ inputName: inName, inputType: def.type, kind: "expr", ast, clockMask: cm });
-                }
-              } else {
-                inputMappings.push({ inputName: inName, inputType: def.type, kind: "const", val: rawVal, clockMask: 0 });
-              }
-            } else if (def.type === "trigger" && typeof rawVal === "string") {
-              const ast = compileExprOrNull(rawVal);
-              if (ast) {
-                const cm = analyzeExprClockMask(ast);
-                mappingClockMask |= cm;
-                inputMappings.push({ inputName: inName, inputType: "trigger", kind: "expr", ast, clockMask: cm });
-              }
-            } else if (def.type === "string" && typeof rawVal === "string") {
+            if (def.type === "string" && typeof rawVal === "string") {
               const tp = parseTextTemplate(rawVal);
               const parts: TemplatePart[] = tp.ok ? tp.parts : [{ kind: "literal", text: rawVal }];
               let cm = 0;
               for (const part of parts) {
-                if (part.kind !== "expr") continue;
-                if (part.bareIdent !== undefined && inputDefs.get(part.bareIdent)?.type === "string") continue;
-                cm |= analyzeExprClockMask(part.ast);
+                if (part.kind === "expr" && !(part.bareIdent !== undefined && inputDefs.get(part.bareIdent)?.type === "string")) {
+                  cm |= analyzeExprClockMask(part.ast);
+                }
               }
               mappingClockMask |= cm;
               inputMappings.push({ inputName: inName, inputType: "string", kind: "template", parts, clockMask: cm });
+            } else if (typeof rawVal === "string" && def.type !== "string") {
+              const ast = compileExprOrNull(rawVal);
+              if (ast) {
+                const cm = analyzeExprClockMask(ast);
+                mappingClockMask |= cm;
+                inputMappings.push({ inputName: inName, inputType: def.type, kind: "expr", ast, clockMask: cm });
+              }
+            } else if (def.type === "number" || def.type === "bool") {
+              inputMappings.push({ inputName: inName, inputType: def.type, kind: "const", val: rawVal as number | boolean, clockMask: 0 });
             }
           }
         }
@@ -710,6 +701,8 @@ function compileScene(
         hasGradientFill,
         staticStroke,
         staticShadow,
+        staticOpacity: clamp(node.opacity ?? 1, 0, 1),
+        staticLocalMat: null,
         fillRule,
         blend: node.blend,
         emitterResolvedColors,
@@ -719,6 +712,7 @@ function compileScene(
         instanceOf,
         inputMappings,
         mappingClockMask,
+        k: [],
       };
       nodes.push(cn);
       if (parentIndex >= 0) {
@@ -759,16 +753,6 @@ function compileScene(
         p.scaleX ?? 1,
         p.scaleY ?? 1,
       );
-      let pShadow: { color: RGBA; blur: number; x: number; y: number } | undefined;
-      if (p.shadow) {
-        const sc = parseColor(p.shadow.color, palette);
-        pShadow = {
-          color: sc.ok ? sc.color : [0, 0, 0, 1],
-          blur: p.shadow.blur,
-          x: p.shadow.x ?? 0,
-          y: p.shadow.y ?? 0,
-        };
-      }
       cn.particleCompiled = {
         segs: shapeToBaseSegs(p),
         localMat: pLocal,
@@ -777,7 +761,7 @@ function compileScene(
         fill: resolvePaintStatic(p.fill, palette),
         stroke: resolveStrokeStatic(p.stroke, palette),
         fillRule: p.fillRule ?? "nonzero",
-        shadow: pShadow,
+        shadow: resolveShadowStatic(p.shadow, palette),
         blend: p.blend,
         clipNodeIndex: p.clip ? (nodeIndexById.get(p.clip) ?? -1) : -1,
       };
@@ -806,8 +790,7 @@ function compileScene(
       const idx = nodeIndexById.get(parsed.nodeId)!;
       restValues.set(propPath, nodes[idx].baseSegs);
     } else if (kind === "color") {
-      const r = parseColor((rawRest as string) ?? "#00000000", palette);
-      restValues.set(propPath, r.ok ? r.color : [0, 0, 0, 0]);
+      restValues.set(propPath, resolveRgba((rawRest as string) ?? "#00000000", palette, [0, 0, 0, 0]));
     } else if (kind === "boolean") {
       restValues.set(propPath, (rawRest as boolean) ?? true);
     } else {
@@ -824,6 +807,38 @@ function compileScene(
   if (scene.bindings) {
     for (const b of scene.bindings) {
       for (const tp of expandScaleAlias(b.target)) registerProp(tp);
+    }
+  }
+
+  // Precompute driven property lookup keys and static local matrices per node
+  for (const cn of nodes) {
+    const id = cn.id;
+    const n = cn.node;
+    const key = (p: string): string => {
+      const full = `${id}.${p}`;
+      return restValues.has(full) ? full : "";
+    };
+    const k = NODE_PROP_SUFFIXES.map(key);
+    cn.k = k;
+    if (!k[K_X] && !k[K_Y] && !k[K_ROT] && !k[K_SKEWX] && !k[K_SX] && !k[K_SY]) {
+      cn.staticLocalMat = nodeLocalMatrix(
+        n.x ?? 0, n.y ?? 0, cn.originX, cn.originY,
+        n.rotation ?? 0, n.skewX ?? 0, n.scaleX ?? 1, n.scaleY ?? 1,
+      );
+    }
+    if (cn.hasGradientFill && cn.staticFill && cn.staticFill.type !== "solid") {
+      const coords = cn.staticFill.type === "linear"
+        ? ["fill.x1", "fill.y1", "fill.x2", "fill.y2"]
+        : ["fill.cx", "fill.cy", "fill.r", "fill.fx", "fill.fy"];
+      const gk = coords.map(key);
+      const sk: [string, string][] = cn.staticFill.stops.map((_, si) => [
+        key(`fill.stops.${si}.offset`),
+        key(`fill.stops.${si}.color`),
+      ]);
+      if (gk.some(Boolean) || sk.some(([o, c]) => o || c)) {
+        cn.gk = gk;
+        cn.sk = sk;
+      }
     }
   }
 
@@ -858,32 +873,11 @@ function compileScene(
         for (const [k, v] of Object.entries(raw.set)) {
           const t = parseActionTarget(k);
           if (!t.def || t.def.type === "trigger") continue;
-          if (typeof v === "string") {
-            if (t.def.type === "string") {
-              entries.push({
-                childId: t.childId,
-                inputName: t.inputName,
-                targetType: "string",
-                spec: { kind: "literal", val: v },
-              });
-            } else {
-              const ast = compileExprOrNull(v);
-              if (ast) {
-                entries.push({
-                  childId: t.childId,
-                  inputName: t.inputName,
-                  targetType: t.def.type,
-                  spec: { kind: "expr", ast },
-                });
-              }
-            }
+          if (typeof v === "string" && t.def.type !== "string") {
+            const ast = compileExprOrNull(v);
+            if (ast) entries.push({ childId: t.childId, inputName: t.inputName, targetType: t.def.type, ast });
           } else {
-            entries.push({
-              childId: t.childId,
-              inputName: t.inputName,
-              targetType: t.def.type,
-              spec: { kind: "literal", val: v },
-            });
+            entries.push({ childId: t.childId, inputName: t.inputName, targetType: t.def.type, val: v });
           }
         }
         out.push({ kind: "set", entries });
@@ -1043,8 +1037,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
   let background: RGBA | null = null;
   if (doc.artboard.background) {
-    const r = parseColor(doc.artboard.background, palette);
-    background = r.ok ? r.color : null;
+    const r = resolveColor(doc.artboard.background, palette);
+    background = Array.isArray(r) ? r : null;
   }
 
   // 0. Parse embedded TrueType fonts once
@@ -1123,7 +1117,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
   };
 
   const emitScopeEvent = (scope: RuntimeScope, name: string, data?: unknown): void => {
-    if (inAdvance) scope.stepEventEmitted = true;
+    if (inAdvance) scope.stepDirty |= D_EV;
     if (scope.path.length === 0) {
       emitToHost({ type: "event", name, data, time: simTime });
     } else {
@@ -1281,21 +1275,11 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       worldVisible: new Uint8Array(nCount),
       currentSegs,
       textCache,
-      localPointerX: pointerX,
-      localPointerY: pointerY,
-      localPointerVx: 0,
-      localPointerVy: 0,
-      localPointerSpeed: 0,
       activeLayerConsumedTriggers: null,
       activeWhenReadTriggers: null,
       readLivePropsInExpr: false,
       evalEnv: null as unknown as ExprEvalEnv,
-      stepPointerDispatched: false,
-      stepTriggerPending: false,
-      stepStateChanged: false,
-      stepActionRan: false,
-      stepEventEmitted: false,
-      stepMappedInputChanged: false,
+      stepDirty: 0,
       lastStepQuiet: false,
       lastStepQuietReason: null,
     };
@@ -1491,42 +1475,33 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
   };
 
   const syncScopeLocalPointer = (scope: RuntimeScope, parentWorldMat: Mat | null): void => {
+    const env = scope.evalEnv;
     if (parentWorldMat === null) {
-      scope.localPointerX = pointerX;
-      scope.localPointerY = pointerY;
-      scope.localPointerVx = pointerVx;
-      scope.localPointerVy = pointerVy;
-      scope.localPointerSpeed = pointerSpeed;
+      env.pointerX = pointerX;
+      env.pointerY = pointerY;
+      env.pointerVx = pointerVx;
+      env.pointerVy = pointerVy;
+      env.pointerSpeed = pointerSpeed;
     } else {
       const inv = invert(parentWorldMat);
       if (inv !== null) {
         const [lx, ly] = applyPoint(inv, pointerX, pointerY);
         const lvx = inv[0] * pointerVx + inv[2] * pointerVy;
         const lvy = inv[1] * pointerVx + inv[3] * pointerVy;
-        scope.localPointerX = lx;
-        scope.localPointerY = ly;
-        scope.localPointerVx = lvx;
-        scope.localPointerVy = lvy;
-        scope.localPointerSpeed = Math.hypot(lvx, lvy);
+        env.pointerX = lx;
+        env.pointerY = ly;
+        env.pointerVx = lvx;
+        env.pointerVy = lvy;
+        env.pointerSpeed = Math.hypot(lvx, lvy);
       } else {
-        scope.localPointerX = 0;
-        scope.localPointerY = 0;
-        scope.localPointerVx = 0;
-        scope.localPointerVy = 0;
-        scope.localPointerSpeed = 0;
+        env.pointerX = env.pointerY = env.pointerVx = env.pointerVy = env.pointerSpeed = 0;
       }
     }
-    const env = scope.evalEnv;
     env.time = simTime;
     env.dt = lastDt;
-    env.pointerX = scope.localPointerX;
-    env.pointerY = scope.localPointerY;
     env.pointerPresent = pointerPresent;
     env.pointerInside = pointerInside;
     env.pointerDown = pointerDown;
-    env.pointerVx = scope.localPointerVx;
-    env.pointerVy = scope.localPointerVy;
-    env.pointerSpeed = scope.localPointerSpeed;
     env.pointerIdle = pointerIdle;
   };
 
@@ -1544,44 +1519,32 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
   ): boolean => {
     const def = scope.compiled.inputDefs.get(name);
     if (!def || def.type === "trigger") return false;
+    let val: number | boolean | string;
     if (def.type === "bool") {
       if (typeof rawVal === "string") return false;
-      const b = Boolean(rawVal);
-      if (scope.inputValues.get(name) === b) return false;
-      scope.inputValues.set(name, b);
-      if (emitHostInputEvent && scope.path === "") {
-        if (inAdvance) scope.stepEventEmitted = true;
-        emitToHost({ type: "input", name, value: b, time: simTime });
-      }
-      return true;
-    }
-    if (def.type === "string") {
+      val = Boolean(rawVal);
+    } else if (def.type === "string") {
       if (typeof rawVal !== "string") return false;
-      const s = sanitizeStringInput(rawVal, def.maxLength ?? DEFAULT_STRING_MAX_LENGTH);
-      if (scope.inputValues.get(name) === s) return false;
-      scope.inputValues.set(name, s);
-      if (emitHostInputEvent && scope.path === "") {
-        if (inAdvance) scope.stepEventEmitted = true;
-        emitToHost({ type: "input", name, value: s, time: simTime });
-      }
-      return true;
+      val = sanitizeStringInput(rawVal, def.maxLength ?? DEFAULT_STRING_MAX_LENGTH);
+    } else {
+      if (typeof rawVal === "string") return false;
+      let n = typeof rawVal === "boolean" ? (rawVal ? 1 : 0) : Number(rawVal);
+      if (!Number.isFinite(n)) n = 0;
+      if (def.min !== undefined && n < def.min) n = def.min;
+      if (def.max !== undefined && n > def.max) n = def.max;
+      val = n;
     }
-    if (typeof rawVal === "string") return false;
-    let n = typeof rawVal === "boolean" ? (rawVal ? 1 : 0) : Number(rawVal);
-    if (!Number.isFinite(n)) n = 0;
-    if (def.min !== undefined && n < def.min) n = def.min;
-    if (def.max !== undefined && n > def.max) n = def.max;
-    if (scope.inputValues.get(name) === n) return false;
-    scope.inputValues.set(name, n);
+    if (scope.inputValues.get(name) === val) return false;
+    scope.inputValues.set(name, val);
     if (emitHostInputEvent && scope.path === "") {
-      if (inAdvance) scope.stepEventEmitted = true;
-      emitToHost({ type: "input", name, value: n, time: simTime });
+      if (inAdvance) scope.stepDirty |= D_EV;
+      emitToHost({ type: "input", name, value: val, time: simTime });
     }
     return true;
   };
 
   const executeActions = (scope: RuntimeScope, actions: CompiledAction[]): void => {
-    if (inAdvance && actions.length > 0) scope.stepActionRan = true;
+    if (inAdvance && actions.length > 0) scope.stepDirty |= D_ACT;
     syncScopeEvalEnv(scope);
     scope.readLivePropsInExpr = false;
     for (let i = 0; i < actions.length; i++) {
@@ -1602,16 +1565,11 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           const entry = act.entries[j];
           const targetScope = entry.childId ? scope.childByNodeId.get(entry.childId) : scope;
           if (!targetScope) continue;
-          if (entry.spec.kind === "literal") {
-            applyInputSet(targetScope, entry.inputName, entry.spec.val, true);
+          if (entry.ast) {
+            const v = evalExpr(entry.ast, scope.evalEnv);
+            applyInputSet(targetScope, entry.inputName, entry.targetType === "bool" ? v !== 0 : v, true);
           } else {
-            const v = evalExpr(entry.spec.ast, scope.evalEnv);
-            applyInputSet(
-              targetScope,
-              entry.inputName,
-              entry.targetType === "bool" ? v !== 0 : v,
-              true,
-            );
+            applyInputSet(targetScope, entry.inputName, entry.val!, true);
           }
         }
       } else if (act.kind === "emit") {
@@ -1658,18 +1616,23 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       }
     }
 
+    if (entry.worldBounds === undefined) {
+      entry.worldBounds = pathBounds(entry.segs, entry.worldMat);
+    }
+    const b = entry.worldBounds;
+    if (!b) return false;
+
     if (entry.hasFill) {
-      const b = entry.worldBounds;
-      if (!b || x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height) return false;
+      if (x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height) return false;
       if (entry.flattened === null) {
         entry.flattened = flattenPath(entry.segs, 0.5, entry.worldMat);
       }
       return pointInSubpaths(x, y, entry.flattened, entry.fillRule);
     }
 
-    if (entry.hasStroke && entry.worldBounds) {
+    if (entry.hasStroke) {
       const pad = entry.strokeWidth * matrixMaxScale(entry.worldMat) * 0.5;
-      const sb = expandBounds(entry.worldBounds, pad);
+      const sb = expandBounds(b, pad);
       return x >= sb.x && x <= sb.x + sb.width && y >= sb.y && y <= sb.y + sb.height;
     }
 
@@ -1695,7 +1658,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
   const processPointerQueue = (): void => {
     if (pointerQueue.length === 0) return;
-    if (inAdvance) rootScope.stepPointerDispatched = true;
+    if (inAdvance) rootScope.stepDirty |= D_PTR;
     const rawEvents = pointerQueue.splice(0, pointerQueue.length);
 
     // SPEC §5.3 F3: collapse consecutive pointermove events to the last one
@@ -1708,38 +1671,27 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       }
     }
 
-    const dispatchEnterLeave = (eventType: "pointerenter" | "pointerleave", targetIdx: number): void => {
-      const matching: GlobalPointerListener[] = [];
-      for (let i = 0; i < globalPointerListeners.length; i++) {
-        const ls = globalPointerListeners[i];
-        if (ls.tpl.on === eventType && ls.globalTargetIdx === targetIdx) {
-          matching.push(ls);
-        }
-      }
-      matching.sort(
-        (a, b) =>
-          b.scopeDepth - a.scopeDepth ||
-          a.scopeOrder - b.scopeOrder ||
-          a.listenerIndex - b.listenerIndex,
-      );
-      for (const ls of matching) {
-        syncScopeEvalEnv(ls.scope);
-        ls.scope.readLivePropsInExpr = false;
-        if (ls.tpl.whenAst && evalExpr(ls.tpl.whenAst, ls.scope.evalEnv) === 0) continue;
-        if (inAdvance) ls.scope.stepPointerDispatched = true;
-        executeActions(ls.scope, ls.tpl.actions);
-      }
+    const byPrecedence = (
+      a: { t: number; hitOrder: number; depth: number },
+      b: { t: number; hitOrder: number; depth: number },
+    ) => b.hitOrder - a.hitOrder || b.depth - a.depth || b.t - a.t;
+
+    const runListener = (ls: GlobalPointerListener): boolean => {
+      syncScopeEvalEnv(ls.scope);
+      ls.scope.readLivePropsInExpr = false;
+      if (ls.tpl.whenAst && evalExpr(ls.tpl.whenAst, ls.scope.evalEnv) === 0) return false;
+      if (inAdvance) ls.scope.stepDirty |= D_PTR;
+      executeActions(ls.scope, ls.tpl.actions);
+      return true;
     };
 
-    /**
-     * SPEC §5.3 & §21:
-     * Order matching listeners by:
-     * 1. front-most shape each listener's target actually hits globally (descending; artboard = -1 last)
-     * 2. target nearer to that shape in the expanded tree (globalTargetDepth descending — inner scopes automatically beat enclosing scopes)
-     * 3. scopeDepth descending (for artboard-wide listeners)
-     * 4. scope document order, then listener array order
-     * Stop after first matching listener runs unless `pass: true`.
-     */
+    const dispatchEnterLeave = (eventType: "pointerenter" | "pointerleave", targetIdx: number): void => {
+      const matching = globalPointerListeners
+        .filter((ls) => ls.tpl.on === eventType && ls.globalTargetIdx === targetIdx)
+        .sort((a, b) => b.scopeDepth - a.scopeDepth || a.scopeOrder - b.scopeOrder || a.listenerIndex - b.listenerIndex);
+      for (const ls of matching) runListener(ls);
+    };
+
     const dispatchPrecedenceEvent = (
       eventType: "pointerdown" | "pointerup" | "click" | "pointermove",
       hitOrderByTarget: Map<number, number>,
@@ -1749,8 +1701,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         const ls = globalPointerListeners[i];
         if (ls.tpl.on !== eventType) continue;
         const hitOrder = hitOrderByTarget.get(ls.globalTargetIdx);
-        if (hitOrder === undefined || hitOrder < -1) continue;
-        candidates.push({ ls, hitOrder });
+        if (hitOrder !== undefined && hitOrder >= -1) candidates.push({ ls, hitOrder });
       }
       candidates.sort(
         (a, b) =>
@@ -1761,12 +1712,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           a.ls.listenerIndex - b.ls.listenerIndex,
       );
       for (const { ls } of candidates) {
-        syncScopeEvalEnv(ls.scope);
-        ls.scope.readLivePropsInExpr = false;
-        if (ls.tpl.whenAst && evalExpr(ls.tpl.whenAst, ls.scope.evalEnv) === 0) continue;
-        if (inAdvance) ls.scope.stepPointerDispatched = true;
-        executeActions(ls.scope, ls.tpl.actions);
-        if (!ls.tpl.pass) break;
+        if (runListener(ls) && !ls.tpl.pass) break;
       }
     };
 
@@ -1777,25 +1723,19 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
       for (const t of listenerTargets) {
         const prevHitOrder = targetHoveredHitOrder.get(t);
-        const was = prevHitOrder !== undefined;
         const hitOrder = frontMostHitOrderForTarget(t, x, y);
         const now = hitOrder >= -1;
         if (now) hitOrderByTarget.set(t, hitOrder);
-        if (!was && now) {
+        if (prevHitOrder === undefined && now) {
           targetHoveredHitOrder.set(t, hitOrder);
           entered.push({ t, hitOrder, depth: t >= 0 ? globalDepth[t] : -1 });
-        } else if (was && now) {
+        } else if (prevHitOrder !== undefined && now) {
           targetHoveredHitOrder.set(t, hitOrder);
-        } else if (was && !now) {
+        } else if (prevHitOrder !== undefined && !now) {
           targetHoveredHitOrder.delete(t);
           left.push({ t, hitOrder: prevHitOrder, depth: t >= 0 ? globalDepth[t] : -1 });
         }
       }
-
-      const byPrecedence = (
-        a: { t: number; hitOrder: number; depth: number },
-        b: { t: number; hitOrder: number; depth: number },
-      ) => b.hitOrder - a.hitOrder || b.depth - a.depth || b.t - a.t;
 
       entered.sort(byPrecedence);
       left.sort(byPrecedence);
@@ -1847,7 +1787,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
             toLeave.push({ t, hitOrder, depth: t >= 0 ? globalDepth[t] : -1 });
           }
         }
-        toLeave.sort((a, b) => b.hitOrder - a.hitOrder || b.depth - a.depth || b.t - a.t);
+        toLeave.sort(byPrecedence);
         for (const item of toLeave) {
           targetHoveredHitOrder.delete(item.t);
           dispatchEnterLeave("pointerleave", item.t);
@@ -1949,90 +1889,61 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     return out;
   };
 
-  const snapshotLayerOutput = (
+  const evalLayerTransition = (
     scope: RuntimeScope,
-    layer: RuntimeLayer,
-  ): Map<string, InternalValue> => {
-    const isAdd = layer.tpl.mode === "add";
-    const st = layer.tpl.states.get(layer.currentState)!;
-    const S = sampleStateValues(scope, st, layer.stateTime, isAdd);
-    const snap = new Map<string, InternalValue>();
-
-    if (!layer.transition) {
-      for (const [p, v] of S) snap.set(p, v);
-      return snap;
-    }
-
-    const tr = layer.transition;
+    tr: ActiveTransition,
+    S: Map<string, InternalValue>,
+    isAdd: boolean,
+    target: Map<string, InternalValue>,
+    compose: boolean,
+  ): void => {
     const w = tr.duration <= 0 ? 1 : tr.easeFn(clamp(tr.elapsed / tr.duration, 0, 1));
     const keys = new Set<string>([...S.keys(), ...tr.snapshot.keys()]);
     for (const p of keys) {
       const kind = scope.compiled.propKinds.get(p)!;
       if (kind === "boolean") {
         const sVal = S.get(p);
-        if (sVal !== undefined) snap.set(p, sVal);
+        if (sVal !== undefined) target.set(p, sVal);
+        else if (compose) target.set(p, getUnderlying(scope, p));
         continue;
       }
       const isRot = p.endsWith(".rotation");
       if (isAdd) {
         const fRaw = (tr.snapshot.get(p) as number | undefined) ?? 0;
         const s = (S.get(p) as number | undefined) ?? 0;
-        const f = isRot ? shiftAngleNear(fRaw, s) : fRaw;
-        snap.set(p, lerp(f, s, w));
+        const v = lerp(isRot ? shiftAngleNear(fRaw, s) : fRaw, s, w);
+        target.set(p, compose ? (getUnderlying(scope, p) as number) + v : v);
       } else {
         const u = getUnderlying(scope, p);
         const fRaw = tr.snapshot.get(p) ?? u;
         const s = S.get(p) ?? u;
-        const f = isRot ? shiftAngleNear(fRaw as number, s as number) : fRaw;
-        snap.set(p, mixInternalValue(kind, f, s, w));
+        target.set(p, mixInternalValue(kind, isRot ? shiftAngleNear(fRaw as number, s as number) : fRaw, s, w));
       }
     }
+  };
+
+  const snapshotLayerOutput = (
+    scope: RuntimeScope,
+    layer: RuntimeLayer,
+  ): Map<string, InternalValue> => {
+    const isAdd = layer.tpl.mode === "add";
+    const S = sampleStateValues(scope, layer.tpl.states.get(layer.currentState)!, layer.stateTime, isAdd);
+    if (!layer.transition) return new Map(S);
+    const snap = new Map<string, InternalValue>();
+    evalLayerTransition(scope, layer.transition, S, isAdd, snap, false);
     return snap;
   };
 
   const composeLayer = (scope: RuntimeScope, layer: RuntimeLayer): void => {
     const isAdd = layer.tpl.mode === "add";
-    const st = layer.tpl.states.get(layer.currentState)!;
-    const S = sampleStateValues(scope, st, layer.stateTime, isAdd);
-    const tr = layer.transition;
-
-    if (!tr) {
-      if (isAdd) {
-        for (const [p, v] of S) {
-          scope.workingProps.set(p, (getUnderlying(scope, p) as number) + (v as number));
-        }
-      } else {
-        for (const [p, v] of S) {
-          scope.workingProps.set(p, v);
-        }
+    const S = sampleStateValues(scope, layer.tpl.states.get(layer.currentState)!, layer.stateTime, isAdd);
+    if (!layer.transition) {
+      for (const [p, v] of S) {
+        scope.workingProps.set(p, isAdd ? (getUnderlying(scope, p) as number) + (v as number) : v);
       }
       return;
     }
-
-    const w = tr.duration <= 0 ? 1 : tr.easeFn(clamp(tr.elapsed / tr.duration, 0, 1));
-    const keys = new Set<string>([...S.keys(), ...tr.snapshot.keys()]);
-    for (const p of keys) {
-      const kind = scope.compiled.propKinds.get(p)!;
-      if (kind === "boolean") {
-        const u = getUnderlying(scope, p);
-        scope.workingProps.set(p, S.get(p) ?? u);
-        continue;
-      }
-      const isRot = p.endsWith(".rotation");
-      if (isAdd) {
-        const u = getUnderlying(scope, p) as number;
-        const fRaw = (tr.snapshot.get(p) as number | undefined) ?? 0;
-        const s = (S.get(p) as number | undefined) ?? 0;
-        const f = isRot ? shiftAngleNear(fRaw, s) : fRaw;
-        scope.workingProps.set(p, u + lerp(f, s, w));
-      } else {
-        const u = getUnderlying(scope, p);
-        const fRaw = tr.snapshot.get(p) ?? u;
-        const s = S.get(p) ?? u;
-        const f = isRot ? shiftAngleNear(fRaw as number, s as number) : fRaw;
-        scope.workingProps.set(p, mixInternalValue(kind, f, s, w));
-      }
-    }
+    evalLayerTransition(scope, layer.transition, S, isAdd, scope.workingProps, true);
   };
 
   const getStateMeta = (
@@ -2066,15 +1977,11 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
   // ─────────────────────────── Per-Scope Bindings, Emitters, Transforms ───────────────────────────
 
-  const numProp = (scope: RuntimeScope, nodeId: string, prop: string, fallback: number): number => {
-    const v = scope.workingProps.get(`${nodeId}.${prop}`);
-    return v !== undefined ? (v as number) : fallback;
-  };
+  const numKey = (wp: Map<string, InternalValue>, key: string, fallback: number): number =>
+    key ? ((wp.get(key) as number | undefined) ?? fallback) : fallback;
 
-  const boolProp = (scope: RuntimeScope, nodeId: string, prop: string, fallback: boolean): boolean => {
-    const v = scope.workingProps.get(`${nodeId}.${prop}`);
-    return v !== undefined ? (v as boolean) : fallback;
-  };
+  const boolKey = (wp: Map<string, InternalValue>, key: string, fallback: boolean): boolean =>
+    key ? ((wp.get(key) as boolean | undefined) ?? fallback) : fallback;
 
   const stepScopeEmitters = (scope: RuntimeScope, h: number): void => {
     const prefix = scope.path === "" ? "" : `${scope.path}/`;
@@ -2214,7 +2121,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
     for (let e = 0; e < scope.emitters.length; e++) {
       const em = scope.emitters[e];
-      em.currentRate = numProp(scope, em.node.id, "rate", em.node.rate ?? 0);
+      em.currentRate = numKey(scope.workingProps, scope.compiled.nodes[em.nodeIndex].k[K_RATE], em.node.rate ?? 0);
     }
     for (let s = 0; s < substeps; s++) {
       stepScopeEmitters(scope, FIXED_H);
@@ -2228,19 +2135,24 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     parentVisible: boolean,
   ): void => {
     const nodes = scope.compiled.nodes;
+    const wp = scope.workingProps;
     for (let i = 0; i < nodes.length; i++) {
       const cn = nodes[i];
       const n = cn.node;
-      const x = numProp(scope, cn.id, "x", n.x ?? 0);
-      const y = numProp(scope, cn.id, "y", n.y ?? 0);
-      const rot = numProp(scope, cn.id, "rotation", n.rotation ?? 0);
-      const sx = numProp(scope, cn.id, "scaleX", n.scaleX ?? 1);
-      const sy = numProp(scope, cn.id, "scaleY", n.scaleY ?? 1);
-      const skx = numProp(scope, cn.id, "skewX", n.skewX ?? 0);
-      const op = clamp(numProp(scope, cn.id, "opacity", n.opacity ?? 1), 0, 1);
-      const vis = boolProp(scope, cn.id, "visible", n.visible ?? true);
+      const k = cn.k;
+      const local = cn.staticLocalMat ?? nodeLocalMatrix(
+        numKey(wp, k[K_X], n.x ?? 0),
+        numKey(wp, k[K_Y], n.y ?? 0),
+        cn.originX,
+        cn.originY,
+        numKey(wp, k[K_ROT], n.rotation ?? 0),
+        numKey(wp, k[K_SKEWX], n.skewX ?? 0),
+        numKey(wp, k[K_SX], n.scaleX ?? 1),
+        numKey(wp, k[K_SY], n.scaleY ?? 1),
+      );
+      const op = k[K_OP] ? clamp(numKey(wp, k[K_OP], n.opacity ?? 1), 0, 1) : cn.staticOpacity;
+      const vis = boolKey(wp, k[K_VIS], n.visible ?? true);
 
-      const local = nodeLocalMatrix(x, y, cn.originX, cn.originY, rot, skx, sx, sy);
       const scopeMat = cn.parentIndex >= 0 ? mul(scope.scopeMats[cn.parentIndex], local) : local;
       scope.scopeMats[i] = scopeMat;
       const world =
@@ -2261,44 +2173,38 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         vis && (cn.parentIndex < 0 ? parentVisible : scope.worldVisible[cn.parentIndex] === 1) ? 1 : 0;
 
       if (n.type === "path") {
-        const animD = scope.workingProps.get(`${cn.id}.d`);
+        const animD = k[K_D] ? wp.get(k[K_D]) : undefined;
         scope.currentSegs[i] = animD !== undefined ? (animD as PathSeg[]) : cn.baseSegs;
       } else if (n.type === "ellipse") {
-        const cxKey = `${cn.id}.cx`, cyKey = `${cn.id}.cy`, rxKey = `${cn.id}.rx`, ryKey = `${cn.id}.ry`;
         if (
-          scope.workingProps.has(cxKey) ||
-          scope.workingProps.has(cyKey) ||
-          scope.workingProps.has(rxKey) ||
-          scope.workingProps.has(ryKey)
+          (k[K_CX] && wp.has(k[K_CX])) ||
+          (k[K_CY] && wp.has(k[K_CY])) ||
+          (k[K_RX] && wp.has(k[K_RX])) ||
+          (k[K_RY] && wp.has(k[K_RY]))
         ) {
           scope.currentSegs[i] = ellipseToPath(
-            numProp(scope, cn.id, "cx", n.cx ?? 0),
-            numProp(scope, cn.id, "cy", n.cy ?? 0),
-            numProp(scope, cn.id, "rx", n.rx),
-            numProp(scope, cn.id, "ry", n.ry),
+            numKey(wp, k[K_CX], n.cx ?? 0),
+            numKey(wp, k[K_CY], n.cy ?? 0),
+            numKey(wp, k[K_RX], n.rx),
+            numKey(wp, k[K_RY], n.ry),
           );
         } else {
           scope.currentSegs[i] = cn.baseSegs;
         }
       } else if (n.type === "rect") {
-        const cxKey = `${cn.id}.cx`,
-          cyKey = `${cn.id}.cy`,
-          wKey = `${cn.id}.width`,
-          hKey = `${cn.id}.height`,
-          rKey = `${cn.id}.radius`;
         if (
-          scope.workingProps.has(cxKey) ||
-          scope.workingProps.has(cyKey) ||
-          scope.workingProps.has(wKey) ||
-          scope.workingProps.has(hKey) ||
-          scope.workingProps.has(rKey)
+          (k[K_CX] && wp.has(k[K_CX])) ||
+          (k[K_CY] && wp.has(k[K_CY])) ||
+          (k[K_W] && wp.has(k[K_W])) ||
+          (k[K_H] && wp.has(k[K_H])) ||
+          (k[K_RAD] && wp.has(k[K_RAD]))
         ) {
           scope.currentSegs[i] = rectToPath(
-            numProp(scope, cn.id, "cx", n.cx ?? 0),
-            numProp(scope, cn.id, "cy", n.cy ?? 0),
-            numProp(scope, cn.id, "width", n.width),
-            numProp(scope, cn.id, "height", n.height),
-            numProp(scope, cn.id, "radius", n.radius ?? 0),
+            numKey(wp, k[K_CX], n.cx ?? 0),
+            numKey(wp, k[K_CY], n.cy ?? 0),
+            numKey(wp, k[K_W], n.width),
+            numKey(wp, k[K_H], n.height),
+            numKey(wp, k[K_RAD], n.radius ?? 0),
           );
         } else {
           scope.currentSegs[i] = cn.baseSegs;
@@ -2308,8 +2214,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           scope.readLivePropsInExpr = true;
           const resolvedText = evalTextTemplate(cn.textTemplate, scope.evalEnv);
           scope.readLivePropsInExpr = false;
-          const size = numProp(scope, cn.id, "size", n.size);
-          const letterSpacing = numProp(scope, cn.id, "letterSpacing", n.letterSpacing ?? 0);
+          const size = numKey(wp, k[K_SIZE], n.size);
+          const letterSpacing = numKey(wp, k[K_LS], n.letterSpacing ?? 0);
           const cache = scope.textCache[i]!;
           if (
             resolvedText !== cache.str ||
@@ -2336,7 +2242,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       }
     }
 
-    scope.prevFinalProps = new Map(scope.workingProps);
+    scope.prevFinalProps = new Map(wp);
   };
 
   /** Apply parent's `instance.inputs` mappings down into `childScope` (SPEC §21). */
@@ -2353,6 +2259,14 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     syncScopeEvalEnv(parent);
     parent.readLivePropsInExpr = true;
 
+    const setMapped = (name: string, val: number | boolean | string): void => {
+      if (child.inputValues.get(name) !== val) {
+        child.inputValues.set(name, val);
+        if (mode === "advance") child.stepDirty |= D_MAP;
+      }
+      child.stepInputValues.set(name, val);
+    };
+
     for (let i = 0; i < mappings.length; i++) {
       const m = mappings[i];
       const def = child.compiled.inputDefs.get(m.inputName);
@@ -2365,10 +2279,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         if (mode === "construct") {
           parent.triggerPrevCond.set(key, cond);
         } else if (mode === "advance") {
-          const prev = parent.triggerPrevCond.get(key) ?? false;
-          if (!prev && cond) {
+          if (!(parent.triggerPrevCond.get(key) ?? false) && cond) {
             child.currentTriggers.add(m.inputName);
-            child.stepTriggerPending = true;
+            child.stepDirty |= D_TRIG;
           }
           parent.triggerPrevCond.set(key, cond);
         }
@@ -2376,56 +2289,36 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       }
 
       if (m.inputType === "string" && m.kind === "template") {
-        const rawStr = evalTextTemplate(m.parts, parent.evalEnv);
-        const sanitized = sanitizeStringInput(rawStr, def.type === "string" ? (def.maxLength ?? DEFAULT_STRING_MAX_LENGTH) : DEFAULT_STRING_MAX_LENGTH);
-        if (child.inputValues.get(m.inputName) !== sanitized) {
-          child.inputValues.set(m.inputName, sanitized);
-          if (mode === "advance") child.stepMappedInputChanged = true;
-        }
-        child.stepInputValues.set(m.inputName, sanitized);
+        setMapped(
+          m.inputName,
+          sanitizeStringInput(
+            evalTextTemplate(m.parts, parent.evalEnv),
+            def.type === "string" ? (def.maxLength ?? DEFAULT_STRING_MAX_LENGTH) : DEFAULT_STRING_MAX_LENGTH,
+          ),
+        );
         continue;
       }
 
       if (m.inputType === "bool") {
-        const b =
-          m.kind === "const"
-            ? Boolean(m.val)
-            : evalExpr(m.ast, parent.evalEnv) !== 0;
-        if (child.inputValues.get(m.inputName) !== b) {
-          child.inputValues.set(m.inputName, b);
-          if (mode === "advance") child.stepMappedInputChanged = true;
-        }
-        child.stepInputValues.set(m.inputName, b);
+        setMapped(m.inputName, m.kind === "const" ? Boolean(m.val) : evalExpr(m.ast, parent.evalEnv) !== 0);
         continue;
       }
 
       if (m.inputType === "number") {
-        let n =
-          m.kind === "const"
-            ? Number(m.val)
-            : evalExpr(m.ast, parent.evalEnv);
+        let n = m.kind === "const" ? Number(m.val) : evalExpr(m.ast, parent.evalEnv);
         if (!Number.isFinite(n)) n = 0;
         if (def.type === "number") {
           if (def.min !== undefined && n < def.min) n = def.min;
           if (def.max !== undefined && n > def.max) n = def.max;
         }
-        if (child.inputValues.get(m.inputName) !== n) {
-          child.inputValues.set(m.inputName, n);
-          if (mode === "advance") child.stepMappedInputChanged = true;
-        }
+        setMapped(m.inputName, n);
         const sm = child.smoothedInputs.find((s) => s.name === m.inputName);
         if (sm) {
-          if (mode === "construct") {
-            sm.s = n;
-            sm.v = 0;
-          } else if (mode === "advance") {
-            for (let s = 0; s < substeps; s++) {
-              stepSmoothState(sm, n, sm.smooth, FIXED_H);
-            }
+          if (mode === "construct") { sm.s = n; sm.v = 0; }
+          else if (mode === "advance") {
+            for (let s = 0; s < substeps; s++) stepSmoothState(sm, n, sm.smooth, FIXED_H);
           }
           child.stepInputValues.set(m.inputName, sm.s);
-        } else {
-          child.stepInputValues.set(m.inputName, n);
         }
       }
     }
@@ -2475,24 +2368,24 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
             emitScopeNodes(child);
           }
         } else if (n.type === "path" || n.type === "ellipse" || n.type === "rect" || n.type === "text") {
+          const wp = scope.workingProps;
+          const k = cn.k;
           let fill: ResolvedPaint | undefined = cn.staticFill;
           if (!cn.hasGradientFill) {
-            const animFill = scope.workingProps.get(`${cn.id}.fill`);
-            if (animFill !== undefined) {
-              fill = { type: "solid", color: animFill as RGBA };
+            if (k[K_FILL]) {
+              const animFill = wp.get(k[K_FILL]);
+              if (animFill !== undefined) fill = { type: "solid", color: animFill as RGBA };
             }
-          } else if (fill && fill.type === "linear") {
-            let dirty =
-              scope.workingProps.has(`${cn.id}.fill.x1`) ||
-              scope.workingProps.has(`${cn.id}.fill.y1`) ||
-              scope.workingProps.has(`${cn.id}.fill.x2`) ||
-              scope.workingProps.has(`${cn.id}.fill.y2`);
+          } else if (cn.gk && fill && fill.type !== "solid") {
+            const gk = cn.gk;
+            const sk = cn.sk!;
+            let dirty = false;
+            for (let gi = 0; gi < gk.length; gi++) {
+              if (gk[gi] && wp.has(gk[gi])) { dirty = true; break; }
+            }
             if (!dirty) {
-              for (let si = 0; si < fill.stops.length; si++) {
-                if (
-                  scope.workingProps.has(`${cn.id}.fill.stops.${si}.offset`) ||
-                  scope.workingProps.has(`${cn.id}.fill.stops.${si}.color`)
-                ) {
+              for (let si = 0; si < sk.length; si++) {
+                if ((sk[si][0] && wp.has(sk[si][0])) || (sk[si][1] && wp.has(sk[si][1]))) {
                   dirty = true;
                   break;
                 }
@@ -2500,57 +2393,34 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
             }
             if (dirty) {
               const stops = fill.stops.map((st, si) => ({
-                offset: numProp(scope, cn.id, `fill.stops.${si}.offset`, st.offset),
-                color: (scope.workingProps.get(`${cn.id}.fill.stops.${si}.color`) as RGBA | undefined) ?? st.color,
+                offset: numKey(wp, sk[si][0], st.offset),
+                color: (sk[si][1] ? (wp.get(sk[si][1]) as RGBA | undefined) : undefined) ?? st.color,
               }));
-              fill = {
-                type: "linear",
-                x1: numProp(scope, cn.id, "fill.x1", fill.x1),
-                y1: numProp(scope, cn.id, "fill.y1", fill.y1),
-                x2: numProp(scope, cn.id, "fill.x2", fill.x2),
-                y2: numProp(scope, cn.id, "fill.y2", fill.y2),
-                stops,
-              };
-            }
-          } else if (fill && fill.type === "radial") {
-            let dirty =
-              scope.workingProps.has(`${cn.id}.fill.cx`) ||
-              scope.workingProps.has(`${cn.id}.fill.cy`) ||
-              scope.workingProps.has(`${cn.id}.fill.r`) ||
-              scope.workingProps.has(`${cn.id}.fill.fx`) ||
-              scope.workingProps.has(`${cn.id}.fill.fy`);
-            if (!dirty) {
-              for (let si = 0; si < fill.stops.length; si++) {
-                if (
-                  scope.workingProps.has(`${cn.id}.fill.stops.${si}.offset`) ||
-                  scope.workingProps.has(`${cn.id}.fill.stops.${si}.color`)
-                ) {
-                  dirty = true;
-                  break;
-                }
-              }
-            }
-            if (dirty) {
-              const stops = fill.stops.map((st, si) => ({
-                offset: numProp(scope, cn.id, `fill.stops.${si}.offset`, st.offset),
-                color: (scope.workingProps.get(`${cn.id}.fill.stops.${si}.color`) as RGBA | undefined) ?? st.color,
-              }));
-              fill = {
-                type: "radial",
-                cx: numProp(scope, cn.id, "fill.cx", fill.cx),
-                cy: numProp(scope, cn.id, "fill.cy", fill.cy),
-                r: numProp(scope, cn.id, "fill.r", fill.r),
-                fx: numProp(scope, cn.id, "fill.fx", fill.fx),
-                fy: numProp(scope, cn.id, "fill.fy", fill.fy),
-                stops,
-              };
+              fill = fill.type === "linear"
+                ? {
+                    type: "linear",
+                    x1: numKey(wp, gk[0], fill.x1),
+                    y1: numKey(wp, gk[1], fill.y1),
+                    x2: numKey(wp, gk[2], fill.x2),
+                    y2: numKey(wp, gk[3], fill.y2),
+                    stops,
+                  }
+                : {
+                    type: "radial",
+                    cx: numKey(wp, gk[0], fill.cx),
+                    cy: numKey(wp, gk[1], fill.cy),
+                    r: numKey(wp, gk[2], fill.r),
+                    fx: numKey(wp, gk[3], fill.fx),
+                    fy: numKey(wp, gk[4], fill.fy),
+                    stops,
+                  };
             }
           }
 
           let stroke: ResolvedStroke | undefined = cn.staticStroke;
-          const animStrokeColor = scope.workingProps.get(`${cn.id}.stroke.color`) as RGBA | undefined;
-          const animStrokeWidth = scope.workingProps.get(`${cn.id}.stroke.width`) as number | undefined;
-          const animDashOffset = scope.workingProps.get(`${cn.id}.stroke.dashOffset`) as number | undefined;
+          const animStrokeColor = k[K_SCOL] ? (wp.get(k[K_SCOL]) as RGBA | undefined) : undefined;
+          const animStrokeWidth = k[K_SW] ? (wp.get(k[K_SW]) as number | undefined) : undefined;
+          const animDashOffset = k[K_DOFF] ? (wp.get(k[K_DOFF]) as number | undefined) : undefined;
           if (
             animStrokeColor !== undefined ||
             animStrokeWidth !== undefined ||
@@ -2577,18 +2447,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           const worldMat = scope.worldMats[idx];
           let strokeSegs: PathSeg[] | undefined;
           if (stroke !== undefined && stroke.width > 0) {
-            const trimStart =
-              (scope.workingProps.get(`${cn.id}.stroke.trimStart`) as number | undefined) ??
-              n.stroke?.trimStart ??
-              0;
-            const trimEnd =
-              (scope.workingProps.get(`${cn.id}.stroke.trimEnd`) as number | undefined) ??
-              n.stroke?.trimEnd ??
-              1;
-            const trimOffset =
-              (scope.workingProps.get(`${cn.id}.stroke.trimOffset`) as number | undefined) ??
-              n.stroke?.trimOffset ??
-              0;
+            const trimStart = numKey(wp, k[K_TS], n.stroke?.trimStart ?? 0);
+            const trimEnd = numKey(wp, k[K_TE], n.stroke?.trimEnd ?? 1);
+            const trimOffset = numKey(wp, k[K_TO], n.stroke?.trimOffset ?? 0);
             const trimmed = trimPathSegs(segs, trimStart, trimEnd, trimOffset);
             if (trimmed.kind === "empty") {
               stroke = undefined;
@@ -2598,7 +2459,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           }
 
           if (fill !== undefined || stroke !== undefined) {
-            const fullId = `${prefix}${cn.id}`;
+            const fullId = prefix ? `${prefix}${cn.id}` : cn.id;
             ops.push({
               op: "path",
               id: fullId,
@@ -2623,9 +2484,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
               hasFill: fill !== undefined,
               hasStroke: stroke !== undefined && stroke.width > 0,
               strokeWidth: stroke?.width ?? 0,
-              worldBounds: pathBounds(segs, worldMat),
+              worldBounds: undefined,
               flattened: null,
-              activeClips: clipStack.length > 0 ? [...clipStack] : [],
+              activeClips: clipStack.length > 0 ? [...clipStack] : EMPTY_CLIPS,
             });
           }
         } else if (n.type === "emitter") {
@@ -2710,15 +2571,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     for (let i = 0; i < nodes.length; i++) {
       const cn = nodes[i];
       const n = cn.node;
-      const local = nodeLocalMatrix(
-        n.x ?? 0,
-        n.y ?? 0,
-        cn.originX,
-        cn.originY,
-        n.rotation ?? 0,
-        n.skewX ?? 0,
-        n.scaleX ?? 1,
-        n.scaleY ?? 1,
+      const local = cn.staticLocalMat ?? nodeLocalMatrix(
+        n.x ?? 0, n.y ?? 0, cn.originX, cn.originY,
+        n.rotation ?? 0, n.skewX ?? 0, n.scaleX ?? 1, n.scaleY ?? 1,
       );
       const scopeMat = cn.parentIndex >= 0 ? mul(scope.scopeMats[cn.parentIndex], local) : local;
       scope.scopeMats[i] = scopeMat;
@@ -2778,36 +2633,65 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
   // ─────────────────────────── Rest Detection (SPEC §19 + §21) ───────────────────────────
 
-  const isScopeSettled = (scope: RuntimeScope): boolean => {
-    if (!scope.lastStepQuiet) return false;
-    if (scope.nextChildEvents.length > 0) return false;
+  /** Returns true if scope is awake; when `reasons` is provided, appends all reasons instead of short-circuiting. */
+  const scanScopeAwake = (scope: RuntimeScope, reasons: string[] | null): boolean => {
+    const pfx = reasons && scope.path !== "" ? `${scope.path}: ` : "";
+    const add = (msg: string): boolean => {
+      if (!reasons) return true;
+      reasons.push(`${pfx}${msg}`);
+      return false;
+    };
 
-    // Conditions 2, 3, 4
+    if (!scope.lastStepQuiet) {
+      if (!reasons) return true;
+      if (hasAdvanced && scope.lastStepQuietReason) reasons.push(`${pfx}${scope.lastStepQuietReason}`);
+    }
+    if (scope.nextChildEvents.length > 0 && add("child event pending")) return true;
+
+    const lvx = scope.evalEnv.pointerVx;
+    const lvy = scope.evalEnv.pointerVy;
+    const lspd = scope.evalEnv.pointerSpeed;
+
+    // Conditions 2, 3, 4 & transition clock readers (7)
     for (let li = 0; li < scope.layers.length; li++) {
       const layer = scope.layers[li];
-      if (layer.transition !== null) return false;
+      const lName = layer.tpl.name;
+      if (layer.transition !== null && add(`layer ${lName}: transition ${layer.transition.from} -> ${layer.transition.to}`)) {
+        return true;
+      }
 
       const st = layer.tpl.states.get(layer.currentState)!;
-      if (st.clip) {
-        if (st.clip.loop !== "once" || layer.stateTime < st.clip.duration || st.clip.osc.size > 0) {
-          return false;
+      const checkClip = (c: CompiledClip): boolean => {
+        if (c.loop !== "once") {
+          if (add(`layer ${lName}: state ${st.name} looping clip`)) return true;
+        } else if (layer.stateTime < c.duration) {
+          if (add(`layer ${lName}: state ${st.name} clip playing`)) return true;
         }
+        if (c.osc.size > 0 && add(`layer ${lName}: state ${st.name} clip osc`)) return true;
+        return false;
+      };
+      if (st.clip) {
+        if (checkClip(st.clip)) return true;
       } else if (st.blend) {
         for (let bi = 0; bi < st.blend.clips.length; bi++) {
-          const c = st.blend.clips[bi].clip;
-          if (c.loop !== "once" || layer.stateTime < c.duration || c.osc.size > 0) {
-            return false;
-          }
+          if (checkClip(st.blend.clips[bi].clip)) return true;
         }
       }
 
       for (let ti = 0; ti < layer.tpl.transitions.length; ti++) {
         const tr = layer.tpl.transitions[ti];
-        if (tr.afterSpec === undefined) continue;
+        if (tr.afterSpec === undefined && tr.clockMask === 0) continue;
         const fromMatches = tr.fromAll
           ? tr.to !== layer.currentState
           : tr.fromSet.has(layer.currentState);
-        if (fromMatches && layer.afterDelays[ti] > layer.stateTime) return false;
+        if (!fromMatches) continue;
+        if (tr.afterSpec !== undefined && layer.afterDelays[ti] > layer.stateTime) {
+          if (add(`layer ${lName}: timed transition to ${tr.to}`)) return true;
+        }
+        if (tr.clockMask !== 0) {
+          const blocker = clockMaskBlocker(tr.clockMask, lvx, lvy, lspd);
+          if (blocker !== null && add(`layer ${lName}: transition to ${tr.to} reads ${blocker}`)) return true;
+        }
       }
     }
 
@@ -2815,200 +2699,74 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     for (let i = 0; i < scope.smoothedInputs.length; i++) {
       const sm = scope.smoothedInputs[i];
       const target = (scope.inputValues.get(sm.name) as number | undefined) ?? sm.s;
-      if (!isSpringAtRest(sm.s, target, sm.v)) return false;
+      if (!isSpringAtRest(sm.s, target, sm.v) && add(`smoothed input ${sm.name}`)) return true;
     }
     for (let i = 0; i < scope.springBindings.length; i++) {
       const b = scope.springBindings[i];
-      if (!b.springInitialized || !isSpringAtRest(b.s, b.lastTarget, b.v)) return false;
+      if ((!b.springInitialized || !isSpringAtRest(b.s, b.lastTarget, b.v)) && add(`spring ${b.tpl.raw.target}`)) {
+        return true;
+      }
     }
 
     // Condition 6: emitters
     for (let i = 0; i < scope.emitters.length; i++) {
       const em = scope.emitters[i];
-      if (em.currentRate > 0 || em.particles.length > 0) return false;
+      if (em.currentRate > 0) {
+        if (add(`emitter ${em.node.id} emitting`)) return true;
+      } else if (em.particles.length > 0) {
+        if (add(`emitter ${em.node.id} particles`)) return true;
+      }
     }
 
-    // Condition 7: clock & pointer velocity readers (bindings, text, instance input mappings, active transitions)
-    const lvx = scope.localPointerVx;
-    const lvy = scope.localPointerVy;
-    const lspd = scope.localPointerSpeed;
+    // Condition 7: static clock & pointer velocity readers
     if (clockMaskBlocker(scope.compiled.staticClockMask, lvx, lvy, lspd) !== null) {
-      return false;
-    }
-    for (let li = 0; li < scope.layers.length; li++) {
-      const layer = scope.layers[li];
-      for (let ti = 0; ti < layer.tpl.transitions.length; ti++) {
-        const tr = layer.tpl.transitions[ti];
-        if (tr.clockMask === 0) continue;
-        const fromMatches = tr.fromAll
-          ? tr.to !== layer.currentState
-          : tr.fromSet.has(layer.currentState);
-        if (fromMatches && clockMaskBlocker(tr.clockMask, lvx, lvy, lspd) !== null) {
-          return false;
+      if (!reasons) return true;
+      for (let i = 0; i < scope.bindings.length; i++) {
+        const b = scope.bindings[i];
+        const blocker = clockMaskBlocker(b.tpl.clockMask, lvx, lvy, lspd);
+        if (blocker !== null) add(`binding ${b.tpl.raw.target} reads ${blocker}`);
+      }
+      for (let i = 0; i < scope.compiled.clockTextNodeIndices.length; i++) {
+        const cn = scope.compiled.nodes[scope.compiled.clockTextNodeIndices[i]];
+        const blocker = clockMaskBlocker(cn.textClockMask, lvx, lvy, lspd);
+        if (blocker !== null) add(`text ${cn.id} reads ${blocker}`);
+      }
+      for (let i = 0; i < scope.compiled.clockInstanceNodeIndices.length; i++) {
+        const cn = scope.compiled.nodes[scope.compiled.clockInstanceNodeIndices[i]];
+        if (!cn.inputMappings) continue;
+        for (const m of cn.inputMappings) {
+          if (m.clockMask === 0) continue;
+          const blocker = clockMaskBlocker(m.clockMask, lvx, lvy, lspd);
+          if (blocker !== null) add(`instance ${cn.id}.${m.inputName} reads ${blocker}`);
         }
       }
     }
 
     // Condition 8: bindings still moving
     for (let i = 0; i < scope.bindings.length; i++) {
-      if (scope.bindings[i].movedOnLastStep) return false;
+      if (scope.bindings[i].movedOnLastStep && add(`binding ${scope.bindings[i].tpl.raw.target} moving`)) {
+        return true;
+      }
     }
 
-    return true;
+    return false;
   };
 
   const computeAllSettled = (): boolean => {
     if (!hasAdvanced || hostDirty) return false;
     for (let i = 0; i < allScopes.length; i++) {
-      if (!isScopeSettled(allScopes[i])) return false;
+      if (scanScopeAwake(allScopes[i], null)) return false;
     }
     return true;
-  };
-
-  const appendScopeAwakeReasons = (scope: RuntimeScope, reasons: string[]): void => {
-    const pfx = scope.path === "" ? "" : `${scope.path}: `;
-    const push = (msg: string): void => {
-      reasons.push(`${pfx}${msg}`);
-    };
-
-    if (hasAdvanced && !scope.lastStepQuiet && scope.lastStepQuietReason) {
-      push(scope.lastStepQuietReason);
-    }
-    if (scope.nextChildEvents.length > 0) {
-      push("child event pending for next step");
-    }
-
-    for (let li = 0; li < scope.layers.length; li++) {
-      const layer = scope.layers[li];
-      if (layer.transition !== null) {
-        push(
-          `layer ${layer.tpl.name}: transition ${layer.transition.from} -> ${layer.transition.to} in progress`,
-        );
-      }
-    }
-
-    for (let li = 0; li < scope.layers.length; li++) {
-      const layer = scope.layers[li];
-      const st = layer.tpl.states.get(layer.currentState)!;
-      const checkClip = (c: CompiledClip): void => {
-        if (c.loop !== "once") {
-          push(`layer ${layer.tpl.name}: state ${st.name} plays a looping clip`);
-        } else if (layer.stateTime < c.duration) {
-          push(`layer ${layer.tpl.name}: state ${st.name} clip is still playing`);
-        }
-        if (c.osc.size > 0) {
-          push(`layer ${layer.tpl.name}: state ${st.name} clip has an oscillator`);
-        }
-      };
-      if (st.clip) {
-        checkClip(st.clip);
-      } else if (st.blend) {
-        for (let bi = 0; bi < st.blend.clips.length; bi++) {
-          checkClip(st.blend.clips[bi].clip);
-        }
-      }
-    }
-
-    for (let li = 0; li < scope.layers.length; li++) {
-      const layer = scope.layers[li];
-      for (let ti = 0; ti < layer.tpl.transitions.length; ti++) {
-        const tr = layer.tpl.transitions[ti];
-        if (tr.afterSpec === undefined) continue;
-        const fromMatches = tr.fromAll
-          ? tr.to !== layer.currentState
-          : tr.fromSet.has(layer.currentState);
-        if (fromMatches && layer.afterDelays[ti] > layer.stateTime) {
-          push(`layer ${layer.tpl.name}: timed transition to ${tr.to} pending`);
-        }
-      }
-    }
-
-    for (let i = 0; i < scope.smoothedInputs.length; i++) {
-      const sm = scope.smoothedInputs[i];
-      const target = (scope.inputValues.get(sm.name) as number | undefined) ?? sm.s;
-      if (!isSpringAtRest(sm.s, target, sm.v)) {
-        push(`smoothed input ${sm.name}`);
-      }
-    }
-    for (let i = 0; i < scope.springBindings.length; i++) {
-      const b = scope.springBindings[i];
-      if (!b.springInitialized || !isSpringAtRest(b.s, b.lastTarget, b.v)) {
-        push(`spring ${b.tpl.raw.target}`);
-      }
-    }
-
-    for (let i = 0; i < scope.emitters.length; i++) {
-      const em = scope.emitters[i];
-      if (em.currentRate > 0) {
-        push(`emitter ${em.node.id} is emitting`);
-      } else if (em.particles.length > 0) {
-        push(`emitter ${em.node.id} has live particles`);
-      }
-    }
-
-    const lvx = scope.localPointerVx;
-    const lvy = scope.localPointerVy;
-    const lspd = scope.localPointerSpeed;
-
-    for (let i = 0; i < scope.bindings.length; i++) {
-      const b = scope.bindings[i];
-      const blocker = clockMaskBlocker(b.tpl.clockMask, lvx, lvy, lspd);
-      if (blocker !== null) {
-        push(`binding ${b.tpl.raw.target} reads ${blocker}`);
-      }
-    }
-    for (let i = 0; i < scope.compiled.clockTextNodeIndices.length; i++) {
-      const cn = scope.compiled.nodes[scope.compiled.clockTextNodeIndices[i]];
-      const blocker = clockMaskBlocker(cn.textClockMask, lvx, lvy, lspd);
-      if (blocker !== null) {
-        push(`text ${cn.id} reads ${blocker}`);
-      }
-    }
-    for (let i = 0; i < scope.compiled.clockInstanceNodeIndices.length; i++) {
-      const cn = scope.compiled.nodes[scope.compiled.clockInstanceNodeIndices[i]];
-      if (!cn.inputMappings) continue;
-      for (const m of cn.inputMappings) {
-        if (m.clockMask === 0) continue;
-        const blocker = clockMaskBlocker(m.clockMask, lvx, lvy, lspd);
-        if (blocker !== null) {
-          push(`instance ${cn.id}.${m.inputName} reads ${blocker}`);
-        }
-      }
-    }
-    for (let li = 0; li < scope.layers.length; li++) {
-      const layer = scope.layers[li];
-      for (let ti = 0; ti < layer.tpl.transitions.length; ti++) {
-        const tr = layer.tpl.transitions[ti];
-        if (tr.clockMask === 0) continue;
-        const fromMatches = tr.fromAll
-          ? tr.to !== layer.currentState
-          : tr.fromSet.has(layer.currentState);
-        if (!fromMatches) continue;
-        const blocker = clockMaskBlocker(tr.clockMask, lvx, lvy, lspd);
-        if (blocker !== null) {
-          push(`layer ${layer.tpl.name}: transition to ${tr.to} reads ${blocker}`);
-        }
-      }
-    }
-
-    for (let i = 0; i < scope.bindings.length; i++) {
-      if (scope.bindings[i].movedOnLastStep) {
-        push(`binding ${scope.bindings[i].tpl.raw.target} is still moving`);
-      }
-    }
   };
 
   const computeAwakeReasons = (): string[] => {
     if (isSettled) return [];
     const reasons: string[] = [];
-    if (!hasAdvanced) {
-      reasons.push("before first advance");
-    }
-    if (hostDirty) {
-      reasons.push("host state change pending");
-    }
+    if (!hasAdvanced) reasons.push("before first advance");
+    if (hostDirty) reasons.push("host state change pending");
     for (let i = 0; i < allScopes.length; i++) {
-      appendScopeAwakeReasons(allScopes[i], reasons);
+      scanScopeAwake(allScopes[i], reasons);
     }
     return reasons;
   };
@@ -3038,7 +2796,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           syncScopeLocalPointer(scope, parentWorldMat);
           scope.readLivePropsInExpr = false;
           if (evLs.whenAst && evalExpr(evLs.whenAst, scope.evalEnv) === 0) continue;
-          scope.stepActionRan = true;
+          scope.stepDirty |= D_ACT;
           executeActions(scope, evLs.actions);
         }
       }
@@ -3121,7 +2879,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         const match = findMatchingTransition();
         if (!match) break;
 
-        scope.stepStateChanged = true;
+        scope.stepDirty |= D_STATE;
         const { tr: firedTr, readTriggers } = match;
         for (const tName of readTriggers) consumedByLayer.add(tName);
 
@@ -3175,7 +2933,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         }
 
         if (scope.path === "") {
-          if (inAdvance) scope.stepEventEmitted = true;
+          if (inAdvance) scope.stepDirty |= D_EV;
           emitToHost({
             type: "statechange",
             layer: layer.tpl.name,
@@ -3233,15 +2991,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
     const stepHostDirty = hostDirty;
     hostDirty = false;
-    for (let i = 0; i < allScopes.length; i++) {
-      const s = allScopes[i];
-      s.stepPointerDispatched = false;
-      s.stepTriggerPending = false;
-      s.stepStateChanged = false;
-      s.stepActionRan = false;
-      s.stepEventEmitted = false;
-      s.stepMappedInputChanged = false;
-    }
+    for (let i = 0; i < allScopes.length; i++) allScopes[i].stepDirty = 0;
     inAdvance = true;
 
     try {
@@ -3287,7 +3037,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         s.currentTriggers.clear();
         for (const t of s.nextTriggers) s.currentTriggers.add(t);
         s.nextTriggers.clear();
-        if (s.currentTriggers.size > 0) s.stepTriggerPending = true;
+        if (s.currentTriggers.size > 0) s.stepDirty |= D_TRIG;
 
         s.currentChildEvents = s.nextChildEvents;
         s.nextChildEvents = [];
@@ -3309,31 +3059,14 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     hasAdvanced = true;
     for (let i = 0; i < allScopes.length; i++) {
       const s = allScopes[i];
-      if (i === 0 && stepHostDirty) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "host state change since previous advance";
-      } else if (s.stepPointerDispatched) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "pointer event dispatched";
-      } else if (s.stepTriggerPending) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "trigger pending";
-      } else if (s.stepStateChanged) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "state changed";
-      } else if (s.stepActionRan) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "action ran";
-      } else if (s.stepEventEmitted) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "event emitted";
-      } else if (s.stepMappedInputChanged) {
-        s.lastStepQuiet = false;
-        s.lastStepQuietReason = "mapped input changed";
-      } else {
-        s.lastStepQuiet = true;
-        s.lastStepQuietReason = null;
+      let reason: string | null = i === 0 && stepHostDirty ? "host state change" : null;
+      if (!reason && s.stepDirty) {
+        for (let b = 0; b < 6; b++) {
+          if (s.stepDirty & (1 << b)) { reason = DIRTY_REASONS[b]; break; }
+        }
       }
+      s.lastStepQuiet = reason === null;
+      s.lastStepQuietReason = reason;
     }
     isSettled = computeAllSettled();
   };
@@ -3366,8 +3099,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       const b = pathBounds(scope.currentSegs[idx], scope.worldMats[idx]);
       if (!b) return null;
       const hasFill =
-        cn.hasGradientFill || cn.staticFill !== undefined || scope.workingProps.has(`${cn.id}.fill`);
-      const animStrokeWidth = scope.workingProps.get(`${cn.id}.stroke.width`) as number | undefined;
+        cn.hasGradientFill || cn.staticFill !== undefined || (cn.k[K_FILL] !== "" && scope.workingProps.has(cn.k[K_FILL]));
+      const animStrokeWidth = cn.k[K_SW] ? (scope.workingProps.get(cn.k[K_SW]) as number | undefined) : undefined;
       const strokeWidth = animStrokeWidth ?? cn.staticStroke?.width ?? 0;
       if (!hasFill && strokeWidth > 0) {
         return expandBounds(b, strokeWidth * matrixMaxScale(scope.worldMats[idx]) * 0.5);
@@ -3410,6 +3143,23 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     return null;
   };
 
+  const recordPointer = (kind: "move" | "down" | "up", x: number, y: number): void => {
+    if (!pointerHasMoved) {
+      prevStepPointerX = x;
+      prevStepPointerY = y;
+    }
+    pointerHasMoved = true;
+    pointerX = x;
+    pointerY = y;
+    pointerPresent = true;
+    pointerInside = isInArtboard(x, y);
+    if (kind !== "move") pointerDown = kind === "down";
+    pointerIdle = 0;
+    pointerMovedSinceStep = true;
+    pointerQueue.push({ kind, x, y });
+    markHostDirty();
+  };
+
   // ─────────────────────────── Public WispInstance API ───────────────────────────
 
   const instance: WispInstance = {
@@ -3422,9 +3172,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     get settled(): boolean {
       return isSettled;
     },
-    awake(): string[] {
-      return computeAwakeReasons();
-    },
+    awake: computeAwakeReasons,
     advance,
     setInput(name: string, value: number | boolean | string): void {
       if (applyInputSet(rootScope, name, value, true)) {
@@ -3451,53 +3199,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         markHostDirty();
       }
     },
-    pointerMove(x: number, y: number): void {
-      if (!pointerHasMoved) {
-        prevStepPointerX = x;
-        prevStepPointerY = y;
-      }
-      pointerHasMoved = true;
-      pointerX = x;
-      pointerY = y;
-      pointerPresent = true;
-      pointerInside = isInArtboard(x, y);
-      pointerIdle = 0;
-      pointerMovedSinceStep = true;
-      pointerQueue.push({ kind: "move", x, y });
-      markHostDirty();
-    },
-    pointerDown(x: number, y: number): void {
-      if (!pointerHasMoved) {
-        prevStepPointerX = x;
-        prevStepPointerY = y;
-      }
-      pointerHasMoved = true;
-      pointerX = x;
-      pointerY = y;
-      pointerPresent = true;
-      pointerInside = isInArtboard(x, y);
-      pointerDown = true;
-      pointerIdle = 0;
-      pointerMovedSinceStep = true;
-      pointerQueue.push({ kind: "down", x, y });
-      markHostDirty();
-    },
-    pointerUp(x: number, y: number): void {
-      if (!pointerHasMoved) {
-        prevStepPointerX = x;
-        prevStepPointerY = y;
-      }
-      pointerHasMoved = true;
-      pointerX = x;
-      pointerY = y;
-      pointerPresent = true;
-      pointerInside = isInArtboard(x, y);
-      pointerDown = false;
-      pointerIdle = 0;
-      pointerMovedSinceStep = true;
-      pointerQueue.push({ kind: "up", x, y });
-      markHostDirty();
-    },
+    pointerMove: (x: number, y: number) => recordPointer("move", x, y),
+    pointerDown: (x: number, y: number) => recordPointer("down", x, y),
+    pointerUp: (x: number, y: number) => recordPointer("up", x, y),
     pointerLeave(): void {
       pointerPresent = false;
       pointerInside = false;
@@ -3510,20 +3214,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
     },
     layer(name: string): LayerStatus | undefined {
       const l = rootScope.layerByName.get(name);
-      if (!l) return undefined;
-      const status: LayerStatus = { state: l.currentState, time: l.stateTime };
-      if (l.transition) {
-        const progress =
-          l.transition.duration <= 0
-            ? 1
-            : l.transition.easeFn(clamp(l.transition.elapsed / l.transition.duration, 0, 1));
-        status.transition = {
-          from: l.transition.from,
-          to: l.transition.to,
-          progress,
-        };
-      }
-      return status;
+      return l ? formatLayerStatus(l) : undefined;
     },
     states(): Record<string, string> {
       const out: Record<string, string> = {};
@@ -3570,24 +3261,11 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         eventSubscribers[type].delete(cb);
       };
     },
-    displayList(): DisplayList {
-      return cachedDisplayList;
-    },
+    displayList: () => cachedDisplayList,
     value(path: PropPath): Value | undefined {
-      const slash = path.lastIndexOf("/");
-      let scope = rootScope;
-      let localPropPath = path;
-      if (slash >= 0) {
-        const segs = path.slice(0, slash).split("/");
-        let cur: RuntimeScope = rootScope;
-        for (let i = 0; i < segs.length; i++) {
-          const next = cur.childByNodeId.get(segs[i]);
-          if (!next) return undefined;
-          cur = next;
-        }
-        scope = cur;
-        localPropPath = path.slice(slash + 1);
-      }
+      const resolved = resolveScopeAndNode(path);
+      if (!resolved) return undefined;
+      const { scope, nodeId: localPropPath } = resolved;
       const parsed = parsePropPath(localPropPath);
       if (!parsed) return undefined;
       const node = scope.compiled.nodeById.get(parsed.nodeId);
@@ -3606,8 +3284,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         const rest = getRestPropValue(node, concreteProp);
         if (rest === undefined) return undefined;
         if (kind === "color") {
-          const r = parseColor(rest as string, palette);
-          return r.ok ? formatColor(r.color) : rest;
+          const r = resolveColor(rest as string, palette);
+          return Array.isArray(r) ? formatColor(r) : rest;
         }
         return rest;
       }

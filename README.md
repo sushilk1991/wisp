@@ -346,10 +346,10 @@ agent, and it makes different choices because of that.
 | Who animates | Your coding agent, from a prompt | A designer in the Rive editor. Rive has also added a text format, a command-line tool and an MCP server ([RML](https://rive.app/docs/runtimes/advanced-topic/rml), [CLI](https://rive.app/docs/cli/overview), [MCP](https://rive.app/docs/editor/ai/mcp)) | A designer in After Effects or Lottie Creator |
 | The file you ship | The JSON file the agent wrote. No export step | A compiled binary `.riv`, exported from the editor or compiled from RML ([format](https://rive.app/docs/runtimes/advanced-topic/format)) | Lottie JSON, or a `.lottie` ZIP when you need interactivity ([format](https://docs.lottiefiles.com/en/format)) |
 | Interactivity | State machine, pointer events, springs and expressions, in the same file | State machines | None in Lottie JSON. State machines in dotLottie ([docs](https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines)) |
-| What a browser downloads to play it | **37 kB** | 349 kB for the smallest runtime, 910 kB for the recommended one | 406 kB for dotLottie. 64 kB for `lottie-web`, which has no interactivity |
+| What a browser downloads to play it | **34 kB** | 349 kB for the smallest runtime, 910 kB for the recommended one | 406 kB for dotLottie. 64 kB for `lottie-web`, which has no interactivity |
 | Cost | Free and open source. No editor, no seats | The free plan adds a Rive splash screen to exports. Paid plans start at $9 per seat a month, billed yearly ([pricing](https://rive.app/docs/account-admin/pricing)) | The players are open source. LottieFiles plans are paid per user ([pricing](https://lottiefiles.com/pricing)) |
 
-So Wisp's web player is about nine times smaller than Rive's smallest one and eleven times smaller than
+So Wisp's web player is about ten times smaller than Rive's smallest one and twelve times smaller than
 dotLottie's.
 
 How we measured: each figure is the JavaScript plus any WebAssembly a browser fetches to play one
@@ -454,7 +454,7 @@ to build a character, the [cookbook](docs/COOKBOOK.md) has small complete exampl
 
 | Where | How | Measured |
 | --- | --- | --- |
-| Web | A standalone player, also available as a `<wisp-player>` element | About 37 kB compressed |
+| Web | A standalone player, also available as a `<wisp-player>` element | About 34 kB compressed |
 | iOS | A Swift package on the Rust core | The baby takes 5.0 ms a frame on an iPhone simulator. A resting animation gets no frame callbacks at all |
 | Android | A Kotlin library with a Compose wrapper, on the same Rust core | The baby takes 5.7 ms a frame on a two-core emulator. Same rest behaviour |
 | Node | The command-line tool renders frames, sheets, GIFs and video | |
@@ -477,7 +477,7 @@ Worth knowing before you build on it:
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
 - There are no images, bones or meshes.
 
-Being built now: the faster native renderer and a smaller web player.
+Being built now: the faster native renderer.
 
 ## How Wisp was built
 

@@ -1869,13 +1869,19 @@ impl Scope {
     }
 
     pub fn states(&self) -> Map<&str> {
+        self.layer_states()
+            .map(|(name, state)| (name.to_owned(), state))
+            .collect()
+    }
+
+    fn layer_states(&self) -> impl Iterator<Item = (&str, &str)> + Clone {
         self.program
             .layers
             .iter()
             .zip(&self.engine.layers)
             .map(|((name, layer), runtime)| {
                 (
-                    name.clone(),
+                    name.as_str(),
                     layer
                         .states
                         .get_index(runtime.current)
@@ -1884,7 +1890,6 @@ impl Scope {
                         .as_str(),
                 )
             })
-            .collect()
     }
     pub fn layer(&self, name: &str) -> Option<LayerStatus<'_>> {
         let (index, _, layer) = self.program.layers.get_full(name)?;

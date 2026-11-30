@@ -1,4 +1,6 @@
 import type { PathSeg } from "./types.ts";
+import { evalCubic1D } from "./path.ts";
+import { clamp } from "./util.ts";
 
 /** Number of uniform parameter steps per cubic for length measurement (SPEC §3.3). */
 const CUBIC_MEASURE_STEPS = 16;
@@ -30,22 +32,6 @@ interface CubicPrim {
 }
 
 type MeasuredPrim = LinePrim | CubicPrim;
-
-function evalCubic(
-  p0: number,
-  p1: number,
-  p2: number,
-  p3: number,
-  t: number,
-): number {
-  const mt = 1 - t;
-  return (
-    mt * mt * mt * p0 +
-    3 * mt * mt * t * p1 +
-    3 * mt * t * t * p2 +
-    t * t * t * p3
-  );
-}
 
 /** De Casteljau split of a cubic at parameter t into left [0, t] and right [t, 1]. */
 function splitCubic(
@@ -114,7 +100,7 @@ function cubicDistToParam(p: CubicPrim, d: number): number {
     if (d <= c1 || k === CUBIC_MEASURE_STEPS - 1) {
       const segLen = c1 - c0;
       const frac = segLen > 0 ? (d - c0) / segLen : 0;
-      return (k + Math.max(0, Math.min(1, frac))) / CUBIC_MEASURE_STEPS;
+      return (k + clamp(frac, 0, 1)) / CUBIC_MEASURE_STEPS;
     }
   }
   return 1;
@@ -122,104 +108,46 @@ function cubicDistToParam(p: CubicPrim, d: number): number {
 
 function measurePath(segs: PathSeg[]): { prims: MeasuredPrim[]; totalLen: number } {
   const prims: MeasuredPrim[] = [];
-  let totalLen = 0;
-  let cx = 0;
-  let cy = 0;
-  let sx = 0;
-  let sy = 0;
-  let subpath = 0;
+  let totalLen = 0, cx = 0, cy = 0, sx = 0, sy = 0, subpath = 0;
+  const addLine = (nx: number, ny: number): void => {
+    const len = Math.hypot(nx - cx, ny - cy);
+    if (len > 1e-12) {
+      prims.push({ kind: "line", x0: cx, y0: cy, x1: nx, y1: ny, len, subpath });
+      totalLen += len;
+    }
+    cx = nx;
+    cy = ny;
+  };
 
   for (let i = 0; i < segs.length; i++) {
     const s = segs[i];
-    switch (s[0]) {
-      case "M": {
-        cx = s[1];
-        cy = s[2];
-        sx = cx;
-        sy = cy;
-        subpath++;
-        break;
+    if (s[0] === "M") {
+      cx = sx = s[1];
+      cy = sy = s[2];
+      subpath++;
+    } else if (s[0] === "L") {
+      addLine(s[1], s[2]);
+    } else if (s[0] === "C") {
+      const [, x1, y1, x2, y2, x3, y3] = s;
+      const cum = new Float64Array(CUBIC_MEASURE_STEPS + 1);
+      let px = cx, py = cy, acc = 0;
+      for (let k = 1; k <= CUBIC_MEASURE_STEPS; k++) {
+        const t = k / CUBIC_MEASURE_STEPS;
+        const qx = k === CUBIC_MEASURE_STEPS ? x3 : evalCubic1D(cx, x1, x2, x3, t);
+        const qy = k === CUBIC_MEASURE_STEPS ? y3 : evalCubic1D(cy, y1, y2, y3, t);
+        acc += Math.hypot(qx - px, qy - py);
+        cum[k] = acc;
+        px = qx;
+        py = qy;
       }
-      case "L": {
-        const nx = s[1];
-        const ny = s[2];
-        const len = Math.hypot(nx - cx, ny - cy);
-        if (len > 1e-12) {
-          prims.push({
-            kind: "line",
-            x0: cx,
-            y0: cy,
-            x1: nx,
-            y1: ny,
-            len,
-            subpath,
-          });
-          totalLen += len;
-        }
-        cx = nx;
-        cy = ny;
-        break;
+      if (acc > 1e-12) {
+        prims.push({ kind: "cubic", x0: cx, y0: cy, x1, y1, x2, y2, x3, y3, cum, len: acc, subpath });
+        totalLen += acc;
       }
-      case "C": {
-        const x1 = s[1];
-        const y1 = s[2];
-        const x2 = s[3];
-        const y2 = s[4];
-        const x3 = s[5];
-        const y3 = s[6];
-        const cum = new Float64Array(CUBIC_MEASURE_STEPS + 1);
-        let px = cx;
-        let py = cy;
-        let acc = 0;
-        cum[0] = 0;
-        for (let k = 1; k <= CUBIC_MEASURE_STEPS; k++) {
-          const t = k / CUBIC_MEASURE_STEPS;
-          const qx = k === CUBIC_MEASURE_STEPS ? x3 : evalCubic(cx, x1, x2, x3, t);
-          const qy = k === CUBIC_MEASURE_STEPS ? y3 : evalCubic(cy, y1, y2, y3, t);
-          acc += Math.hypot(qx - px, qy - py);
-          cum[k] = acc;
-          px = qx;
-          py = qy;
-        }
-        if (acc > 1e-12) {
-          prims.push({
-            kind: "cubic",
-            x0: cx,
-            y0: cy,
-            x1,
-            y1,
-            x2,
-            y2,
-            x3,
-            y3,
-            cum,
-            len: acc,
-            subpath,
-          });
-          totalLen += acc;
-        }
-        cx = x3;
-        cy = y3;
-        break;
-      }
-      case "Z": {
-        const len = Math.hypot(sx - cx, sy - cy);
-        if (len > 1e-12) {
-          prims.push({
-            kind: "line",
-            x0: cx,
-            y0: cy,
-            x1: sx,
-            y1: sy,
-            len,
-            subpath,
-          });
-          totalLen += len;
-        }
-        cx = sx;
-        cy = sy;
-        break;
-      }
+      cx = x3;
+      cy = y3;
+    } else {
+      addLine(sx, sy);
     }
   }
 

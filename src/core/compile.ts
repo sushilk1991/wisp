@@ -9,7 +9,7 @@ import type {
   Value,
   WispDoc,
 } from "./types.ts";
-import { lerpColor, parseColor } from "./color.ts";
+import { lerpColor, resolveColor } from "./color.ts";
 import { resolveEase, type EaseFn } from "./ease.ts";
 import { arePathsMorphCompatible, lerpPath, parsePath } from "./path.ts";
 import { hashString, valueNoise1D } from "./prng.ts";
@@ -65,8 +65,8 @@ export function toInternalValue(
     case "boolean":
       return raw as boolean;
     case "color": {
-      const r = parseColor(raw as string, palette);
-      return r.ok ? r.color : [0, 0, 0, 0];
+      const r = resolveColor(raw as string, palette);
+      return Array.isArray(r) ? r : [0, 0, 0, 0];
     }
     case "path": {
       const r = parsePath(raw as string);
@@ -449,37 +449,20 @@ export function collectCrossedClipEvents(
   const D = clip.duration;
   if (!(D > 0)) return [];
 
-  if (clip.loop === "once") {
-    for (let idx = 0; idx < clip.events.length; idx++) {
-      const ev = clip.events[idx];
-      // t == 0 fires on state entry (handled separately)
-      if (ev.t > 0 && prevRawTime < ev.t && currRawTime >= ev.t) {
-        fired.push({ t: ev.t, idx, name: ev.name, data: ev.data });
-      }
-    }
-  } else if (clip.loop === "loop") {
-    for (let idx = 0; idx < clip.events.length; idx++) {
-      const ev = clip.events[idx];
-      const minK = ev.t === 0 ? 1 : 0;
-      const at = firstPeriodicHitAfter(D, ev.t, minK, prevRawTime, currRawTime);
-      if (at < Infinity) {
-        fired.push({ t: at, idx, name: ev.name, data: ev.data });
-      }
-    }
-  } else {
-    const period = 2 * D;
-    for (let idx = 0; idx < clip.events.length; idx++) {
-      const ev = clip.events[idx];
-      const fwdMinK = ev.t === 0 ? 1 : 0;
-      let firstHit = firstPeriodicHitAfter(period, ev.t, fwdMinK, prevRawTime, currRawTime);
-      if (ev.t > 0 && ev.t < D) {
+  for (let idx = 0; idx < clip.events.length; idx++) {
+    const ev = clip.events[idx];
+    let at = Infinity;
+    if (clip.loop === "once") {
+      if (ev.t > 0 && prevRawTime < ev.t && currRawTime >= ev.t) at = ev.t;
+    } else {
+      const period = clip.loop === "loop" ? D : 2 * D;
+      at = firstPeriodicHitAfter(period, ev.t, ev.t === 0 ? 1 : 0, prevRawTime, currRawTime);
+      if (clip.loop === "pingpong" && ev.t > 0 && ev.t < D) {
         const bwd = firstPeriodicHitAfter(period, period - ev.t, 0, prevRawTime, currRawTime);
-        if (bwd < firstHit) firstHit = bwd;
-      }
-      if (firstHit < Infinity) {
-        fired.push({ t: firstHit, idx, name: ev.name, data: ev.data });
+        if (bwd < at) at = bwd;
       }
     }
+    if (at < Infinity) fired.push({ t: at, idx, name: ev.name, data: ev.data });
   }
 
   fired.sort((a, b) => a.t - b.t || a.idx - b.idx);

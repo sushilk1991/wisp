@@ -23,6 +23,8 @@ export type ExprNode =
 export interface ExprError {
   code: "E150" | "E151" | "E152" | "E182";
   column: number; // 1-based column
+  reason?: number;
+  a?: string | number;
   message: string;
   hint: string;
 }
@@ -49,8 +51,8 @@ export const GLOBAL_NAMES = [
 
 export const TRANSITION_NAMES = ["state.time", "state.loops", "state.done"] as const;
 
-const GLOBAL_NAME_SET = new Set<string>(GLOBAL_NAMES);
-const TRANSITION_NAME_SET = new Set<string>(TRANSITION_NAMES);
+const GLOBAL_NAME_SET = /* @__PURE__ */ new Set<string>(GLOBAL_NAMES);
+const TRANSITION_NAME_SET = /* @__PURE__ */ new Set<string>(TRANSITION_NAMES);
 
 interface FnSpec {
   minArgs: number;
@@ -95,7 +97,7 @@ export const BUILTIN_FUNCTIONS: Record<string, FnSpec> = {
   rand: { minArgs: 0, maxArgs: 0, actionOnly: true },
 };
 
-const BUILTIN_FUNCTION_NAMES = Object.keys(BUILTIN_FUNCTIONS);
+const BUILTIN_FUNCTION_NAMES = /* @__PURE__ */ Object.keys(BUILTIN_FUNCTIONS);
 
 // ─────────────────────────── Tokenizer ───────────────────────────
 
@@ -126,6 +128,10 @@ function isIdentCont(ch: number): boolean {
   return isIdentStart(ch) || (ch >= 48 && ch <= 57);
 }
 
+function exprErr(pos: number, reason: number, a?: string | number): { ok: false; error: ExprError } {
+  return { ok: false, error: { code: "E150", column: pos + 1, reason, a, message: `E150@${pos + 1}`, hint: "" } };
+}
+
 function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; error: ExprError } {
   const tokens: Token[] = [];
   const len = src.length;
@@ -153,17 +159,7 @@ function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; err
         if (i < len && (src.charCodeAt(i) === 43 || src.charCodeAt(i) === 45)) i++;
         const expStart = i;
         while (i < len && src.charCodeAt(i) >= 48 && src.charCodeAt(i) <= 57) i++;
-        if (i === expStart) {
-          return {
-            ok: false,
-            error: {
-              code: "E150",
-              column: start + 1,
-              message: `Malformed numeric exponent at column ${start + 1}.`,
-              hint: "Provide digits after 'e' in scientific notation, e.g. 1e-3.",
-            },
-          };
-        }
+        if (i === expStart) return exprErr(start, 2);
       }
       const text = src.slice(start, i);
       tokens.push({ kind: "num", text, numVal: Number(text), pos: start });
@@ -196,17 +192,7 @@ function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; err
         out += src[i];
         i++;
       }
-      if (!closed) {
-        return {
-          ok: false,
-          error: {
-            code: "E150",
-            column: start + 1,
-            message: `Unterminated string literal at column ${start + 1}.`,
-            hint: `Close the string with ${String.fromCharCode(quote)}.`,
-          },
-        };
-      }
+      if (!closed) return exprErr(start, 3, quote);
       tokens.push({ kind: "str", text: out, pos: start });
       continue;
     }
@@ -223,15 +209,7 @@ function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; err
           i++;
           while (i < len && isIdentCont(src.charCodeAt(i))) i++;
         } else {
-          return {
-            ok: false,
-            error: {
-              code: "E150",
-              column: memberStart + 1,
-              message: `Expected property name after "." at column ${memberStart + 1}.`,
-              hint: 'Use a dotted built-in like "pointer.x" or "state.time".',
-            },
-          };
+          return exprErr(memberStart, 4);
         }
       }
       tokens.push({ kind: "ident", text: src.slice(start, i), pos: start });
@@ -259,15 +237,7 @@ function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; err
       continue;
     }
 
-    return {
-      ok: false,
-      error: {
-        code: "E150",
-        column: i + 1,
-        message: `Unexpected character "${c1}" at column ${i + 1}.`,
-        hint: "Use valid expression operators (+ - * / % < <= > >= == != && || ! ? :), numbers, booleans, or names.",
-      },
-    };
+    return exprErr(i, 5, c1);
   }
 
   tokens.push({ kind: "eof", text: "", pos: len });
@@ -276,254 +246,99 @@ function tokenize(src: string): { ok: true; tokens: Token[] } | { ok: false; err
 
 // ─────────────────────────── Recursive-Descent Parser ───────────────────────────
 
-class Parser {
-  private idx = 0;
-  private depth = 0;
-  constructor(private readonly tokens: Token[]) {}
+type BinaryOp = "+" | "-" | "*" | "/" | "%" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "&&" | "||";
+const BIN_PREC: Record<string, number> = {
+  "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 4, "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "%": 6,
+};
 
-  private enter(pos: number): void {
-    this.depth++;
-    if (this.depth > MAX_EXPR_DEPTH) {
-      this.fail(
-        pos,
-        `Expression nesting depth exceeds maximum (${MAX_EXPR_DEPTH}) at column ${pos + 1}.`,
-        "Simplify the expression or split nested subexpressions.",
-      );
-    }
-  }
+export function parseExpr(source: string): ExprParseResult {
+  if (typeof source !== "string" || source.trim().length === 0) return exprErr(0, 0);
+  if (source.length > MAX_EXPR_LENGTH) return exprErr(0, 1, source.length);
+  const tokRes = tokenize(source);
+  if (!tokRes.ok) return tokRes;
+  const tokens = tokRes.tokens;
+  let idx = 0;
+  let depth = 0;
+  const peek = (): Token => tokens[idx];
+  const next = (): Token => tokens[idx++];
+  const fail = (pos: number, reason: number, a?: string | number): never => { throw exprErr(pos, reason, a).error; };
+  const enter = (pos: number): void => { if (++depth > MAX_EXPR_DEPTH) fail(pos, 6); };
 
-  private leave(): void {
-    this.depth--;
-  }
-
-  private peek(): Token {
-    return this.tokens[this.idx];
-  }
-
-  private next(): Token {
-    return this.tokens[this.idx++];
-  }
-
-  private fail(pos: number, message: string, hint: string): never {
-    const err: ExprError = { code: "E150", column: pos + 1, message, hint };
-    throw err;
-  }
-
-  parse(): ExprNode {
-    const node = this.parseTernary();
-    const tok = this.peek();
-    if (tok.kind !== "eof") {
-      this.fail(
-        tok.pos,
-        `Unexpected token "${tok.text}" at column ${tok.pos + 1}.`,
-        "Check for missing operators or extra parentheses.",
-      );
-    }
-    return node;
-  }
-
-  private parseTernary(): ExprNode {
-    this.enter(this.peek().pos);
-    try {
-      const cond = this.parseOr();
-      if (this.peek().kind === "?") {
-        const q = this.next();
-        const thenBranch = this.parseTernary();
-        const colon = this.peek();
-        if (colon.kind !== ":") {
-          this.fail(
-            colon.pos,
-            `Expected ":" in ternary expression at column ${colon.pos + 1}.`,
-            'Ternary expressions use the form "condition ? whenTrue : whenFalse".',
-          );
-        }
-        this.next();
-        const elseBranch = this.parseTernary();
-        return { kind: "ternary", cond, then: thenBranch, else: elseBranch, pos: q.pos };
-      }
-      return cond;
-    } finally {
-      this.leave();
-    }
-  }
-
-  private parseOr(): ExprNode {
-    let left = this.parseAnd();
-    while (this.peek().kind === "op" && this.peek().text === "||") {
-      const op = this.next();
-      const right = this.parseAnd();
-      left = { kind: "binary", op: "||", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseAnd(): ExprNode {
-    let left = this.parseEquality();
-    while (this.peek().kind === "op" && this.peek().text === "&&") {
-      const op = this.next();
-      const right = this.parseEquality();
-      left = { kind: "binary", op: "&&", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseEquality(): ExprNode {
-    let left = this.parseComparison();
-    while (this.peek().kind === "op" && (this.peek().text === "==" || this.peek().text === "!=")) {
-      const op = this.next();
-      const right = this.parseComparison();
-      left = { kind: "binary", op: op.text as "==" | "!=", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseComparison(): ExprNode {
-    let left = this.parseAdditive();
-    while (
-      this.peek().kind === "op" &&
-      (this.peek().text === "<" ||
-        this.peek().text === "<=" ||
-        this.peek().text === ">" ||
-        this.peek().text === ">=")
-    ) {
-      const op = this.next();
-      const right = this.parseAdditive();
-      left = { kind: "binary", op: op.text as "<" | "<=" | ">" | ">=", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseAdditive(): ExprNode {
-    let left = this.parseMultiplicative();
-    while (this.peek().kind === "op" && (this.peek().text === "+" || this.peek().text === "-")) {
-      const op = this.next();
-      const right = this.parseMultiplicative();
-      left = { kind: "binary", op: op.text as "+" | "-", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseMultiplicative(): ExprNode {
-    let left = this.parseUnary();
-    while (
-      this.peek().kind === "op" &&
-      (this.peek().text === "*" || this.peek().text === "/" || this.peek().text === "%")
-    ) {
-      const op = this.next();
-      const right = this.parseUnary();
-      left = { kind: "binary", op: op.text as "*" | "/" | "%", left, right, pos: op.pos };
-    }
-    return left;
-  }
-
-  private parseUnary(): ExprNode {
-    const tok = this.peek();
-    if (tok.kind === "op" && (tok.text === "!" || tok.text === "-" || tok.text === "+")) {
-      this.enter(tok.pos);
-      try {
-        this.next();
-        const arg = this.parseUnary();
-        return { kind: "unary", op: tok.text as "!" | "-" | "+", arg, pos: tok.pos };
-      } finally {
-        this.leave();
-      }
-    }
-    return this.parsePrimary();
-  }
-
-  private parsePrimary(): ExprNode {
-    const tok = this.peek();
-    if (tok.kind === "num") {
-      this.next();
-      return { kind: "num", value: tok.numVal!, pos: tok.pos };
-    }
-    if (tok.kind === "str") {
-      this.next();
-      return { kind: "str", value: tok.text, pos: tok.pos };
-    }
+  const parsePrimary = (): ExprNode => {
+    const tok = peek();
+    if (tok.kind === "num") { next(); return { kind: "num", value: tok.numVal!, pos: tok.pos }; }
+    if (tok.kind === "str") { next(); return { kind: "str", value: tok.text, pos: tok.pos }; }
     if (tok.kind === "ident") {
-      this.next();
-      if (tok.text === "true") return { kind: "bool", value: true, pos: tok.pos };
-      if (tok.text === "false") return { kind: "bool", value: false, pos: tok.pos };
-      if (this.peek().kind === "(") {
-        this.next(); // '('
+      next();
+      if (tok.text === "true" || tok.text === "false") return { kind: "bool", value: tok.text === "true", pos: tok.pos };
+      if (peek().kind === "(") {
+        next();
         const args: ExprNode[] = [];
-        if (this.peek().kind !== ")") {
-          while (true) {
-            args.push(this.parseTernary());
-            if (this.peek().kind === ",") {
-              this.next();
-              continue;
-            }
-            break;
-          }
+        if (peek().kind !== ")") {
+          do { args.push(parseTernary()); } while (peek().kind === "," && next());
         }
-        const close = this.peek();
-        if (close.kind !== ")") {
-          this.fail(
-            close.pos,
-            `Expected ")" after arguments to "${tok.text}" at column ${close.pos + 1}.`,
-            'Close the function call with ")" or separate arguments with ",".',
-          );
-        }
-        this.next();
+        if (peek().kind !== ")") fail(peek().pos, 9, tok.text);
+        next();
         return { kind: "call", name: tok.text, args, pos: tok.pos };
       }
       return { kind: "ident", name: tok.text, pos: tok.pos };
     }
     if (tok.kind === "(") {
-      this.next();
-      const inner = this.parseTernary();
-      const close = this.peek();
-      if (close.kind !== ")") {
-        this.fail(
-          close.pos,
-          `Expected ")" at column ${close.pos + 1}.`,
-          'Add a matching closing parenthesis ")".',
-        );
-      }
-      this.next();
+      next();
+      const inner = parseTernary();
+      if (peek().kind !== ")") fail(peek().pos, 10);
+      next();
       return inner;
     }
+    return fail(tok.pos, tok.kind === "eof" ? 11 : 12, tok.text);
+  };
 
-    this.fail(
-      tok.pos,
-      tok.kind === "eof"
-        ? `Unexpected end of expression at column ${tok.pos + 1}.`
-        : `Unexpected token "${tok.text}" at column ${tok.pos + 1}.`,
-      "Expected a number, boolean, variable name, function call, or parenthesized expression.",
-    );
-  }
-}
+  const parseUnary = (): ExprNode => {
+    const tok = peek();
+    if (tok.kind === "op" && (tok.text === "!" || tok.text === "-" || tok.text === "+")) {
+      enter(tok.pos);
+      try {
+        next();
+        return { kind: "unary", op: tok.text as "!" | "-" | "+", arg: parseUnary(), pos: tok.pos };
+      } finally {
+        depth--;
+      }
+    }
+    return parsePrimary();
+  };
 
-export function parseExpr(source: string): ExprParseResult {
-  if (typeof source !== "string" || source.trim().length === 0) {
-    return {
-      ok: false,
-      error: {
-        code: "E150",
-        column: 1,
-        message: "Expression cannot be empty.",
-        hint: "Provide a valid expression such as a number, input name, or function call.",
-      },
-    };
-  }
-  if (source.length > MAX_EXPR_LENGTH) {
-    return {
-      ok: false,
-      error: {
-        code: "E150",
-        column: 1,
-        message: `Expression length (${source.length}) exceeds maximum (${MAX_EXPR_LENGTH} characters).`,
-        hint: "Shorten the expression or split intermediate values across inputs/bindings.",
-      },
-    };
-  }
-  const tokRes = tokenize(source);
-  if (!tokRes.ok) return tokRes;
+  const parseBin = (minPrec: number): ExprNode => {
+    let left = parseUnary();
+    while (peek().kind === "op") {
+      const p = BIN_PREC[peek().text] ?? 0;
+      if (p < minPrec) break;
+      const op = next();
+      left = { kind: "binary", op: op.text as BinaryOp, left, right: parseBin(p + 1), pos: op.pos };
+    }
+    return left;
+  };
+
+  const parseTernary = (): ExprNode => {
+    enter(peek().pos);
+    try {
+      const cond = parseBin(1);
+      if (peek().kind === "?") {
+        const q = next();
+        const thenBranch = parseTernary();
+        if (peek().kind !== ":") fail(peek().pos, 8);
+        next();
+        return { kind: "ternary", cond, then: thenBranch, else: parseTernary(), pos: q.pos };
+      }
+      return cond;
+    } finally {
+      depth--;
+    }
+  };
+
   try {
-    const parser = new Parser(tokRes.tokens);
-    return { ok: true, ast: parser.parse() };
+    const ast = parseTernary();
+    if (peek().kind !== "eof") fail(peek().pos, 7, peek().text);
+    return { ok: true, ast };
   } catch (e) {
     return { ok: false, error: e as ExprError };
   }
@@ -710,29 +525,8 @@ export function analyzeExprClockMask(ast: ExprNode): number {
   let mask = 0;
   walkExpr(ast, (node) => {
     if (node.kind === "ident") {
-      switch (node.name) {
-        case "time":
-          mask |= 1 << 0;
-          break;
-        case "dt":
-          mask |= 1 << 1;
-          break;
-        case "state.time":
-          mask |= 1 << 2;
-          break;
-        case "pointer.idle":
-          mask |= 1 << 4;
-          break;
-        case "pointer.vx":
-          mask |= 1 << 5;
-          break;
-        case "pointer.vy":
-          mask |= 1 << 6;
-          break;
-        case "pointer.speed":
-          mask |= 1 << 7;
-          break;
-      }
+      const idx = CLOCK_NAMES.indexOf(node.name as (typeof CLOCK_NAMES)[number]);
+      if (idx >= 0 && idx !== 3) mask |= 1 << idx;
     } else if (node.kind === "call" && node.name === "noise") {
       mask |= 1 << 3;
     }
@@ -885,19 +679,13 @@ export function evalExpr(node: ExprNode, env: ExprEvalEnv): number {
     case "call": {
       const a = node.args;
       switch (node.name) {
-        case "min": {
-          let m = evalExpr(a[0], env);
-          for (let i = 1; i < a.length; i++) {
-            const v = evalExpr(a[i], env);
-            if (v < m) m = v;
-          }
-          return m;
-        }
+        case "min":
         case "max": {
+          const isMin = node.name === "min";
           let m = evalExpr(a[0], env);
           for (let i = 1; i < a.length; i++) {
             const v = evalExpr(a[i], env);
-            if (v > m) m = v;
+            if (isMin ? v < m : v > m) m = v;
           }
           return m;
         }

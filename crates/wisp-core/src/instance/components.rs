@@ -662,6 +662,17 @@ impl Instance {
     pub fn states(&self) -> Map<&str> {
         self.scopes[0].states()
     }
+
+    /// Component instance paths and their current layer states in document order.
+    pub fn instance_states(
+        &self,
+    ) -> impl Iterator<Item = (&str, impl Iterator<Item = (&str, &str)> + Clone)> {
+        self.scopes
+            .iter()
+            .skip(1)
+            .map(|scope| (scope.path.as_ref(), scope.layer_states()))
+    }
+
     pub fn layer(&self, name: &str) -> Option<LayerStatus<'_>> {
         self.scopes[0].layer(name)
     }

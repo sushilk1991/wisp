@@ -4,6 +4,8 @@
  * structurally and nothing DOM- or Node-specific is imported here.
  */
 import type { DisplayList, Mat, PathSeg, ResolvedPaint, RGBA } from "../core/types.ts";
+import { mul } from "../core/mat.ts";
+import { clamp } from "../core/util.ts";
 
 export interface GradientLike {
   addColorStop(offset: number, color: string): void;
@@ -44,16 +46,7 @@ export interface CtxLike {
 export const IDENTITY: Mat = [1, 0, 0, 1, 0, 0];
 
 /** Returns a · b (apply b first, then a), in setTransform order. */
-export function multiplyMat(a: Mat, b: Mat): Mat {
-  return [
-    a[0] * b[0] + a[2] * b[1],
-    a[1] * b[0] + a[3] * b[1],
-    a[0] * b[2] + a[2] * b[3],
-    a[1] * b[2] + a[3] * b[3],
-    a[0] * b[4] + a[2] * b[5] + a[4],
-    a[1] * b[4] + a[3] * b[5] + a[5],
-  ];
-}
+export const multiplyMat = mul;
 
 export type FitMode = "contain" | "cover" | "fill" | "none";
 
@@ -67,21 +60,15 @@ export function fitTransform(listW: number, listH: number, canvasW: number, canv
 }
 
 function css(c: RGBA): string {
-  const r = Math.round(Math.max(0, Math.min(1, c[0])) * 255);
-  const g = Math.round(Math.max(0, Math.min(1, c[1])) * 255);
-  const b = Math.round(Math.max(0, Math.min(1, c[2])) * 255);
-  return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, c[3]))})`;
+  return `rgba(${Math.round(clamp(c[0], 0, 1) * 255)},${Math.round(clamp(c[1], 0, 1) * 255)},${Math.round(clamp(c[2], 0, 1) * 255)},${clamp(c[3], 0, 1)})`;
 }
 
 function paintStyle(ctx: CtxLike, p: ResolvedPaint): unknown {
   if (p.type === "solid") return css(p.color);
-  let g: GradientLike;
-  if (p.type === "linear") {
-    g = ctx.createLinearGradient(p.x1, p.y1, p.x2, p.y2);
-  } else {
-    g = ctx.createRadialGradient(p.fx, p.fy, 0, p.cx, p.cy, Math.max(0, p.r));
-  }
-  for (const s of p.stops) g.addColorStop(Math.max(0, Math.min(1, s.offset)), css(s.color));
+  const g = p.type === "linear"
+    ? ctx.createLinearGradient(p.x1, p.y1, p.x2, p.y2)
+    : ctx.createRadialGradient(p.fx, p.fy, 0, p.cx, p.cy, Math.max(0, p.r));
+  for (const s of p.stops) g.addColorStop(clamp(s.offset, 0, 1), css(s.color));
   return g;
 }
 

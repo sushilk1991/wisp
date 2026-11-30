@@ -1,8 +1,17 @@
 import type { Bounds, Mat, PathSeg } from "./types.ts";
 
-export type PathParseResult =
-  | { ok: true; segs: PathSeg[] }
-  | { ok: false; offset: number; message: string; hint: string };
+export interface PathParseError {
+  ok: false;
+  offset: number;
+  reason?: number;
+  a?: string | number;
+  b?: number;
+  c?: number;
+  message: string;
+  hint: string;
+}
+
+export type PathParseResult = { ok: true; segs: PathSeg[] } | PathParseError;
 
 export interface FlattenedSubpath {
   /** Flat [x0, y0, x1, y1, ...] coordinates. */
@@ -15,26 +24,10 @@ const DEG2RAD = Math.PI / 180;
 
 // ─────────────────────────── SVG Path Parser ───────────────────────────
 
+const CMD_CHARS = "MmLlHhVvCcSsQqTtAaZz";
+
 function isWhitespaceOrComma(ch: number): boolean {
   return ch === 32 || ch === 9 || ch === 10 || ch === 13 || ch === 12 || ch === 44;
-}
-
-function isCommandChar(ch: number): boolean {
-  switch (ch) {
-    case 77: case 109: // M m
-    case 76: case 108: // L l
-    case 72: case 104: // H h
-    case 86: case 118: // V v
-    case 67: case 99:  // C c
-    case 83: case 115: // S s
-    case 81: case 113: // Q q
-    case 84: case 116: // T t
-    case 65: case 97:  // A a
-    case 90: case 122: // Z z
-      return true;
-    default:
-      return false;
-  }
 }
 
 function isNumberStart(s: string, i: number): boolean {
@@ -266,14 +259,17 @@ function arcToCubics(
  * Parse full SVG path data (`MmLlHhVvCcSsQqTtAaZz`) into absolute `M/L/C/Z` segments.
  */
 export function parsePath(d: string): PathParseResult {
-  if (typeof d !== "string") {
-    return {
-      ok: false,
-      offset: 0,
-      message: "Path data must be a string.",
-      hint: 'Provide an SVG path string starting with "M x y", e.g. "M 0 0 L 10 10 Z".',
-    };
-  }
+  const fail = (offset: number, reason: number, a?: string | number, b?: number, c?: number): PathParseResult => ({
+    ok: false,
+    offset,
+    reason,
+    a,
+    b,
+    c,
+    message: `E115@${offset}`,
+    hint: "",
+  });
+  if (typeof d !== "string") return fail(0, 0);
 
   const sc: Scanner = { src: d, pos: 0 };
   const segs: PathSeg[] = [];
@@ -294,26 +290,14 @@ export function parsePath(d: string): PathParseResult {
 
   const firstCh = d.charCodeAt(sc.pos);
   if (firstCh !== 77 && firstCh !== 109) {
-    return {
-      ok: false,
-      offset: sc.pos,
-      message: `Path data must start with "M" or "m", found "${d[sc.pos]}" at offset ${sc.pos}.`,
-      hint: 'Begin SVG path data with a moveto command like "M x y".',
-    };
+    return fail(sc.pos, 1, d[sc.pos]);
   }
 
   const readNums = (count: number, cmd: string): number[] | PathParseResult => {
     const out: number[] = [];
     for (let i = 0; i < count; i++) {
       const r = readNumber(sc);
-      if (!r.ok) {
-        return {
-          ok: false,
-          offset: r.offset,
-          message: `Expected number #${i + 1} for command "${cmd}" at offset ${r.offset}.`,
-          hint: `Command "${cmd}" requires ${count} numeric parameter(s).`,
-        };
-      }
+      if (!r.ok) return fail(r.offset, 2, cmd, i + 1, count);
       out.push(r.value);
     }
     return out;
@@ -324,17 +308,10 @@ export function parsePath(d: string): PathParseResult {
     if (sc.pos >= len) break;
 
     const cmdPos = sc.pos;
-    const ch = d.charCodeAt(cmdPos);
-    if (!isCommandChar(ch)) {
-      return {
-        ok: false,
-        offset: cmdPos,
-        message: `Unexpected character "${d[cmdPos]}" at offset ${cmdPos}.`,
-        hint: "Valid SVG path commands are M, L, H, V, C, S, Q, T, A, Z (uppercase absolute, lowercase relative).",
-      };
-    }
-
     let cmd = d[cmdPos];
+    if (!CMD_CHARS.includes(cmd)) {
+      return fail(cmdPos, 3, cmd);
+    }
     sc.pos++;
 
     if (cmd === "Z" || cmd === "z") {
@@ -345,12 +322,7 @@ export function parsePath(d: string): PathParseResult {
       // Reject stray numbers immediately following Z without a new command
       skipSeparators(sc);
       if (sc.pos < len && isNumberStart(d, sc.pos)) {
-        return {
-          ok: false,
-          offset: sc.pos,
-          message: `Unexpected number after "${cmd}" at offset ${sc.pos}.`,
-          hint: 'Command "Z" takes no parameters; start a new command such as "M" or "L".',
-        };
+        return fail(sc.pos, 4, cmd);
       }
       continue;
     }
@@ -443,38 +415,30 @@ export function parsePath(d: string): PathParseResult {
           lastCmd = cmd;
           break;
         }
-        case "Q": {
-          const nums = readNums(4, cmd);
-          if (!Array.isArray(nums)) return nums;
-          const qx = rel ? curX + nums[0] : nums[0];
-          const qy = rel ? curY + nums[1] : nums[1];
-          const x = rel ? curX + nums[2] : nums[2];
-          const y = rel ? curY + nums[3] : nums[3];
-          const c1x = curX + (2 / 3) * (qx - curX);
-          const c1y = curY + (2 / 3) * (qy - curY);
-          const c2x = x + (2 / 3) * (qx - x);
-          const c2y = y + (2 / 3) * (qy - y);
-          segs.push(["C", c1x, c1y, c2x, c2y, x, y]);
-          lastCtrlX = qx;
-          lastCtrlY = qy;
-          curX = x;
-          curY = y;
-          lastCmd = cmd;
-          break;
-        }
+        case "Q":
         case "T": {
-          const nums = readNums(2, cmd);
+          const isT = upper === "T";
+          const nums = readNums(isT ? 2 : 4, cmd);
           if (!Array.isArray(nums)) return nums;
           const prevUpper = lastCmd.toUpperCase();
-          const qx = prevUpper === "Q" || prevUpper === "T" ? 2 * curX - lastCtrlX : curX;
-          const qy = prevUpper === "Q" || prevUpper === "T" ? 2 * curY - lastCtrlY : curY;
-          const x = rel ? curX + nums[0] : nums[0];
-          const y = rel ? curY + nums[1] : nums[1];
-          const c1x = curX + (2 / 3) * (qx - curX);
-          const c1y = curY + (2 / 3) * (qy - curY);
-          const c2x = x + (2 / 3) * (qx - x);
-          const c2y = y + (2 / 3) * (qy - y);
-          segs.push(["C", c1x, c1y, c2x, c2y, x, y]);
+          const qx = isT
+            ? (prevUpper === "Q" || prevUpper === "T" ? 2 * curX - lastCtrlX : curX)
+            : (rel ? curX + nums[0] : nums[0]);
+          const qy = isT
+            ? (prevUpper === "Q" || prevUpper === "T" ? 2 * curY - lastCtrlY : curY)
+            : (rel ? curY + nums[1] : nums[1]);
+          const xi = isT ? 0 : 2;
+          const x = rel ? curX + nums[xi] : nums[xi];
+          const y = rel ? curY + nums[xi + 1] : nums[xi + 1];
+          segs.push([
+            "C",
+            curX + (2 / 3) * (qx - curX),
+            curY + (2 / 3) * (qy - curY),
+            x + (2 / 3) * (qx - x),
+            y + (2 / 3) * (qy - y),
+            x,
+            y,
+          ]);
           lastCtrlX = qx;
           lastCtrlY = qy;
           curX = x;
@@ -483,83 +447,24 @@ export function parsePath(d: string): PathParseResult {
           break;
         }
         case "A": {
-          const rRx = readNumber(sc);
-          if (!rRx.ok) {
-            return {
-              ok: false,
-              offset: rRx.offset,
-              message: `Expected rx for arc "${cmd}" at offset ${rRx.offset}.`,
-              hint: 'Arc syntax is "A rx ry xAxisRotation largeArcFlag sweepFlag x y".',
-            };
-          }
-          const rRy = readNumber(sc);
-          if (!rRy.ok) {
-            return {
-              ok: false,
-              offset: rRy.offset,
-              message: `Expected ry for arc "${cmd}" at offset ${rRy.offset}.`,
-              hint: 'Arc syntax is "A rx ry xAxisRotation largeArcFlag sweepFlag x y".',
-            };
-          }
-          const rRot = readNumber(sc);
-          if (!rRot.ok) {
-            return {
-              ok: false,
-              offset: rRot.offset,
-              message: `Expected rotation for arc "${cmd}" at offset ${rRot.offset}.`,
-              hint: 'Arc syntax is "A rx ry xAxisRotation largeArcFlag sweepFlag x y".',
-            };
+          const v: number[] = [];
+          for (let ai = 0; ai < 3; ai++) {
+            const r = readNumber(sc);
+            if (!r.ok) return fail(r.offset, 5 + ai, cmd);
+            v.push(r.value);
           }
           const rLarge = readFlag(sc);
-          if (!rLarge.ok) {
-            return {
-              ok: false,
-              offset: rLarge.offset,
-              message: `Expected largeArcFlag (0 or 1) for arc "${cmd}" at offset ${rLarge.offset}.`,
-              hint: "Arc flags must be 0 or 1.",
-            };
-          }
+          if (!rLarge.ok) return fail(rLarge.offset, 10, cmd);
           const rSweep = readFlag(sc);
-          if (!rSweep.ok) {
-            return {
-              ok: false,
-              offset: rSweep.offset,
-              message: `Expected sweepFlag (0 or 1) for arc "${cmd}" at offset ${rSweep.offset}.`,
-              hint: "Arc flags must be 0 or 1.",
-            };
+          if (!rSweep.ok) return fail(rSweep.offset, 11, cmd);
+          for (let ai = 0; ai < 2; ai++) {
+            const r = readNumber(sc);
+            if (!r.ok) return fail(r.offset, 8 + ai, cmd);
+            v.push(r.value);
           }
-          const rX = readNumber(sc);
-          if (!rX.ok) {
-            return {
-              ok: false,
-              offset: rX.offset,
-              message: `Expected x for arc "${cmd}" at offset ${rX.offset}.`,
-              hint: 'Arc syntax is "A rx ry xAxisRotation largeArcFlag sweepFlag x y".',
-            };
-          }
-          const rY = readNumber(sc);
-          if (!rY.ok) {
-            return {
-              ok: false,
-              offset: rY.offset,
-              message: `Expected y for arc "${cmd}" at offset ${rY.offset}.`,
-              hint: 'Arc syntax is "A rx ry xAxisRotation largeArcFlag sweepFlag x y".',
-            };
-          }
-          const x = rel ? curX + rX.value : rX.value;
-          const y = rel ? curY + rY.value : rY.value;
-          arcToCubics(
-            curX,
-            curY,
-            rRx.value,
-            rRy.value,
-            rRot.value,
-            rLarge.value,
-            rSweep.value,
-            x,
-            y,
-            segs,
-          );
+          const x = rel ? curX + v[3] : v[3];
+          const y = rel ? curY + v[4] : v[4];
+          arcToCubics(curX, curY, v[0], v[1], v[2], rLarge.value, rSweep.value, x, y, segs);
           curX = x;
           curY = y;
           lastCmd = cmd;
@@ -599,33 +504,22 @@ export function lerpPath(a: PathSeg[], b: PathSeg[], t: number): PathSeg[] {
   for (let i = 0; i < len; i++) {
     const sa = a[i];
     const sb = b[i];
-    switch (sa[0]) {
-      case "Z":
-        out[i] = ["Z"];
-        break;
-      case "M": {
-        const mb = sb as ["M", number, number];
-        out[i] = ["M", sa[1] + (mb[1] - sa[1]) * t, sa[2] + (mb[2] - sa[2]) * t];
-        break;
-      }
-      case "L": {
-        const lb = sb as ["L", number, number];
-        out[i] = ["L", sa[1] + (lb[1] - sa[1]) * t, sa[2] + (lb[2] - sa[2]) * t];
-        break;
-      }
-      case "C": {
-        const cb = sb as ["C", number, number, number, number, number, number];
-        out[i] = [
-          "C",
-          sa[1] + (cb[1] - sa[1]) * t,
-          sa[2] + (cb[2] - sa[2]) * t,
-          sa[3] + (cb[3] - sa[3]) * t,
-          sa[4] + (cb[4] - sa[4]) * t,
-          sa[5] + (cb[5] - sa[5]) * t,
-          sa[6] + (cb[6] - sa[6]) * t,
-        ];
-        break;
-      }
+    if (sa[0] === "Z") {
+      out[i] = ["Z"];
+    } else if (sa[0] === "C") {
+      const cb = sb as ["C", number, number, number, number, number, number];
+      out[i] = [
+        "C",
+        sa[1] + (cb[1] - sa[1]) * t,
+        sa[2] + (cb[2] - sa[2]) * t,
+        sa[3] + (cb[3] - sa[3]) * t,
+        sa[4] + (cb[4] - sa[4]) * t,
+        sa[5] + (cb[5] - sa[5]) * t,
+        sa[6] + (cb[6] - sa[6]) * t,
+      ];
+    } else {
+      const pb = sb as ["M" | "L", number, number];
+      out[i] = [sa[0], sa[1] + (pb[1] - sa[1]) * t, sa[2] + (pb[2] - sa[2]) * t];
     }
   }
   return out;
@@ -767,6 +661,8 @@ export function flattenPath(
   const d = transform ? transform[3] : 1;
   const e = transform ? transform[4] : 0;
   const f = transform ? transform[5] : 0;
+  const tx = (x: number, y: number) => (transform ? a * x + c * y + e : x);
+  const ty = (x: number, y: number) => (transform ? b * x + d * y + f : y);
 
   let cur: FlattenedSubpath | null = null;
   let cx = 0;
@@ -774,52 +670,29 @@ export function flattenPath(
 
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
-    switch (seg[0]) {
-      case "M": {
-        const x = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        cur = { points: [x, y], closed: false };
-        subpaths.push(cur);
-        cx = x;
-        cy = y;
-        break;
-      }
-      case "L": {
-        const x = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        if (!cur) {
-          cur = { points: [cx, cy], closed: false };
-          subpaths.push(cur);
-        }
-        cur.points.push(x, y);
-        cx = x;
-        cy = y;
-        break;
-      }
-      case "C": {
-        const x1 = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y1 = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        const x2 = transform ? a * seg[3] + c * seg[4] + e : seg[3];
-        const y2 = transform ? b * seg[3] + d * seg[4] + f : seg[4];
-        const x3 = transform ? a * seg[5] + c * seg[6] + e : seg[5];
-        const y3 = transform ? b * seg[5] + d * seg[6] + f : seg[6];
-        if (!cur) {
-          cur = { points: [cx, cy], closed: false };
-          subpaths.push(cur);
-        }
-        flattenCubic(cx, cy, x1, y1, x2, y2, x3, y3, tolSq16, cur.points, 0);
-        cx = x3;
-        cy = y3;
-        break;
-      }
-      case "Z": {
-        if (cur && cur.points.length >= 2) {
-          cur.closed = true;
-          cx = cur.points[0];
-          cy = cur.points[1];
-        }
-        break;
-      }
+    if (seg[0] === "M") {
+      cx = tx(seg[1], seg[2]);
+      cy = ty(seg[1], seg[2]);
+      cur = { points: [cx, cy], closed: false };
+      subpaths.push(cur);
+    } else if (seg[0] === "L") {
+      const x = tx(seg[1], seg[2]);
+      const y = ty(seg[1], seg[2]);
+      if (!cur) subpaths.push((cur = { points: [cx, cy], closed: false }));
+      cur.points.push(x, y);
+      cx = x;
+      cy = y;
+    } else if (seg[0] === "C") {
+      const x3 = tx(seg[5], seg[6]);
+      const y3 = ty(seg[5], seg[6]);
+      if (!cur) subpaths.push((cur = { points: [cx, cy], closed: false }));
+      flattenCubic(cx, cy, tx(seg[1], seg[2]), ty(seg[1], seg[2]), tx(seg[3], seg[4]), ty(seg[3], seg[4]), x3, y3, tolSq16, cur.points, 0);
+      cx = x3;
+      cy = y3;
+    } else if (cur && cur.points.length >= 2) {
+      cur.closed = true;
+      cx = cur.points[0];
+      cy = cur.points[1];
     }
   }
 
@@ -828,7 +701,7 @@ export function flattenPath(
 
 // ───────────────────── Exact Bounds ─────────────────────
 
-function evalCubic1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
+export function evalCubic1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const mt = 1 - t;
   return mt * mt * mt * p0 + 3 * mt * mt * t * p1 + 3 * mt * t * t * p2 + t * t * t * p3;
 }
@@ -841,42 +714,29 @@ function expandCubic1D(
   minVal: number,
   maxVal: number,
 ): [number, number] {
-  let lo = minVal < p3 ? minVal : p3;
-  let hi = maxVal > p3 ? maxVal : p3;
-  if (p0 < lo) lo = p0;
-  if (p0 > hi) hi = p0;
+  let lo = Math.min(minVal, p0, p3);
+  let hi = Math.max(maxVal, p0, p3);
+  const test = (t: number) => {
+    if (t > 0 && t < 1) {
+      const v = evalCubic1D(p0, p1, p2, p3, t);
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+  };
 
   // Derivative: 3(a*t^2 + 2*b*t + c) = 0
-  // where a = -p0 + 3*p1 - 3*p2 + p3, b = p0 - 2*p1 + p2, c = p1 - p0
   const a = -p0 + 3 * p1 - 3 * p2 + p3;
   const b = 2 * (p0 - 2 * p1 + p2);
   const c = p1 - p0;
 
   if (Math.abs(a) < 1e-12) {
-    if (Math.abs(b) > 1e-12) {
-      const t = -c / b;
-      if (t > 0 && t < 1) {
-        const v = evalCubic1D(p0, p1, p2, p3, t);
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
-    }
+    if (Math.abs(b) > 1e-12) test(-c / b);
   } else {
     const disc = b * b - 4 * a * c;
     if (disc >= 0) {
       const sq = Math.sqrt(disc);
-      const t1 = (-b - sq) / (2 * a);
-      const t2 = (-b + sq) / (2 * a);
-      if (t1 > 0 && t1 < 1) {
-        const v = evalCubic1D(p0, p1, p2, p3, t1);
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
-      if (t2 > 0 && t2 < 1) {
-        const v = evalCubic1D(p0, p1, p2, p3, t2);
-        if (v < lo) lo = v;
-        if (v > hi) hi = v;
-      }
+      test((-b - sq) / (2 * a));
+      test((-b + sq) / (2 * a));
     }
   }
   return [lo, hi];
@@ -891,6 +751,8 @@ export function pathBounds(segs: PathSeg[], transform?: Mat): Bounds | null {
   const d = transform ? transform[3] : 1;
   const e = transform ? transform[4] : 0;
   const f = transform ? transform[5] : 0;
+  const tx = (x: number, y: number) => (transform ? a * x + c * y + e : x);
+  const ty = (x: number, y: number) => (transform ? b * x + d * y + f : y);
 
   let minX = Infinity;
   let minY = Infinity;
@@ -905,50 +767,28 @@ export function pathBounds(segs: PathSeg[], transform?: Mat): Bounds | null {
 
   for (let i = 0; i < segs.length; i++) {
     const seg = segs[i];
-    switch (seg[0]) {
-      case "M": {
-        const x = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-        hasPoint = true;
-        cx = sx = x;
-        cy = sy = y;
-        break;
-      }
-      case "L": {
-        const x = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-        hasPoint = true;
-        cx = x;
-        cy = y;
-        break;
-      }
-      case "C": {
-        const x1 = transform ? a * seg[1] + c * seg[2] + e : seg[1];
-        const y1 = transform ? b * seg[1] + d * seg[2] + f : seg[2];
-        const x2 = transform ? a * seg[3] + c * seg[4] + e : seg[3];
-        const y2 = transform ? b * seg[3] + d * seg[4] + f : seg[4];
-        const x3 = transform ? a * seg[5] + c * seg[6] + e : seg[5];
-        const y3 = transform ? b * seg[5] + d * seg[6] + f : seg[6];
-        [minX, maxX] = expandCubic1D(cx, x1, x2, x3, minX, maxX);
-        [minY, maxY] = expandCubic1D(cy, y1, y2, y3, minY, maxY);
-        hasPoint = true;
-        cx = x3;
-        cy = y3;
-        break;
-      }
-      case "Z": {
-        cx = sx;
-        cy = sy;
-        break;
-      }
+    if (seg[0] === "M" || seg[0] === "L") {
+      const x = tx(seg[1], seg[2]);
+      const y = ty(seg[1], seg[2]);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      hasPoint = true;
+      cx = x;
+      cy = y;
+      if (seg[0] === "M") { sx = x; sy = y; }
+    } else if (seg[0] === "C") {
+      const x3 = tx(seg[5], seg[6]);
+      const y3 = ty(seg[5], seg[6]);
+      [minX, maxX] = expandCubic1D(cx, tx(seg[1], seg[2]), tx(seg[3], seg[4]), x3, minX, maxX);
+      [minY, maxY] = expandCubic1D(cy, ty(seg[1], seg[2]), ty(seg[3], seg[4]), y3, minY, maxY);
+      hasPoint = true;
+      cx = x3;
+      cy = y3;
+    } else {
+      cx = sx;
+      cy = sy;
     }
   }
 

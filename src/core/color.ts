@@ -36,73 +36,64 @@ function parseHexColor(s: string): RGBA | null {
 
 const RGB_NUM = /^[+-]?(?:\d+\.?\d*|\.\d+)(%)?$/;
 
-function parseRgbChannel(tok: string): number | null {
-  const m = RGB_NUM.exec(tok.trim());
+function parseChan(tok: string, div: number): number | null {
+  const t = tok.trim();
+  const m = RGB_NUM.exec(t);
   if (!m) return null;
-  const n = Number(m[1] ? tok.trim().slice(0, -1) : tok.trim());
-  if (!Number.isFinite(n)) return null;
-  return m[1] ? clamp(n / 100, 0, 1) : clamp(n / 255, 0, 1);
-}
-
-function parseAlphaChannel(tok: string): number | null {
-  const m = RGB_NUM.exec(tok.trim());
-  if (!m) return null;
-  const n = Number(m[1] ? tok.trim().slice(0, -1) : tok.trim());
-  if (!Number.isFinite(n)) return null;
-  return m[1] ? clamp(n / 100, 0, 1) : clamp(n, 0, 1);
+  const n = Number(m[1] ? t.slice(0, -1) : t);
+  return Number.isFinite(n) ? clamp(n / (m[1] ? 100 : div), 0, 1) : null;
 }
 
 function parseRgbFunc(s: string): RGBA | null {
   const lower = s.toLowerCase();
-  let isRgba = false;
-  let body = "";
-  if (lower.startsWith("rgb(") && s.endsWith(")")) {
-    body = s.slice(4, -1).trim();
-  } else if (lower.startsWith("rgba(") && s.endsWith(")")) {
-    isRgba = true;
-    body = s.slice(5, -1).trim();
-  } else {
-    return null;
-  }
+  const isRgba = lower.startsWith("rgba(");
+  if ((!isRgba && !lower.startsWith("rgb(")) || !s.endsWith(")")) return null;
+  const body = s.slice(isRgba ? 5 : 4, -1).trim();
   if (!body) return null;
 
-  // Support standard comma-separated rgb(r,g,b) / rgba(r,g,b,a)
-  // and CSS space-separated rgb(r g b) / rgb(r g b / a)
+  let rgb: string[];
+  let alphaTok: string | undefined;
   if (body.includes(",")) {
     const parts = body.split(",");
-    if (isRgba) {
-      if (parts.length !== 4) return null;
-    } else {
-      if (parts.length !== 3) return null;
-    }
-    const r = parseRgbChannel(parts[0]);
-    const g = parseRgbChannel(parts[1]);
-    const b = parseRgbChannel(parts[2]);
-    if (r === null || g === null || b === null) return null;
-    if (isRgba) {
-      const a = parseAlphaChannel(parts[3]);
-      if (a === null) return null;
-      return [r, g, b, a];
-    }
-    return [r, g, b, 1];
+    if (parts.length !== (isRgba ? 4 : 3)) return null;
+    rgb = parts;
+    if (isRgba) alphaTok = parts[3];
+  } else {
+    const slash = body.split("/");
+    if (slash.length > 2 || (isRgba && slash.length < 2)) return null;
+    rgb = slash[0].trim().split(/\s+/).filter(Boolean);
+    if (rgb.length !== 3) return null;
+    alphaTok = slash[1];
   }
+  const r = parseChan(rgb[0], 255);
+  const g = parseChan(rgb[1], 255);
+  const b = parseChan(rgb[2], 255);
+  const a = alphaTok !== undefined ? parseChan(alphaTok, 1) : 1;
+  return r === null || g === null || b === null || a === null ? null : [r, g, b, a];
+}
 
-  // Space-separated syntax: rgb(r g b) or rgb(r g b / a)
-  const slashParts = body.split("/");
-  if (slashParts.length > 2) return null;
-  const rgbTokens = slashParts[0].trim().split(/\s+/).filter(Boolean);
-  if (rgbTokens.length !== 3) return null;
-  const r = parseRgbChannel(rgbTokens[0]);
-  const g = parseRgbChannel(rgbTokens[1]);
-  const b = parseRgbChannel(rgbTokens[2]);
-  if (r === null || g === null || b === null) return null;
-  if (slashParts.length === 2) {
-    const a = parseAlphaChannel(slashParts[1]);
-    if (a === null) return null;
-    return [r, g, b, a];
+/**
+ * Fast runtime color resolver without authoring hints or fuzzy-match tables.
+ * Returns RGBA on success, or error code "E113" (unknown palette) / "E114" (invalid/cycle).
+ */
+export function resolveColor(
+  raw: string,
+  palette?: Record<string, string>,
+  seen?: Set<string>,
+): RGBA | "E113" | "E114" {
+  if (typeof raw !== "string") return "E114";
+  const s = raw.trim();
+  if (!s) return "E114";
+  if (s.startsWith("$")) {
+    const name = s.slice(1);
+    if (!palette || !Object.prototype.hasOwnProperty.call(palette, name)) return "E113";
+    const visited = seen ?? new Set<string>();
+    if (visited.has(name)) return "E114";
+    visited.add(name);
+    return resolveColor(palette[name], palette, visited);
   }
-  if (isRgba) return null;
-  return [r, g, b, 1];
+  if (s.startsWith("#")) return parseHexColor(s) ?? "E114";
+  return parseRgbFunc(s) ?? "E114";
 }
 
 /**

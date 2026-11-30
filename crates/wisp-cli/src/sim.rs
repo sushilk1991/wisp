@@ -163,16 +163,21 @@ impl Log {
                 );
             }
         }
-        let states = inst.states();
         for (layer, want) in &ex.states {
-            let got = states.get(layer).copied().unwrap_or("(unknown layer)");
-            if got != want {
-                self.assertion(
+            match state_for(inst, layer) {
+                Ok(got) if got != want => self.assertion(
                     format!("/steps/{t}"),
                     t,
                     format!("expected {layer}={want}, got {got}"),
                     "check the transitions into that state",
-                );
+                ),
+                Ok(_) => {}
+                Err((message, hint)) => self.assertion(
+                    format!("/steps/{t}/expect/states/{layer}"),
+                    t,
+                    format!("expected {layer}={want}, but {message}"),
+                    &hint,
+                ),
             }
         }
         for (path, checks) in &ex.values {
@@ -296,6 +301,58 @@ impl Log {
         self.events.clear();
     }
 }
+fn state_for<'a>(inst: &'a Instance, key: &str) -> std::result::Result<&'a str, (String, String)> {
+    // A root layer name can itself contain a slash, so exact root names win.
+    if let Some(layer) = inst.layer(key) {
+        return Ok(layer.state);
+    }
+    let Some((path, layer)) = key.rsplit_once('/') else {
+        let names = inst.states().into_keys().collect::<Vec<_>>().join(", ");
+        let mut hint = format!(
+            "root layers: {}",
+            if names.is_empty() { "(none)" } else { &names }
+        );
+        if let Some((path, mut layers)) = inst.instance_states().next() {
+            let layer = layers.next().map_or("layer", |(name, _)| name);
+            hint.push_str(&format!(
+                "; a layer inside an instance is \"instance/layer\", e.g. \"{path}/{layer}\""
+            ));
+        }
+        return Err((format!("no layer \"{key}\" at the root"), hint));
+    };
+    let Some((_, layers)) = inst
+        .instance_states()
+        .find(|(candidate, _)| *candidate == path)
+    else {
+        let paths = inst
+            .instance_states()
+            .map(|(path, _)| path)
+            .collect::<Vec<_>>()
+            .join(", ");
+        let paths = if paths.is_empty() { "(none)" } else { &paths };
+        return Err((
+            format!("no component instance at \"{path}\""),
+            format!("instance paths: {paths}"),
+        ));
+    };
+    if let Some((_, state)) = layers.clone().find(|(name, _)| *name == layer) {
+        return Ok(state);
+    }
+    let names = layers
+        .map(|(name, _)| format!("{path}/{name}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let names = if names.is_empty() {
+        "(none — the component has no machine)"
+    } else {
+        &names
+    };
+    Err((
+        format!("instance \"{path}\" has no layer \"{layer}\""),
+        format!("layers of \"{path}\": {names}"),
+    ))
+}
+
 fn matches_id(ids: &HashSet<&str>, pattern: &str) -> bool {
     pattern.strip_suffix('*').map_or_else(
         || ids.contains(pattern),
@@ -500,6 +557,45 @@ impl<'a> FrameContinuity<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn expectations_resolve_nested_layers_and_list_available_paths() {
+        let doc = wisp_core::parse_value(json!({
+            "wisp": "0.1", "name": "nested states", "artboard": {"width": 100, "height": 100},
+            "nodes": [{"id": "tabs", "type": "instance", "of": "tabs"}],
+            "machine": {"layers": [{"name": "tabs/t2/mode", "initial": "root", "states": {"root": {}}}]},
+            "components": {
+                "tabs": {"nodes": [{"id": "t2", "type": "instance", "of": "tab"}]},
+                "tab": {"nodes": [], "machine": {"layers": [
+                    {"name": "look", "initial": "on", "states": {"on": {}}},
+                    {"name": "mode", "initial": "child", "states": {"child": {}}}
+                ]}}
+            }
+        }))
+        .doc
+        .expect("valid nested components");
+        let inst = Instance::new(&doc, 1.0);
+        let check = |states| {
+            let expect = serde_json::from_value(json!({"states": states})).unwrap();
+            let mut log = Log::default();
+            log.expect(&inst, &expect, 0.1);
+            log.diagnostics
+        };
+
+        assert!(check(json!({"tabs/t2/look": "on", "tabs/t2/mode": "root"})).is_empty());
+        let diagnostics =
+            check(json!({"tabs/t2/look": "off", "tabs/other/look": "on", "tabs/t2/unknown": "on"}));
+        assert_eq!(diagnostics.len(), 3);
+        assert!(diagnostics.iter().all(|d| d.code == "SIM_EXPECT"));
+        assert!(diagnostics[0]
+            .message
+            .contains("expected tabs/t2/look=off, got on"));
+        assert_eq!(diagnostics[1].hint, "instance paths: tabs, tabs/t2");
+        assert_eq!(
+            diagnostics[2].hint,
+            "layers of \"tabs/t2\": tabs/t2/look, tabs/t2/mode"
+        );
+    }
 
     #[test]
     fn flags_abrupt_bursts_without_flagging_fast_motion() {

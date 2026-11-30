@@ -84,7 +84,7 @@ export const NAMED_EASINGS: Record<string, EaseFn> = {
     t < 0.5 ? (1 - outBounce(1 - 2 * t)) / 2 : (1 + outBounce(2 * t - 1)) / 2,
 };
 
-export const NAMED_EASING_LIST = Object.keys(NAMED_EASINGS);
+export const NAMED_EASING_LIST = /* @__PURE__ */ Object.keys(NAMED_EASINGS);
 
 /**
  * Create a cubic-bezier easing function for control points [x1, y1, x2, y2].
@@ -186,11 +186,30 @@ export function parseEase(ease: unknown): EaseValidationResult {
   };
 }
 
+/** Fast runtime ease parser/resolver without authoring hints or suggestion tables. */
+export function resolveEaseOrNull(ease: unknown): EaseFn | null {
+  if (typeof ease === "string") {
+    const fn = NAMED_EASINGS[ease];
+    return fn ? (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : fn(t)) : null;
+  }
+  if (
+    Array.isArray(ease) &&
+    ease.length === 4 &&
+    ease.every((v) => typeof v === "number" && Number.isFinite(v)) &&
+    ease[0] >= 0 &&
+    ease[0] <= 1 &&
+    ease[2] >= 0 &&
+    ease[2] <= 1
+  ) {
+    return cubicBezier(ease[0], ease[1], ease[2], ease[3]);
+  }
+  return null;
+}
+
 export function resolveEase(ease?: Ease): EaseFn {
   if (ease === undefined) {
     const fn = NAMED_EASINGS.inOutSine;
     return (t) => (t <= 0 ? 0 : t >= 1 ? 1 : fn(t));
   }
-  const r = parseEase(ease);
-  return r.ok ? r.fn : NAMED_EASINGS.inOutSine;
+  return resolveEaseOrNull(ease) ?? NAMED_EASINGS.inOutSine;
 }

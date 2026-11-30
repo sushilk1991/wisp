@@ -1,0 +1,450 @@
+{
+  "path.non_string": {
+    "code": "E115",
+    "message": "Path data must be a string.",
+    "hint": "Provide an SVG path string starting with \"M x y\", e.g. \"M 0 0 L 10 10 Z\"."
+  },
+  "path.bad_start": {
+    "code": "E115",
+    "message": "Path data must start with \"M\" or \"m\", found \"L\" at offset 0.",
+    "hint": "Begin SVG path data with a moveto command like \"M x y\"."
+  },
+  "path.expected_num_1": {
+    "code": "E115",
+    "message": "Expected number #1 for command \"M\" at offset 1.",
+    "hint": "Command \"M\" requires 2 numeric parameter(s)."
+  },
+  "path.expected_num_2": {
+    "code": "E115",
+    "message": "Expected number #2 for command \"M\" at offset 3.",
+    "hint": "Command \"M\" requires 2 numeric parameter(s)."
+  },
+  "path.expected_num_6": {
+    "code": "E115",
+    "message": "Expected number #6 for command \"C\" at offset 17.",
+    "hint": "Command \"C\" requires 6 numeric parameter(s)."
+  },
+  "path.unexpected_char": {
+    "code": "E115",
+    "message": "Unexpected character \"X\" at offset 6.",
+    "hint": "Valid SVG path commands are M, L, H, V, C, S, Q, T, A, Z (uppercase absolute, lowercase relative)."
+  },
+  "path.unexpected_num_after_z": {
+    "code": "E115",
+    "message": "Unexpected number after \"Z\" at offset 15.",
+    "hint": "Command \"Z\" takes no parameters; start a new command such as \"M\" or \"L\"."
+  },
+  "path.arc_rx": {
+    "code": "E115",
+    "message": "Expected rx for arc \"A\" at offset 7.",
+    "hint": "Arc syntax is \"A rx ry xAxisRotation largeArcFlag sweepFlag x y\"."
+  },
+  "path.arc_ry": {
+    "code": "E115",
+    "message": "Expected ry for arc \"A\" at offset 10.",
+    "hint": "Arc syntax is \"A rx ry xAxisRotation largeArcFlag sweepFlag x y\"."
+  },
+  "path.arc_rotation": {
+    "code": "E115",
+    "message": "Expected rotation for arc \"A\" at offset 13.",
+    "hint": "Arc syntax is \"A rx ry xAxisRotation largeArcFlag sweepFlag x y\"."
+  },
+  "path.arc_large_flag": {
+    "code": "E115",
+    "message": "Expected largeArcFlag (0 or 1) for arc \"A\" at offset 16.",
+    "hint": "Arc flags must be 0 or 1."
+  },
+  "path.arc_sweep_flag": {
+    "code": "E115",
+    "message": "Expected sweepFlag (0 or 1) for arc \"A\" at offset 18.",
+    "hint": "Arc flags must be 0 or 1."
+  },
+  "path.arc_x": {
+    "code": "E115",
+    "message": "Expected x for arc \"A\" at offset 19.",
+    "hint": "Arc syntax is \"A rx ry xAxisRotation largeArcFlag sweepFlag x y\"."
+  },
+  "path.arc_y": {
+    "code": "E115",
+    "message": "Expected y for arc \"A\" at offset 22.",
+    "hint": "Arc syntax is \"A rx ry xAxisRotation largeArcFlag sweepFlag x y\"."
+  },
+  "expr.empty": {
+    "code": "E150",
+    "message": "Expression cannot be empty.",
+    "hint": "Provide a valid expression such as a number, input name, or function call."
+  },
+  "expr.too_long": {
+    "code": "E150",
+    "message": "Expression length (4011) exceeds maximum (4000 characters).",
+    "hint": "Shorten the expression or split intermediate values across inputs/bindings."
+  },
+  "expr.bad_exponent": {
+    "code": "E150",
+    "message": "Malformed numeric exponent at column 1.",
+    "hint": "Provide digits after 'e' in scientific notation, e.g. 1e-3."
+  },
+  "expr.unterminated_double_quote": {
+    "code": "E150",
+    "message": "Unterminated string literal at column 1.",
+    "hint": "Close the string with \"."
+  },
+  "expr.unterminated_single_quote": {
+    "code": "E150",
+    "message": "Unterminated string literal at column 1.",
+    "hint": "Close the string with '."
+  },
+  "expr.expected_prop_after_dot": {
+    "code": "E150",
+    "message": "Expected property name after \".\" at column 9.",
+    "hint": "Use a dotted built-in like \"pointer.x\" or \"state.time\"."
+  },
+  "expr.unexpected_char": {
+    "code": "E150",
+    "message": "Unexpected character \"@\" at column 3.",
+    "hint": "Use valid expression operators (+ - * / % < <= > >= == != && || ! ? :), numbers, booleans, or names."
+  },
+  "expr.max_depth": {
+    "code": "E150",
+    "message": "Expression nesting depth exceeds maximum (64) at column 65.",
+    "hint": "Simplify the expression or split nested subexpressions."
+  },
+  "expr.unexpected_trailing_token": {
+    "code": "E150",
+    "message": "Unexpected token \"2\" at column 3.",
+    "hint": "Check for missing operators or extra parentheses."
+  },
+  "expr.expected_ternary_colon": {
+    "code": "E150",
+    "message": "Expected \":\" in ternary expression at column 6.",
+    "hint": "Ternary expressions use the form \"condition ? whenTrue : whenFalse\"."
+  },
+  "expr.expected_call_rparen": {
+    "code": "E150",
+    "message": "Expected \")\" after arguments to \"min\" at column 9.",
+    "hint": "Close the function call with \")\" or separate arguments with \",\"."
+  },
+  "expr.expected_group_rparen": {
+    "code": "E150",
+    "message": "Expected \")\" at column 7.",
+    "hint": "Add a matching closing parenthesis \")\"."
+  },
+  "expr.unexpected_eof": {
+    "code": "E150",
+    "message": "Unexpected end of expression at column 4.",
+    "hint": "Expected a number, boolean, variable name, function call, or parenthesized expression."
+  },
+  "expr.unexpected_primary_token": {
+    "code": "E150",
+    "message": "Unexpected token \"*\" at column 5.",
+    "hint": "Expected a number, boolean, variable name, function call, or parenthesized expression."
+  },
+  "expr.string_outside_call": {
+    "code": "E150",
+    "message": "String literal \"oops\" is only allowed as a function argument (column 1).",
+    "hint": "Strings are only accepted by functions like is(\"layer\", \"state\"), mix(...), wx(\"node\"), wy(\"node\"), lookX/lookY(\"node\", ...)."
+  },
+  "expr.string_input_in_numeric": {
+    "code": "E182",
+    "message": "String input \"label\" cannot be used in a numeric expression (column 1).",
+    "hint": "String inputs are only usable directly as \"${label}\" in a text node's template."
+  },
+  "expr.transition_only_var": {
+    "code": "E152",
+    "message": "\"state.time\" is only available in transition \"when\" expressions (column 1).",
+    "hint": "Use \"time\" or a machine input instead; state.time, state.loops, and state.done are transition-only."
+  },
+  "expr.unknown_name_close": {
+    "code": "E152",
+    "message": "Unknown name \"poiner.x\" at column 1.",
+    "hint": "Did you mean \"pointer.x\", \"pointer.vx\", \"pointer.y\"?"
+  },
+  "expr.unknown_name_none": {
+    "code": "E152",
+    "message": "Unknown name \"zzzzz\" at column 1.",
+    "hint": "Define \"zzzzz\" in machine.inputs or use a built-in (time, dt, pointer.*)."
+  },
+  "expr.unknown_fn_close": {
+    "code": "E152",
+    "message": "Unknown function \"clmp()\" at column 1.",
+    "hint": "Did you mean clamp()?"
+  },
+  "expr.unknown_fn_none": {
+    "code": "E152",
+    "message": "Unknown function \"zzzzz()\" at column 1.",
+    "hint": "Available functions: min, max, clamp, abs, sign, floor, ceil, round, sqrt, pow, sin, cos, tan, atan2, deg, rad, lerp, map, smoothstep, step, dist, noise, is, mix, wx, wy, lookX, lookY, aimX, aimY, prop, rand."
+  },
+  "expr.action_only_rand": {
+    "code": "E151",
+    "message": "\"rand()\" is only allowed in action expressions (column 1).",
+    "hint": "Use rand() inside onEnter, onExit, or listener \"do\" actions (e.g. { \"set\": { \"x\": \"rand()\" } }), or use noise(time) for continuous randomness."
+  },
+  "expr.fn_arity_exact": {
+    "code": "E150",
+    "message": "Function \"abs()\" expects 1 argument(s), got 2 (column 1).",
+    "hint": "Pass 1 argument(s) to abs()."
+  },
+  "expr.fn_arity_min": {
+    "code": "E150",
+    "message": "Function \"min()\" expects at least 2 argument(s), got 1 (column 1).",
+    "hint": "Pass at least 2 argument(s) to min()."
+  },
+  "expr.fn_string_arg_required": {
+    "code": "E150",
+    "message": "Argument #1 of \"wx()\" must be a quoted string literal (column 4).",
+    "hint": "Quote the identifier, e.g. wx(\"name\"...)."
+  },
+  "color.non_string": {
+    "code": "E114",
+    "message": "Color must be a string.",
+    "hint": "Use \"#rgb\", \"#rrggbb\", \"#rrggbbaa\", \"rgb(r,g,b)\", \"rgba(r,g,b,a)\", or \"$paletteName\"."
+  },
+  "color.empty": {
+    "code": "E114",
+    "message": "Color string is empty.",
+    "hint": "Use \"#rgb\", \"#rrggbb\", \"#rrggbbaa\", \"rgb(r,g,b)\", \"rgba(r,g,b,a)\", or \"$paletteName\"."
+  },
+  "color.unknown_palette_close": {
+    "code": "E113",
+    "message": "Unknown palette color \"$in\".",
+    "hint": "Did you mean \"$ink\", \"$bg\"? Defined palette keys: ink, bg."
+  },
+  "color.unknown_palette_list": {
+    "code": "E113",
+    "message": "Unknown palette color \"$zzzz\".",
+    "hint": "Define \"zzzz\" in palette, or use one of: \"$ink\"."
+  },
+  "color.unknown_palette_empty": {
+    "code": "E113",
+    "message": "Unknown palette color \"$ink\".",
+    "hint": "Add a top-level \"palette\": { \"ink\": \"#rrggbb\" } entry or use a literal color."
+  },
+  "color.palette_cycle": {
+    "code": "E114",
+    "message": "Circular palette reference involving \"$b\".",
+    "hint": "Break the cycle in \"palette.b\" so it resolves to a concrete color."
+  },
+  "color.palette_to_bad_hex": {
+    "code": "E114",
+    "message": "Invalid hex color \"#12345\".",
+    "hint": "Hex colors must be 3, 6, or 8 hex digits: \"#rgb\", \"#rrggbb\", or \"#rrggbbaa\"."
+  },
+  "color.palette_to_unknown_ref": {
+    "code": "E113",
+    "message": "Unknown palette color \"$missing\".",
+    "hint": "Define \"missing\" in palette, or use one of: \"$alias\"."
+  },
+  "color.invalid_hex": {
+    "code": "E114",
+    "message": "Invalid hex color \"#12345\".",
+    "hint": "Hex colors must be 3, 6, or 8 hex digits: \"#rgb\", \"#rrggbb\", or \"#rrggbbaa\"."
+  },
+  "color.invalid_general": {
+    "code": "E114",
+    "message": "Invalid color \"not-a-color\".",
+    "hint": "Use \"#rgb\", \"#rrggbb\", \"#rrggbbaa\", \"rgb(r,g,b)\", \"rgba(r,g,b,a)\", or \"$paletteName\"."
+  },
+  "ease.unknown_close": {
+    "code": "E132",
+    "message": "Unknown easing \"inOutSin\".",
+    "hint": "Did you mean \"inOutSine\", \"outSine\", \"inCubic\"? Valid names: linear, hold, or (in|out|inOut)(Sine|Quad|Cubic|Quart|Expo|Back|Elastic|Bounce), or [x1,y1,x2,y2]."
+  },
+  "ease.unknown_none": {
+    "code": "E132",
+    "message": "Unknown easing \"zzzzz\".",
+    "hint": "Use \"linear\", \"hold\", (in|out|inOut)(Sine|Quad|Cubic|Quart|Expo|Back|Elastic|Bounce), or [x1,y1,x2,y2]."
+  },
+  "ease.bad_bezier_len": {
+    "code": "E132",
+    "message": "Cubic-bezier easing must be an array of 4 finite numbers [x1, y1, x2, y2].",
+    "hint": "Provide 4 numbers such as [0.42, 0, 0.58, 1] with x1 and x2 in 0..1."
+  },
+  "ease.bad_bezier_range": {
+    "code": "E132",
+    "message": "Cubic-bezier x1 (-0.1) and x2 (1.2) must be between 0 and 1.",
+    "hint": "Keep x1 and x2 in [0, 1]; y1 and y2 may overshoot."
+  },
+  "ease.invalid_type": {
+    "code": "E132",
+    "message": "Invalid easing value of type number.",
+    "hint": "Use a named easing like \"inOutSine\" or a cubic-bezier array [x1, y1, x2, y2]."
+  },
+  "font.b64_bad_padding": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid base64 padding.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.b64_bad_char": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid base64 character at offset 2.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.b64_bad_length": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Base64 string length must be a non-zero multiple of 4.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.b64_exceeds_limit": {
+    "code": "E181",
+    "message": "Decoded font size (6 bytes) exceeds 2 MiB limit (4)."
+  },
+  "font.cmap_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated cmap table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap_records_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated cmap encoding records.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap_no_supported_subtable": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Font cmap has no supported format 4 or format 12 Unicode subtable.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap12_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated cmap format 12 subtable.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap12_bad_bounds": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid cmap format 12 group bounds.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap4_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated cmap format 4 subtable.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap4_bad_segcount": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid cmap format 4 segCountX2.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cmap4_truncated_arrays": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated cmap format 4 segment arrays.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.bytes_exceeds_limit": {
+    "code": "E181",
+    "message": "Font size (2097153 bytes) exceeds 2 MiB limit."
+  },
+  "font.too_short": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Font data is too short to be a valid TrueType file.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cff_otto": {
+    "code": "E181",
+    "message": "Invalid font \"f\": OpenType CFF ('OTTO') fonts are not supported; embed a TrueType ('glyf') font.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.collection_ttcf": {
+    "code": "E181",
+    "message": "Invalid font \"f\": TrueType font collections ('ttcf') are not supported; embed a single .ttf font.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.unsupported_header": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Unsupported font header 0x12345678; expected TrueType ('glyf') font.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.truncated_table_dir": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated TrueType table directory.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.table_oob": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Table \"head\" extends beyond end of font.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.variable_fvar": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Variable fonts ('fvar') are not supported; embed a static instance.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.cff_table": {
+    "code": "E181",
+    "message": "Invalid font \"f\": CFF outlines are not supported; embed a TrueType ('glyf') font.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.missing_tables": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Missing required TrueType table(s): maxp, hhea, hmtx, loca, glyf, cmap.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.head_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated head table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.head_zero_upm": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid unitsPerEm (0) in head table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.head_bad_loca_fmt": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid indexToLocFormat (2) in head table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.maxp_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated maxp table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.zero_glyphs": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Font contains 0 glyphs.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.hhea_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated hhea table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.bad_num_hmetrics": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid numberOfHMetrics (0) for 2 glyphs.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.hmtx_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated hmtx table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.loca_truncated": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Truncated loca table.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "font.loca_bad_offset": {
+    "code": "E181",
+    "message": "Invalid font \"f\": Invalid loca glyph offset.",
+    "hint": "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB."
+  },
+  "template.unclosed": {
+    "code": "E150",
+    "message": "Unclosed template \"${\" at offset 7.",
+    "hint": "Fix the \"${expr}\" or \"${expr:N}\" template syntax (use \"$${\" for a literal \"${\")."
+  },
+  "template.bad_format_spec": {
+    "code": "E150",
+    "message": "Invalid template format specifier in \"${energy:9}\" at offset 7; expected :0 through :6.",
+    "hint": "Fix the \"${expr}\" or \"${expr:N}\" template syntax (use \"$${\" for a literal \"${\")."
+  },
+  "template.empty_expr": {
+    "code": "E150",
+    "message": "Empty template expression at offset 7.",
+    "hint": "Fix the \"${expr}\" or \"${expr:N}\" template syntax (use \"$${\" for a literal \"${\")."
+  },
+  "template.expr_error": {
+    "code": "E150",
+    "message": "Template expression error at offset 13: Unexpected token \"*\" at column 5.",
+    "hint": "Fix the \"${expr}\" or \"${expr:N}\" template syntax (use \"$${\" for a literal \"${\")."
+  }
+}

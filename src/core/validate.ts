@@ -29,6 +29,7 @@ import type {
   Value,
   WispDoc,
 } from "./types.ts";
+import { formatExprError, formatFontError, formatPathError, formatTemplateError } from "./authoring-messages.ts";
 import { parseColor } from "./color.ts";
 import { parseEase } from "./ease.ts";
 import { parseExpr, validateExprAst, walkExpr, type ExprNode } from "./expr.ts";
@@ -729,7 +730,8 @@ class Validator {
       } else {
         const pr = parsePath(raw.d);
         if (!pr.ok) {
-          this.err("E115", joinPointer(path, "d"), pr.message, pr.hint);
+          const { message, hint } = formatPathError(pr);
+          this.err("E115", joinPointer(path, "d"), message, hint);
         } else {
           this.recordPathSegs(pr.segs, joinPointer(path, "d"));
           if (id) this.pathBaseSegs.set(id, pr.segs);
@@ -795,7 +797,7 @@ class Validator {
           this.err(
             "E150",
             joinPointer(path, "text"),
-            tp.message,
+            formatTemplateError(tp),
             'Fix the "${expr}" or "${expr:N}" template syntax (use "$${" for a literal "${").',
           );
         } else {
@@ -862,8 +864,10 @@ class Validator {
         this.err("E103", joinPointer(path, "d"), 'Particle path requires SVG string "d".', 'Provide "d": "M ...".');
       } else {
         const pr = parsePath(raw.d);
-        if (!pr.ok) this.err("E115", joinPointer(path, "d"), pr.message, pr.hint);
-        else this.recordPathSegs(pr.segs, joinPointer(path, "d"));
+        if (!pr.ok) {
+          const { message, hint } = formatPathError(pr);
+          this.err("E115", joinPointer(path, "d"), message, hint);
+        } else this.recordPathSegs(pr.segs, joinPointer(path, "d"));
       }
     } else if (type === "ellipse") {
       if (raw.cx !== undefined) this.checkNum(raw.cx, joinPointer(path, "cx"), "cx");
@@ -998,7 +1002,8 @@ class Validator {
         }
         const pr = parsePath(value);
         if (!pr.ok) {
-          this.err("E115", pointer, pr.message, pr.hint);
+          const { message, hint } = formatPathError(pr);
+          this.err("E115", pointer, message, hint);
           return null;
         }
         this.recordPathSegs(pr.segs, pointer);
@@ -1019,7 +1024,8 @@ class Validator {
     }
     const pr = parseExpr(raw);
     if (!pr.ok) {
-      this.err(pr.error.code, pointer, pr.error.message, pr.error.hint);
+      const { message, hint } = formatExprError(pr.error);
+      this.err(pr.error.code, pointer, message, hint);
       return null;
     }
     const numericInputs: string[] = [];
@@ -1817,7 +1823,7 @@ export function parse(input: string | unknown): ParseResult {
         }
         const parsedFont = parseTrueTypeBase64(fontRaw.data);
         if (!parsedFont.ok) {
-          v.err("E181", joinPointer(fp, "data"), `Invalid font "${fontName}": ${parsedFont.message}`, "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB.");
+          v.err("E181", joinPointer(fp, "data"), `Invalid font "${fontName}": ${formatFontError(parsedFont)}`, "Embed a valid static TrueType (.ttf with glyf outlines) ≤ 2 MiB.");
         }
       }
     }
@@ -3216,7 +3222,7 @@ export function parse(input: string | unknown): ParseResult {
               v.err(
                 "E150",
                 vp,
-                tp.message,
+                formatTemplateError(tp),
                 'Fix the "${expr}" or "${expr:N}" template syntax (use "$${" for a literal "${").',
               );
             } else {

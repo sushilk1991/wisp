@@ -7,8 +7,6 @@ import type { CoreApi, WispDoc, WispEvent, WispInstance } from "../core/types.ts
 import { parse as coreParse, createInstance } from "../core/index.ts";
 import { drawDisplayList, fitTransform, type CtxLike, type FitMode } from "../canvas/draw.ts";
 
-const CORE: Pick<CoreApi, "parse" | "createInstance"> = { parse: coreParse, createInstance };
-
 export interface LoadOptions {
   autoplay?: boolean;
   fit?: "contain" | "cover";
@@ -44,26 +42,18 @@ export interface WispPlayer {
   destroy(): void;
 }
 
-async function loadCore(): Promise<Pick<CoreApi, "parse" | "createInstance">> {
-  return CORE;
-}
-
-async function resolveDoc(core: Pick<CoreApi, "parse">, src: string | WispDoc): Promise<WispDoc> {
-  if (typeof src !== "string") {
-    const res = core.parse(src);
-    if (!res.doc) throw new Error(`invalid Wisp document: ${JSON.stringify(res.diagnostics)}`);
-    return res.doc;
-  }
-  const text = src.trim().startsWith("{") ? src : await (await fetch(src)).text();
-  const res = core.parse(text);
+async function resolveDoc(src: string | WispDoc): Promise<WispDoc> {
+  const input = typeof src === "string" && !src.trim().startsWith("{")
+    ? await (await fetch(src)).text()
+    : src;
+  const res = coreParse(input);
   if (!res.doc) throw new Error(`invalid Wisp document: ${JSON.stringify(res.diagnostics)}`);
   return res.doc;
 }
 
 export async function load(src: string | WispDoc, canvas: HTMLCanvasElement, opts: LoadOptions = {}): Promise<WispPlayer> {
-  const core = await loadCore();
-  const doc = await resolveDoc(core, src);
-  const rawInstance = core.createInstance(doc, { seed: opts.seed ?? 1 });
+  const doc = await resolveDoc(src);
+  const rawInstance = createInstance(doc, { seed: opts.seed ?? 1 });
   const fit: FitMode = opts.fit ?? "contain";
   const pointerMode = opts.pointer ?? "window";
   const allowRest = opts.rest !== false;
@@ -105,29 +95,20 @@ export async function load(src: string | WispDoc, canvas: HTMLCanvasElement, opt
 
   // Wrap rawInstance so direct host calls on player.instance (e.g. custom drag
   // handlers with pointer: "none") also wake a resting frame loop (SPEC §19).
-  const instance: WispInstance = {
-    get doc() { return rawInstance.doc; },
-    get time() { return rawInstance.time; },
-    get settled() { return rawInstance.settled; },
-    awake() { return rawInstance.awake(); },
-    advance(dt) { rawInstance.advance(dt); },
-    setInput(name, value) { rawInstance.setInput(name, value); wakeIfUnsettled(); },
-    getInput(name) { return rawInstance.getInput(name); },
-    ...(rawInstance.smoothedInput ? { smoothedInput(name: string) { return rawInstance.smoothedInput!(name); } } : {}),
-    fire(trigger) { rawInstance.fire(trigger); wakeIfUnsettled(); },
-    pointerMove(x, y) { pointerActive = true; rawInstance.pointerMove(x, y); wakeIfUnsettled(); },
-    pointerDown(x, y) { pointerActive = true; pointerPressed = true; rawInstance.pointerDown(x, y); wakeIfUnsettled(); },
-    pointerUp(x, y) { pointerPressed = false; rawInstance.pointerUp(x, y); wakeIfUnsettled(); },
+  const instance: WispInstance = Object.assign(Object.create(rawInstance), {
+    setInput(name: string, value: number | boolean | string) { rawInstance.setInput(name, value); wakeIfUnsettled(); },
+    fire(trigger: string) { rawInstance.fire(trigger); wakeIfUnsettled(); },
+    pointerMove(x: number, y: number) { pointerActive = true; rawInstance.pointerMove(x, y); wakeIfUnsettled(); },
+    pointerDown(x: number, y: number) { pointerActive = true; pointerPressed = true; rawInstance.pointerDown(x, y); wakeIfUnsettled(); },
+    pointerUp(x: number, y: number) { pointerPressed = false; rawInstance.pointerUp(x, y); wakeIfUnsettled(); },
     pointerLeave() { pointerActive = false; pointerPressed = false; rawInstance.pointerLeave(); wakeIfUnsettled(); },
     pointerCancel() { pointerPressed = false; rawInstance.pointerCancel(); wakeIfUnsettled(); },
-    layer(name) { return rawInstance.layer(name); },
-    states() { return rawInstance.states(); },
-    forceState(layerName, stateName) { rawInstance.forceState(layerName, stateName); wakeIfUnsettled(); },
-    on(type, cb) { return rawInstance.on(type, cb); },
-    displayList() { return rawInstance.displayList(); },
-    value(path) { return rawInstance.value(path); },
-    worldBounds(nodeId) { return rawInstance.worldBounds(nodeId); },
-    hitTest(x, y) { return rawInstance.hitTest(x, y); },
+    forceState(layerName: string, stateName: string) { rawInstance.forceState(layerName, stateName); wakeIfUnsettled(); },
+  });
+
+  const onResizeRedraw = (): void => {
+    if (!playing) drawOnce();
+    else if (resting) { draw(); wake(); }
   };
 
   const player: WispPlayer = {
@@ -178,17 +159,12 @@ export async function load(src: string | WispDoc, canvas: HTMLCanvasElement, opt
     },
     resize() {
       resizeCanvas();
-      if (!playing) {
-        drawOnce();
-      } else if (resting) {
-        draw();
-        wake();
-      }
+      onResizeRedraw();
     },
     destroy() {
       destroyed = true;
       player.pause();
-      removePointer();
+      bindPointer(false);
       ro?.disconnect();
       unwatchDpr();
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVis);
@@ -240,92 +216,50 @@ export async function load(src: string | WispDoc, canvas: HTMLCanvasElement, opt
 
   function toArtboard(ev: PointerEvent): [number, number] {
     const rect = canvas.getBoundingClientRect();
-    // CSS pixels → canvas pixels → artboard (invert the fit transform).
     const px = ((ev.clientX - rect.left) / (rect.width || 1)) * canvas.width;
     const py = ((ev.clientY - rect.top) / (rect.height || 1)) * canvas.height;
-    const view = fitTransform(doc.artboard.width, doc.artboard.height, canvas.width, canvas.height, fit);
-    const [a, , , d, e, f] = view;
+    const [a, , , d, e, f] = fitTransform(doc.artboard.width, doc.artboard.height, canvas.width, canvas.height, fit);
     return [(px - e) / (a || 1), (py - f) / (d || 1)];
   }
   function isOffscreen(): boolean {
     if (typeof window === "undefined") return false;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
+    const vw = window.innerWidth, vh = window.innerHeight;
     if (!vw || !vh) return false;
     const r = canvas.getBoundingClientRect();
     return r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw;
   }
+  const skipPointer = (allowIfActive: boolean, allowIfPressed: boolean): boolean =>
+    destroyed || (!playing && !(allowIfActive && pointerActive) && !(allowIfPressed && pointerPressed) && isOffscreen());
 
-  const onMove = (ev: PointerEvent) => {
-    if (destroyed) return;
-    if (!playing && !pointerPressed && isOffscreen()) return;
-    const [x, y] = toArtboard(ev);
-    instance.pointerMove(x, y);
-  };
-  const onDown = (ev: PointerEvent) => {
-    if (destroyed) return;
-    if (!playing && isOffscreen()) return;
-    const [x, y] = toArtboard(ev);
-    instance.pointerDown(x, y);
-  };
-  const onUp = (ev: PointerEvent) => {
-    if (destroyed) return;
-    if (!playing && !pointerActive && !pointerPressed && isOffscreen()) return;
-    const [x, y] = toArtboard(ev);
-    instance.pointerUp(x, y);
-  };
-  const onCancel = () => {
-    if (destroyed) return;
-    if (!playing && !pointerActive && !pointerPressed && isOffscreen()) return;
-    instance.pointerCancel();
-  };
-  const onLeave = () => {
-    if (destroyed) return;
-    if (!playing && !pointerActive && !pointerPressed && isOffscreen()) return;
-    instance.pointerLeave();
-  };
-  // SPEC §9 leave semantics: a touch ending is only a pointerUp, never a
-  // leave — browsers fire pointerleave right after a touch pointerup, so
-  // the canvas-mode leave handler must ignore touch pointers.
+  const onMove = (ev: PointerEvent) => { if (!skipPointer(false, true)) instance.pointerMove(...toArtboard(ev)); };
+  const onDown = (ev: PointerEvent) => { if (!skipPointer(false, false)) instance.pointerDown(...toArtboard(ev)); };
+  const onUp = (ev: PointerEvent) => { if (!skipPointer(true, true)) instance.pointerUp(...toArtboard(ev)); };
+  const onCancel = () => { if (!skipPointer(true, true)) instance.pointerCancel(); };
+  const onLeave = () => { if (!skipPointer(true, true)) instance.pointerLeave(); };
+  // SPEC §9 leave semantics: touch ending is only a pointerUp, never a leave.
   const onCanvasLeave = (ev: PointerEvent) => {
-    if (destroyed || ev.pointerType === "touch") return;
-    if (!playing && !pointerActive && !pointerPressed && isOffscreen()) return;
-    instance.pointerLeave();
+    if (ev.pointerType !== "touch" && !skipPointer(true, true)) instance.pointerLeave();
   };
   const target: EventTarget | null = pointerMode === "window" ? window : pointerMode === "canvas" ? canvas : null;
-  function removePointer(): void {
-    target?.removeEventListener("pointermove", onMove as EventListener);
-    target?.removeEventListener("pointerdown", onDown as EventListener);
-    target?.removeEventListener("pointerup", onUp as EventListener);
-    target?.removeEventListener("pointercancel", onCancel);
-    if (pointerMode === "canvas") canvas.removeEventListener("pointerleave", onCanvasLeave as EventListener);
+  function bindPointer(add: boolean): void {
+    const op = add ? "addEventListener" : "removeEventListener";
+    target?.[op]("pointermove", onMove as EventListener);
+    target?.[op]("pointerdown", onDown as EventListener);
+    target?.[op]("pointerup", onUp as EventListener);
+    target?.[op]("pointercancel", onCancel);
+    if (pointerMode === "canvas") canvas[op]("pointerleave", onCanvasLeave as EventListener);
     if (pointerMode === "window") {
-      window.removeEventListener("blur", onLeave as EventListener);
-      document.documentElement.removeEventListener("mouseleave", onLeave as EventListener);
+      window[op]("blur", onLeave as EventListener);
+      document.documentElement[op]("mouseleave", onLeave as EventListener);
     }
   }
-  if (target) {
-    target.addEventListener("pointermove", onMove as EventListener);
-    target.addEventListener("pointerdown", onDown as EventListener);
-    target.addEventListener("pointerup", onUp as EventListener);
-    target.addEventListener("pointercancel", onCancel);
-    if (pointerMode === "canvas") canvas.addEventListener("pointerleave", onCanvasLeave as EventListener);
-    if (pointerMode === "window") {
-      // Window mode: leave when the pointer leaves the page, or on blur.
-      window.addEventListener("blur", onLeave as EventListener);
-      document.documentElement.addEventListener("mouseleave", onLeave as EventListener);
-    }
-  }
+  if (target) bindPointer(true);
 
   const onVis = () => { hidden = document.hidden; lastTs = 0; };
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVis);
 
   const ro = typeof ResizeObserver !== "undefined"
-    ? new ResizeObserver(() => {
-      if (destroyed || !resizeCanvas()) return;
-      if (!playing) drawOnce();
-      else if (resting) { draw(); wake(); }
-    })
+    ? new ResizeObserver(() => { if (!destroyed && resizeCanvas()) onResizeRedraw(); })
     : null;
   ro?.observe(canvas);
 
@@ -333,9 +267,7 @@ export async function load(src: string | WispDoc, canvas: HTMLCanvasElement, opt
   const onDprChange = () => {
     if (destroyed) return;
     watchDpr();
-    if (!resizeCanvas()) return;
-    if (!playing) drawOnce();
-    else if (resting) { draw(); wake(); }
+    if (resizeCanvas()) onResizeRedraw();
   };
   function unwatchDpr(): void {
     dprMql?.removeEventListener?.("change", onDprChange);
