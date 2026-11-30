@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en" data-root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fff7ee" />
+    <title>How an agent built the lesson cast · Wisp</title>
+    <meta name="description" content="Play a Wisp lesson with three talking characters, then follow the prompt, rigs, and continuity checks that made it." />
+    <link rel="canonical" href="https://sushilk1991.github.io/wisp/lesson-cast.html" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./landing.css" />
+    <link rel="stylesheet" href="./lesson-cast.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="../" aria-label="Wisp home">
+          <img src="./favicon.svg" width="30" height="30" alt="" />
+          <span>Wisp</span>
+        </a>
+        <nav aria-label="Pages">
+          <a class="nav-start" href="../#examples">Examples</a>
+          <a href="../studio/?doc=examples%2Flesson-cast%2Flesson-cast.wisp.json">Studio</a>
+        </nav>
+        <a class="gh" href="https://github.com/sushilk1991/wisp">GitHub</a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="cast-wrap cast-intro" aria-labelledby="title">
+        <h1 id="title">How an agent built<br class="cast-desktop" /> the lesson cast</h1>
+        <figure class="cast-figure">
+          <div class="cast-player">
+            <canvas id="lesson-player" width="720" height="480" aria-label="Postcard Club, a world of hellos" aria-describedby="lesson-instructions" role="img"></canvas>
+            <div class="cast-keys" role="group" aria-label="Lesson controls. Which greeting is French?">
+              <button disabled class="cast-key tillo" data-trigger="speakTillo" aria-label="Get a greeting from Tillo"></button>
+              <button disabled class="cast-key marn" data-trigger="speakMarn" aria-label="Get a greeting from Marn"></button>
+              <button disabled class="cast-key fenn" data-trigger="speakFenn" aria-label="Get a greeting from Fenn"></button>
+              <button disabled class="cast-key hola" data-trigger="wrong" aria-label="Answer Hola"></button>
+              <button disabled class="cast-key bonjour" data-trigger="right" aria-label="Answer Bonjour"></button>
+            </div>
+            <p class="cast-load" id="lesson-load" role="status">Loading the lesson…</p>
+            <span class="cast-sr" id="lesson-status" role="status"></span>
+          </div>
+          <figcaption class="cast-live-caption">
+            <span id="lesson-instructions">Tap a character for a greeting, then pick the French one.</span>
+            <a href="../studio/?doc=examples%2Flesson-cast%2Flesson-cast.wisp.json">Open in Studio</a>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="cast-band" aria-labelledby="prompt-title">
+        <div class="cast-wrap cast-split">
+          <div>
+            <h2 id="prompt-title">The prompt</h2>
+            <blockquote>Build a small cast of original lesson characters in Wisp. Give each a distinct silhouette, idle breathing and blinking, four mouth shapes for lip-sync, a speech loop, and poses for cheering, wincing, thinking and waving. Let the reader tap each character for its greeting and answer a two-choice quiz, then show how the scene was built with live examples and checks.</blockquote>
+          </div>
+          <div>
+            <h2 id="files-title">The files</h2>
+            <ul class="cast-files" aria-labelledby="files-title">
+              <!--@lesson-files-->
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="cast-wrap cast-section" aria-labelledby="tillo-title">
+        <h2 id="tillo-title">Inside Tillo’s rig</h2>
+        <p class="cast-sub">The bell has six acting states. Breathing, blinking and mouth shapes each have their own layer.</p>
+        <div class="cast-split cast-rig">
+          <figure class="cast-figure cast-panel">
+            <img src="./assets/lesson-cast/tillo-states.png" width="576" height="436" alt="Tillo standing, talking with one arm out, jumping with both arms up, wincing, thinking with a question mark and waving" loading="lazy" />
+            <ol class="cast-labels cast-state-labels" aria-hidden="true">
+              <li>Idle</li><li>Talk</li><li>Cheer</li><li>Oops</li><li>Thinking</li><li>Wave</li>
+            </ol>
+            <figcaption>Held frames from Tillo’s acting layer.</figcaption>
+          </figure>
+          <figure class="cast-figure cast-panel cast-machine">
+            <!--@lesson-diagram-->
+            <figcaption>Tillo’s acting layer, from <code>wisp describe</code>.</figcaption>
+            <details>
+              <summary>Mermaid source and other layers</summary>
+              <pre><!--@lesson-mermaid--></pre>
+            </details>
+          </figure>
+        </div>
+        <figure class="cast-figure cast-panel cast-mouths">
+          <img src="./assets/lesson-cast/tillo-mouths.png" width="544" height="112" alt="Four frames of Tillo’s mouth, from a closed smile to a small opening, a wide opening and a round opening" loading="lazy" />
+          <ol class="cast-labels cast-mouth-labels" aria-hidden="true">
+            <li>0 · Closed</li><li>1 · Small</li><li>2 · Wide</li><li>3 · Round</li>
+          </ol>
+          <figcaption>The host sets <code>tilloViseme</code> from 0 to 3 during speech. At <code>-1</code>, Tillo mouths the line automatically.</figcaption>
+        </figure>
+      </section>
+
+      <section class="cast-band" aria-labelledby="checks-title">
+        <div class="cast-wrap cast-section">
+          <h2 id="checks-title">The quiz, under test</h2>
+          <div class="cast-split cast-checks">
+            <figure class="cast-figure">
+              <pre><!--@lesson-sim--></pre>
+              <figcaption>The tour clicks Hola and checks that the cast winces and the retry appears.</figcaption>
+            </figure>
+            <figure class="cast-figure">
+              <pre><!--@lesson-check--></pre>
+              <figcaption>The actual <code>wisp check --strict</code> output covering both sim scripts.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>Wisp is open source under the <a href="https://github.com/sushilk1991/wisp/blob/main/LICENSE">MIT licence</a>.</span>
+        <a href="../#examples">Back to examples</a>
+      </div>
+    </footer>
+    <script type="module" src="./lesson-cast.ts"></script>
+  </body>
+</html>

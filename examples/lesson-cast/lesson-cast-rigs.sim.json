@@ -1,0 +1,41 @@
+{
+  "seed": 3,
+  "until": 8.45,
+  "steps": [
+    { "at": 0.15, "set": { "tilloLine": "Que tal?", "tilloViseme": 0 }, "fire": "speakTillo" },
+    { "at": 0.42, "expect": { "states": { "tillo/phonemes": "manual" }, "drawn": ["tilloBubbleText"], "values": { "tilloLine": { "eq": "Que tal?" } }, "bounds": { "tillo/mouth": { "within": [116, 246, 27, 9] } } } },
+    { "at": 0.45, "set": { "tilloViseme": 1 } },
+    { "at": 0.57, "expect": { "states": { "tillo/phonemes": "manual" }, "bounds": { "tillo/mouth": { "minHeight": 5, "within": [121, 244, 19, 16] } } } },
+    { "at": 0.63, "set": { "tilloViseme": 2 } },
+    { "at": 0.77, "expect": { "bounds": { "tillo/mouth": { "minWidth": 22 } } } },
+    { "at": 0.85, "set": { "tilloViseme": 3 } },
+    { "at": 1.01, "expect": { "bounds": { "tillo/mouth": { "minHeight": 11, "within": [119, 243, 22, 18] } } } },
+    { "at": 1.04, "set": { "tilloViseme": -1 }, "fire": "speakMarn" },
+    { "at": 1.33, "expect": {
+      "states": { "speaker": "marn", "tillo/acting": "idle", "tillo/phonemes": "automatic", "marn/acting": "talk" },
+      "notDrawn": ["tilloBubbleText"], "drawn": ["marnBubbleText"]
+    } },
+    { "at": 2.85, "fire": "tilloThink" },
+    { "at": 2.87, "fire": "marnThink" },
+    { "at": 2.9, "fire": "fennThink" },
+    { "at": 3.54, "expect": {
+      "states": { "tillo/acting": "thinking", "marn/acting": "thinking", "fenn/acting": "thinking" },
+      "drawn": ["tillo/question", "marn/question", "fenn/question"]
+    } },
+    { "at": 4.9, "fire": "fennWave" },
+    { "at": 5.31, "expect": {
+      "states": { "tillo/acting": "idle", "marn/acting": "idle", "fenn/acting": "wave" },
+      "values": { "fenn/armR.rotation": { "lt": -90 } }
+    } },
+    { "at": 5.33, "fire": "tilloWave" },
+    { "at": 5.36, "fire": "marnWave" },
+    { "at": 5.81, "expect": {
+      "states": { "tillo/acting": "wave", "marn/acting": "wave", "fenn/acting": "wave" },
+      "values": { "tillo/armR.rotation": { "lt": -90 }, "marn/armL.rotation": { "gt": 90 } }
+    } },
+    { "at": 8.4, "expect": {
+      "states": { "tillo/acting": "idle", "marn/acting": "idle", "fenn/acting": "idle" },
+      "notDrawn": ["tillo/question", "marn/question", "fenn/question"]
+    } }
+  ]
+}

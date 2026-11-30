@@ -86,6 +86,17 @@ repository. It shipped what you see here. [How it went](examples/onboarding/READ
 
 <table>
 <tr>
+<td width="300"><img src="docs/media/lesson-cast.gif" width="280" alt="A bell, a postbox and a kite share greetings, wince at a wrong answer and jump at a correct one"></td>
+<td>
+
+**[The lesson cast](examples/lesson-cast/)** says hello in Spanish, French and Italian. Tap a character for its greeting, then try the quiz. [Play the lesson and see how an agent built it](https://sushilk1991.github.io/wisp/lesson-cast.html).
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
 <td width="300"><img src="docs/media/hero-baby.gif" width="280" alt="A cartoon baby follows the cursor, laughs when tapped, cries when the cursor leaves and shakes its head when the cursor is shaken"></td>
 <td>
 

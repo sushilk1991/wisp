@@ -7,6 +7,10 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 ./bin/wisp.mjs check <file> --sheet out.png    # validate, lint, run its test scripts, write a sheet to look at
 ```
 
+## Lesson Cast (`examples/lesson-cast/`)
+
+[Tillo, Marn and Fenn](./lesson-cast/) share three greetings and react together to a quiz. Their component rigs have independent blink and breath cycles, four host-driven mouth shapes, automatic speech animation and four reactions. [Play the lesson and see how it was built](https://sushilk1991.github.io/wisp/lesson-cast.html).
+
 ## Kibo, a mascot you create once (`examples/mascot/`)
 
 One mascot defined as a component with seven moods (idle, wave, think, cheer, sulk, sleep, surprise), eyes that follow the pointer and a poke reaction. `mascot.wisp.json` is the mascot on its own, `mascot-everywhere.wisp.json` places four independent copies on Welcome, Syncing, Complete and Offline cards, and `mascot-onboarding.wisp.json` uses it across a three-screen onboarding. `mascot-presenter.wisp.json` is Kibo as a host: a `talk` input (0..1) that follows a voice's loudness, nine gesture triggers and a transparent artboard. Try the mood inputs, move the pointer, click a mascot. Shows components with input mappings and one state machine reused many times.

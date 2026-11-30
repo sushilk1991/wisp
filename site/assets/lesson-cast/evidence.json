@@ -1,0 +1,9 @@
+{
+  "diagrams": {
+    "ambient": "stateDiagram-v2\n  [*] --> breathe",
+    "acting": "stateDiagram-v2\n  [*] --> idle\n  * --> cheer: cheer\n  * --> oops: oops\n  * --> thinking: thinking\n  * --> wave: wave\n  * --> talk: speak\n  talk --> idle: hush\n  talk --> idle: after 1.48\n  cheer --> idle: onDone\n  oops --> idle: onDone\n  thinking --> idle: onDone\n  wave --> idle: onDone",
+    "phonemes": "stateDiagram-v2\n  [*] --> automatic\n  automatic --> manual: viseme >= 0 && is('acting', 'talk')\n  manual --> automatic: viseme < 0 || !is('acting', 'talk')",
+    "eyelids": "stateDiagram-v2\n  [*] --> open\n  open --> blink: is('acting', 'idle')\n  blink --> open: onDone"
+  },
+  "check": "validate ok\nlint     ok\nsim      ok · 2 scripts, 16 expects, continuity checked\n  ok   examples/lesson-cast/lesson-cast-rigs.sim.json · 9 expects, 8.4 s\n  ok   examples/lesson-cast/lesson-cast.sim.json · 7 expects, 8.2 s"
+}

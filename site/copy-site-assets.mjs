@@ -46,12 +46,12 @@ copyTree(path.join(root, "site", "media"), "media", (n) => /\.(mp4|jpg)$/.test(n
 // stays in the same folder, so none of its relative URLs change.
 const showcase = path.join(out, "showcase.html");
 fs.renameSync(path.join(out, "index.html"), showcase);
-// The embedding page moves the same way, to embed.html beside the landing page.
-for (const [from, to] of [["index.html", "index.html"], ["embed.html", "embed.html"]]) {
+// Move each site page beside the landing page.
+for (const from of ["index.html", "embed.html", "lesson-cast.html"]) {
   const src = path.join(out, "site", from);
   const html = fs.readFileSync(src, "utf8").replace(/(\s(?:href|src|content|data-root|poster)=")\.\.\//g, "$1./");
   if (/\s(?:href|src|poster)="\.\.\//.test(html)) throw new Error(`copy-site-assets: site/${from} still has a ../ URL`);
-  fs.writeFileSync(path.join(out, to), html);
+  fs.writeFileSync(path.join(out, from), html);
   fs.rmSync(src);
 }
 fs.rmdirSync(path.join(out, "site"));

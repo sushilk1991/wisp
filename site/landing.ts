@@ -121,6 +121,7 @@ interface Piece {
   /** What a finger does, where it differs from the mouse (checked with a touch-screen browser). */
   touchHint?: string;
   pointer: "window" | "canvas";
+  walkthrough?: string;
   /** "cover" for a scene whose floor would otherwise stop short of the 16:9 box's edges. */
   fit?: "contain" | "cover";
   controls: Control[];
@@ -133,6 +134,18 @@ const bump = (input: string, count: number, step = 1) => (p: WispPlayer) => {
 const randomInt = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
 
 const PIECES: Piece[] = [
+  {
+    slug: "lesson-cast", src: "examples/lesson-cast/lesson-cast.wisp.json", w: 720, h: 480,
+    layout: "feature", bg: "#f5efe5", pointer: "canvas", walkthrough: "lesson-cast.html",
+    ask: "A cast that makes a lesson come alive",
+    blurb: "Tillo, Marn and Fenn mouth greetings in three languages. Pick the French one and see how they react.",
+    hint: "Click a character card, then try the quiz.", touchHint: "Tap a character card, then try the quiz.",
+    calls: [`player.fire("speakMarn")`, `player.set("marnViseme", 3)`],
+    controls: [
+      { kind: "action", label: "Think together", run: (p) => { for (const name of ["tillo", "marn", "fenn"]) p.fire(`${name}Think`); } },
+      { kind: "action", label: "Say hi together", run: (p) => { for (const name of ["tillo", "marn", "fenn"]) p.fire(`${name}Wave`); } },
+    ],
+  },
   {
     slug: "mascot-everywhere", src: "examples/mascot/mascot-everywhere.wisp.json", w: 960, h: 540, layout: "feature", bg: "#FAF4EC",
     ask: "A mascot you make once and use everywhere",
@@ -258,7 +271,8 @@ function cardShell(cls: string, ask: string, blurb: string, hint: string, links:
 }
 
 function pieceCard(piece: Piece): HTMLElement {
-  const links = `<span class="tile-links"><a href="${esc(studioUrl(piece.src))}">Open in Studio</a><a href="${esc(sourceUrl(piece.src))}">Source</a></span>`;
+  const walkthrough = piece.walkthrough ? `<a href="${esc(siteUrl(piece.walkthrough))}">How it was built</a>` : "";
+  const links = `<span class="tile-links">${walkthrough}<a href="${esc(studioUrl(piece.src))}">Open in Studio</a><a href="${esc(sourceUrl(piece.src))}">Source</a></span>`;
   const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, hintHtml(piece.hint, piece.touchHint), links, piece.calls);
   card.id = `piece-${piece.slug}`;
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
@@ -416,8 +430,8 @@ function buildBento(): void {
   const bento = document.getElementById("bento")!;
   const cards = new Map(PIECES.map((p) => [p.slug, pieceCard(p)]));
   const kit = kitCard();
-  // Rows: the mascot across the full width, the two phone screens together, then landscape pieces in pairs.
-  const order = ["mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
+  // Rows: cast and mascot full-width, phone screens together, then landscape pieces in pairs.
+  const order = ["lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
   for (const slug of order) {
     const card = slug === "ui-kit" ? kit : cards.get(slug)!;
     bento.append(card);

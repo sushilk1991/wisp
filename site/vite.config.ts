@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { studioManifestPlugin } from "../studio/manifest-plugin.ts";
 import { fillLandingHtml } from "./static-html.ts";
 import { fillEmbedHtml } from "./embed-html.ts";
+import { fillLessonCastHtml } from "./lesson-cast-html.ts";
 
 const SITE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SITE_DIR, "..");
@@ -56,6 +57,19 @@ function embedHtml(): Plugin {
   };
 }
 
+function lessonCastHtml(): Plugin {
+  const page = path.join(SITE_DIR, "lesson-cast.html");
+  return {
+    name: "wisp-site-lesson-cast-html",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        return path.resolve(ctx.filename) === page ? fillLessonCastHtml(html, REPO_ROOT) : html;
+      },
+    },
+  };
+}
+
 // Static site build for GitHub Pages. A relative base means the same output
 // works at a domain root and under a project sub-path such as /wisp/.
 // site/copy-site-assets.mjs then moves the landing page to the root and the
@@ -63,7 +77,7 @@ function embedHtml(): Plugin {
 export default defineConfig({
   root: REPO_ROOT,
   base: "./",
-  plugins: [slimPlayerCore(), landingHtml(), embedHtml(), studioManifestPlugin(REPO_ROOT)],
+  plugins: [slimPlayerCore(), landingHtml(), embedHtml(), lessonCastHtml(), studioManifestPlugin(REPO_ROOT)],
   // The React example on the embedding page imports the player the way its readers would: from the
   // file `pnpm build:runtime` writes (or the package, once published). Here that resolves to the
   // player's source, the code the min.js is built from. JSX in site/embed/*.jsx uses React's automatic
@@ -79,6 +93,7 @@ export default defineConfig({
       input: {
         landing: path.join(SITE_DIR, "index.html"),
         embed: path.join(SITE_DIR, "embed.html"),
+        lessonCast: path.join(SITE_DIR, "lesson-cast.html"),
         main: path.join(REPO_ROOT, "index.html"),
         baby: path.join(REPO_ROOT, "examples", "baby", "index.html"),
         hello: path.join(REPO_ROOT, "examples", "hello", "index.html"),

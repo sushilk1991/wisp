@@ -154,7 +154,7 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
   await mountEverything(page);
   await expect(page.locator(".err:visible")).toHaveCount(0);
   const names = await playerNames(page);
-  for (const slug of ["hero", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "kit-like", "kit-toggle", "kit-download", "kit-checkbox", "lamp"]) {
+  for (const slug of ["hero", "lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "kit-like", "kit-toggle", "kit-download", "kit-checkbox", "lamp"]) {
     expect(names, `player ${slug}`).toContain(slug);
   }
   const canvases = page.locator("canvas");
@@ -801,6 +801,53 @@ test("Studio under /wisp/: opens a dropped file, pasted JSON, and ?doc=<url>", a
   expect(await page.locator("#stage-canvas").evaluate(canvasPainted)).toBe(true);
   expect(problems).toEqual([]);
 });
+test("lesson cast under /wisp/: plays greetings and retries the quiz, at desktop and mobile widths", async ({ page }) => {
+  await page.goto("./#examples");
+  const link = page.locator("#piece-lesson-cast").getByRole("link", { name: "How it was built" });
+  const href = new URL("lesson-cast.html", page.url()).href;
+  await expect(link).toHaveAttribute("href", href);
+  const problems = watchConsole(page);
+
+  for (const [width, height] of [[1280, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const response = await page.goto(href);
+    expect(response?.ok()).toBe(true);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("the lesson cast");
+
+    const canvas = page.locator("#lesson-player");
+    await expect(canvas).toHaveAttribute("data-ready", "true");
+    expect(await canvas.evaluate(canvasPainted)).toBe(true);
+    const box = (await canvas.boundingBox())!;
+    const click = (x: number, y: number) => canvas.click({ position: { x: x * box.width / 720, y: y * box.height / 480 } });
+    const status = page.locator("#lesson-status");
+    await click(130, 235);
+    await expect(status).toHaveText("Tillo says Hola!");
+    await click(360, 235);
+    await expect(status).toHaveText("Marn says Bonjour!");
+    await click(590, 235);
+    await expect(status).toHaveText("Fenn says Ciao!");
+    await click(372, 405);
+    await expect(status).toHaveText("Try again!");
+    await page.getByRole("button", { name: "Answer Bonjour" }).press("Enter");
+    await expect(status).toHaveText("Oui! You got it.");
+
+    for (const img of await page.locator(".cast-panel img").all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(page.locator(".cast-checks")).toContainText("continuity checked");
+    await page.evaluate(() => scrollTo(0, 0));
+    const marn = page.getByRole("button", { name: "Get a greeting from Marn" });
+    await marn.press("Enter");
+    await expect(status).toHaveText("Marn says Bonjour!");
+    await page.waitForTimeout(240); // The announcement fires on entry, before the bubble finishes fading in.
+    await page.screenshot({ path: join(SHOTS, `lesson-cast-${width}.png`), fullPage: true });
+  }
+  expect(problems).toEqual([]);
+});
+
 // ── the embedding page (site/embed.html) ─────────────────────────────────
 test.describe("embed page", () => {
   /** A cheap fingerprint of a canvas's pixels, to prove the picture changed. */

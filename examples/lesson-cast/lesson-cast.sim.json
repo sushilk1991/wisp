@@ -1,0 +1,48 @@
+{
+  "seed": 8,
+  "until": 8.25,
+  "steps": [
+    { "at": 0.21, "pointer": [130, 235] },
+    { "at": 0.45, "click": [130, 235] },
+    { "at": 0.73, "expect": {
+      "states": { "speaker": "tillo", "tillo/acting": "talk", "marn/acting": "idle", "fenn/acting": "idle" },
+      "drawn": ["tilloBubbleText", "tillo/mouth"], "notDrawn": ["marnBubbleText", "fennBubbleText"],
+      "events": ["tilloSpoke"]
+    } },
+    { "at": 1.78, "pointer": [360, 235] },
+    { "at": 1.96, "click": [360, 235] },
+    { "at": 2.27, "expect": {
+      "states": { "speaker": "marn", "tillo/acting": "idle", "marn/acting": "talk" },
+      "drawn": ["marnBubbleText", "marn/mouth"], "notDrawn": ["tilloBubbleText", "fennBubbleText"],
+      "events": ["marnSpoke"]
+    } },
+    { "at": 3.3, "pointer": [590, 236] },
+    { "at": 3.48, "click": [590, 236] },
+    { "at": 3.81, "expect": {
+      "states": { "speaker": "fenn", "marn/acting": "idle", "fenn/acting": "talk" },
+      "drawn": ["fennBubbleText", "fenn/mouth"], "notDrawn": ["tilloBubbleText", "marnBubbleText"],
+      "events": ["fennSpoke"]
+    } },
+    { "at": 4.83, "pointer": [372, 405] },
+    { "at": 5.04, "click": [372, 405] },
+    { "at": 5.4, "expect": {
+      "states": { "speaker": "none", "quiz": "retry", "tillo/acting": "oops", "marn/acting": "oops", "fenn/acting": "oops" },
+      "drawn": ["quizFeedback", "tillo/mouth", "marn/mouth", "fenn/mouth"],
+      "values": { "quizLine": { "eq": "Try again!" } },
+      "notDrawn": ["fennBubbleText"], "events": ["answerWrong"]
+    } },
+    { "at": 6.13, "pointer": [575, 405] },
+    { "at": 6.38, "click": [575, 405] },
+    { "at": 6.43, "expect": {
+      "drawn": ["quizFeedback"], "values": { "quizLine": { "eq": "Oui! You got it." } }, "events": ["answerRight"]
+    } },
+    { "at": 6.82, "expect": {
+      "states": { "quiz": "correct", "tillo/acting": "cheer", "marn/acting": "cheer", "fenn/acting": "cheer" },
+      "drawn": ["quizFeedback", "tillo/sparkL", "marn/sparkL", "fenn/sparkL"]
+    } },
+    { "at": 8.16, "expect": {
+      "states": { "speaker": "none", "quiz": "correct", "tillo/acting": "idle", "marn/acting": "idle", "fenn/acting": "idle" },
+      "notDrawn": ["tillo/sparkL", "marn/sparkL", "fenn/sparkL"]
+    } }
+  ]
+}
