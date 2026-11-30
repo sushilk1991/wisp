@@ -2,10 +2,11 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { run } from "../../src/cli/main.ts";
 import { findSimScripts, watchCheck } from "../../src/cli/check.ts";
 import { parse, lint, createInstance } from "../../src/core/index.ts";
+import { buildStudioManifest } from "../../studio/manifest-plugin.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const ex = (p: string) => join(ROOT, "examples", p);
@@ -179,5 +180,20 @@ describe("wisp check", () => {
     expect(lines.slice(fixed).some((l) => l.startsWith("- sim") && l.includes("fixed SIM_EXPECT"))).toBe(true);
     ctl.abort();
     await done;
+  });
+});
+
+describe("Studio's example index", () => {
+  it("offers each document exactly the sim scripts `wisp check` runs for it", () => {
+    const manifest = buildStudioManifest(ROOT);
+    expect(manifest.docs.length).toBeGreaterThan(40);
+    for (const doc of manifest.docs) {
+      const fromCli = findSimScripts(join(ROOT, doc)).map((p) => relative(ROOT, p).split(sep).join("/")).sort();
+      expect([...manifest.sims[doc]!].sort(), doc).toEqual(fromCli);
+    }
+    // The UI kit keeps nine documents beside one sim/ folder: each gets its own script, not all nine.
+    expect(manifest.sims["examples/ui-kit/menu-toggle.wisp.json"]).toEqual(["examples/ui-kit/sim/menu-toggle.sim.json"]);
+    const offered = Object.values(manifest.sims).flat();
+    expect(new Set(offered).size).toBe(offered.length);
   });
 });

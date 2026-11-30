@@ -3,7 +3,7 @@
  * script that belongs to the document (with the continuity check), and optionally a
  * states sheet to look at. The document is parsed once and shared by every part.
  */
-import { existsSync, readdirSync, statSync, watch as fsWatch } from "node:fs";
+import { existsSync, statSync, watch as fsWatch } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ import type { CoreApi, Diagnostic, WispDoc } from "../core/types.ts";
 import { parse, lint, createInstance } from "../core/index.ts";
 import { CliError, diag, readText, type Write } from "./common.ts";
 import { readSimScript, runSim, continuityHelp, type SimResult } from "./sim.ts";
+import { findSimScripts } from "./sim-scripts.ts";
 
 /**
  * Worker side of `runSims`. The worker is this very module file: in the bundle it is a
@@ -37,38 +38,7 @@ if (!isMainThread && (workerData as { wispSimWorker?: boolean } | null)?.wispSim
 const DOC_EXT = ".wisp.json";
 const SIM_EXT = ".sim.json";
 
-/**
- * The sim scripts that belong to a document: `*.sim.json` beside it or in `sim/` beside
- * it. A script belongs to the document whose name is the longest prefix of its own
- * (`mascot-everywhere-demo` → `mascot-everywhere`, `onboarding.nav` → `onboarding`).
- * A script that names no document (`sim/moods.sim.json`) belongs to the document named
- * like its folder (`baby/baby.wisp.json`), or to the folder's only document.
- */
-export function findSimScripts(docPath: string): string[] {
-  const dir = dirname(resolve(docPath));
-  const base = basename(docPath).endsWith(DOC_EXT) ? basename(docPath).slice(0, -DOC_EXT.length) : basename(docPath).replace(/\.json$/, "");
-  const list = (d: string, ext: string) => {
-    try { return readdirSync(d).filter((f) => f.endsWith(ext)).sort(); } catch { return []; }
-  };
-  const docs = list(dir, DOC_EXT).map((f) => f.slice(0, -DOC_EXT.length));
-  if (!docs.includes(base)) docs.push(base);
-  const owner = (stem: string): string | null => {
-    let best: string | null = null;
-    for (const d of docs) {
-      const matches = stem === d || stem.startsWith(`${d}-`) || stem.startsWith(`${d}.`);
-      if (matches && (!best || d.length > best.length)) best = d;
-    }
-    return best;
-  };
-  const fallback = docs.includes(basename(dir)) ? basename(dir) : docs.length === 1 ? docs[0]! : null;
-  const out: string[] = [];
-  for (const d of [dir, join(dir, "sim")]) {
-    for (const f of list(d, SIM_EXT)) {
-      if ((owner(f.slice(0, -SIM_EXT.length)) ?? fallback) === base) out.push(join(d, f));
-    }
-  }
-  return out;
-}
+export { findSimScripts } from "./sim-scripts.ts";
 
 export interface CheckOptions {
   scripts?: string[];

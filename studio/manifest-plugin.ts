@@ -1,6 +1,7 @@
 import type { Plugin } from "vite";
 import fs from "node:fs";
 import path from "node:path";
+import { findSimScripts } from "../src/cli/sim-scripts.ts";
 
 /** A build-time index of every example document and its sim scripts. */
 export interface StudioManifest {
@@ -29,21 +30,17 @@ export function findWispDocs(examplesDir: string): string[] {
   });
 }
 
+/**
+ * The sim scripts that belong to one document, by the rule `wisp check` uses (src/cli/sim-scripts.ts).
+ * A folder can hold several documents that share one `sim/` directory (the UI kit does); listing
+ * every script there offered each document its neighbours' tests, which fail on it.
+ */
 export function findSimsForDoc(repoRoot: string, docRelPath: string): string[] {
   const clean = docRelPath.replace(/^\/+/, "");
   const absDoc = path.resolve(repoRoot, clean);
   if (!absDoc.startsWith(repoRoot + path.sep)) return [];
-  const docDir = path.dirname(absDoc);
-  const found = new Set<string>();
-  for (const dir of [docDir, path.join(docDir, "sim")]) {
-    if (!fs.existsSync(dir)) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith(".sim.json")) {
-        found.add(path.relative(repoRoot, path.join(dir, entry.name)).split(path.sep).join("/"));
-      }
-    }
-  }
-  return [...found].sort((a, b) => {
+  const found = findSimScripts(absDoc).map((p) => path.relative(repoRoot, p).split(path.sep).join("/"));
+  return found.sort((a, b) => {
     const at = a.endsWith("tour.sim.json") ? 0 : 1;
     const bt = b.endsWith("tour.sim.json") ? 0 : 1;
     return at - bt || a.localeCompare(b);
