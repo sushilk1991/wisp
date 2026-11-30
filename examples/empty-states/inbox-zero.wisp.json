@@ -1,0 +1,566 @@
+{
+  "wisp": "0.1",
+  "name": "empty-inbox-zero",
+  "description": "Empty-state illustration: \"Inbox zero\" (360×300). A serene floating open envelope tray with a glowing emerald check badge and gentle sparkles. Host contract — trigger: `celebrate` (also fired on clicking the artboard) plays a joyful hop with a multi-color confetti burst and emits `celebrated`.",
+  "artboard": {
+    "width": 360,
+    "height": 300,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#F7F5F0",
+    "card": "#FFFFFF",
+    "cardTint": "#ECE8DF",
+    "shadow": "#DDD7CB",
+    "ink": "#1E2433",
+    "inkSoft": "#68738A",
+    "indigo": "#5B6CFF",
+    "indigoSoft": "#DCE1FF",
+    "indigoDeep": "#3E4CE0",
+    "emerald": "#1DB985",
+    "emeraldSoft": "#D3F6E9",
+    "coral": "#F26D5B",
+    "coralSoft": "#FDE1DC",
+    "amber": "#F5B841",
+    "amberSoft": "#FEF2D0",
+    "sky": "#8EA2C2",
+    "skySoft": "#E3EAF4"
+  },
+  "nodes": [
+    {
+      "id": "halo",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 148,
+      "rx": 106,
+      "ry": 84,
+      "fill": "$emeraldSoft",
+      "opacity": 0.55
+    },
+    {
+      "id": "groundShadow",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 244,
+      "rx": 84,
+      "ry": 11,
+      "fill": "$shadow",
+      "opacity": 0.72
+    },
+    {
+      "id": "confetti",
+      "type": "emitter",
+      "x": 180,
+      "y": 126,
+      "particle": {
+        "type": "rect",
+        "cx": 0,
+        "cy": 0,
+        "width": 7,
+        "height": 10,
+        "radius": 2,
+        "fill": "$emerald"
+      },
+      "colors": [
+        "$emerald",
+        "$indigo",
+        "$amber",
+        "$coral"
+      ],
+      "rate": 0,
+      "max": 42,
+      "life": [
+        0.75,
+        1.15
+      ],
+      "speed": [
+        110,
+        210
+      ],
+      "angle": [
+        220,
+        320
+      ],
+      "spawnX": [
+        -36,
+        36
+      ],
+      "gravity": [
+        0,
+        320
+      ],
+      "spin": [
+        -240,
+        240
+      ],
+      "scaleOverLife": [
+        1,
+        0.5
+      ],
+      "opacityOverLife": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "inboxRig",
+      "type": "group",
+      "origin": [
+        180,
+        210
+      ],
+      "children": [
+        {
+          "id": "envFlap",
+          "type": "path",
+          "origin": [
+            180,
+            140
+          ],
+          "d": "M102 140 L172 94 C177 91 183 91 188 94 L258 140 Z",
+          "fill": "$cardTint",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5,
+            "join": "round"
+          }
+        },
+        {
+          "id": "cleanSheet",
+          "type": "group",
+          "origin": [
+            180,
+            150
+          ],
+          "children": [
+            {
+              "id": "sheetBody",
+              "type": "rect",
+              "cx": 180,
+              "cy": 142,
+              "width": 112,
+              "height": 92,
+              "radius": 12,
+              "fill": "$card",
+              "stroke": {
+                "color": "$ink",
+                "width": 2.5
+              }
+            },
+            {
+              "id": "checkBadge",
+              "type": "group",
+              "origin": [
+                180,
+                134
+              ],
+              "children": [
+                {
+                  "id": "badgeCircle",
+                  "type": "ellipse",
+                  "cx": 180,
+                  "cy": 134,
+                  "rx": 26,
+                  "ry": 26,
+                  "fill": "$emerald"
+                },
+                {
+                  "id": "badgeCheck",
+                  "type": "path",
+                  "d": "M168 134 L176 142 L193 125",
+                  "fill": null,
+                  "stroke": {
+                    "color": "#FFFFFF",
+                    "width": 4.5,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "envPocket",
+          "type": "path",
+          "d": "M102 140 L166 184 C175 190 185 190 194 184 L258 140 L258 212 C258 220 251 226 243 226 L117 226 C109 226 102 220 102 212 Z",
+          "fill": "$card",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5,
+            "join": "round"
+          }
+        },
+        {
+          "id": "envLeftCrease",
+          "type": "path",
+          "d": "M106 220 L152 178",
+          "fill": null,
+          "stroke": {
+            "color": "$cardTint",
+            "width": 2.5,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "envRightCrease",
+          "type": "path",
+          "d": "M254 220 L208 178",
+          "fill": null,
+          "stroke": {
+            "color": "$cardTint",
+            "width": 2.5,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "starL",
+      "type": "path",
+      "origin": [
+        88,
+        118
+      ],
+      "d": "M88 111 L90 116 L95 118 L90 120 L88 125 L86 120 L81 118 L86 116 Z",
+      "fill": "$emerald"
+    },
+    {
+      "id": "starR",
+      "type": "path",
+      "origin": [
+        274,
+        108
+      ],
+      "d": "M274 100 L276 106 L282 108 L276 110 L274 116 L272 110 L266 108 L272 106 Z",
+      "fill": "$amber"
+    }
+  ],
+  "clips": {
+    "calmHover": {
+      "duration": 3,
+      "loop": "loop",
+      "tracks": {
+        "inboxRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.5,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "cleanSheet.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.55,
+            "v": -5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.5,
+            "v": 0.9,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "starL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.5,
+            "v": -9,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "starR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.5,
+            "v": 22,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "joyHop": {
+      "duration": 1.05,
+      "loop": "once",
+      "tracks": {
+        "inboxRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 8,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": -26,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.72,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.05,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "inboxRig.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1.1,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.36,
+            "v": 0.93,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.72,
+            "v": 1.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.05,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "inboxRig.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 0.9,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.36,
+            "v": 1.08,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.72,
+            "v": 0.96,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.05,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "cleanSheet.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.38,
+            "v": -18,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.05,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "checkBadge.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.36,
+            "v": 1.2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.72,
+            "v": 0.96,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.05,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "checkBadge.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.36,
+            "v": 1.2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.72,
+            "v": 0.96,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.05,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "confetti.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 34,
+            "ease": "hold"
+          },
+          {
+            "t": 0.44,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 1.05,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "celebrate": {
+        "type": "trigger",
+        "note": "Triggers the celebratory envelope hop and confetti burst"
+      }
+    },
+    "layers": [
+      {
+        "name": "base",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "calmHover"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "mode": "override",
+        "initial": "rest",
+        "states": {
+          "rest": {},
+          "celebrating": {
+            "clip": "joyHop",
+            "onEnter": [
+              {
+                "emit": "celebrated"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "celebrating",
+            "when": "celebrate",
+            "duration": 0.12
+          },
+          {
+            "from": "celebrating",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.22
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "celebrate"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "inboxRig.rotation",
+      "expr": "lookX(\"inboxRig\", 7, 260)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.18
+      }
+    },
+    {
+      "target": "cleanSheet.x",
+      "expr": "lookX(\"cleanSheet\", 5, 260)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.14
+      }
+    }
+  ]
+}

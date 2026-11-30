@@ -6,9 +6,11 @@ import { load, type WispPlayer } from "../src/player/index.ts";
 import type { WispDoc, WispInstance } from "../src/core/types.ts";
 import { fitTransform } from "../src/canvas/draw.ts";
 import { NUMBERS } from "./numbers.ts";
+import "./styles.css";
+import babySheet from "./assets/baby-sheet.png";
 
 import babyJson from "../examples/baby/baby.wisp.json?raw";
-import { GALLERY, UI_KIT, type GalleryEntry } from "./manifest.ts";
+import { GALLERY, PROOF, UI_KIT, type GalleryEntry } from "./manifest.ts";
 import iosShot from "../platforms/ios/out/final-baby-love.png";
 import androidShot from "../platforms/android/out/final-04-love.png";
 import kitContracts from "../examples/ui-kit/README.md?url";
@@ -62,6 +64,7 @@ setText("stat-baby", `${Math.round(new TextEncoder().encode(babyJson).byteLength
     document.getElementById(`${name}-tour-card`)!.hidden = false;
     document.getElementById("tour")!.hidden = false;
   }
+  const sheet = document.querySelector<HTMLImageElement>("#baby-sheet"); if (sheet) sheet.src = babySheet;
   document.querySelector<HTMLImageElement>("#ios-shot")!.src = iosShot;
   document.querySelector<HTMLImageElement>("#android-shot")!.src = androidShot;
 })();
@@ -140,7 +143,8 @@ async function startHero(): Promise<void> {
 
 // ── gallery cards ────────────────────────────────────────────────────────
 function studioUrl(srcPath: string): string {
-  return `${location.protocol}//${location.hostname}:5173/studio/?doc=${encodeURIComponent(srcPath)}`;
+  // The hosted Studio sits next to this page at studio/ in every build.
+  return new URL(`studio/?doc=${encodeURIComponent(srcPath)}`, new URL("./", window.location.href)).href;
 }
 function firstSentence(s?: string): string {
   if (!s) return "";
@@ -204,7 +208,7 @@ async function startCard(entry: GalleryEntry, grid: HTMLElement, paired = false)
       <div class="controls"></div>
       <div class="links">
         <a href="${entry.sourceUrl}" target="_blank" rel="noopener">Source JSON</a>
-        ${paired ? "" : `<a href="${studioUrl(entry.srcPath)}" target="_blank" rel="noopener" title="Needs pnpm studio running">Open in Studio</a>`}
+        ${paired ? "" : `<a href="${studioUrl(entry.srcPath)}" target="_blank" rel="noopener">Open in Studio</a>`}
       </div>
     </div>`;
   card.querySelector(".blurb")!.textContent = entry.blurb ?? (firstSentence(entry.doc.description) || entry.doc.name);
@@ -337,4 +341,6 @@ void startHero().catch((err) => console.error("hero failed", err));
 const galleryGrid = document.getElementById("gallery-grid")!;
 const kitGrid = document.getElementById("kit-grid")!;
 for (const entry of GALLERY) void startCard(entry, galleryGrid);
+const proofGrid = document.getElementById("proof-grid");
+if (proofGrid) for (const entry of PROOF) void startCard(entry, proofGrid);
 for (const entry of UI_KIT) void startCard(entry, kitGrid, true);

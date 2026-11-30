@@ -1,0 +1,630 @@
+{
+  "wisp": "0.1",
+  "name": "empty-offline",
+  "description": "Empty-state illustration: \"Offline\" (360×300). A softly bobbing cloud with gently drifting unplugged cord ends and pulsing disconnected Wi-Fi arcs. Host contract — trigger: `retry` (also fired on clicking the artboard) makes the plugs lunge together with an amber spark burst and hopeful signal ripple, emitting `retry`.",
+  "artboard": {
+    "width": 360,
+    "height": 300,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#F7F5F0",
+    "card": "#FFFFFF",
+    "cardTint": "#ECE8DF",
+    "shadow": "#DDD7CB",
+    "ink": "#1E2433",
+    "inkSoft": "#68738A",
+    "indigo": "#5B6CFF",
+    "indigoSoft": "#DCE1FF",
+    "indigoDeep": "#3E4CE0",
+    "emerald": "#1DB985",
+    "emeraldSoft": "#D3F6E9",
+    "coral": "#F26D5B",
+    "coralSoft": "#FDE1DC",
+    "amber": "#F5B841",
+    "amberSoft": "#FEF2D0",
+    "sky": "#8EA2C2",
+    "skySoft": "#E3EAF4"
+  },
+  "nodes": [
+    {
+      "id": "halo",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 146,
+      "rx": 108,
+      "ry": 84,
+      "fill": "$coralSoft",
+      "opacity": 0.45
+    },
+    {
+      "id": "groundShadow",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 244,
+      "rx": 86,
+      "ry": 11,
+      "fill": "$shadow",
+      "opacity": 0.72
+    },
+    {
+      "id": "plugSparks",
+      "type": "emitter",
+      "x": 180,
+      "y": 204,
+      "particle": {
+        "type": "path",
+        "d": "M0 -5 L2 -1 L5 0 L2 1 L0 5 L-2 1 L-5 0 L-2 -1 Z",
+        "fill": "$amber"
+      },
+      "colors": [
+        "$amber",
+        "$coral",
+        "$indigo"
+      ],
+      "rate": 0,
+      "max": 32,
+      "life": [
+        0.45,
+        0.8
+      ],
+      "speed": [
+        65,
+        135
+      ],
+      "angle": [
+        0,
+        360
+      ],
+      "gravity": [
+        0,
+        180
+      ],
+      "drag": 0.93,
+      "spin": [
+        -200,
+        200
+      ],
+      "scaleOverLife": [
+        1,
+        0.15
+      ],
+      "opacityOverLife": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "cloudRig",
+      "type": "group",
+      "origin": [
+        180,
+        134
+      ],
+      "children": [
+        {
+          "id": "wifiArcOuter",
+          "type": "path",
+          "d": "M146 66 C164 48 196 48 214 66",
+          "fill": null,
+          "stroke": {
+            "color": "$coral",
+            "width": 4,
+            "cap": "round"
+          },
+          "opacity": 0.45
+        },
+        {
+          "id": "wifiArcInner",
+          "type": "path",
+          "d": "M159 78 C170 67 190 67 201 78",
+          "fill": null,
+          "stroke": {
+            "color": "$coral",
+            "width": 4,
+            "cap": "round"
+          },
+          "opacity": 0.65
+        },
+        {
+          "id": "cloudBody",
+          "type": "path",
+          "d": "M122 162 C106 162 96 151 96 137 C96 124 106 114 119 113 C124 96 141 85 160 88 C172 78 194 78 206 90 C222 88 238 99 240 115 C254 117 264 128 264 141 C264 153 254 162 240 162 Z",
+          "fill": "$card",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5,
+            "join": "round"
+          }
+        },
+        {
+          "id": "cloudEyeL",
+          "type": "path",
+          "d": "M152 134 C155 138 161 138 164 134",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 2.6,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "cloudEyeR",
+          "type": "path",
+          "d": "M196 134 C199 138 205 138 208 134",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 2.6,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "cloudMouth",
+          "type": "path",
+          "d": "M173 145 C177 142 183 142 187 145",
+          "fill": null,
+          "stroke": {
+            "color": "$inkSoft",
+            "width": 2.4,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "slashBadge",
+          "type": "group",
+          "origin": [
+            236,
+            94
+          ],
+          "children": [
+            {
+              "id": "slashBg",
+              "type": "ellipse",
+              "cx": 236,
+              "cy": 94,
+              "rx": 14,
+              "ry": 14,
+              "fill": "$coral"
+            },
+            {
+              "id": "slashLine",
+              "type": "path",
+              "d": "M231 89 L241 99 M241 89 L231 99",
+              "fill": null,
+              "stroke": {
+                "color": "#FFFFFF",
+                "width": 2.8,
+                "cap": "round"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plugLeft",
+      "type": "group",
+      "origin": [
+        152,
+        204
+      ],
+      "children": [
+        {
+          "id": "cordL",
+          "type": "path",
+          "d": "M84 212 C106 212 118 204 138 204",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 4,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "headL",
+          "type": "rect",
+          "cx": 148,
+          "cy": 204,
+          "width": 24,
+          "height": 20,
+          "radius": 6,
+          "fill": "$indigo",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5
+          }
+        },
+        {
+          "id": "prong1",
+          "type": "path",
+          "d": "M160 200 L169 200 M160 208 L169 208",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 2.8,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "plugRight",
+      "type": "group",
+      "origin": [
+        208,
+        204
+      ],
+      "children": [
+        {
+          "id": "cordR",
+          "type": "path",
+          "d": "M276 212 C254 212 242 204 222 204",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 4,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "headR",
+          "type": "rect",
+          "cx": 212,
+          "cy": 204,
+          "width": 24,
+          "height": 20,
+          "radius": 6,
+          "fill": "$coral",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5
+          }
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "driftIdle": {
+      "duration": 3.4,
+      "loop": "loop",
+      "tracks": {
+        "cloudRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.7,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "plugLeft.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.7,
+            "v": -5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "plugRight.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.7,
+            "v": 5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "wifiArcOuter.opacity": [
+          {
+            "t": 0,
+            "v": 0.25
+          },
+          {
+            "t": 1.7,
+            "v": 0.72,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 0.25,
+            "ease": "inOutSine"
+          }
+        ],
+        "wifiArcInner.opacity": [
+          {
+            "t": 0,
+            "v": 0.45
+          },
+          {
+            "t": 1.4,
+            "v": 0.9,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 0.45,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.7,
+            "v": 0.93,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.4,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "reconnectTry": {
+      "duration": 1.15,
+      "loop": "once",
+      "tracks": {
+        "plugLeft.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": -12,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 15,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "plugRight.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 12,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": -15,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": -12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "cloudRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": -12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "cloudRig.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.2,
+            "v": 1.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.44,
+            "v": 0.95,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "cloudRig.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.2,
+            "v": 0.94,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.44,
+            "v": 1.06,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "slashBadge.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.56,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.82,
+            "v": -8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "plugSparks.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": 36,
+            "ease": "hold"
+          },
+          {
+            "t": 0.6,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 1.15,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "retry": {
+        "type": "trigger",
+        "note": "Attempts reconnection with plug lunge and sparks"
+      }
+    },
+    "layers": [
+      {
+        "name": "base",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "driftIdle"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "mode": "override",
+        "initial": "rest",
+        "states": {
+          "rest": {},
+          "retrying": {
+            "clip": "reconnectTry",
+            "onEnter": [
+              {
+                "emit": "retry"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "retrying",
+            "when": "retry",
+            "duration": 0.12
+          },
+          {
+            "from": "retrying",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.24
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "retry"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "cloudRig.x",
+      "expr": "lookX(\"cloudRig\", 8, 260)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.18
+      }
+    },
+    {
+      "target": "cloudRig.rotation",
+      "expr": "lookX(\"cloudRig\", 4, 260)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.22
+      }
+    }
+  ]
+}

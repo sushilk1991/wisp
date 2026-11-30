@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Wisp Studio</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%235b8cff' stroke-width='2'/%3E%3Ccircle cx='10.2' cy='6.2' r='2.2' fill='%235b8cff'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/studio/styles.css" />
   </head>
   <body>
     <div id="app" class="studio-shell">
@@ -29,6 +28,9 @@
             Open…
           </button>
           <input id="file-input" type="file" accept=".json,.wisp.json,application/json" hidden />
+          <button id="btn-paste" class="btn btn-ghost" type="button" title="Paste a .wisp.json document as JSON (or press Ctrl+V anywhere)">
+            Paste…
+          </button>
 
           <span id="live-badge" class="status-pill status-live" title="Live reload active — edits on disk update automatically">
             <span class="dot"></span>
@@ -229,6 +231,25 @@
       <div class="drop-box">Drop a <code>.wisp.json</code> document or <code>.sim.json</code> scenario</div>
     </div>
 
+    <!-- Paste JSON Modal -->
+    <div id="paste-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="paste-title">
+      <div class="modal-card paste-card">
+        <div class="modal-header">
+          <h2 id="paste-title">Paste a Wisp document</h2>
+          <button id="btn-close-paste" class="btn btn-ghost" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="paste-body">
+          <p class="paste-hint">Paste <code>.wisp.json</code> (or a <code>.sim.json</code> scenario) below. It opens locally in your browser — nothing is uploaded. You can also drag &amp; drop a file anywhere, or link straight here with <code>?doc=&lt;url&gt;</code>.</p>
+          <label class="sr-only" for="paste-text">Document JSON</label>
+          <textarea id="paste-text" class="paste-text mono" rows="10" spellcheck="false" placeholder="{ &quot;wisp&quot;: &quot;0.1&quot;, … }"></textarea>
+          <div class="paste-actions">
+            <button id="btn-open-pasted" class="btn btn-primary" type="button">Open document</button>
+            <button id="btn-cancel-paste" class="btn" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Shortcuts Modal -->
     <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
       <div class="modal-card">
@@ -243,10 +264,11 @@
           <div class="shortcut-row"><kbd>/</kbd><span>Focus node search</span></div>
           <div class="shortcut-row"><kbd>Esc</kbd><span>Close dialog / Exit clip scrub</span></div>
           <div class="shortcut-row"><kbd>?</kbd><span>Toggle this shortcuts sheet</span></div>
+          <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>V</kbd><span>Open a pasted .wisp.json document</span></div>
         </div>
       </div>
     </div>
 
-    <script type="module" src="/studio/main.ts"></script>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>

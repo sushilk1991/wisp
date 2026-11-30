@@ -5,26 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <title>Wisp — interactive animation that agents can author</title>
-    <link rel="stylesheet" href="/site/styles.css" />
   </head>
   <body>
     <div class="wrap">
       <nav>
-        <a class="brand" href="/">Wisp<span class="dot">.</span></a>
+        <a class="brand" href="./">Wisp<span class="dot">.</span></a>
         <div class="links">
           <a href="#how">How it works</a>
           <a href="#gallery">Gallery</a>
           <a href="#ui-kit">UI kit</a>
           <a href="#agents">For agents</a>
-          <a href="/examples/baby/index.html">Baby page</a>
-          <a href="/examples/hello/index.html">Hello examples</a>
+          <a href="#built-by-agents">Built by agents</a>
+          <a href="./studio/">Studio</a>
+          <a href="https://github.com/sushilk1991/wisp" target="_blank" rel="noopener">GitHub</a>
+          <a href="./examples/baby/index.html">Baby page</a>
+          <a href="./examples/hello/index.html">Hello examples</a>
         </div>
       </nav>
 
       <header class="hero">
         <div class="hero-copy">
           <h1>Animation an agent can write, run, and prove.</h1>
-          <p class="lede">Build interactive animation in one JSON document. Run it in a compact web player and verify it with the CLI.</p>
+          <p class="lede">Wisp is interactive animation that agents write, run and prove: vector art, clips, a state machine and pointer behaviour in one readable JSON document — no install needed to try it here.</p>
+          <p class="hero-ctas"><a class="cta" href="./studio/">Open Studio — no install</a> <a class="cta secondary" href="https://github.com/sushilk1991/wisp" target="_blank" rel="noopener">Get the source on GitHub</a></p>
           <div class="moods" role="group" aria-label="Baby moods">
             <button type="button" data-fire="cry" aria-pressed="false">Cry</button>
             <button type="button" data-fire="love" aria-pressed="false">Love</button>
@@ -69,7 +72,7 @@
             <h3>The document</h3>
             <p>A real excerpt of <code>ghost-wave.wisp.json</code> from the cookbook — nodes, a clip, and the transitions that drive it:</p>
             <pre class="code" id="excerpt" aria-label="Excerpt of a Wisp document">loading…</pre>
-            <p><a id="excerpt-link" href="/examples/cookbook/ghost-wave.wisp.json">Full source JSON →</a></p>
+            <p><a id="excerpt-link" href="./examples/cookbook/ghost-wave.wisp.json">Full source JSON →</a></p>
           </article>
           <article class="panel">
             <h3>The loop</h3>
@@ -82,7 +85,7 @@
               <span class="step">look</span>
             </div>
             <p>An agent that cannot watch the animation simulates it with scripted expectations, then renders a labeled contact sheet and reads it. This is <code>wisp sheet baby.wisp.json --layer mood</code>:</p>
-            <img class="sheet" src="/site/assets/baby-sheet.png" alt="Contact sheet of the baby in every mood state, two frames each" loading="lazy" />
+            <img class="sheet" id="baby-sheet" alt="Contact sheet of the baby in every mood state, two frames each" loading="lazy" />
           </article>
           <article class="panel">
             <h3>The runtime</h3>
@@ -103,7 +106,7 @@
         <div class="gallery-head">
           <div>
             <h2>Gallery</h2>
-            <p class="sub" style="margin-bottom:0">Try the controls or move your cursor over an animation. Cards pause off-screen. Studio links need <code>pnpm studio</code> running.</p>
+            <p class="sub" style="margin-bottom:0">Try the controls or move your cursor over an animation. Cards pause off-screen. Every card opens in the hosted Studio — right here, no install.</p>
           </div>
           <div class="gallery-tools">
             <span id="fps" title="Frames per second, this page, right now">— fps</span>
@@ -112,6 +115,12 @@
           </div>
         </div>
         <div class="grid" id="gallery-grid" style="margin-top:1.2rem"></div>
+      </section>
+
+      <section id="built-by-agents">
+        <h2>Built by agents</h2>
+        <p class="sub">Fresh agents that had never seen Wisp built these from the docs alone — then wrote up what confused them. Their findings fixed the docs.</p>
+        <div class="grid" id="proof-grid"></div>
       </section>
 
       <section id="ui-kit" aria-labelledby="ui-kit-title">
@@ -169,10 +178,10 @@
 
       <footer class="page">
         <span>Wisp 0.1 — one JSON document per animation.</span>
-        <a href="/examples/baby/index.html">Baby page</a>
-        <a href="/examples/hello/index.html">Hello examples</a>
+        <a href="./examples/baby/index.html">Baby page</a>
+        <a href="./examples/hello/index.html">Hello examples</a>
       </footer>
     </div>
-    <script type="module" src="/site/main.ts"></script>
+    <script type="module" src="./site/main.ts"></script>
   </body>
 </html>

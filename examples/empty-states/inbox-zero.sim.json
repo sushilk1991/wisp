@@ -1,0 +1,62 @@
+{
+  "seed": 2,
+  "fps": 60,
+  "until": 2.6,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        280,
+        130
+      ]
+    },
+    {
+      "at": 0.35,
+      "expect": {
+        "states": {
+          "base": "idle",
+          "action": "rest"
+        },
+        "values": {
+          "inboxRig.rotation": {
+            "gt": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "click": [
+        180,
+        150
+      ]
+    },
+    {
+      "at": 0.85,
+      "expect": {
+        "states": {
+          "action": "celebrating"
+        },
+        "events": [
+          "celebrated"
+        ],
+        "drawn": [
+          "confetti#*"
+        ],
+        "values": {
+          "inboxRig.y": {
+            "lt": -10
+          }
+        }
+      }
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "states": {
+          "action": "rest"
+        }
+      }
+    }
+  ]
+}

@@ -2394,3 +2394,16 @@ button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
   white-space: nowrap;
   color: var(--text);
 }
+
+/* Web mode: paste-a-document modal and multi-action empty state */
+.paste-card { width: min(560px, calc(100vw - 32px)); }
+.paste-body { padding: 12px 14px 14px; display: grid; gap: 10px; }
+.paste-hint { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.paste-text {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 8px; font-size: 11px; line-height: 1.45;
+}
+.paste-actions { display: flex; gap: 8px; }
+.stage-state-actions { flex-wrap: wrap; }

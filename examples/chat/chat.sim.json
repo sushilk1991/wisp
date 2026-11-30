@@ -1,0 +1,117 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 4,
+  "steps": [
+    {
+      "at": 0.25,
+      "expect": {
+        "states": {
+          "typing": "active",
+          "thread": "start"
+        },
+        "values": {
+          "dot0.y": {
+            "lt": -2
+          }
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "click": [
+        364,
+        296
+      ]
+    },
+    {
+      "at": 0.85,
+      "expect": {
+        "states": {
+          "thread": "sending1"
+        },
+        "events": [
+          "sent"
+        ],
+        "values": {
+          "outMsg1.opacity": {
+            "gt": 0.9
+          }
+        }
+      }
+    },
+    {
+      "at": 1.5,
+      "expect": {
+        "states": {
+          "thread": "one"
+        },
+        "events": [
+          "delivered"
+        ],
+        "values": {
+          "tick1b.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.02
+          }
+        }
+      }
+    },
+    {
+      "at": 1.8,
+      "fire": "send"
+    },
+    {
+      "at": 2.85,
+      "expect": {
+        "states": {
+          "thread": "two"
+        },
+        "events": [
+          "delivered"
+        ],
+        "values": {
+          "tick2b.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.02
+          }
+        }
+      }
+    },
+    {
+      "at": 3.1,
+      "set": {
+        "typing": false
+      }
+    },
+    {
+      "at": 3.45,
+      "expect": {
+        "states": {
+          "typing": "hidden"
+        },
+        "values": {
+          "typingPill.opacity": {
+            "lt": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 3.55,
+      "fire": "reset",
+      "set": {
+        "typing": true
+      }
+    },
+    {
+      "at": 3.9,
+      "expect": {
+        "states": {
+          "thread": "start",
+          "typing": "active"
+        }
+      }
+    }
+  ]
+}

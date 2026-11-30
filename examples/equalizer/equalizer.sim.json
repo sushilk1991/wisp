@@ -1,0 +1,67 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 3.2,
+  "steps": [
+    {
+      "at": 0.35,
+      "expect": {
+        "states": {
+          "playback": "playing"
+        },
+        "values": {
+          "bar2.scaleY": {
+            "gt": 0.2
+          }
+        }
+      }
+    },
+    {
+      "at": 0.8,
+      "click": [
+        84,
+        130
+      ]
+    },
+    {
+      "at": 1.25,
+      "expect": {
+        "states": {
+          "playback": "paused"
+        },
+        "events": [
+          "pause"
+        ],
+        "values": {
+          "bar2.scaleY": {
+            "near": 0.08,
+            "tol": 0.04
+          }
+        }
+      }
+    },
+    {
+      "at": 1.75,
+      "click": [
+        84,
+        130
+      ]
+    },
+    {
+      "at": 2.3,
+      "expect": {
+        "states": {
+          "playback": "playing"
+        },
+        "events": [
+          "play"
+        ],
+        "values": {
+          "bar4.scaleY": {
+            "gt": 0.2
+          }
+        }
+      }
+    }
+  ]
+}

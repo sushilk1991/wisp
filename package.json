@@ -14,6 +14,7 @@
     "./player": "./src/player/index.ts"
   },
   "scripts": {
+    "bench": "node --expose-gc --experimental-transform-types --disable-warning=ExperimentalWarning bench/node.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:core": "vitest run test/core",
@@ -21,6 +22,7 @@
     "test:cli": "vitest run test/cli",
     "e2e": "playwright test",
     "build": "vite build",
+    "build:site": "vite build --config site/vite.config.ts && node site/copy-site-assets.mjs",
     "build:runtime": "node build/build-runtime.mjs",
     "build:npm": "node build/npm/build.mjs",
     "dev": "vite",

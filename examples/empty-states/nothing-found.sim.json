@@ -1,0 +1,62 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.8,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        100,
+        120
+      ]
+    },
+    {
+      "at": 0.4,
+      "expect": {
+        "states": {
+          "base": "idle",
+          "action": "rest"
+        },
+        "values": {
+          "magnifier.x": {
+            "lt": -2
+          }
+        }
+      }
+    },
+    {
+      "at": 0.6,
+      "click": [
+        200,
+        150
+      ]
+    },
+    {
+      "at": 0.9,
+      "expect": {
+        "states": {
+          "action": "searching"
+        },
+        "events": [
+          "searched"
+        ],
+        "drawn": [
+          "searchSparks#*"
+        ],
+        "values": {
+          "magnifier.x": {
+            "lt": -20
+          }
+        }
+      }
+    },
+    {
+      "at": 2.3,
+      "expect": {
+        "states": {
+          "action": "rest"
+        }
+      }
+    }
+  ]
+}

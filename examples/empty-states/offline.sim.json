@@ -1,0 +1,62 @@
+{
+  "seed": 3,
+  "fps": 60,
+  "until": 2.6,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        80,
+        120
+      ]
+    },
+    {
+      "at": 0.35,
+      "expect": {
+        "states": {
+          "base": "idle",
+          "action": "rest"
+        },
+        "values": {
+          "cloudRig.x": {
+            "lt": -1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "click": [
+        180,
+        180
+      ]
+    },
+    {
+      "at": 0.95,
+      "expect": {
+        "states": {
+          "action": "retrying"
+        },
+        "events": [
+          "retry"
+        ],
+        "drawn": [
+          "plugSparks#*"
+        ],
+        "values": {
+          "plugLeft.x": {
+            "gt": 6
+          }
+        }
+      }
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "states": {
+          "action": "rest"
+        }
+      }
+    }
+  ]
+}

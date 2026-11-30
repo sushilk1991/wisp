@@ -1,0 +1,1029 @@
+{
+  "wisp": "0.1",
+  "name": "chat-thread",
+  "description": "Interactive chat thread widget (420×340, Wisp 0.2-preview text). Shows an animated 3-dot typing indicator, outgoing message bubbles popping in with spring overshoot on `send`, and double-check delivered ticks that draw on via `stroke.trimEnd`. Host contract — inputs: `typing` (bool, default true, shows/hides the incoming typing pill); triggers: `send` (pops in the next outgoing message + delivered tick; also fired on clicking the Send button), `reset` (clears back to the initial thread); events: `sent`, `delivered`.",
+  "artboard": {
+    "width": 420,
+    "height": 340,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#0F1218",
+    "frame": "#151B27",
+    "bar": "#1B2233",
+    "border": "#283248",
+    "inBubble": "#222B3F",
+    "outBubble": "#5B6CFF",
+    "outBubbleDeep": "#4554E6",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "emerald": "#22C58B",
+    "cyan": "#38BDF8",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "rect",
+      "cx": 210,
+      "cy": 170,
+      "width": 392,
+      "height": 312,
+      "radius": 22,
+      "fill": "$frame",
+      "stroke": {
+        "color": "$border",
+        "width": 1.5
+      }
+    },
+    {
+      "id": "headerBg",
+      "type": "rect",
+      "cx": 210,
+      "cy": 40,
+      "width": 390,
+      "height": 50,
+      "radius": 18,
+      "fill": "$bar"
+    },
+    {
+      "id": "avatarBg",
+      "type": "ellipse",
+      "cx": 46,
+      "cy": 40,
+      "rx": 14,
+      "ry": 14,
+      "fill": "$cyan"
+    },
+    {
+      "id": "avatarDot",
+      "type": "ellipse",
+      "cx": 56,
+      "cy": 50,
+      "rx": 4.5,
+      "ry": 4.5,
+      "fill": "$emerald",
+      "stroke": {
+        "color": "$bar",
+        "width": 2
+      }
+    },
+    {
+      "id": "headerTitle",
+      "type": "text",
+      "text": "Wisp Studio",
+      "font": "ui",
+      "size": 13,
+      "at": [
+        70,
+        38
+      ],
+      "align": "left",
+      "fill": "$ink"
+    },
+    {
+      "id": "headerSub",
+      "type": "text",
+      "text": "online",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        70,
+        52
+      ],
+      "align": "left",
+      "fill": "$emerald"
+    },
+    {
+      "id": "inMsg1",
+      "type": "group",
+      "origin": [
+        34,
+        108
+      ],
+      "children": [
+        {
+          "id": "inBubble1",
+          "type": "rect",
+          "cx": 148,
+          "cy": 104,
+          "width": 224,
+          "height": 42,
+          "radius": 16,
+          "fill": "$inBubble"
+        },
+        {
+          "id": "inText1",
+          "type": "text",
+          "text": "Ready to ship the launch?",
+          "font": "ui",
+          "size": 12.5,
+          "at": [
+            52,
+            108
+          ],
+          "align": "left",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "outMsg1",
+      "type": "group",
+      "origin": [
+        382,
+        174
+      ],
+      "opacity": 0,
+      "scaleX": 0.72,
+      "scaleY": 0.72,
+      "y": 14,
+      "children": [
+        {
+          "id": "outBubble1",
+          "type": "rect",
+          "cx": 280,
+          "cy": 160,
+          "width": 204,
+          "height": 42,
+          "radius": 16,
+          "fill": "$outBubble"
+        },
+        {
+          "id": "outText1",
+          "type": "text",
+          "text": "All sims pass cleanly!",
+          "font": "ui",
+          "size": 12.5,
+          "at": [
+            194,
+            164
+          ],
+          "align": "left",
+          "fill": "#FFFFFF"
+        },
+        {
+          "id": "tick1a",
+          "type": "path",
+          "d": "M356 170 L360 174 L368 165",
+          "fill": null,
+          "stroke": {
+            "color": "#DCE1FF",
+            "width": 2,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 0
+          }
+        },
+        {
+          "id": "tick1b",
+          "type": "path",
+          "d": "M363 170 L367 174 L375 165",
+          "fill": null,
+          "stroke": {
+            "color": "$emerald",
+            "width": 2,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "outMsg2",
+      "type": "group",
+      "origin": [
+        382,
+        226
+      ],
+      "opacity": 0,
+      "scaleX": 0.72,
+      "scaleY": 0.72,
+      "y": 14,
+      "children": [
+        {
+          "id": "outBubble2",
+          "type": "rect",
+          "cx": 294,
+          "cy": 214,
+          "width": 176,
+          "height": 42,
+          "radius": 16,
+          "fill": "$outBubble"
+        },
+        {
+          "id": "outText2",
+          "type": "text",
+          "text": "Deploying now!",
+          "font": "ui",
+          "size": 12.5,
+          "at": [
+            222,
+            218
+          ],
+          "align": "left",
+          "fill": "#FFFFFF"
+        },
+        {
+          "id": "tick2a",
+          "type": "path",
+          "d": "M356 224 L360 228 L368 219",
+          "fill": null,
+          "stroke": {
+            "color": "#DCE1FF",
+            "width": 2,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 0
+          }
+        },
+        {
+          "id": "tick2b",
+          "type": "path",
+          "d": "M363 224 L367 228 L375 219",
+          "fill": null,
+          "stroke": {
+            "color": "$emerald",
+            "width": 2,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "typingPill",
+      "type": "group",
+      "origin": [
+        66,
+        252
+      ],
+      "children": [
+        {
+          "id": "typingBg",
+          "type": "rect",
+          "cx": 70,
+          "cy": 252,
+          "width": 68,
+          "height": 30,
+          "radius": 15,
+          "fill": "$inBubble"
+        },
+        {
+          "id": "dot0",
+          "type": "ellipse",
+          "origin": [
+            54,
+            252
+          ],
+          "cx": 54,
+          "cy": 252,
+          "rx": 4,
+          "ry": 4,
+          "fill": "$inkMuted"
+        },
+        {
+          "id": "dot1",
+          "type": "ellipse",
+          "origin": [
+            70,
+            252
+          ],
+          "cx": 70,
+          "cy": 252,
+          "rx": 4,
+          "ry": 4,
+          "fill": "$inkMuted"
+        },
+        {
+          "id": "dot2",
+          "type": "ellipse",
+          "origin": [
+            86,
+            252
+          ],
+          "cx": 86,
+          "cy": 252,
+          "rx": 4,
+          "ry": 4,
+          "fill": "$inkMuted"
+        }
+      ]
+    },
+    {
+      "id": "composerBg",
+      "type": "rect",
+      "cx": 186,
+      "cy": 296,
+      "width": 300,
+      "height": 34,
+      "radius": 17,
+      "fill": "$bar",
+      "stroke": {
+        "color": "$border",
+        "width": 1
+      }
+    },
+    {
+      "id": "composerHint",
+      "type": "text",
+      "text": "Message...",
+      "font": "ui",
+      "size": 11.5,
+      "at": [
+        52,
+        300
+      ],
+      "align": "left",
+      "fill": "$inkMuted"
+    },
+    {
+      "id": "sendBtn",
+      "type": "group",
+      "origin": [
+        364,
+        296
+      ],
+      "children": [
+        {
+          "id": "sendCircle",
+          "type": "ellipse",
+          "cx": 364,
+          "cy": 296,
+          "rx": 17,
+          "ry": 17,
+          "fill": "$outBubble"
+        },
+        {
+          "id": "sendArrow",
+          "type": "path",
+          "d": "M358 296 L370 296 M365 291 L370 296 L365 301",
+          "fill": null,
+          "stroke": {
+            "color": "#FFFFFF",
+            "width": 2.4,
+            "cap": "round",
+            "join": "round"
+          }
+        }
+      ]
+    }
+  ],
+  "poses": {
+    "typingHidden": {
+      "typingPill.opacity": 0,
+      "typingPill.y": 8,
+      "typingPill.scaleX": 0.85,
+      "typingPill.scaleY": 0.85
+    },
+    "msg1Visible": {
+      "outMsg1.opacity": 1,
+      "outMsg1.scaleX": 1,
+      "outMsg1.scaleY": 1,
+      "outMsg1.y": 0,
+      "tick1a.stroke.trimEnd": 1,
+      "tick1b.stroke.trimEnd": 1
+    },
+    "msg1And2Visible": {
+      "outMsg1.opacity": 1,
+      "outMsg1.scaleX": 1,
+      "outMsg1.scaleY": 1,
+      "outMsg1.y": 0,
+      "tick1a.stroke.trimEnd": 1,
+      "tick1b.stroke.trimEnd": 1,
+      "outMsg2.opacity": 1,
+      "outMsg2.scaleX": 1,
+      "outMsg2.scaleY": 1,
+      "outMsg2.y": 0,
+      "tick2a.stroke.trimEnd": 1,
+      "tick2b.stroke.trimEnd": 1
+    }
+  },
+  "clips": {
+    "typingBounce": {
+      "duration": 1.2,
+      "loop": "loop",
+      "tracks": {
+        "dot0.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -6,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.45,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "dot0.opacity": [
+          {
+            "t": 0,
+            "v": 0.45
+          },
+          {
+            "t": 0.2,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.5,
+            "v": 0.45,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0.45
+          }
+        ],
+        "dot1.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": -6,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.61,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "dot1.opacity": [
+          {
+            "t": 0,
+            "v": 0.45
+          },
+          {
+            "t": 0.16,
+            "v": 0.45
+          },
+          {
+            "t": 0.36,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.66,
+            "v": 0.45,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0.45
+          }
+        ],
+        "dot2.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 0
+          },
+          {
+            "t": 0.52,
+            "v": -6,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.77,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "dot2.opacity": [
+          {
+            "t": 0,
+            "v": 0.45
+          },
+          {
+            "t": 0.32,
+            "v": 0.45
+          },
+          {
+            "t": 0.52,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.82,
+            "v": 0.45,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0.45
+          }
+        ]
+      }
+    },
+    "popMsg1": {
+      "duration": 0.9,
+      "loop": "once",
+      "events": [
+        {
+          "t": 0.68,
+          "name": "delivered",
+          "data": 1
+        }
+      ],
+      "tracks": {
+        "sendBtn.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 0.86,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 1.08,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "sendBtn.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 0.86,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 1.08,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "outMsg1.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg1.scaleX": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.34,
+            "v": 1.04,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg1.scaleY": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.34,
+            "v": 1.04,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg1.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.34,
+            "v": -2,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 0
+          }
+        ],
+        "tick1a.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.62,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "tick1b.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.52,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.78,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "popMsg2": {
+      "duration": 0.9,
+      "loop": "once",
+      "events": [
+        {
+          "t": 0.68,
+          "name": "delivered",
+          "data": 2
+        }
+      ],
+      "tracks": {
+        "outMsg1.opacity": 1,
+        "outMsg1.scaleX": 1,
+        "outMsg1.scaleY": 1,
+        "outMsg1.y": 0,
+        "tick1a.stroke.trimEnd": 1,
+        "tick1b.stroke.trimEnd": 1,
+        "sendBtn.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 0.86,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 1.08,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "sendBtn.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 0.86,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 1.08,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "outMsg2.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg2.scaleX": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.34,
+            "v": 1.04,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg2.scaleY": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.34,
+            "v": 1.04,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "outMsg2.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.34,
+            "v": -2,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.54,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 0
+          }
+        ],
+        "tick2a.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.62,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ],
+        "tick2b.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.52,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.78,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "typing": {
+        "type": "bool",
+        "default": true,
+        "note": "Shows the bouncing incoming typing indicator pill"
+      },
+      "send": {
+        "type": "trigger",
+        "note": "Pops in the next outgoing message bubble and draws on its delivered ticks"
+      },
+      "reset": {
+        "type": "trigger",
+        "note": "Clears sent messages back to the opening thread"
+      }
+    },
+    "layers": [
+      {
+        "name": "typing",
+        "initial": "active",
+        "states": {
+          "active": {
+            "clip": "typingBounce"
+          },
+          "hidden": {
+            "pose": "typingHidden"
+          }
+        },
+        "transitions": [
+          {
+            "from": "active",
+            "to": "hidden",
+            "when": "!typing",
+            "duration": 0.22
+          },
+          {
+            "from": "hidden",
+            "to": "active",
+            "when": "typing",
+            "duration": 0.22
+          }
+        ]
+      },
+      {
+        "name": "thread",
+        "initial": "start",
+        "states": {
+          "start": {},
+          "sending1": {
+            "clip": "popMsg1",
+            "onEnter": [
+              {
+                "emit": "sent",
+                "data": 1
+              }
+            ]
+          },
+          "one": {
+            "pose": "msg1Visible"
+          },
+          "sending2": {
+            "clip": "popMsg2",
+            "onEnter": [
+              {
+                "emit": "sent",
+                "data": 2
+              }
+            ]
+          },
+          "two": {
+            "pose": "msg1And2Visible"
+          }
+        },
+        "transitions": [
+          {
+            "from": "start",
+            "to": "sending1",
+            "when": "send",
+            "duration": 0.08
+          },
+          {
+            "from": "sending1",
+            "to": "one",
+            "onDone": true,
+            "duration": 0.1
+          },
+          {
+            "from": "one",
+            "to": "sending2",
+            "when": "send",
+            "duration": 0.08
+          },
+          {
+            "from": "sending2",
+            "to": "two",
+            "onDone": true,
+            "duration": 0.1
+          },
+          {
+            "from": "two",
+            "to": "start",
+            "when": "send",
+            "duration": 0.28
+          },
+          {
+            "from": "*",
+            "to": "start",
+            "when": "reset",
+            "duration": 0.25
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "sendBtn",
+        "do": [
+          {
+            "fire": "send"
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "typingPill",
+        "do": [
+          {
+            "toggle": "typing"
+          }
+        ]
+      }
+    ]
+  },
+  "fonts": {"ui":{"data":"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"}}
+}

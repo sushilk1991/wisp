@@ -35,6 +35,7 @@ import {
   type SimScript,
 } from "./scenario.ts";
 import { createScenarioPanel, type ScenarioSimOption } from "./scenario-panel.ts";
+import "./styles.css";
 
 declare global {
   interface Window {
@@ -47,6 +48,8 @@ declare global {
       setShowContinuity?: (show: boolean) => void;
       selectNode?: (id: string) => void;
       getScenarioTrace?: () => ScenarioTrace | null;
+      openText?: (text: string, label?: string) => Promise<boolean>;
+      docs?: () => string[];
     };
   }
 }
@@ -130,6 +133,12 @@ const panelMachine = $("panel-machine");
 const panelEvents = $("panel-events");
 
 const dropOverlay = $("drop-overlay");
+const btnPaste = $<HTMLButtonElement>("btn-paste");
+const pasteModal = $("paste-modal");
+const pasteText = $<HTMLTextAreaElement>("paste-text");
+const btnClosePaste = $<HTMLButtonElement>("btn-close-paste");
+const btnOpenPasted = $<HTMLButtonElement>("btn-open-pasted");
+const btnCancelPaste = $<HTMLButtonElement>("btn-cancel-paste");
 const shortcutsModal = $("shortcuts-modal");
 const btnCloseShortcuts = $<HTMLButtonElement>("btn-close-shortcuts");
 
@@ -194,6 +203,30 @@ let lastRafTs = 0;
 let smoothedMs = 0;
 let smoothedFps = 60;
 let uiSyncCounter = 0;
+
+// ─────────────────────────── Web mode vs dev server ───────────────────────────
+
+/** True under `wisp dev` / `pnpm studio`; false in the static web build. */
+const IS_DEV_SERVER = import.meta.env.DEV === true;
+interface WebManifest { docs: string[]; sims: Record<string, string[]> }
+let webManifest: WebManifest | null = null;
+
+/** This page's directory (…/studio/), wherever the site is mounted. */
+function pageDirUrl(): URL { return new URL("./", window.location.href); }
+/** The site root Studio was built into (parent of studio/). */
+function siteRootUrl(): URL { return new URL("../", pageDirUrl()); }
+function isExternalUrl(value: string): boolean { return /^https?:\/\//i.test(value) || value.startsWith("//"); }
+function resolveSiteUrl(relPath: string): string {
+  if (isExternalUrl(relPath)) return relPath;
+  if (relPath.startsWith("/")) return new URL(relPath.slice(1), siteRootUrl()).href;
+  return new URL(relPath.replace(/^\/+/, ""), siteRootUrl()).href;
+}
+function cacheBusted(url: string): string {
+  if (!IS_DEV_SERVER) return url;
+  const u = new URL(url, window.location.href);
+  u.searchParams.set("t", String(Date.now()));
+  return u.href;
+}
 
 // ─────────────────────────── Theme ───────────────────────────
 
@@ -439,7 +472,7 @@ async function fetchAndLoadSim(relPath: string, isReload = false): Promise<void>
   if (!currentDoc) return;
   const clean = relPath.replace(/^\/+/, "");
   try {
-    const resp = await fetch(`/${clean}?t=${Date.now()}`, { cache: "no-store" });
+    const resp = await fetch(cacheBusted(resolveSiteUrl(clean)), { cache: "no-store" });
     if (!resp.ok) throw new Error(`Scenario not found: /${clean} (HTTP ${resp.status})`);
     const text = await resp.text();
     const contentType = resp.headers.get("content-type") ?? "";
@@ -474,9 +507,11 @@ async function refreshDiscoveredSims(docPath: string | null, requestedSim?: stri
   updateStageFailBanner();
 
   let found: string[] = [];
-  if (docPath) {
+  if (docPath && webManifest?.sims[docPath]) {
+    found = [...webManifest.sims[docPath]];
+  } else if (docPath) {
     try {
-      const res = await fetch(`/api/sims?doc=${encodeURIComponent(docPath)}`, { cache: "no-store" });
+      const res = await fetch(`${resolveSiteUrl("api/sims")}?doc=${encodeURIComponent(docPath)}`, { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as { sims?: Array<string | { path: string; name: string }> };
         found = (data.sims ?? []).map((item) => (typeof item === "string" ? item : item.path));
@@ -1855,19 +1890,35 @@ function renderEventsLog(): void {
 
 // ─────────────────────────── Stage State Overlay ───────────────────────────
 
-function showStageState(title: string, body: string, actionBtn?: { label: string; onClick: () => void }): void {
+function showStageState(
+  title: string,
+  body: string,
+  actionBtn?: { label: string; onClick: () => void } | Array<{ label: string; onClick: () => void }>,
+): void {
   stageStateTitle.textContent = title;
   stageStateBody.textContent = body;
   stageStateActions.innerHTML = "";
-  if (actionBtn) {
+  const actions = actionBtn ? (Array.isArray(actionBtn) ? actionBtn : [actionBtn]) : [];
+  actions.forEach((action, i) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "btn btn-primary";
-    b.textContent = actionBtn.label;
-    b.addEventListener("click", actionBtn.onClick);
+    b.className = i === 0 ? "btn btn-primary" : "btn";
+    b.textContent = action.label;
+    b.addEventListener("click", action.onClick);
     stageStateActions.appendChild(b);
-  }
+  });
   stageState.classList.remove("hidden");
+}
+
+function showEmptyState(): void {
+  showStageState(
+    "Open a Wisp document",
+    "Studio runs entirely in your browser — nothing is uploaded. Drag & drop a .wisp.json file anywhere on this page, paste its JSON, pick an example above, or link straight to a document with ?doc=<url>.",
+    [
+      { label: "Open a file…", onClick: () => fileInput.click() },
+      { label: "Paste JSON…", onClick: () => togglePasteModal(true) },
+    ],
+  );
 }
 
 function hideStageState(): void {
@@ -2021,6 +2072,12 @@ async function loadDocumentFromText(
     getScenarioTrace() {
       return activeScenarioRunner?.trace ?? null;
     },
+    openText(text: string, label = "pasted.wisp.json") {
+      return openPastedText(text, label);
+    },
+    docs() {
+      return [...docPicker.options].map((o) => o.value).filter((v) => !v.startsWith("local:"));
+    },
   };
 
   // Restore inputs on live reload
@@ -2055,8 +2112,8 @@ async function loadDocumentFromText(
 
   hideStageState();
   docMeta.textContent = `${doc.name} · ${doc.artboard.width}×${doc.artboard.height}`;
-  liveBadge.className = currentDocPath ? "status-pill status-live" : "status-pill status-local";
-  liveText.textContent = currentDocPath ? "Live" : "Local file";
+  liveBadge.className = currentDocPath && IS_DEV_SERVER ? "status-pill status-live" : "status-pill status-local";
+  liveText.textContent = currentDocPath ? (IS_DEV_SERVER ? "Live" : "Web example") : "Local file";
 
   layoutStageFrame();
   renderTree();
@@ -2099,24 +2156,30 @@ async function loadDocumentFromText(
 }
 
 async function fetchAndLoadDoc(relPath: string, preserveState = false): Promise<void> {
-  const clean = relPath.replace(/^\/+/, "");
+  const external = isExternalUrl(relPath);
+  const clean = external ? relPath : relPath.replace(/^\/+/, "");
   if (!preserveState) {
     showStageState("Loading document…", clean);
   }
   try {
-    const resp = await fetch(`/${clean}?t=${Date.now()}`, { cache: "no-store" });
+    const resp = await fetch(cacheBusted(resolveSiteUrl(clean)), { cache: "no-store" });
     if (!resp.ok) {
-      throw new Error(`Document not found: /${clean} (HTTP ${resp.status})`);
+      throw new Error(`Document not found: ${clean} (HTTP ${resp.status})`);
     }
     const text = await resp.text();
     // The dev server answers unknown paths with the app HTML (200).
     // That is "not found", not a JSON syntax error in the user's file.
     const contentType = resp.headers.get("content-type") ?? "";
     if (contentType.includes("text/html") || text.trimStart().startsWith("<")) {
-      throw new Error(`Document not found: /${clean} (the server returned a web page instead of JSON — check the path)`);
+      throw new Error(`Document not found: ${clean} (the server returned a web page instead of JSON — check the path)`);
     }
     if (preserveState && text === currentSourceText) return;
-    await loadDocumentFromText(text, clean, { preserveState, docPath: clean });
+    if (external) {
+      const label = clean.split("/").filter(Boolean).at(-1)?.split("?")[0] || "remote document";
+      await loadDocumentFromText(text, label, { preserveState, docPath: null, localName: label });
+    } else {
+      await loadDocumentFromText(text, clean, { preserveState, docPath: clean });
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     showStageState("Could not load document", msg, currentDoc ? { label: "Back to document", onClick: () => hideStageState() } : undefined);
@@ -2412,6 +2475,53 @@ window.addEventListener("drop", async (ev) => {
   await loadDocumentFromText(text, file.name, { preserveState: false, docPath: null, localName: file.name });
 });
 
+// ─────────────────────────── Paste a document ───────────────────────────
+
+function togglePasteModal(open?: boolean): void {
+  const next = open ?? pasteModal.classList.contains("hidden");
+  pasteModal.classList.toggle("hidden", !next);
+  if (next) pasteText.focus();
+}
+
+async function openPastedText(text: string, label = "pasted.wisp.json"): Promise<boolean> {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  try {
+    const obj = JSON.parse(trimmed) as Record<string, unknown>;
+    if (obj && Array.isArray(obj.steps) && !("wisp" in obj) && !("artboard" in obj) && currentDoc) {
+      const script = obj as unknown as SimScript;
+      const key = `local-sim:${label}`;
+      localSims.set(key, { label, script });
+      setBottomTab("scenario");
+      loadScenarioFromScript(script, label, key);
+      return true;
+    }
+  } catch {
+    // let the document parser report the JSON syntax error
+  }
+  return loadDocumentFromText(trimmed, label, { preserveState: false, docPath: null, localName: label });
+}
+
+btnPaste.addEventListener("click", () => togglePasteModal());
+btnClosePaste.addEventListener("click", () => togglePasteModal(false));
+btnCancelPaste.addEventListener("click", () => togglePasteModal(false));
+btnOpenPasted.addEventListener("click", async () => {
+  const opened = await openPastedText(pasteText.value);
+  if (opened) { pasteText.value = ""; togglePasteModal(false); }
+});
+pasteModal.addEventListener("click", (ev) => { if (ev.target === pasteModal) togglePasteModal(false); });
+
+window.addEventListener("paste", (ev) => {
+  const target = ev.target as HTMLElement | null;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  const text = ev.clipboardData?.getData("text/plain") ?? "";
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{")) return;
+  if (!trimmed.includes('"wisp"') && !trimmed.includes('"artboard"') && !trimmed.includes('"steps"')) return;
+  ev.preventDefault();
+  void openPastedText(trimmed);
+});
+
 // ─────────────────────────── Panel Splitters ───────────────────────────
 
 document.querySelectorAll<HTMLElement>(".splitter").forEach((el) => {
@@ -2466,6 +2576,10 @@ window.addEventListener("keydown", (ev) => {
       target.isContentEditable);
 
   if (ev.key === "Escape") {
+    if (!pasteModal.classList.contains("hidden")) {
+      togglePasteModal(false);
+      return;
+    }
     if (!shortcutsModal.classList.contains("hidden")) {
       toggleShortcutsModal(false);
       return;
@@ -2527,12 +2641,15 @@ if (import.meta.hot) {
   });
 }
 
-// Lightweight polling fallback (every 1200ms) for external edits
-window.setInterval(() => {
-  if (currentDocPath && !document.hidden) {
-    void fetchAndLoadDoc(currentDocPath, true);
-  }
-}, 1200);
+// Lightweight polling fallback (every 1200ms) for external edits.
+// Dev-server only: the static web build has no file on disk to watch.
+if (IS_DEV_SERVER) {
+  window.setInterval(() => {
+    if (currentDocPath && !document.hidden) {
+      void fetchAndLoadDoc(currentDocPath, true);
+    }
+  }, 1200);
+}
 
 // ─────────────────────────── Bootstrap ───────────────────────────
 
@@ -2542,13 +2659,28 @@ async function bootstrap(): Promise<void> {
 
   let docs: string[] = [];
   try {
-    const res = await fetch("/api/docs", { cache: "no-store" });
-    if (res.ok) {
-      const json = (await res.json()) as { docs?: string[] };
-      docs = json.docs ?? [];
+    const res = await fetch(new URL("studio-manifest.json", pageDirUrl()).href, { cache: "no-store" });
+    if (res.ok && !(res.headers.get("content-type") ?? "").includes("text/html")) {
+      webManifest = (await res.json()) as WebManifest;
+      docs = webManifest.docs ?? [];
     }
   } catch {
-    // Fallback list
+    webManifest = null;
+  }
+  if (!webManifest) {
+    try {
+      const res = await fetch(resolveSiteUrl("api/docs"), { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as { docs?: string[] };
+        docs = json.docs ?? [];
+      }
+    } catch {
+      // No manifest and no dev server: the empty state below takes over.
+    }
+  }
+  if (!IS_DEV_SERVER && !webManifest) {
+    liveBadge.className = "status-pill status-local";
+    liveText.textContent = "Web";
   }
 
   docPicker.innerHTML = "";
@@ -2567,11 +2699,23 @@ async function bootstrap(): Promise<void> {
       ? "examples/baby/baby.wisp.json"
       : docs[0] ?? "examples/cookbook/sleepy-cat.wisp.json");
 
-  if (requested && ![...docPicker.options].some((o) => o.value === requested)) {
+  if (requested && !isExternalUrl(requested) && ![...docPicker.options].some((o) => o.value === requested)) {
     const opt = document.createElement("option");
     opt.value = requested;
     opt.textContent = requested;
     docPicker.prepend(opt);
+  }
+  if (!requested && docs.length === 0) {
+    window.__studio = {
+      instance: null,
+      player: null,
+      openText: (text, label) => openPastedText(text, label),
+      docs: () => [],
+    };
+    syncTransportEnabled();
+    showEmptyState();
+    requestAnimationFrame(rafLoop);
+    return;
   }
 
   syncTransportEnabled();

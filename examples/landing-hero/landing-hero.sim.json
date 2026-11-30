@@ -1,0 +1,77 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 3.2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        560,
+        80
+      ]
+    },
+    {
+      "at": 0.6,
+      "expect": {
+        "states": {
+          "sky": "cycling",
+          "wish": "rest"
+        },
+        "values": {
+          "planeFar.x": {
+            "lt": -1
+          },
+          "planeNear.x": {
+            "lt": -14
+          }
+        }
+      }
+    },
+    {
+      "at": 0.9,
+      "click": [
+        320,
+        174
+      ]
+    },
+    {
+      "at": 1.25,
+      "expect": {
+        "states": {
+          "wish": "shooting"
+        },
+        "events": [
+          "wish"
+        ],
+        "values": {
+          "meteor.opacity": {
+            "gt": 0.7
+          },
+          "meteor.stroke.trimEnd": {
+            "gt": 0.5
+          }
+        }
+      }
+    },
+    {
+      "at": 1.6,
+      "pointer": [
+        80,
+        260
+      ]
+    },
+    {
+      "at": 2.35,
+      "expect": {
+        "states": {
+          "wish": "rest"
+        },
+        "values": {
+          "planeNear.x": {
+            "gt": 14
+          }
+        }
+      }
+    }
+  ]
+}

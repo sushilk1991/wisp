@@ -1,0 +1,775 @@
+{
+  "wisp": "0.1",
+  "name": "empty-nothing-found",
+  "description": "Empty-state illustration: \"Nothing found\" (360×300). Alive at rest with a softly floating blank document card, orbiting dust motes, and a magnifying glass that gently tracks the pointer. Host contract — trigger: `search` (also fired on clicking the artboard) plays a curious double-sweep inspection with a sparkle burst and emits `searched`.",
+  "artboard": {
+    "width": 360,
+    "height": 300,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#F7F5F0",
+    "card": "#FFFFFF",
+    "cardTint": "#ECE8DF",
+    "shadow": "#DDD7CB",
+    "ink": "#1E2433",
+    "inkSoft": "#68738A",
+    "indigo": "#5B6CFF",
+    "indigoSoft": "#DCE1FF",
+    "indigoDeep": "#3E4CE0",
+    "emerald": "#1DB985",
+    "emeraldSoft": "#D3F6E9",
+    "coral": "#F26D5B",
+    "coralSoft": "#FDE1DC",
+    "amber": "#F5B841",
+    "amberSoft": "#FEF2D0",
+    "sky": "#8EA2C2",
+    "skySoft": "#E3EAF4"
+  },
+  "nodes": [
+    {
+      "id": "halo",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 146,
+      "rx": 108,
+      "ry": 88,
+      "fill": "$indigoSoft",
+      "opacity": 0.42
+    },
+    {
+      "id": "groundShadow",
+      "type": "ellipse",
+      "cx": 180,
+      "cy": 244,
+      "rx": 86,
+      "ry": 11,
+      "fill": "$shadow",
+      "opacity": 0.72
+    },
+    {
+      "id": "docCard",
+      "type": "group",
+      "origin": [
+        166,
+        152
+      ],
+      "children": [
+        {
+          "id": "cardBack",
+          "type": "rect",
+          "cx": 166,
+          "cy": 153,
+          "width": 116,
+          "height": 134,
+          "radius": 16,
+          "fill": "$cardTint",
+          "rotation": -5,
+          "origin": [
+            166,
+            152
+          ]
+        },
+        {
+          "id": "cardFront",
+          "type": "rect",
+          "cx": 170,
+          "cy": 149,
+          "width": 116,
+          "height": 134,
+          "radius": 16,
+          "fill": "$card",
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5
+          }
+        },
+        {
+          "id": "line1",
+          "type": "rect",
+          "cx": 157,
+          "cy": 112,
+          "width": 54,
+          "height": 8,
+          "radius": 4,
+          "fill": "$indigoSoft"
+        },
+        {
+          "id": "line2",
+          "type": "rect",
+          "cx": 169,
+          "cy": 131.5,
+          "width": 78,
+          "height": 7,
+          "radius": 3.5,
+          "fill": "$cardTint"
+        },
+        {
+          "id": "line3",
+          "type": "rect",
+          "cx": 163,
+          "cy": 149.5,
+          "width": 66,
+          "height": 7,
+          "radius": 3.5,
+          "fill": "$cardTint"
+        },
+        {
+          "id": "line4",
+          "type": "rect",
+          "cx": 152,
+          "cy": 167.5,
+          "width": 44,
+          "height": 7,
+          "radius": 3.5,
+          "fill": "$cardTint"
+        },
+        {
+          "id": "emptyBox",
+          "type": "rect",
+          "cx": 169,
+          "cy": 191,
+          "width": 78,
+          "height": 18,
+          "radius": 6,
+          "fill": null,
+          "stroke": {
+            "color": "$sky",
+            "width": 2,
+            "dash": [
+              5,
+              5
+            ],
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "spark1",
+      "type": "path",
+      "origin": [
+        92,
+        106
+      ],
+      "d": "M92 98 L94 104 L100 106 L94 108 L92 114 L90 108 L84 106 L90 104 Z",
+      "fill": "$amber"
+    },
+    {
+      "id": "spark2",
+      "type": "ellipse",
+      "origin": [
+        268,
+        112
+      ],
+      "cx": 268,
+      "cy": 112,
+      "rx": 5,
+      "ry": 5,
+      "fill": "$coral",
+      "opacity": 0.8
+    },
+    {
+      "id": "spark3",
+      "type": "ellipse",
+      "origin": [
+        98,
+        206
+      ],
+      "cx": 98,
+      "cy": 206,
+      "rx": 4,
+      "ry": 4,
+      "fill": "$indigo",
+      "opacity": 0.65
+    },
+    {
+      "id": "searchSparks",
+      "type": "emitter",
+      "x": 214,
+      "y": 142,
+      "particle": {
+        "type": "path",
+        "d": "M0 -5 L1.6 -1.6 L5 0 L1.6 1.6 L0 5 L-1.6 1.6 L-5 0 L-1.6 -1.6 Z",
+        "fill": "$indigo"
+      },
+      "colors": [
+        "$indigo",
+        "$amber",
+        "$coral"
+      ],
+      "rate": 0,
+      "max": 32,
+      "life": [
+        0.55,
+        0.9
+      ],
+      "speed": [
+        55,
+        115
+      ],
+      "angle": [
+        0,
+        360
+      ],
+      "gravity": [
+        0,
+        70
+      ],
+      "drag": 0.94,
+      "spin": [
+        -180,
+        180
+      ],
+      "scaleOverLife": [
+        1,
+        0.2
+      ],
+      "opacityOverLife": [
+        1,
+        0
+      ]
+    },
+    {
+      "id": "magnifier",
+      "type": "group",
+      "origin": [
+        212,
+        148
+      ],
+      "children": [
+        {
+          "id": "magHandle",
+          "type": "path",
+          "d": "M240 176 L274 210",
+          "stroke": {
+            "color": "$ink",
+            "width": 15,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "magHandleAccent",
+          "type": "path",
+          "d": "M243 179 L271 207",
+          "stroke": {
+            "color": "$indigo",
+            "width": 9,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "magGlass",
+          "type": "ellipse",
+          "cx": 212,
+          "cy": 148,
+          "rx": 38,
+          "ry": 38,
+          "fill": {
+            "type": "linear",
+            "x1": 178,
+            "y1": 112,
+            "x2": 246,
+            "y2": 184,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#FFFFFFEE"
+              },
+              {
+                "offset": 1,
+                "color": "#DCE1FFCC"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$ink",
+            "width": 4.5
+          }
+        },
+        {
+          "id": "magGlint",
+          "type": "path",
+          "origin": [
+            212,
+            148
+          ],
+          "d": "M189 136 C193 125 203 120 214 121",
+          "fill": null,
+          "stroke": {
+            "color": "#FFFFFF",
+            "width": 4,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "qMark",
+          "type": "group",
+          "origin": [
+            212,
+            148
+          ],
+          "opacity": 0.9,
+          "children": [
+            {
+              "id": "qCurve",
+              "type": "path",
+              "d": "M205 141 C205 135 219 135 219 142 C219 147 212 148 212 153",
+              "fill": null,
+              "stroke": {
+                "color": "$indigoDeep",
+                "width": 3.5,
+                "cap": "round"
+              }
+            },
+            {
+              "id": "qDot",
+              "type": "ellipse",
+              "cx": 212,
+              "cy": 162,
+              "rx": 2.3,
+              "ry": 2.3,
+              "fill": "$indigoDeep"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "idleFloat": {
+      "duration": 3.2,
+      "loop": "loop",
+      "tracks": {
+        "docCard.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.6,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "docCard.rotation": [
+          {
+            "t": 0,
+            "v": -1.5
+          },
+          {
+            "t": 1.6,
+            "v": 1.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": -1.5,
+            "ease": "inOutSine"
+          }
+        ],
+        "magnifier.y": [
+          {
+            "t": 0,
+            "v": -2
+          },
+          {
+            "t": 1.4,
+            "v": 6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": -2,
+            "ease": "inOutSine"
+          }
+        ],
+        "magnifier.rotation": [
+          {
+            "t": 0,
+            "v": -3
+          },
+          {
+            "t": 1.5,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": -3,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.6,
+            "v": 0.92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "spark1.scaleX": [
+          {
+            "t": 0,
+            "v": 0.85
+          },
+          {
+            "t": 1.6,
+            "v": 1.18,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0.85,
+            "ease": "inOutSine"
+          }
+        ],
+        "spark1.scaleY": [
+          {
+            "t": 0,
+            "v": 0.85
+          },
+          {
+            "t": 1.6,
+            "v": 1.18,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0.85,
+            "ease": "inOutSine"
+          }
+        ],
+        "spark2.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.6,
+            "v": -8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "spark3.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.6,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "inspectSweep": {
+      "duration": 1.2,
+      "loop": "once",
+      "tracks": {
+        "magnifier.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.25,
+            "v": -52,
+            "ease": "inOutCubic"
+          },
+          {
+            "t": 0.62,
+            "v": 18,
+            "ease": "inOutCubic"
+          },
+          {
+            "t": 0.92,
+            "v": -8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "magnifier.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.25,
+            "v": -18,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.62,
+            "v": 10,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "magnifier.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.25,
+            "v": -18,
+            "ease": "inOutCubic"
+          },
+          {
+            "t": 0.62,
+            "v": 14,
+            "ease": "inOutCubic"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "magnifier.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 0.92,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.35,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.2,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "magnifier.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.35,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.2,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "qMark.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.35,
+            "v": 1.22,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.72,
+            "v": 0.94,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "qMark.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.35,
+            "v": 1.22,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.72,
+            "v": 0.94,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "docCard.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.7,
+            "v": 5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "searchSparks.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 32,
+            "ease": "hold"
+          },
+          {
+            "t": 0.45,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "search": {
+        "type": "trigger",
+        "note": "Plays the magnifying glass inspection sweep"
+      }
+    },
+    "layers": [
+      {
+        "name": "base",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "idleFloat"
+          }
+        }
+      },
+      {
+        "name": "action",
+        "mode": "override",
+        "initial": "rest",
+        "states": {
+          "rest": {},
+          "searching": {
+            "clip": "inspectSweep",
+            "onEnter": [
+              {
+                "emit": "searched"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "searching",
+            "when": "search",
+            "duration": 0.14
+          },
+          {
+            "from": "searching",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.24
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "search"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "magnifier.x",
+      "expr": "lookX(\"magnifier\", 14, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.14
+      }
+    },
+    {
+      "target": "magnifier.y",
+      "expr": "lookY(\"magnifier\", 10, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.14
+      }
+    },
+    {
+      "target": "docCard.x",
+      "expr": "lookX(\"docCard\", -6, 260)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.22
+      }
+    }
+  ]
+}

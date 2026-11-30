@@ -1,62 +1,10 @@
 import { defineConfig, type Plugin } from "vite";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { findSimsForDoc, findWispDocs, studioManifestPlugin } from "./manifest-plugin.ts";
 
 const STUDIO_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(STUDIO_DIR, "..");
-
-function findWispDocs(dir: string, relBase = ""): string[] {
-  if (!fs.existsSync(dir)) return [];
-  const results: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "out" || entry.name === "node_modules" || entry.name.startsWith(".")) {
-      continue;
-    }
-    const abs = path.join(dir, entry.name);
-    const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
-      results.push(...findWispDocs(abs, rel));
-    } else if (entry.name.endsWith(".wisp.json")) {
-      results.push(rel);
-    }
-  }
-  return results;
-}
-
-function findSimsForDoc(docRelPath: string): { path: string; name: string }[] {
-  const clean = docRelPath.replace(/^\/+/, "");
-  const absDoc = path.resolve(REPO_ROOT, clean);
-  if (!absDoc.startsWith(REPO_ROOT + path.sep)) return [];
-  const docDir = path.dirname(absDoc);
-  const dirs = [docDir, path.join(docDir, "sim")];
-  const seen = new Set<string>();
-  const out: { path: string; name: string }[] = [];
-  for (const dir of dirs) {
-    if (!fs.existsSync(dir)) continue;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".sim.json")) continue;
-      const abs = path.join(dir, entry.name);
-      const rel = path.relative(REPO_ROOT, abs).split(path.sep).join("/");
-      if (seen.has(rel)) continue;
-      seen.add(rel);
-      const prefix = dir === docDir ? "" : "sim/";
-      out.push({ path: rel, name: `${prefix}${entry.name}` });
-    }
-  }
-  out.sort((a, b) => {
-    if (a.name.endsWith("tour.sim.json") && !b.name.endsWith("tour.sim.json")) return -1;
-    if (b.name.endsWith("tour.sim.json") && !a.name.endsWith("tour.sim.json")) return 1;
-    return a.name.localeCompare(b.name);
-  });
-  return out;
-}
 
 function wispStudioPlugin(): Plugin {
   return {
@@ -74,11 +22,7 @@ function wispStudioPlugin(): Plugin {
         }
         if (url === "/api/docs" || url.startsWith("/api/docs?")) {
           const examplesDir = path.join(REPO_ROOT, "examples");
-          const docs = findWispDocs(examplesDir, "examples").sort((a, b) => {
-            if (a === "examples/baby/baby.wisp.json") return -1;
-            if (b === "examples/baby/baby.wisp.json") return 1;
-            return a.localeCompare(b);
-          });
+          const docs = findWispDocs(examplesDir);
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           res.setHeader("Cache-Control", "no-store");
           res.end(JSON.stringify({ docs }));
@@ -87,7 +31,7 @@ function wispStudioPlugin(): Plugin {
         if (url === "/api/sims" || url.startsWith("/api/sims?")) {
           const parsedUrl = new URL(url, "http://localhost");
           const docParam = parsedUrl.searchParams.get("doc") ?? "";
-          const sims = docParam ? findSimsForDoc(docParam) : [];
+          const sims = docParam ? findSimsForDoc(REPO_ROOT, docParam).map((p) => ({ path: p, name: p.split("/").at(-1)! })) : [];
           res.setHeader("Content-Type", "application/json; charset=utf-8");
           res.setHeader("Cache-Control", "no-store");
           res.end(JSON.stringify({ sims }));
@@ -114,9 +58,10 @@ function wispStudioPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   root: REPO_ROOT,
-  plugins: [wispStudioPlugin()],
+  base: command === "build" ? "./" : "/",
+  plugins: [wispStudioPlugin(), studioManifestPlugin(REPO_ROOT)],
   server: {
     port: 5173,
     strictPort: false,
@@ -127,4 +72,4 @@ export default defineConfig({
       input: path.join(STUDIO_DIR, "index.html"),
     },
   },
-});
+}));

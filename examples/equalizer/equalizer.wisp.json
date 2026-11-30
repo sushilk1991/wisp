@@ -1,0 +1,763 @@
+{
+  "wisp": "0.1",
+  "name": "music-equalizer",
+  "description": "Interactive 12-band music equalizer with a true SVG path-morphed Play/Pause control (440×260). Host contract — inputs: `playing` (bool, default true; toggled by clicking the Play/Pause button), `energy` (number 0.25..1.25, default 1.0, smooth: 0.14, scales spectrum amplitude); events: `play`, `pause`.",
+  "artboard": {
+    "width": 440,
+    "height": 260,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#0E1118",
+    "card": "#151A26",
+    "border": "#263047",
+    "btnBg": "#5B6CFF",
+    "btnHover": "#7080FF",
+    "barTrack": "#1F2638",
+    "indigo": "#5B6CFF",
+    "cyan": "#38BDF8",
+    "emerald": "#22C58B",
+    "amber": "#F5B841",
+    "rose": "#F43F6E",
+    "ink": "#F4F7FC"
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "rect",
+      "cx": 220,
+      "cy": 130,
+      "width": 408,
+      "height": 216,
+      "radius": 24,
+      "fill": "$card",
+      "stroke": {
+        "color": "$border",
+        "width": 1.5
+      }
+    },
+    {
+      "id": "auraOuter",
+      "type": "ellipse",
+      "origin": [
+        84,
+        130
+      ],
+      "cx": 84,
+      "cy": 130,
+      "rx": 46,
+      "ry": 46,
+      "fill": "$indigo",
+      "opacity": 0.14
+    },
+    {
+      "id": "auraInner",
+      "type": "ellipse",
+      "origin": [
+        84,
+        130
+      ],
+      "cx": 84,
+      "cy": 130,
+      "rx": 36,
+      "ry": 36,
+      "fill": null,
+      "stroke": {
+        "color": "$cyan",
+        "width": 2
+      },
+      "opacity": 0.35
+    },
+    {
+      "id": "playBtn",
+      "type": "group",
+      "origin": [
+        84,
+        130
+      ],
+      "children": [
+        {
+          "id": "btnCircle",
+          "type": "ellipse",
+          "cx": 84,
+          "cy": 130,
+          "rx": 30,
+          "ry": 30,
+          "fill": "$btnBg"
+        },
+        {
+          "id": "glyphLeft",
+          "type": "path",
+          "d": "M70 115 L79 115 L79 145 L70 145 Z",
+          "fill": "#FFFFFF"
+        },
+        {
+          "id": "glyphRight",
+          "type": "path",
+          "d": "M87 115 L96 115 L96 145 L87 145 Z",
+          "fill": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "id": "eqAxis",
+      "type": "path",
+      "d": "M156 196 L406 196",
+      "stroke": {
+        "color": "$border",
+        "width": 2,
+        "cap": "round"
+      }
+    },
+    {
+      "id": "slot0",
+      "type": "rect",
+      "cx": 166,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar0",
+      "type": "rect",
+      "origin": [
+        166,
+        192
+      ],
+      "cx": 166,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$indigo"
+    },
+    {
+      "id": "slot1",
+      "type": "rect",
+      "cx": 187,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar1",
+      "type": "rect",
+      "origin": [
+        187,
+        192
+      ],
+      "cx": 187,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$indigo"
+    },
+    {
+      "id": "slot2",
+      "type": "rect",
+      "cx": 208,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar2",
+      "type": "rect",
+      "origin": [
+        208,
+        192
+      ],
+      "cx": 208,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$cyan"
+    },
+    {
+      "id": "slot3",
+      "type": "rect",
+      "cx": 229,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar3",
+      "type": "rect",
+      "origin": [
+        229,
+        192
+      ],
+      "cx": 229,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$cyan"
+    },
+    {
+      "id": "slot4",
+      "type": "rect",
+      "cx": 250,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar4",
+      "type": "rect",
+      "origin": [
+        250,
+        192
+      ],
+      "cx": 250,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$emerald"
+    },
+    {
+      "id": "slot5",
+      "type": "rect",
+      "cx": 271,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar5",
+      "type": "rect",
+      "origin": [
+        271,
+        192
+      ],
+      "cx": 271,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$emerald"
+    },
+    {
+      "id": "slot6",
+      "type": "rect",
+      "cx": 292,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar6",
+      "type": "rect",
+      "origin": [
+        292,
+        192
+      ],
+      "cx": 292,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$amber"
+    },
+    {
+      "id": "slot7",
+      "type": "rect",
+      "cx": 313,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar7",
+      "type": "rect",
+      "origin": [
+        313,
+        192
+      ],
+      "cx": 313,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$amber"
+    },
+    {
+      "id": "slot8",
+      "type": "rect",
+      "cx": 334,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar8",
+      "type": "rect",
+      "origin": [
+        334,
+        192
+      ],
+      "cx": 334,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$rose"
+    },
+    {
+      "id": "slot9",
+      "type": "rect",
+      "cx": 355,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar9",
+      "type": "rect",
+      "origin": [
+        355,
+        192
+      ],
+      "cx": 355,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$rose"
+    },
+    {
+      "id": "slot10",
+      "type": "rect",
+      "cx": 376,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar10",
+      "type": "rect",
+      "origin": [
+        376,
+        192
+      ],
+      "cx": 376,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$indigo"
+    },
+    {
+      "id": "slot11",
+      "type": "rect",
+      "cx": 397,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$barTrack"
+    },
+    {
+      "id": "bar11",
+      "type": "rect",
+      "origin": [
+        397,
+        192
+      ],
+      "cx": 397,
+      "cy": 130,
+      "width": 12,
+      "height": 124,
+      "radius": 6,
+      "fill": "$cyan"
+    }
+  ],
+  "clips": {
+    "playingEq": {
+      "duration": 2,
+      "loop": "loop",
+      "tracks": {
+        "bar0.scaleY": 0.44,
+        "bar1.scaleY": 0.52,
+        "bar2.scaleY": 0.54,
+        "bar3.scaleY": 0.58,
+        "bar4.scaleY": 0.56,
+        "bar5.scaleY": 0.54,
+        "bar6.scaleY": 0.52,
+        "bar7.scaleY": 0.54,
+        "bar8.scaleY": 0.5,
+        "bar9.scaleY": 0.46,
+        "bar10.scaleY": 0.42,
+        "bar11.scaleY": 0.36,
+        "glyphLeft.d": "M70 115 L79 115 L79 145 L70 145 Z",
+        "glyphRight.d": "M87 115 L96 115 L96 145 L87 145 Z",
+        "btnCircle.fill": "#5B6CFF",
+        "auraOuter.scaleX": [
+          {
+            "t": 0,
+            "v": 0.94
+          },
+          {
+            "t": 0.5,
+            "v": 1.14,
+            "ease": "outSine"
+          },
+          {
+            "t": 1,
+            "v": 0.94,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 1.12,
+            "ease": "outSine"
+          },
+          {
+            "t": 2,
+            "v": 0.94,
+            "ease": "inOutSine"
+          }
+        ],
+        "auraOuter.scaleY": [
+          {
+            "t": 0,
+            "v": 0.94
+          },
+          {
+            "t": 0.5,
+            "v": 1.14,
+            "ease": "outSine"
+          },
+          {
+            "t": 1,
+            "v": 0.94,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 1.12,
+            "ease": "outSine"
+          },
+          {
+            "t": 2,
+            "v": 0.94,
+            "ease": "inOutSine"
+          }
+        ],
+        "auraInner.opacity": [
+          {
+            "t": 0,
+            "v": 0.25
+          },
+          {
+            "t": 1,
+            "v": 0.6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0.25,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      "osc": {
+        "bar0.scaleY": {
+          "wave": "sine",
+          "amp": 0.34,
+          "freq": 1.45,
+          "phase": 0.05
+        },
+        "bar1.scaleY": {
+          "wave": "sine",
+          "amp": 0.4,
+          "freq": 2.15,
+          "phase": 0.22
+        },
+        "bar2.scaleY": {
+          "wave": "sine",
+          "amp": 0.44,
+          "freq": 1.75,
+          "phase": 0.41
+        },
+        "bar3.scaleY": {
+          "wave": "sine",
+          "amp": 0.38,
+          "freq": 2.65,
+          "phase": 0.14
+        },
+        "bar4.scaleY": {
+          "wave": "sine",
+          "amp": 0.42,
+          "freq": 1.95,
+          "phase": 0.63
+        },
+        "bar5.scaleY": {
+          "wave": "sine",
+          "amp": 0.44,
+          "freq": 2.85,
+          "phase": 0.35
+        },
+        "bar6.scaleY": {
+          "wave": "sine",
+          "amp": 0.39,
+          "freq": 1.6,
+          "phase": 0.78
+        },
+        "bar7.scaleY": {
+          "wave": "sine",
+          "amp": 0.42,
+          "freq": 2.4,
+          "phase": 0.51
+        },
+        "bar8.scaleY": {
+          "wave": "sine",
+          "amp": 0.38,
+          "freq": 1.85,
+          "phase": 0.18
+        },
+        "bar9.scaleY": {
+          "wave": "sine",
+          "amp": 0.36,
+          "freq": 2.55,
+          "phase": 0.87
+        },
+        "bar10.scaleY": {
+          "wave": "sine",
+          "amp": 0.32,
+          "freq": 1.5,
+          "phase": 0.44
+        },
+        "bar11.scaleY": {
+          "wave": "sine",
+          "amp": 0.28,
+          "freq": 2.25,
+          "phase": 0.68
+        }
+      }
+    },
+    "pausedEq": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "bar0.scaleY": 0.08,
+        "bar1.scaleY": 0.08,
+        "bar2.scaleY": 0.08,
+        "bar3.scaleY": 0.08,
+        "bar4.scaleY": 0.08,
+        "bar5.scaleY": 0.08,
+        "bar6.scaleY": 0.08,
+        "bar7.scaleY": 0.08,
+        "bar8.scaleY": 0.08,
+        "bar9.scaleY": 0.08,
+        "bar10.scaleY": 0.08,
+        "bar11.scaleY": 0.08,
+        "glyphLeft.d": "M72 114 L87.8 122.4 L87.8 137.6 L72 146 Z",
+        "glyphRight.d": "M86.6 121.8 L101 130 L101 130 L86.6 138.2 Z",
+        "btnCircle.fill": "#22C58B",
+        "auraOuter.opacity": 0.06,
+        "auraInner.opacity": 0.12,
+        "playBtn.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.2,
+            "v": 1.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "playBtn.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.2,
+            "v": 1.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "playing": {
+        "type": "bool",
+        "default": true,
+        "note": "Toggles live equalizer playback and Play/Pause icon morph"
+      },
+      "energy": {
+        "type": "number",
+        "default": 1,
+        "min": 0.25,
+        "max": 1.25,
+        "smooth": 0.14,
+        "note": "Scales spectrum bar amplitude"
+      }
+    },
+    "layers": [
+      {
+        "name": "playback",
+        "initial": "playing",
+        "states": {
+          "playing": {
+            "clip": "playingEq",
+            "onEnter": [
+              {
+                "emit": "play"
+              }
+            ]
+          },
+          "paused": {
+            "clip": "pausedEq",
+            "onEnter": [
+              {
+                "emit": "pause"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "playing",
+            "to": "paused",
+            "when": "!playing",
+            "duration": 0.26,
+            "ease": "inOutCubic"
+          },
+          {
+            "from": "paused",
+            "to": "playing",
+            "when": "playing",
+            "duration": 0.26,
+            "ease": "inOutCubic"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "playBtn",
+        "do": [
+          {
+            "toggle": "playing"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "bar0.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar1.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar2.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar3.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar4.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar5.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar6.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar7.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar8.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar9.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar10.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    },
+    {
+      "target": "bar11.scaleY",
+      "expr": "clamp(energy, 0.25, 1.25)",
+      "weight": "is(\"playback\", \"playing\")",
+      "mode": "mul"
+    }
+  ]
+}

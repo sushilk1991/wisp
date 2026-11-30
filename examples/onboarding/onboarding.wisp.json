@@ -1,0 +1,3362 @@
+{
+  "wisp": "0.1",
+  "name": "onboarding",
+  "description": "First-launch onboarding for \"Loop\", a habit tracker (390×844), three screens on one page strip. Host contract — inputs: page (number 0,1,2, default 0; 0 = welcome, 1 = track habits, 2 = you are set. Set it as a step: three parallax strips spring to it, so a host never has to animate the slide itself), pressing (bool, default false; the primary button is held down). Triggers in0/in1/in2 are fired internally when a screen becomes current. Events: \"advance\" (the button was used) and \"started\" (the button was used on page 2 — start the app here). Pointer: the eyes follow the cursor; the Next / Get started button and the three page dots are clickable and write page; holding the button sets pressing (a real pressed state). Each screen plays its entrance animation on arrival and keeps idle life (breathing, blinking) while it stays.",
+  "artboard": {
+    "width": 390,
+    "height": 844,
+    "background": "#FBF6EE"
+  },
+  "palette": {
+    "bg": "#FBF6EE",
+    "bgDeep": "#F4EADC",
+    "ink": "#1F2B2C",
+    "inkSoft": "#5F6E6C",
+    "accent": "#2F9E7E",
+    "accentDeep": "#1F7A5F",
+    "accentSoft": "#CFE9DD",
+    "sun": "#F0A94C",
+    "coral": "#EE7358",
+    "card": "#FFFFFF",
+    "line": "#E7DCCB",
+    "dotIdle": "#D8CBB8"
+  },
+  "nodes": [
+    {
+      "id": "wash",
+      "type": "rect",
+      "cx": 195,
+      "cy": 422,
+      "width": 390,
+      "height": 844,
+      "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 0,
+        "x2": 0,
+        "y2": 844,
+        "stops": [
+          {
+            "offset": 0,
+            "color": "#FFFDF8"
+          },
+          {
+            "offset": 0.5,
+            "color": "#FCF7EE"
+          },
+          {
+            "offset": 1,
+            "color": "#F4EADC"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bgStrip",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "blobMintA",
+          "type": "ellipse",
+          "cx": 30,
+          "cy": 150,
+          "rx": 210,
+          "ry": 210,
+          "fill": {
+            "type": "radial",
+            "cx": 30,
+            "cy": 150,
+            "r": 210,
+            "stops": [
+              {
+                "offset": 0.32,
+                "color": "#CFE9DDd9"
+              },
+              {
+                "offset": 1,
+                "color": "#CFE9DD00"
+              }
+            ]
+          }
+        },
+        {
+          "id": "blobCreamA",
+          "type": "ellipse",
+          "cx": 300,
+          "cy": 810,
+          "rx": 250,
+          "ry": 250,
+          "fill": {
+            "type": "radial",
+            "cx": 300,
+            "cy": 810,
+            "r": 250,
+            "stops": [
+              {
+                "offset": 0.32,
+                "color": "#EFE1CBd9"
+              },
+              {
+                "offset": 1,
+                "color": "#EFE1CB00"
+              }
+            ]
+          }
+        },
+        {
+          "id": "blobPeach",
+          "type": "ellipse",
+          "cx": 520,
+          "cy": 124,
+          "rx": 165,
+          "ry": 165,
+          "fill": {
+            "type": "radial",
+            "cx": 520,
+            "cy": 124,
+            "r": 165,
+            "stops": [
+              {
+                "offset": 0.32,
+                "color": "#F6DCC6d9"
+              },
+              {
+                "offset": 1,
+                "color": "#F6DCC600"
+              }
+            ]
+          }
+        },
+        {
+          "id": "blobSun",
+          "type": "ellipse",
+          "cx": 766,
+          "cy": 300,
+          "rx": 180,
+          "ry": 180,
+          "fill": {
+            "type": "radial",
+            "cx": 766,
+            "cy": 300,
+            "r": 180,
+            "stops": [
+              {
+                "offset": 0.32,
+                "color": "#F0A94C41"
+              },
+              {
+                "offset": 1,
+                "color": "#F0A94C00"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "textStrip",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "text0",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "kickA",
+              "type": "text",
+              "text": "WELCOME TO LOOP",
+              "font": "ui",
+              "size": 12.5,
+              "at": [
+                32,
+                190
+              ],
+              "fill": "#5F6E6C",
+              "letterSpacing": 2.4
+            },
+            {
+              "id": "headA",
+              "type": "text",
+              "text": "Build habits",
+              "font": "ui",
+              "size": 44,
+              "at": [
+                32,
+                248
+              ],
+              "fill": "#1F2B2C",
+              "letterSpacing": -0.6
+            },
+            {
+              "id": "headAb",
+              "type": "text",
+              "text": "that stick.",
+              "font": "ui",
+              "size": 44,
+              "at": [
+                32,
+                298
+              ],
+              "fill": "#1F2B2C",
+              "letterSpacing": -0.6
+            },
+            {
+              "id": "subA",
+              "type": "text",
+              "text": "Small steps, every day.",
+              "font": "ui",
+              "size": 17,
+              "at": [
+                32,
+                344
+              ],
+              "fill": "#5F6E6C"
+            }
+          ]
+        },
+        {
+          "id": "text1",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "kickB",
+              "type": "text",
+              "text": "TODAY",
+              "font": "ui",
+              "size": 12.5,
+              "at": [
+                195,
+                168
+              ],
+              "fill": "#5F6E6C",
+              "letterSpacing": 2.4,
+              "align": "center"
+            },
+            {
+              "id": "headB",
+              "type": "text",
+              "text": "Three small wins",
+              "font": "ui",
+              "size": 38,
+              "at": [
+                195,
+                218
+              ],
+              "fill": "#1F2B2C",
+              "letterSpacing": -0.4,
+              "align": "center"
+            },
+            {
+              "id": "noteB",
+              "type": "text",
+              "text": "Each check grows your streak.",
+              "font": "ui",
+              "size": 15,
+              "at": [
+                195,
+                706
+              ],
+              "fill": "#5F6E6C",
+              "align": "center"
+            }
+          ],
+          "x": 351
+        },
+        {
+          "id": "text2",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "kickC",
+              "type": "text",
+              "text": "ALL SET",
+              "font": "ui",
+              "size": 12.5,
+              "at": [
+                195,
+                190
+              ],
+              "fill": "#5F6E6C",
+              "letterSpacing": 2.4,
+              "align": "center"
+            },
+            {
+              "id": "headC",
+              "type": "text",
+              "text": "You're set.",
+              "font": "ui",
+              "size": 46,
+              "at": [
+                195,
+                250
+              ],
+              "fill": "#1F2B2C",
+              "letterSpacing": -0.8,
+              "align": "center"
+            },
+            {
+              "id": "subC",
+              "type": "text",
+              "text": "Your first loop starts today.",
+              "font": "ui",
+              "size": 17,
+              "at": [
+                195,
+                300
+              ],
+              "fill": "#5F6E6C",
+              "align": "center"
+            }
+          ],
+          "x": 702
+        }
+      ]
+    },
+    {
+      "id": "artStrip",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "art0",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "mscA",
+              "type": "group",
+              "origin": [
+                195,
+                606
+              ],
+              "children": [
+                {
+                  "id": "shadowA",
+                  "type": "ellipse",
+                  "cx": 195,
+                  "cy": 610,
+                  "rx": 84,
+                  "ry": 11,
+                  "fill": "#1F2B2C12"
+                },
+                {
+                  "id": "wigA",
+                  "type": "group",
+                  "origin": [
+                    195,
+                    606
+                  ],
+                  "children": [
+                    {
+                      "id": "armLA",
+                      "type": "group",
+                      "origin": [
+                        111,
+                        534
+                      ],
+                      "children": [
+                        {
+                          "id": "armLAs",
+                          "type": "ellipse",
+                          "cx": 111,
+                          "cy": 572,
+                          "rx": 13.5,
+                          "ry": 40,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        },
+                        {
+                          "id": "handLA",
+                          "type": "ellipse",
+                          "cx": 111,
+                          "cy": 614,
+                          "rx": 15,
+                          "ry": 15,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "armRA",
+                      "type": "group",
+                      "origin": [
+                        279,
+                        534
+                      ],
+                      "children": [
+                        {
+                          "id": "armRAs",
+                          "type": "ellipse",
+                          "cx": 279,
+                          "cy": 572,
+                          "rx": 13.5,
+                          "ry": 40,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        },
+                        {
+                          "id": "handRA",
+                          "type": "ellipse",
+                          "cx": 279,
+                          "cy": 614,
+                          "rx": 15,
+                          "ry": 15,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "sproutA",
+                      "type": "group",
+                      "origin": [
+                        195,
+                        432
+                      ],
+                      "children": [
+                        {
+                          "id": "stemA",
+                          "type": "path",
+                          "d": "M194 434 C191 416 194 404 198 396",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#2F9E7E",
+                            "width": 5.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "leafLA",
+                          "type": "path",
+                          "d": "M198 398 C189 385 174 383 166 390 C173 400 188 403 198 398 Z",
+                          "fill": "#2F9E7E"
+                        },
+                        {
+                          "id": "leafRA",
+                          "type": "path",
+                          "d": "M199 396 C207 383 222 381 230 388 C223 398 208 401 199 396 Z",
+                          "fill": "#2F9E7E"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "bodyA",
+                      "type": "ellipse",
+                      "cx": 195,
+                      "cy": 512,
+                      "rx": 86,
+                      "ry": 94,
+                      "fill": "#C6E6D6",
+                      "stroke": {
+                        "color": "#9CCFB8",
+                        "width": 2.5
+                      }
+                    },
+                    {
+                      "id": "faceA",
+                      "type": "group",
+                      "origin": [
+                        195,
+                        512
+                      ],
+                      "children": [
+                        {
+                          "id": "cheekLA",
+                          "type": "ellipse",
+                          "cx": 152,
+                          "cy": 540,
+                          "rx": 13,
+                          "ry": 8,
+                          "fill": "#F2A38C",
+                          "opacity": 0.5
+                        },
+                        {
+                          "id": "cheekRA",
+                          "type": "ellipse",
+                          "cx": 238,
+                          "cy": 540,
+                          "rx": 13,
+                          "ry": 8,
+                          "fill": "#F2A38C",
+                          "opacity": 0.5
+                        },
+                        {
+                          "id": "eyesA",
+                          "type": "group",
+                          "origin": [
+                            195,
+                            496
+                          ],
+                          "children": [
+                            {
+                              "id": "eyeWAL",
+                              "type": "ellipse",
+                              "cx": 168,
+                              "cy": 496,
+                              "rx": 15,
+                              "ry": 17,
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "id": "eyeWAR",
+                              "type": "ellipse",
+                              "cx": 222,
+                              "cy": 496,
+                              "rx": 15,
+                              "ry": 17,
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "id": "pupilAL",
+                              "type": "group",
+                              "origin": [
+                                168,
+                                496
+                              ],
+                              "children": [
+                                {
+                                  "id": "irisAL",
+                                  "type": "ellipse",
+                                  "cx": 168,
+                                  "cy": 496,
+                                  "rx": 7.5,
+                                  "ry": 8.5,
+                                  "fill": "#1F2B2C"
+                                },
+                                {
+                                  "id": "glintAL",
+                                  "type": "ellipse",
+                                  "cx": 165,
+                                  "cy": 492.5,
+                                  "rx": 2.6,
+                                  "ry": 2.6,
+                                  "fill": "#FFFFFF",
+                                  "opacity": 0.9
+                                }
+                              ],
+                              "clip": "eyeWAL"
+                            },
+                            {
+                              "id": "pupilAR",
+                              "type": "group",
+                              "origin": [
+                                222,
+                                496
+                              ],
+                              "children": [
+                                {
+                                  "id": "irisAR",
+                                  "type": "ellipse",
+                                  "cx": 222,
+                                  "cy": 496,
+                                  "rx": 7.5,
+                                  "ry": 8.5,
+                                  "fill": "#1F2B2C"
+                                },
+                                {
+                                  "id": "glintAR",
+                                  "type": "ellipse",
+                                  "cx": 219,
+                                  "cy": 492.5,
+                                  "rx": 2.6,
+                                  "ry": 2.6,
+                                  "fill": "#FFFFFF",
+                                  "opacity": 0.9
+                                }
+                              ],
+                              "clip": "eyeWAR"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "mouthA",
+                          "type": "path",
+                          "d": "M175 544 Q195 561 215 544",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#1F2B2C",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "y": 22
+        },
+        {
+          "id": "art1",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "ringG",
+              "type": "group",
+              "origin": [
+                195,
+                330
+              ],
+              "children": [
+                {
+                  "id": "ringTrack",
+                  "type": "ellipse",
+                  "cx": 195,
+                  "cy": 330,
+                  "rx": 56,
+                  "ry": 56,
+                  "fill": null,
+                  "stroke": {
+                    "color": "#EBDFCE",
+                    "width": 13
+                  }
+                },
+                {
+                  "id": "ringArc",
+                  "type": "path",
+                  "d": "M 195 274 A 56 56 0 1 1 194.99 274 Z",
+                  "fill": null,
+                  "stroke": {
+                    "color": "#2F9E7E",
+                    "width": 13,
+                    "cap": "round",
+                    "trimStart": 0,
+                    "trimEnd": 0
+                  }
+                },
+                {
+                  "id": "ringLeaf",
+                  "type": "group",
+                  "origin": [
+                    195,
+                    330
+                  ],
+                  "children": [
+                    {
+                      "id": "ringStem",
+                      "type": "path",
+                      "d": "M195 344 C193 332 195 322 198 312",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#2F9E7E",
+                        "width": 5,
+                        "cap": "round"
+                      }
+                    },
+                    {
+                      "id": "ringLeafL",
+                      "type": "path",
+                      "d": "M197 320 C190 310 178 308 172 314 C178 321 190 324 197 320 Z",
+                      "fill": "#2F9E7E"
+                    },
+                    {
+                      "id": "ringLeafR",
+                      "type": "path",
+                      "d": "M198 318 C204 308 216 306 222 312 C216 319 205 322 198 318 Z",
+                      "fill": "#2F9E7E"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "row0",
+              "type": "group",
+              "origin": [
+                195,
+                468
+              ],
+              "children": [
+                {
+                  "id": "row0bg",
+                  "type": "rect",
+                  "cx": 195,
+                  "cy": 468,
+                  "width": 326,
+                  "height": 68,
+                  "radius": 22,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#E7DCCB",
+                    "width": 1.5
+                  },
+                  "shadow": {
+                    "color": "#1F2B2C12",
+                    "blur": 14,
+                    "y": 6
+                  }
+                },
+                {
+                  "id": "row0box",
+                  "type": "ellipse",
+                  "cx": 74,
+                  "cy": 468,
+                  "rx": 19,
+                  "ry": 19,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#DCCFBC",
+                    "width": 2
+                  }
+                },
+                {
+                  "id": "row0check",
+                  "type": "path",
+                  "d": "M65 467 L71.5 474 L84 461",
+                  "fill": null,
+                  "stroke": {
+                    "color": "#FFFFFF",
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round",
+                    "trimStart": 0,
+                    "trimEnd": 0
+                  }
+                },
+                {
+                  "id": "row0label",
+                  "type": "text",
+                  "text": "Drink water",
+                  "font": "ui",
+                  "size": 18.5,
+                  "at": [
+                    110,
+                    474.5
+                  ],
+                  "fill": "#1F2B2C"
+                }
+              ]
+            },
+            {
+              "id": "row1",
+              "type": "group",
+              "origin": [
+                195,
+                546
+              ],
+              "children": [
+                {
+                  "id": "row1bg",
+                  "type": "rect",
+                  "cx": 195,
+                  "cy": 546,
+                  "width": 326,
+                  "height": 68,
+                  "radius": 22,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#E7DCCB",
+                    "width": 1.5
+                  },
+                  "shadow": {
+                    "color": "#1F2B2C12",
+                    "blur": 14,
+                    "y": 6
+                  }
+                },
+                {
+                  "id": "row1box",
+                  "type": "ellipse",
+                  "cx": 74,
+                  "cy": 546,
+                  "rx": 19,
+                  "ry": 19,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#DCCFBC",
+                    "width": 2
+                  }
+                },
+                {
+                  "id": "row1check",
+                  "type": "path",
+                  "d": "M65 545 L71.5 552 L84 539",
+                  "fill": null,
+                  "stroke": {
+                    "color": "#FFFFFF",
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round",
+                    "trimStart": 0,
+                    "trimEnd": 0
+                  }
+                },
+                {
+                  "id": "row1label",
+                  "type": "text",
+                  "text": "Walk the long way",
+                  "font": "ui",
+                  "size": 18.5,
+                  "at": [
+                    110,
+                    552.5
+                  ],
+                  "fill": "#1F2B2C"
+                }
+              ]
+            },
+            {
+              "id": "row2",
+              "type": "group",
+              "origin": [
+                195,
+                624
+              ],
+              "children": [
+                {
+                  "id": "row2bg",
+                  "type": "rect",
+                  "cx": 195,
+                  "cy": 624,
+                  "width": 326,
+                  "height": 68,
+                  "radius": 22,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#E7DCCB",
+                    "width": 1.5
+                  },
+                  "shadow": {
+                    "color": "#1F2B2C12",
+                    "blur": 14,
+                    "y": 6
+                  }
+                },
+                {
+                  "id": "row2box",
+                  "type": "ellipse",
+                  "cx": 74,
+                  "cy": 624,
+                  "rx": 19,
+                  "ry": 19,
+                  "fill": "#FFFFFF",
+                  "stroke": {
+                    "color": "#DCCFBC",
+                    "width": 2
+                  }
+                },
+                {
+                  "id": "row2check",
+                  "type": "path",
+                  "d": "M65 623 L71.5 630 L84 617",
+                  "fill": null,
+                  "stroke": {
+                    "color": "#FFFFFF",
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round",
+                    "trimStart": 0,
+                    "trimEnd": 0
+                  }
+                },
+                {
+                  "id": "row2label",
+                  "type": "text",
+                  "text": "Read 20 pages",
+                  "font": "ui",
+                  "size": 18.5,
+                  "at": [
+                    110,
+                    630.5
+                  ],
+                  "fill": "#1F2B2C"
+                }
+              ]
+            }
+          ],
+          "x": 429
+        },
+        {
+          "id": "art2",
+          "type": "group",
+          "origin": [
+            0,
+            0
+          ],
+          "children": [
+            {
+              "id": "haloC",
+              "type": "ellipse",
+              "cx": 195,
+              "cy": 512,
+              "rx": 120,
+              "ry": 120,
+              "fill": null,
+              "stroke": {
+                "color": "#2F9E7E",
+                "width": 2.5
+              },
+              "origin": [
+                195,
+                512
+              ],
+              "opacity": 0
+            },
+            {
+              "id": "mscC",
+              "type": "group",
+              "origin": [
+                195,
+                606
+              ],
+              "children": [
+                {
+                  "id": "shadowC",
+                  "type": "ellipse",
+                  "cx": 195,
+                  "cy": 610,
+                  "rx": 84,
+                  "ry": 11,
+                  "fill": "#1F2B2C12"
+                },
+                {
+                  "id": "wigC",
+                  "type": "group",
+                  "origin": [
+                    195,
+                    606
+                  ],
+                  "children": [
+                    {
+                      "id": "armLC",
+                      "type": "group",
+                      "origin": [
+                        111,
+                        534
+                      ],
+                      "children": [
+                        {
+                          "id": "armLCs",
+                          "type": "ellipse",
+                          "cx": 111,
+                          "cy": 572,
+                          "rx": 13.5,
+                          "ry": 40,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        },
+                        {
+                          "id": "handLC",
+                          "type": "ellipse",
+                          "cx": 111,
+                          "cy": 614,
+                          "rx": 15,
+                          "ry": 15,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "armRC",
+                      "type": "group",
+                      "origin": [
+                        279,
+                        534
+                      ],
+                      "children": [
+                        {
+                          "id": "armRCs",
+                          "type": "ellipse",
+                          "cx": 279,
+                          "cy": 572,
+                          "rx": 13.5,
+                          "ry": 40,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        },
+                        {
+                          "id": "handRC",
+                          "type": "ellipse",
+                          "cx": 279,
+                          "cy": 614,
+                          "rx": 15,
+                          "ry": 15,
+                          "fill": "#C6E6D6",
+                          "stroke": {
+                            "color": "#9CCFB8",
+                            "width": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "sproutC",
+                      "type": "group",
+                      "origin": [
+                        195,
+                        432
+                      ],
+                      "children": [
+                        {
+                          "id": "stemC",
+                          "type": "path",
+                          "d": "M194 434 C191 416 194 404 198 396",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#2F9E7E",
+                            "width": 5.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "leafLC",
+                          "type": "path",
+                          "d": "M198 398 C189 385 174 383 166 390 C173 400 188 403 198 398 Z",
+                          "fill": "#2F9E7E"
+                        },
+                        {
+                          "id": "leafRC",
+                          "type": "path",
+                          "d": "M199 396 C207 383 222 381 230 388 C223 398 208 401 199 396 Z",
+                          "fill": "#2F9E7E"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "bodyC",
+                      "type": "ellipse",
+                      "cx": 195,
+                      "cy": 512,
+                      "rx": 86,
+                      "ry": 94,
+                      "fill": "#C6E6D6",
+                      "stroke": {
+                        "color": "#9CCFB8",
+                        "width": 2.5
+                      }
+                    },
+                    {
+                      "id": "faceC",
+                      "type": "group",
+                      "origin": [
+                        195,
+                        512
+                      ],
+                      "children": [
+                        {
+                          "id": "cheekLC",
+                          "type": "ellipse",
+                          "cx": 152,
+                          "cy": 540,
+                          "rx": 13,
+                          "ry": 8,
+                          "fill": "#F2A38C",
+                          "opacity": 0.5
+                        },
+                        {
+                          "id": "cheekRC",
+                          "type": "ellipse",
+                          "cx": 238,
+                          "cy": 540,
+                          "rx": 13,
+                          "ry": 8,
+                          "fill": "#F2A38C",
+                          "opacity": 0.5
+                        },
+                        {
+                          "id": "eyesC",
+                          "type": "group",
+                          "origin": [
+                            195,
+                            496
+                          ],
+                          "children": [
+                            {
+                              "id": "eyeWCL",
+                              "type": "ellipse",
+                              "cx": 168,
+                              "cy": 496,
+                              "rx": 15,
+                              "ry": 17,
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "id": "eyeWCR",
+                              "type": "ellipse",
+                              "cx": 222,
+                              "cy": 496,
+                              "rx": 15,
+                              "ry": 17,
+                              "fill": "#FFFFFF"
+                            },
+                            {
+                              "id": "pupilCL",
+                              "type": "group",
+                              "origin": [
+                                168,
+                                496
+                              ],
+                              "children": [
+                                {
+                                  "id": "irisCL",
+                                  "type": "ellipse",
+                                  "cx": 168,
+                                  "cy": 496,
+                                  "rx": 7.5,
+                                  "ry": 8.5,
+                                  "fill": "#1F2B2C"
+                                },
+                                {
+                                  "id": "glintCL",
+                                  "type": "ellipse",
+                                  "cx": 165,
+                                  "cy": 492.5,
+                                  "rx": 2.6,
+                                  "ry": 2.6,
+                                  "fill": "#FFFFFF",
+                                  "opacity": 0.9
+                                }
+                              ],
+                              "clip": "eyeWCL"
+                            },
+                            {
+                              "id": "pupilCR",
+                              "type": "group",
+                              "origin": [
+                                222,
+                                496
+                              ],
+                              "children": [
+                                {
+                                  "id": "irisCR",
+                                  "type": "ellipse",
+                                  "cx": 222,
+                                  "cy": 496,
+                                  "rx": 7.5,
+                                  "ry": 8.5,
+                                  "fill": "#1F2B2C"
+                                },
+                                {
+                                  "id": "glintCR",
+                                  "type": "ellipse",
+                                  "cx": 219,
+                                  "cy": 492.5,
+                                  "rx": 2.6,
+                                  "ry": 2.6,
+                                  "fill": "#FFFFFF",
+                                  "opacity": 0.9
+                                }
+                              ],
+                              "clip": "eyeWCR"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "mouthC",
+                          "type": "path",
+                          "d": "M175 544 Q195 561 215 544",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#1F2B2C",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "mouthUpC",
+                          "type": "path",
+                          "d": "M177 543 Q195 569 213 543 Z",
+                          "fill": "#1F2B2C",
+                          "opacity": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "confetti",
+              "type": "emitter",
+              "x": 195,
+              "y": 360,
+              "particle": {
+                "type": "rect",
+                "cx": 0,
+                "cy": 0,
+                "width": 8,
+                "height": 12,
+                "radius": 2.5,
+                "fill": "#2F9E7E"
+              },
+              "colors": [
+                "#2F9E7E",
+                "#F0A94C",
+                "#EE7358",
+                "#5E8BD8",
+                "#CFE9DD"
+              ],
+              "rate": 0,
+              "max": 96,
+              "life": [
+                1.2,
+                1.8
+              ],
+              "speed": [
+                220,
+                430
+              ],
+              "angle": [
+                218,
+                322
+              ],
+              "spawnX": [
+                -90,
+                90
+              ],
+              "gravity": [
+                0,
+                720
+              ],
+              "spin": [
+                -300,
+                300
+              ],
+              "scaleOverLife": [
+                1,
+                0.7
+              ],
+              "opacityOverLife": [
+                1,
+                0
+              ]
+            }
+          ],
+          "x": 858
+        }
+      ]
+    },
+    {
+      "id": "dot0",
+      "type": "rect",
+      "cx": 172,
+      "cy": 748,
+      "width": 20,
+      "height": 8,
+      "radius": 4,
+      "fill": "#2F9E7E"
+    },
+    {
+      "id": "dot1",
+      "type": "rect",
+      "cx": 195,
+      "cy": 748,
+      "width": 8,
+      "height": 8,
+      "radius": 4,
+      "fill": "#D8CBB8"
+    },
+    {
+      "id": "dot2",
+      "type": "rect",
+      "cx": 218,
+      "cy": 748,
+      "width": 8,
+      "height": 8,
+      "radius": 4,
+      "fill": "#D8CBB8"
+    },
+    {
+      "id": "btn",
+      "type": "group",
+      "origin": [
+        195,
+        806
+      ],
+      "children": [
+        {
+          "id": "btnBg",
+          "type": "rect",
+          "cx": 195,
+          "cy": 806,
+          "width": 326,
+          "height": 56,
+          "radius": 28,
+          "fill": "#1F7A5F",
+          "shadow": {
+            "color": "#1F7A5F38",
+            "blur": 20,
+            "y": 8
+          }
+        },
+        {
+          "id": "labelNext",
+          "type": "text",
+          "text": "Next",
+          "font": "ui",
+          "size": 17.5,
+          "at": [
+            195,
+            812
+          ],
+          "fill": "#FFFFFF",
+          "align": "center"
+        },
+        {
+          "id": "labelStart",
+          "type": "text",
+          "text": "Get started",
+          "font": "ui",
+          "size": 17.5,
+          "at": [
+            195,
+            812
+          ],
+          "fill": "#FFFFFF",
+          "align": "center",
+          "opacity": 0
+        }
+      ]
+    }
+  ],
+  "poses": {
+    "next": {
+      "labelNext.opacity": 1,
+      "labelStart.opacity": 0
+    },
+    "start": {
+      "labelNext.opacity": 0,
+      "labelStart.opacity": 1
+    },
+    "dot0on": {
+      "dot0.width": 20,
+      "dot0.fill": "#2F9E7E",
+      "dot1.width": 8,
+      "dot1.fill": "#D8CBB8",
+      "dot2.width": 8,
+      "dot2.fill": "#D8CBB8"
+    },
+    "dot1on": {
+      "dot0.width": 8,
+      "dot0.fill": "#D8CBB8",
+      "dot1.width": 20,
+      "dot1.fill": "#2F9E7E",
+      "dot2.width": 8,
+      "dot2.fill": "#D8CBB8"
+    },
+    "dot2on": {
+      "dot0.width": 8,
+      "dot0.fill": "#D8CBB8",
+      "dot1.width": 8,
+      "dot1.fill": "#D8CBB8",
+      "dot2.width": 20,
+      "dot2.fill": "#2F9E7E"
+    },
+    "btnUp": {
+      "btn.scaleX": 1,
+      "btn.scaleY": 1,
+      "btnBg.fill": "#1F7A5F",
+      "labelNext.y": 0,
+      "labelStart.y": 0
+    },
+    "btnDown": {
+      "btn.scaleX": 0.952,
+      "btn.scaleY": 0.952,
+      "btnBg.fill": "#134F3B",
+      "labelNext.y": 2,
+      "labelStart.y": 2
+    },
+    "done": {
+      "row0check.stroke.trimEnd": 1,
+      "row0box.fill": "#2F9E7E",
+      "row0box.stroke.color": "#2F9E7E",
+      "row1check.stroke.trimEnd": 1,
+      "row1box.fill": "#2F9E7E",
+      "row1box.stroke.color": "#2F9E7E",
+      "row2check.stroke.trimEnd": 1,
+      "row2box.fill": "#2F9E7E",
+      "row2box.stroke.color": "#2F9E7E",
+      "ringArc.stroke.trimEnd": 1
+    },
+    "happy": {
+      "armLC.rotation": 142,
+      "armRC.rotation": -142,
+      "mouthC.opacity": 0,
+      "mouthUpC.opacity": 1,
+      "haloC.opacity": 0
+    }
+  },
+  "clips": {
+    "breathe": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "wigA.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1,
+            "v": 1.035,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1
+          }
+        ],
+        "wigA.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1,
+            "v": 0.982,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1
+          }
+        ],
+        "faceA.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.12,
+            "v": -3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "sproutA.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.3,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "armLA.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.2,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "armRA.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.2,
+            "v": -2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "wigC.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1,
+            "v": 1.035,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1
+          }
+        ],
+        "wigC.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1,
+            "v": 0.982,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1
+          }
+        ],
+        "faceC.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.12,
+            "v": -3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "sproutC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.3,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "armLC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.2,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "armRC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.2,
+            "v": -2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ]
+      },
+      "note": "idle breathing shared by both mascots"
+    },
+    "blink": {
+      "duration": 0.32,
+      "loop": "once",
+      "tracks": {
+        "eyesA.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 0.1,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.19,
+            "v": 0.1
+          },
+          {
+            "t": 0.32,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "eyesC.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 0.1,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.19,
+            "v": 0.1
+          },
+          {
+            "t": 0.32,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ]
+      }
+    },
+    "enter0": {
+      "duration": 1.6,
+      "loop": "once",
+      "tracks": {
+        "wigA.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 8,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.26,
+            "v": -22,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.52,
+            "v": 2,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.66,
+            "v": 0
+          }
+        ],
+        "wigA.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 0.93,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.26,
+            "v": 1.06,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.44,
+            "v": 0.95,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 1
+          }
+        ],
+        "wigA.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 1.06,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.26,
+            "v": 0.96,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.44,
+            "v": 1.04,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 1
+          }
+        ],
+        "armRA.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": -134,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": -112
+          },
+          {
+            "t": 0.66,
+            "v": -146
+          },
+          {
+            "t": 0.8,
+            "v": -112
+          },
+          {
+            "t": 0.94,
+            "v": -138
+          },
+          {
+            "t": 1.08,
+            "v": -120
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armLA.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.4,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "kickA.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "kickA.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "headA.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "headA.y": [
+          {
+            "t": 0,
+            "v": 22
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "headAb.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.58,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "headAb.y": [
+          {
+            "t": 0,
+            "v": 22
+          },
+          {
+            "t": 0.58,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "subA.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.34,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.72,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "subA.y": [
+          {
+            "t": 0,
+            "v": 16
+          },
+          {
+            "t": 0.72,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    },
+    "enter1": {
+      "duration": 1.15,
+      "loop": "once",
+      "tracks": {
+        "ringG.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.38,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "ringG.scaleY": [
+          {
+            "t": 0,
+            "v": 0.84
+          },
+          {
+            "t": 0.18,
+            "v": 0.84,
+            "ease": "linear"
+          },
+          {
+            "t": 0.58,
+            "v": 1,
+            "ease": "outBack"
+          }
+        ],
+        "ringG.scaleX": [
+          {
+            "t": 0,
+            "v": 0.84
+          },
+          {
+            "t": 0.18,
+            "v": 0.84,
+            "ease": "linear"
+          },
+          {
+            "t": 0.58,
+            "v": 1,
+            "ease": "outBack"
+          }
+        ],
+        "kickB.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "kickB.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.18,
+            "v": 14,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "headB.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.6,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "headB.y": [
+          {
+            "t": 0,
+            "v": 20
+          },
+          {
+            "t": 0.24,
+            "v": 20,
+            "ease": "linear"
+          },
+          {
+            "t": 0.6,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "noteB.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.8200000000000001,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "noteB.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": 14,
+            "ease": "linear"
+          },
+          {
+            "t": 0.8200000000000001,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "row0.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.56,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "row0.y": [
+          {
+            "t": 0,
+            "v": 26
+          },
+          {
+            "t": 0.22,
+            "v": 26,
+            "ease": "linear"
+          },
+          {
+            "t": 0.56,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "row1.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.31,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.65,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "row1.y": [
+          {
+            "t": 0,
+            "v": 26
+          },
+          {
+            "t": 0.31,
+            "v": 26,
+            "ease": "linear"
+          },
+          {
+            "t": 0.65,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "row2.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.4,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.74,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "row2.y": [
+          {
+            "t": 0,
+            "v": 26
+          },
+          {
+            "t": 0.4,
+            "v": 26,
+            "ease": "linear"
+          },
+          {
+            "t": 0.74,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    },
+    "enter2": {
+      "duration": 1.1,
+      "loop": "once",
+      "tracks": {
+        "kickC.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "kickC.y": [
+          {
+            "t": 0,
+            "v": 14
+          },
+          {
+            "t": 0.16,
+            "v": 14,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "headC.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.6,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "headC.y": [
+          {
+            "t": 0,
+            "v": 22
+          },
+          {
+            "t": 0.22,
+            "v": 22,
+            "ease": "linear"
+          },
+          {
+            "t": 0.6,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "subC.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.33999999999999997,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.7200000000000001,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "subC.y": [
+          {
+            "t": 0,
+            "v": 16
+          },
+          {
+            "t": 0.33999999999999997,
+            "v": 16,
+            "ease": "linear"
+          },
+          {
+            "t": 0.7200000000000001,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    },
+    "checkIn": {
+      "duration": 2.05,
+      "loop": "once",
+      "tracks": {
+        "row0check.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.72,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "row0box.fill": [
+          {
+            "t": 0,
+            "v": "#FFFFFF"
+          },
+          {
+            "t": 0.5,
+            "v": "#FFFFFF",
+            "ease": "linear"
+          },
+          {
+            "t": 0.66,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row0box.stroke.color": [
+          {
+            "t": 0,
+            "v": "#DCCFBC"
+          },
+          {
+            "t": 0.5,
+            "v": "#DCCFBC",
+            "ease": "linear"
+          },
+          {
+            "t": 0.66,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row0.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.5700000000000001,
+            "v": -3,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.72,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "ringArc.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.26,
+            "v": 0.6666666666666666,
+            "ease": "linear"
+          },
+          {
+            "t": 1.52,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "ringG.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.26,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.52,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "row1check.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 1.08,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "row1box.fill": [
+          {
+            "t": 0,
+            "v": "#FFFFFF"
+          },
+          {
+            "t": 0.86,
+            "v": "#FFFFFF",
+            "ease": "linear"
+          },
+          {
+            "t": 1.02,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row1box.stroke.color": [
+          {
+            "t": 0,
+            "v": "#DCCFBC"
+          },
+          {
+            "t": 0.86,
+            "v": "#DCCFBC",
+            "ease": "linear"
+          },
+          {
+            "t": 1.02,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row1.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.9299999999999999,
+            "v": -3,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.08,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "row2check.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.22,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 1.44,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "row2box.fill": [
+          {
+            "t": 0,
+            "v": "#FFFFFF"
+          },
+          {
+            "t": 1.22,
+            "v": "#FFFFFF",
+            "ease": "linear"
+          },
+          {
+            "t": 1.38,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row2box.stroke.color": [
+          {
+            "t": 0,
+            "v": "#DCCFBC"
+          },
+          {
+            "t": 1.22,
+            "v": "#DCCFBC",
+            "ease": "linear"
+          },
+          {
+            "t": 1.38,
+            "v": "#2F9E7E"
+          }
+        ],
+        "row2.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.22,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 1.29,
+            "v": -3,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.44,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "ringLeaf.scaleY": [
+          {
+            "t": 0,
+            "v": 0.8
+          },
+          {
+            "t": 0.7,
+            "v": 0.98,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.62,
+            "v": 1.14,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.94,
+            "v": 1
+          }
+        ],
+        "ringLeaf.scaleX": [
+          {
+            "t": 0,
+            "v": 0.8
+          },
+          {
+            "t": 0.7,
+            "v": 0.98,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.62,
+            "v": 1.14,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.94,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "celebrate": {
+      "duration": 2.3,
+      "loop": "once",
+      "tracks": {
+        "confetti.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          },
+          {
+            "t": 0.54,
+            "v": 44,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.08,
+            "v": 44,
+            "ease": "linear"
+          },
+          {
+            "t": 1.32,
+            "v": 0,
+            "ease": "inQuad"
+          }
+        ],
+        "wigC.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          },
+          {
+            "t": 0.5,
+            "v": 6,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.6799999999999999,
+            "v": -50,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.88,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.98,
+            "v": -10,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.1199999999999999,
+            "v": 0,
+            "ease": "inQuad"
+          }
+        ],
+        "wigC.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.42,
+            "v": 1
+          },
+          {
+            "t": 0.5,
+            "v": 0.94,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.6599999999999999,
+            "v": 1.07,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.84,
+            "v": 0.9,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.98,
+            "v": 1.04,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.22,
+            "v": 1
+          }
+        ],
+        "wigC.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.42,
+            "v": 1
+          },
+          {
+            "t": 0.5,
+            "v": 1.05,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.6599999999999999,
+            "v": 0.96,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.84,
+            "v": 1.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.98,
+            "v": 0.98,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.22,
+            "v": 1
+          }
+        ],
+        "wigC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          },
+          {
+            "t": 0.62,
+            "v": -4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.84,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.1199999999999999,
+            "v": 0
+          }
+        ],
+        "armLC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          },
+          {
+            "t": 0.78,
+            "v": 142,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.96,
+            "v": 132
+          },
+          {
+            "t": 1.14,
+            "v": 142
+          }
+        ],
+        "armRC.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          },
+          {
+            "t": 0.8,
+            "v": -142,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.98,
+            "v": -132
+          },
+          {
+            "t": 1.16,
+            "v": -142
+          }
+        ],
+        "mouthC.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.52,
+            "v": 1,
+            "ease": "linear"
+          },
+          {
+            "t": 0.62,
+            "v": 0,
+            "ease": "linear"
+          }
+        ],
+        "mouthUpC.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.56,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.78,
+            "v": 1,
+            "ease": "outBack"
+          }
+        ],
+        "haloC.scaleY": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": 0.72,
+            "ease": "linear"
+          },
+          {
+            "t": 0.88,
+            "v": 1.06,
+            "ease": "outCubic"
+          },
+          {
+            "t": 1.52,
+            "v": 1.3,
+            "ease": "outSine"
+          }
+        ],
+        "haloC.scaleX": [
+          {
+            "t": 0,
+            "v": 0.72
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": 0.72,
+            "ease": "linear"
+          },
+          {
+            "t": 0.88,
+            "v": 1.06,
+            "ease": "outCubic"
+          },
+          {
+            "t": 1.52,
+            "v": 1.3,
+            "ease": "outSine"
+          }
+        ],
+        "haloC.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.48,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.64,
+            "v": 0.5,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.42,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "page": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 2,
+        "note": "screen index 0..2; the strips spring to it, so this is a step, not a scroll position"
+      },
+      "pressing": {
+        "type": "bool",
+        "default": false,
+        "note": "primary button held down"
+      },
+      "in0": {
+        "type": "trigger",
+        "note": "screen 0 became current"
+      },
+      "in1": {
+        "type": "trigger",
+        "note": "screen 1 became current"
+      },
+      "in2": {
+        "type": "trigger",
+        "note": "screen 2 became current"
+      }
+    },
+    "layers": [
+      {
+        "name": "route",
+        "initial": "r0",
+        "states": {
+          "r0": {
+            "onEnter": [
+              {
+                "fire": "in0"
+              }
+            ]
+          },
+          "r1": {
+            "onEnter": [
+              {
+                "fire": "in1"
+              }
+            ]
+          },
+          "r2": {
+            "onEnter": [
+              {
+                "fire": "in2"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "r0",
+            "when": "round(page) == 0",
+            "duration": 0
+          },
+          {
+            "from": "*",
+            "to": "r1",
+            "when": "round(page) == 1",
+            "duration": 0
+          },
+          {
+            "from": "*",
+            "to": "r2",
+            "when": "round(page) == 2",
+            "duration": 0
+          }
+        ]
+      },
+      {
+        "name": "base",
+        "initial": "alive",
+        "states": {
+          "alive": {
+            "clip": "breathe"
+          }
+        }
+      },
+      {
+        "name": "blink",
+        "initial": "open",
+        "states": {
+          "open": {},
+          "blink": {
+            "clip": "blink"
+          }
+        },
+        "transitions": [
+          {
+            "from": "open",
+            "to": "blink",
+            "after": [
+              2.6,
+              5.4
+            ],
+            "duration": 0.07
+          },
+          {
+            "from": "blink",
+            "to": "open",
+            "onDone": true,
+            "duration": 0.07
+          }
+        ]
+      },
+      {
+        "name": "stage",
+        "initial": "in0",
+        "states": {
+          "wait": {},
+          "in0": {
+            "clip": "enter0"
+          },
+          "in1": {
+            "clip": "enter1"
+          },
+          "in2": {
+            "clip": "enter2"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "in0",
+            "when": "in0",
+            "duration": 0.12
+          },
+          {
+            "from": "*",
+            "to": "in1",
+            "when": "in1",
+            "duration": 0.12
+          },
+          {
+            "from": "*",
+            "to": "in2",
+            "when": "in2",
+            "duration": 0.12
+          },
+          {
+            "from": [
+              "in0",
+              "in1",
+              "in2"
+            ],
+            "to": "wait",
+            "onDone": true,
+            "duration": 0.2
+          }
+        ]
+      },
+      {
+        "name": "habits",
+        "initial": "quiet",
+        "states": {
+          "quiet": {},
+          "checking": {
+            "clip": "checkIn"
+          },
+          "allDone": {
+            "pose": "done"
+          }
+        },
+        "transitions": [
+          {
+            "from": "quiet",
+            "to": "checking",
+            "when": "in1",
+            "duration": 0.1
+          },
+          {
+            "from": "checking",
+            "to": "allDone",
+            "onDone": true,
+            "duration": 0.16
+          },
+          {
+            "from": [
+              "checking",
+              "allDone"
+            ],
+            "to": "quiet",
+            "when": "round(page) != 1",
+            "duration": 0.4
+          }
+        ]
+      },
+      {
+        "name": "party",
+        "initial": "calm",
+        "states": {
+          "calm": {},
+          "party": {
+            "clip": "celebrate"
+          },
+          "happy": {
+            "pose": "happy"
+          }
+        },
+        "transitions": [
+          {
+            "from": "calm",
+            "to": "party",
+            "when": "in2",
+            "duration": 0.1
+          },
+          {
+            "from": "party",
+            "to": "happy",
+            "onDone": true,
+            "duration": 0.3
+          },
+          {
+            "from": [
+              "party",
+              "happy"
+            ],
+            "to": "calm",
+            "when": "round(page) != 2",
+            "duration": 0.45
+          }
+        ]
+      },
+      {
+        "name": "dots",
+        "initial": "d0",
+        "states": {
+          "d0": {
+            "pose": "dot0on"
+          },
+          "d1": {
+            "pose": "dot1on"
+          },
+          "d2": {
+            "pose": "dot2on"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "d0",
+            "when": "round(page) == 0",
+            "duration": 0.34,
+            "ease": "outBack"
+          },
+          {
+            "from": "*",
+            "to": "d1",
+            "when": "round(page) == 1",
+            "duration": 0.34,
+            "ease": "outBack"
+          },
+          {
+            "from": "*",
+            "to": "d2",
+            "when": "round(page) == 2",
+            "duration": 0.34,
+            "ease": "outBack"
+          }
+        ]
+      },
+      {
+        "name": "label",
+        "initial": "next",
+        "states": {
+          "next": {
+            "pose": "next"
+          },
+          "start": {
+            "pose": "start"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "start",
+            "when": "round(page) == 2",
+            "duration": 0.24
+          },
+          {
+            "from": "*",
+            "to": "next",
+            "when": "round(page) != 2",
+            "duration": 0.24
+          }
+        ]
+      },
+      {
+        "name": "press",
+        "initial": "up",
+        "states": {
+          "up": {
+            "pose": "btnUp"
+          },
+          "down": {
+            "pose": "btnDown"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "down",
+            "when": "pressing",
+            "duration": 0.08
+          },
+          {
+            "from": "*",
+            "to": "up",
+            "when": "!pressing",
+            "duration": 0.16
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerdown",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "pressing": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerup",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "pressing": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "pressing": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerup",
+        "do": [
+          {
+            "set": {
+              "pressing": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "btn",
+        "when": "round(page) == 2",
+        "do": [
+          {
+            "emit": "started"
+          }
+        ],
+        "pass": true
+      },
+      {
+        "on": "click",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "page": "min(round(page) + 1, 2)"
+            }
+          },
+          {
+            "emit": "advance"
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "dot0",
+        "do": [
+          {
+            "set": {
+              "page": 0
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "dot1",
+        "do": [
+          {
+            "set": {
+              "page": 1
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "dot2",
+        "do": [
+          {
+            "set": {
+              "page": 2
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "bgStrip.x",
+      "expr": "-214 * page",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.46
+      },
+      "note": "background: 0.55 screen widths per page, slowest"
+    },
+    {
+      "target": "textStrip.x",
+      "expr": "-351 * page",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.36
+      },
+      "note": "copy: 0.90 screen widths per page"
+    },
+    {
+      "target": "artStrip.x",
+      "expr": "-429 * page",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.42
+      },
+      "note": "artwork: 1.10 screen widths per page, leads"
+    },
+    {
+      "target": "pupilAL.x",
+      "expr": "lookX(\"pupilAL\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilAL.y",
+      "expr": "lookY(\"pupilAL\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilAR.x",
+      "expr": "lookX(\"pupilAR\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilAR.y",
+      "expr": "lookY(\"pupilAR\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilCL.x",
+      "expr": "lookX(\"pupilCL\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilCL.y",
+      "expr": "lookY(\"pupilCL\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilCR.x",
+      "expr": "lookX(\"pupilCR\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "target": "pupilCR.y",
+      "expr": "lookY(\"pupilCR\", 5, 240)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.07
+      }
+    }
+  ],
+  "fonts": {
+    "ui": {
+      "data": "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"
+    }
+  }
+}

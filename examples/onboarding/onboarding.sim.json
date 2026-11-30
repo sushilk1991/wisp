@@ -1,0 +1,254 @@
+{
+  "seed": 1,
+  "until": 9.7,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        330,
+        420
+      ]
+    },
+    {
+      "at": 0.7,
+      "expect": {
+        "states": {
+          "route": "r0",
+          "stage": "in0"
+        },
+        "values": {
+          "pupilAR.x": {
+            "gt": 1.8
+          }
+        }
+      }
+    },
+    {
+      "at": 2,
+      "expect": {
+        "states": {
+          "stage": "wait",
+          "habits": "quiet",
+          "party": "calm",
+          "dots": "d0",
+          "label": "next"
+        },
+        "drawn": [
+          "bodyA",
+          "headA",
+          "subA",
+          "btnBg",
+          "labelNext"
+        ],
+        "values": {
+          "wigA.scaleY": {
+            "gt": 0.99
+          },
+          "page": {
+            "near": 0,
+            "tol": 0.02
+          }
+        }
+      },
+      "snapshot": "screen0.png"
+    },
+    {
+      "at": 2.2,
+      "down": [
+        195,
+        806
+      ]
+    },
+    {
+      "at": 2.26,
+      "expect": {
+        "states": {
+          "press": "down"
+        },
+        "values": {
+          "btn.scaleX": {
+            "lt": 0.99
+          }
+        }
+      }
+    },
+    {
+      "at": 2.4,
+      "up": [
+        195,
+        806
+      ]
+    },
+    {
+      "at": 2.5,
+      "expect": {
+        "events": [
+          "advance"
+        ]
+      }
+    },
+    {
+      "at": 2.93,
+      "expect": {
+        "values": {
+          "artStrip.x": {
+            "lt": -295
+          },
+          "textStrip.x": {
+            "gt": -295,
+            "lt": -255
+          },
+          "bgStrip.x": {
+            "gt": -170
+          }
+        }
+      }
+    },
+    {
+      "at": 3.3,
+      "expect": {
+        "states": {
+          "route": "r1",
+          "habits": "checking",
+          "dots": "d1"
+        },
+        "values": {
+          "page": {
+            "near": 1,
+            "tol": 0.2
+          }
+        }
+      }
+    },
+    {
+      "at": 3.7,
+      "expect": {
+        "states": {
+          "habits": "checking"
+        },
+        "values": {
+          "row0check.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.05
+          },
+          "row1check.stroke.trimEnd": {
+            "gt": 0.2
+          },
+          "row2check.stroke.trimEnd": {
+            "gt": 0.2,
+            "lt": 0.85
+          }
+        }
+      }
+    },
+    {
+      "at": 5.06,
+      "expect": {
+        "values": {
+          "eyesA.scaleY": {
+            "lt": 0.3
+          }
+        }
+      }
+    },
+    {
+      "at": 5.3,
+      "expect": {
+        "states": {
+          "habits": "allDone",
+          "stage": "wait"
+        },
+        "values": {
+          "ringArc.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.02
+          },
+          "page": {
+            "near": 1,
+            "tol": 0.02
+          }
+        },
+        "drawn": [
+          "ringArc",
+          "row1check",
+          "row2label",
+          "noteB"
+        ]
+      },
+      "snapshot": "screen1.png"
+    },
+    {
+      "at": 5.6,
+      "click": [
+        195,
+        806
+      ]
+    },
+    {
+      "at": 6,
+      "expect": {
+        "states": {
+          "route": "r2",
+          "party": "party",
+          "label": "start"
+        }
+      }
+    },
+    {
+      "at": 6.45,
+      "expect": {
+        "values": {
+          "confetti.rate": {
+            "gt": 0
+          }
+        }
+      },
+      "snapshot": "celebrate.png"
+    },
+    {
+      "at": 8.2,
+      "expect": {
+        "states": {
+          "party": "happy"
+        },
+        "drawn": [
+          "mouthUpC",
+          "handLC",
+          "handRC",
+          "labelStart"
+        ],
+        "notDrawn": [
+          "mouthC"
+        ]
+      },
+      "snapshot": "screen2.png"
+    },
+    {
+      "at": 8.6,
+      "click": [
+        195,
+        748
+      ]
+    },
+    {
+      "at": 9.1,
+      "expect": {
+        "states": {
+          "route": "r1",
+          "dots": "d1",
+          "habits": "checking"
+        },
+        "values": {
+          "page": {
+            "near": 1,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 9.5,
+      "pointer": null
+    }
+  ]
+}

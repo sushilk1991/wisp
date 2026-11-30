@@ -1,0 +1,190 @@
+{
+  "seed": 7,
+  "until": 11.5,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        60,
+        700
+      ]
+    },
+    {
+      "at": 1.9,
+      "expect": {
+        "states": {
+          "stage": "wait",
+          "dots": "d0"
+        }
+      }
+    },
+    {
+      "at": 2,
+      "set": {
+        "page": 1
+      }
+    },
+    {
+      "at": 3,
+      "expect": {
+        "states": {
+          "route": "r1",
+          "habits": "checking",
+          "dots": "d1"
+        },
+        "values": {
+          "page": {
+            "near": 1,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 3.4,
+      "expect": {
+        "drawn": [
+          "ringTrack",
+          "row0label",
+          "row2label"
+        ],
+        "values": {
+          "artStrip.x": {
+            "near": -429,
+            "tol": 6
+          },
+          "textStrip.x": {
+            "near": -351,
+            "tol": 6
+          },
+          "bgStrip.x": {
+            "near": -214,
+            "tol": 6
+          }
+        }
+      }
+    },
+    {
+      "at": 4.8,
+      "expect": {
+        "states": {
+          "habits": "allDone"
+        },
+        "values": {
+          "ringArc.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.02
+          }
+        }
+      }
+    },
+    {
+      "at": 5,
+      "click": [
+        218,
+        748
+      ]
+    },
+    {
+      "at": 6.1,
+      "expect": {
+        "states": {
+          "route": "r2",
+          "party": "party",
+          "label": "start",
+          "habits": "quiet"
+        },
+        "values": {
+          "page": {
+            "near": 2,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 7.4,
+      "expect": {
+        "states": {
+          "party": "happy"
+        },
+        "values": {
+          "artStrip.x": {
+            "near": -858,
+            "tol": 6
+          }
+        }
+      }
+    },
+    {
+      "at": 7.6,
+      "click": [
+        195,
+        806
+      ]
+    },
+    {
+      "at": 7.7,
+      "expect": {
+        "events": [
+          "started"
+        ],
+        "values": {
+          "page": {
+            "near": 2,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 8,
+      "click": [
+        195,
+        748
+      ]
+    },
+    {
+      "at": 8.9,
+      "expect": {
+        "states": {
+          "route": "r1",
+          "dots": "d1",
+          "habits": "checking",
+          "label": "next"
+        }
+      }
+    },
+    {
+      "at": 10.3,
+      "expect": {
+        "states": {
+          "habits": "allDone"
+        }
+      }
+    },
+    {
+      "at": 10.6,
+      "click": [
+        172,
+        748
+      ]
+    },
+    {
+      "at": 11.4,
+      "expect": {
+        "states": {
+          "route": "r0",
+          "dots": "d0",
+          "party": "calm"
+        },
+        "values": {
+          "textStrip.x": {
+            "near": 0,
+            "tol": 25
+          }
+        }
+      }
+    }
+  ]
+}
