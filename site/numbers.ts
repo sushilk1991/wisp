@@ -27,7 +27,7 @@ export const PLAYER_SIZES: readonly { name: string; kb: number; note: string; hr
  * The npm package. While `published` is false the site shows clone-the-repository steps and never an
  * npm command; flip it (and nothing else) once the package is on the registry.
  */
-export const PACKAGE = { name: "wisp-anim", published: false } as const;
+export const PACKAGE = { name: "wisp-anim", published: true } as const;
 
 export const REPO_URL = "https://github.com/sushilk1991/wisp";
 

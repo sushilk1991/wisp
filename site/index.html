@@ -122,20 +122,18 @@
             <li class="step">
               <span class="step-n" aria-hidden="true">1</span>
               <h3>You ask, in plain words</h3>
-              <p>Point any coding agent that can read files and run commands at the repository. Prompts this short are enough:</p>
+              <p><!--@step-intro--></p>
               <div class="prompt-box">
-                <blockquote class="prompt" id="step-prompt">Read AGENTS.md, then make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
+                <blockquote class="prompt" id="step-prompt"><!--@step-lead--> make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
                 <button type="button" class="copy light" data-copy="step-prompt">Copy</button>
               </div>
               <div class="prompt-box">
-                <blockquote class="prompt" id="step-prompt-2">Read AGENTS.md, then make me a weather card: sun, cloud or rain from a <code>condition</code> input, and the temperature counting up whenever it changes.</blockquote>
+                <blockquote class="prompt" id="step-prompt-2"><!--@step-lead--> make me a weather card: sun, cloud or rain from a <code>condition</code> input, and the temperature counting up whenever it changes.</blockquote>
                 <button type="button" class="copy light" data-copy="step-prompt-2">Copy</button>
               </div>
               <p>What it reads, in order:</p>
               <ul class="reads">
-                <li><a href="https://github.com/sushilk1991/wisp/blob/main/AGENTS.md"><code>AGENTS.md</code></a><span>where to start, and when a change is done</span></li>
-                <li><a href="https://github.com/sushilk1991/wisp/blob/main/skills/wisp/SKILL.md"><code>SKILL.md</code></a><span>the authoring guide, also printed by <code><!--@cli--> skill</code></span></li>
-                <li><a href="https://github.com/sushilk1991/wisp/blob/main/docs/SPEC.md"><code>SPEC.md</code></a><span>the last word on how every field behaves</span></li>
+<!--@reads-->
               </ul>
               <p class="aside">It speaks MCP too: <code><!--@cli--> mcp</code> offers the same tools as a server (<a href="https://github.com/sushilk1991/wisp/blob/main/docs/MCP.md">setup</a>).</p>
             </li>
@@ -143,16 +141,16 @@
               <span class="step-n" aria-hidden="true">2</span>
               <h3>It writes one file and checks it</h3>
               <p>The animation is one JSON file: artwork, clips, a state machine and pointer behaviour. No project file, no export step. Then the agent runs one command after every edit:</p>
-              <pre class="term" aria-label="Terminal: the command and its complete output"><span class="p">$</span> <!--@cli--> check examples/cookbook/toggle-lamp.wisp.json <span class="nw">--sheet</span> lamp.png
+              <pre class="term" aria-label="Terminal: the command and its complete output"><span class="p">$</span> <!--@cli--> check <span class="nw"><!--@lamp-dir-->toggle-lamp.wisp.json</span> <span class="nw">--sheet</span> lamp.png
 validate <span class="ok">ok</span>
 lint     <span class="ok">ok</span> · 1 info (fix, or justify each in one sentence)
   L211 /machine: Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.
     hint: Add subtle idle motion (e.g. a looping clip or oscillator on an initial state) or a binding so the animation feels alive at rest.
 sim      <span class="ok">ok</span> · 1 script, 3 expects, continuity checked
-  <span class="ok">ok</span>   examples/cookbook/toggle-lamp.sim.json · 3 expects, 1.8 s
+  <span class="ok">ok</span>   <span class="nw"><!--@lamp-dir-->toggle-lamp.sim.json</span> · 3 expects, 1.8 s
 sheet    wrote lamp.png (10 frames) — look at it: joints attached, states distinct, nothing clipped
 <span class="ok">check ok</span> — 1 sim script, 3 expects, continuity clean; now LOOK at lamp.png</pre>
-              <p class="aside">That is the whole output, unedited: one info note the agent either fixes or justifies. Each command starts in about 40 ms, and errors come with a code, the exact location and a fix.</p>
+              <p class="aside">That is the whole output, unedited: one info note the agent either fixes or justifies. <!--@check-aside--></p>
             </li>
             <li class="step step-wide">
               <span class="step-n" aria-hidden="true">3</span>
@@ -313,13 +311,13 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
               <p>Paste this into any coding agent that can read files and run commands:</p>
               <div class="copyable">
                 <div class="copy-head"><span>Prompt</span><button type="button" class="copy" data-copy="agent-prompt">Copy</button></div>
-                <pre class="code wrap-text" id="agent-prompt">Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped. Show me the sheet once its checks pass.</pre>
+                <pre class="code wrap-text" id="agent-prompt"><!--@agent-prompt--></pre>
               </div>
-              <p class="aside">Swap the like button for whatever you want made. The agent finds the rest in <code>AGENTS.md</code>: the format, the commands, and when the work counts as done.</p>
+              <p class="aside"><!--@agent-aside--></p>
             </div>
             <div class="start-card">
               <h3 id="install-title">Run it yourself</h3>
-              <p id="install-note">You need Node.js 22 or newer and pnpm.</p>
+              <p id="install-note"><!--@install-note--></p>
               <div class="copyable">
                 <div class="copy-head"><span>Terminal</span><button type="button" class="copy" data-copy="install-cmds">Copy</button></div>
                 <pre class="code" id="install-cmds"><!--@install--></pre>
@@ -328,28 +326,12 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
             </div>
             <div class="start-card">
               <h3>Put it on a page</h3>
-              <p>Save this as <code>embed.html</code> in the repository root, open it from the dev server and click the switch:</p>
+              <p><!--@embed-intro--></p>
               <div class="copyable">
                 <div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="embed-code">Copy</button></div>
-                <pre class="code wrap-text" id="embed-code">&lt;!doctype html&gt;
-&lt;meta charset="utf-8"&gt;
-&lt;canvas id="animation"
-  style="width:300px;height:180px"&gt;
-&lt;/canvas&gt;
-&lt;script type="module"&gt;
-  import { load } from
-    "./dist/wisp.player.min.js";
-  const canvas =
-    document.querySelector("#animation");
-  const player = await load(
-    "./examples/hello/toggle.wisp.json",
-    canvas, { pointer: "canvas" });
-  player.on("input", (e) =&gt;
-    console.log(e.name, e.value));
-  // player.set("on", true);
-&lt;/script&gt;</pre>
+                <pre class="code wrap-text" id="embed-code"><!--@embed-code--></pre>
               </div>
-              <p class="aside">To ship it, serve the page, <code>dist/wisp.player.min.js</code> and the JSON file together.</p>
+              <p class="aside"><!--@embed-after--></p>
             </div>
           </div>
           <nav class="link-grid" aria-label="More">

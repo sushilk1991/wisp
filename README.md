@@ -2,6 +2,11 @@
 
 **Interactive animation, built by your AI agent.**
 
+[![npm](https://img.shields.io/npm/v/wisp-anim?color=e8573f)](https://www.npmjs.com/package/wisp-anim)
+[![CI](https://github.com/sushilk1991/wisp/actions/workflows/ci.yml/badge.svg)](https://github.com/sushilk1991/wisp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/sushilk1991/wisp?style=social)](https://github.com/sushilk1991/wisp/stargazers)
+
 <p align="center">
   <img src="docs/media/hero-baby.gif" width="520" alt="A cartoon baby follows the cursor, laughs when tapped, cries when the cursor leaves and shakes its head when the cursor is shaken">
 </p>
@@ -15,6 +20,15 @@ want to see move and it builds it: an onboarding flow for your app, a character 
 button, a hero for your landing page. It is free and open source.
 
 [**Try it in your browser**](https://sushilk1991.github.io/wisp/) · [**Open Studio**](https://sushilk1991.github.io/wisp/studio/) · [Quick start](#quick-start) · [Wisp next to Rive and Lottie](#wisp-next-to-rive-and-lottie)
+
+Try it now, with nothing to install:
+
+```sh
+npx wisp-anim new hello                                # a working animation and a test for it
+npx wisp-anim check hello.wisp.json --sheet hello.png  # validate, lint, run the test, draw every state
+```
+
+If Wisp is useful to you, [star the repository](https://github.com/sushilk1991/wisp/stargazers). A star helps other people find it.
 
 ## What you can ask for
 
@@ -416,6 +430,63 @@ in [docs/COMPARISON.md](docs/COMPARISON.md).
 
 ## Quick start
 
+You need Node.js 20 or newer.
+
+**Make your first animation.** No install and no clone:
+
+```sh
+npx wisp-anim new hello                                 # hello.wisp.json and a test script for it
+npx wisp-anim check hello.wisp.json --sheet hello.png   # validate, lint, run the test, draw every state
+npx wisp-anim export hello.wisp.json --html hello.html  # one page you can open in a browser
+```
+
+Then ask your agent to change it. Give it the authoring guide first:
+
+```sh
+npx wisp-anim install-skill --yes   # copies the guide to ~/.agents/skills/wisp (use --dir for another folder)
+npx wisp-anim skill                 # or print it
+```
+
+Agents without a shell can use the MCP server: `{ "command": "npx", "args": ["-y", "wisp-anim", "mcp"] }`.
+See [docs/MCP.md](docs/MCP.md) for Claude Code, Codex and desktop clients.
+
+Use `npx wisp-anim`, not `npx wisp`: `wisp` on npm is a different project. Inside a project that has
+installed `wisp-anim`, the shorter `npx wisp …` works too.
+
+**Put an animation on a page.** From a CDN, no build step:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/wisp-anim@0.2.5/dist/wisp.player.iife.min.js"></script>
+<wisp-player src="hello.wisp.json" pointer="canvas" style="width:320px;height:240px"></wisp-player>
+```
+
+Serve the page and `hello.wisp.json` from the same folder with any static server. Or from a bundler,
+after `npm install wisp-anim`:
+
+```js
+import { load } from "wisp-anim/player";
+
+const player = await load("/hello.wisp.json", document.querySelector("canvas"), { pointer: "canvas" });
+player.on("*", (e) => console.log(e)); // the animation tells your app what happened
+player.fire("boop");                   // and your app drives it: inputs with set(), triggers with fire()
+```
+
+More ways to embed it, each one running: [embedding examples](https://sushilk1991.github.io/wisp/embed.html).
+
+**Watch a file while your agent edits it.** Studio picks up every save:
+
+```sh
+npx wisp-anim dev hello.wisp.json
+```
+
+**Record a video or a GIF** of a test script (needs FFmpeg):
+
+```sh
+npx wisp-anim record hello.wisp.json --script hello.sim.json -o hello.mp4
+```
+
+### From a clone: the showcase, the examples and the phone players
+
 You need Node.js 22 or newer and pnpm.
 
 ```sh
@@ -427,43 +498,12 @@ pnpm dev --host 127.0.0.1 --port 5177
 ```
 
 Open http://127.0.0.1:5177/ for the showcase and http://127.0.0.1:5177/examples/baby/index.html for the
-baby.
-
-**Put an animation on a page.** Save this as `embed.html` in the repository root and open
-http://127.0.0.1:5177/embed.html. Click the switch.
-
-```html
-<!doctype html>
-<meta charset="utf-8">
-<canvas id="animation" style="width:300px;height:180px"></canvas>
-<script type="module">
-  import { load } from "./dist/wisp.player.min.js";
-  const player = await load("./examples/hello/toggle.wisp.json",
-    document.querySelector("#animation"), { pointer: "canvas" });
-  player.on("input", (e) => console.log(e.name, e.value));   // the animation tells your app what changed
-  // player.set("on", true);                                 // and your app can drive it
-</script>
-```
-
-To ship it, serve the page, `dist/wisp.player.min.js` and the JSON file together.
-
-**Watch a file while your agent edits it.** Studio reloads on every save:
-
-```sh
-./bin/wisp.mjs dev examples/cookbook/toggle-lamp.wisp.json --port 5178
-```
-
-**Record a video or a GIF** of a test script (needs FFmpeg):
-
-```sh
-./bin/wisp.mjs record examples/baby/baby.wisp.json --script examples/baby/sim/tour.sim.json -o baby.mp4
-```
+baby. In a clone the CLI is `./bin/wisp.mjs`, for example
+`./bin/wisp.mjs dev examples/cookbook/toggle-lamp.wisp.json --port 5178`.
 
 **iOS and Android.** The Swift package is in [`platforms/ios`](platforms/ios/) and the Kotlin library in
 [`platforms/android`](platforms/android/). Both sit on a Rust core that you build once; the steps are in
 [docs/PLATFORMS.md](docs/PLATFORMS.md).
-
-**npm.** `pnpm build:npm` produces an installable package in `dist/npm`. It is not on the npm registry yet.
 
 ## What a document can do
 
@@ -530,6 +570,16 @@ By a team of AI agents using the tools described above, with one more agent coor
 setting the direction. Different agents wrote the two engines so that neither could copy the other's
 mistakes. A third wrote the tests from the spec alone. Independent reviewers checked the result. The
 examples were animated by agents running the same loop this page describes.
+
+## Contributing
+
+This is the first version. I have used it to build the animations in a couple of my own apps. Issues and
+pull requests are welcome: a bug with the file that triggers it, a new example, a fix.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks a change must pass.
+
+<a href="https://github.com/sushilk1991/wisp/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=sushilk1991/wisp" alt="The people who have contributed to Wisp">
+</a>
 
 ## License
 

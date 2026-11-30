@@ -7,6 +7,8 @@ Unlike editor-bound MCP servers with dozens of granular UI commands, Wisp's serv
 ## Starting the Server
 
 ```sh
+# With nothing installed (the package is `wisp-anim`; `wisp` on npm is a different project)
+npx -y wisp-anim mcp
 # From a checkout of this repository
 ./bin/wisp.mjs mcp
 # or from anywhere, with the full path
@@ -23,7 +25,7 @@ If a client has no local files at all, `wisp_check`, `wisp_validate`, `wisp_lint
 
 ## Client Configuration
 
-Replace `/absolute/path/to/wisp` with the path to your local `wisp` checkout, and set the working directory (`cwd`) to the project folder the agent should access.
+Without a checkout, use `npx` as the command and `-y wisp-anim mcp` as its arguments in any of the forms below, for example `claude mcp add wisp -- npx -y wisp-anim mcp`. With a checkout, replace `/absolute/path/to/wisp` with its path. Either way, set the working directory (`cwd`) to the project folder the agent should access.
 
 ### Claude Code
 

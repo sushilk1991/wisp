@@ -30,7 +30,7 @@ export function fillEmbedHtml(html: string, repoRoot: string): string {
   const siteDir = path.join(repoRoot, "site");
   const react = S.forPackage(readFileSync(path.join(siteDir, "embed", "WispAnimation.jsx"), "utf8").trimEnd());
   const parts: Record<string, () => string> = {
-    "get-player": () => esc(S.GET_PLAYER),
+    "get-player": () => S.GET_PLAYER,
     "code-tag": () => keepTokens(esc(S.TAG)),
     "code-script": () => keepTokens(esc(S.SCRIPT)),
     "code-react": () => keepTokens(esc(react)),

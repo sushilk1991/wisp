@@ -1,6 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { tmpdir } from "node:os";
+import { PACKAGE } from "../../site/numbers.ts";
 
 /**
  * Tests for the STATIC site build (pnpm build:site), served under /wisp/ —
@@ -9,9 +12,55 @@ import { join } from "node:path";
  * the built output; the other specs target the Vite dev server instead.
  * All navigation is relative to baseURL (…/wisp/) on purpose.
  */
-test.beforeEach(() => {
+test.beforeEach(async ({ context }) => {
   test.skip(process.env.WISP_E2E_SITE !== "1", "static site spec: run with WISP_E2E_SITE=1 after pnpm build:site");
+  // With PACKAGE.published on, the embedding examples load the player from jsDelivr. The package may not
+  // be on the CDN (or the network) when this suite runs, so the pinned URLs are answered with this
+  // checkout's own build (pnpm build:runtime, which pnpm build:site runs). Any other jsDelivr URL, an
+  // unpinned one included, gets a 404 and fails the test through the console check.
+  await context.route("https://cdn.jsdelivr.net/**", (route) => {
+    const url = new URL(route.request().url());
+    const file = join(process.cwd(), "dist", basename(url.pathname));
+    const pinned = url.pathname === `/npm/${PACKAGE.name}@${VERSION}/dist/${basename(url.pathname)}`;
+    if (!pinned || !existsSync(file)) return route.fulfill({ status: 404, body: `not routed: ${url}` });
+    return route.fulfill({ path: file, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
+  });
 });
+
+const VERSION = (JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { version: string }).version;
+/** Screenshot names carry the switch's state when it is on, so the two runs keep both sets. */
+const STATE = PACKAGE.published ? "-published" : "";
+
+/**
+ * The page matches PACKAGE.published. Off: clone-the-repository steps and no npm, npx or CDN anywhere.
+ * On: npx wisp-anim commands, never a bare "npx wisp", no clone or pnpm step, and every CDN URL pinned.
+ */
+async function expectPackageState(page: Page, where: "landing" | "embed"): Promise<void> {
+  const text = await page.locator("body").innerText();
+  // textContent: a <wbr> is not text, so a URL laid out over two lines reads whole here.
+  const all = (await page.locator("body").textContent()) ?? "";
+  if (!PACKAGE.published) {
+    expect(text).not.toMatch(/(^|[^p])npm (install|i) |npx |jsdelivr|unpkg|cdn\./mi);
+    if (where === "landing") await expect(page.locator("#install-cmds")).toContainText("git clone https://github.com/sushilk1991/wisp.git");
+    else expect(text).toContain("An npm package is on the way.");
+    return;
+  }
+  expect(text).not.toMatch(/npx wisp(?!-anim)/);
+  expect(text).not.toContain("An npm package is on the way.");
+  const cdn = [...all.matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^"'\s]*/g)].map((m) => m[0]);
+  expect(cdn.length).toBeGreaterThan(0);
+  for (const url of cdn) expect(url).toContain(`/npm/${PACKAGE.name}@${VERSION}/dist/`);
+  if (where === "landing") {
+    await expect(page.locator("#install-cmds")).toHaveText(`npx ${PACKAGE.name} new hello\nnpx ${PACKAGE.name} check hello.wisp.json \\\n  --sheet hello.png\nnpx ${PACKAGE.name} dev hello.wisp.json`);
+    await expect(page.locator("#start-title")).toHaveText("Start with one prompt, or three commands.");
+    const start = await page.locator("#start").innerText();
+    expect(start).not.toMatch(/clone|pnpm|bin\/wisp|AGENTS\.md/i);
+    expect(text).not.toMatch(/\.\/bin\/wisp\.mjs|examples\/cookbook\/toggle-lamp/);
+  } else {
+    expect(text).toContain(`npm install ${PACKAGE.name}`);
+    expect(text).not.toMatch(/\.\/dist\/wisp\.player|\.\/bin\/wisp\.mjs/);
+  }
+}
 
 const OUT = "test/e2e/out";
 mkdirSync(OUT, { recursive: true });
@@ -142,9 +191,8 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
   // Size bars come from site/numbers.ts.
   await expect(page.locator("#bars li")).toHaveCount(5);
   await expect(page.locator("#bars li.us .bar-kb")).toHaveText("34 kB");
-  // Not published yet: no npm command anywhere on the page.
-  await expect(page.locator("#install-cmds")).toContainText("git clone https://github.com/sushilk1991/wisp.git");
-  expect(await page.locator("body").innerText()).not.toMatch(/(^|[^p])npm (install|i) /m);
+  // The start commands and every CLI mention match PACKAGE.published.
+  await expectPackageState(page, "landing");
 
   // Every same-site link resolves; Studio links open their document in Studio.
   const hrefs = await page.locator("a[href]").evaluateAll((as) => [...new Set(as.map((a) => (a as HTMLAnchorElement).href))]);
@@ -320,8 +368,7 @@ test("landing without JavaScript: Kibo's still, the size bars, the lamp script a
   await page.goto("./");
   await expect(page.locator("#bars li")).toHaveCount(5);
   await expect(page.locator("#bars li.us .bar-kb")).toHaveText("34 kB");
-  await expect(page.locator("#install-cmds")).toContainText("git clone https://github.com/sushilk1991/wisp.git");
-  expect(await page.locator("body").innerText()).not.toMatch(/(^|[^p])npm (install|i) |npx /m);
+  await expectPackageState(page, "landing");
   await expect(page.locator("#studio-img")).toHaveAttribute("src", /studio-kibo/);
   await expect(page.locator("noscript")).toHaveCount(1);
   const still = await page.locator(".hero-canvas-wrap").evaluate((el) => getComputedStyle(el).backgroundImage);
@@ -450,7 +497,9 @@ test("landing card rows: at 1280 and 1920 px every row of cards shares a top and
 });
 
 /** Paths, URLs and flags that must never break across lines inside a code block. */
-const CODE_TOKENS = ["https://github.com/sushilk1991/wisp.git", "https://github.com/sushilk1991/wisp,", "examples/cookbook/toggle-lamp.wisp.json", "--sheet", "./examples/hello/toggle.wisp.json", "./dist/wisp.player.min.js", "--frozen-lockfile", "./examples/recap/recap.wisp.json"];
+const CODE_TOKENS = ["https://github.com/sushilk1991/wisp.git", "https://github.com/sushilk1991/wisp,", "examples/cookbook/toggle-lamp.wisp.json", "--sheet", "./examples/hello/toggle.wisp.json", "./dist/wisp.player.min.js", "--frozen-lockfile", "./examples/recap/recap.wisp.json",
+  // Published: a pinned CDN URL may break only between these three parts (see keepTokens).
+  "https://cdn.jsdelivr.net/npm/", `${PACKAGE.name}@${VERSION}/dist/`, "wisp.player.iife.min.js", "wisp.player.min.js", "hello.wisp.json", "toggle-lamp.wisp.json"];
 /** Runs in the page: every occurrence of a token inside a visible <pre> whose box spans more than one line. */
 function tokensSplitAcrossLines(tokens: string[]): string[] {
   const out: string[] = [];
@@ -545,10 +594,13 @@ test("code blocks: every line fits its block on the landing page (390, 1280, 192
       const range = document.createRange();
       range.selectNodeContents(p);
       const rows = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
-      return { id: p.id, lines, rows, shown, scrolls: p.scrollWidth > p.clientWidth + 1 };
+      // A pinned CDN URL may break at its <wbr>s (the published state); no other line may wrap.
+      const breaks = p.querySelectorAll("wbr").length;
+      return { id: p.id, lines, rows, breaks, shown, scrolls: p.scrollWidth > p.clientWidth + 1 };
     // Landing code panels may stretch to their row on purpose; the embed page's blocks must hug.
     // On a phone, lines may wrap at spaces (tokens never split: see the 390/768 test); nothing may be cut off.
-    }).filter((r) => r.scrolls || (width > 700 && r.rows > r.lines && r.id !== "agent-prompt") || (url === "embed.html" && r.shown !== r.lines)), { url, width });
+    // (rows counts only lines with text; shown is the block's height in lines, blank ones included.)
+    }).filter((r) => r.scrolls || (width > 700 && r.rows > r.lines + r.breaks && r.id !== "agent-prompt") || (url === "embed.html" && (r.shown < r.lines || r.shown > r.lines + r.breaks))), { url, width });
     expect(bad, `${url} at ${width}px: code blocks that wrap, scroll or stretch`).toEqual([]);
   }
 });
@@ -586,9 +638,44 @@ test("full-page screenshots at 390, 768, 1280 and 1920 px", async ({ page }) => 
     await mountEverything(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(900);
-    await page.screenshot({ path: `${SHOTS}/landing-${width}-fold.png` });
-    await page.screenshot({ path: `${SHOTS}/landing-${width}-full.png`, fullPage: true });
+    await page.screenshot({ path: `${SHOTS}/landing-${width}${STATE}-fold.png` });
+    await page.screenshot({ path: `${SHOTS}/landing-${width}${STATE}-full.png`, fullPage: true });
   }
+});
+
+test("Get started at 390, 768 and 1280 px: the cards share a height per row, nothing scrolls sideways", async ({ page }) => {
+  await page.goto("./");
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: width < 800 ? 844 : 1000 });
+    const start = page.locator("#start");
+    await start.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    // Cards side by side share one top and one bottom; stacked cards are each as tall as their content.
+    const boxes = await page.locator(".start-card").evaluateAll((cs) => cs.map((c) => { const r = c.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; }));
+    expect(boxes).toHaveLength(3);
+    for (const a of boxes) for (const b of boxes) if (a.top === b.top) expect(Math.abs(a.bottom - b.bottom), `${width}px`).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px page width`).toBeLessThanOrEqual(width);
+    // The sticky header would sit over the section in an element capture; hide it for the picture only.
+    await start.screenshot({ path: `${SHOTS}/start-${width}${STATE}.png`, style: ".top { visibility: hidden; }" });
+  }
+});
+
+test("the published Put it on a page card runs as written: the CDN player and the file the start commands make", async ({ page, baseURL }) => {
+  // Written for the published state but run in both, so the card is proven before the switch flips.
+  const { PAGE_SNIPPET } = await import("../../site/static-html.ts");
+  const problems = watchConsole(page);
+  // A fresh folder each run: `new` will not overwrite a file (E100).
+  const dir = mkdtempSync(join(tmpdir(), "wisp-card-check-"));
+  // `npx wisp-anim new hello` is this CLI's `new`; make the file the same way.
+  execFileSync(process.execPath, [join(process.cwd(), "bin", "wisp.mjs"), "new", "hello", "-o", join(dir, "hello.wisp.json")], { cwd: dir, stdio: "pipe" });
+  writeFileSync(join(dir, "index.html"), `<!doctype html>\n<meta charset="utf-8">\n${PAGE_SNIPPET}\n`);
+  // Served from one folder, as the card says: the page and hello.wisp.json side by side.
+  await page.route(`${baseURL}card-check/**`, (route) => route.fulfill({ path: join(dir, basename(new URL(route.request().url()).pathname)) }));
+  await page.goto("card-check/index.html");
+  await page.waitForFunction(() => !!(document.querySelector("wisp-player") as unknown as { instance?: unknown } | null)?.instance, null, { timeout: 30_000 });
+  await page.waitForTimeout(300);
+  expect(await page.locator("wisp-player canvas").evaluate(canvasPainted)).toBe(true);
+  expect(problems).toEqual([]);
 });
 
 test("showcase under /wisp/showcase.html: every canvas paints, no console errors", async ({ page }) => {
@@ -746,15 +833,15 @@ test.describe("embed page", () => {
     await page.goto("embed.html");
     await expect(page.locator("h1")).toHaveText("Put an animation in your product.");
     await expect(page.getByRole("link", { name: "Wisp home" })).toHaveAttribute("href", "./");
-    // Not published yet: no npm command, no npx and no CDN anywhere; one line says a package is coming.
-    const text = await page.locator("body").innerText();
-    expect(text).not.toMatch(/(^|[^p])npm (install|i) |npx |jsdelivr|unpkg|cdn\./mi);
-    expect(text).toContain("An npm package is on the way.");
-    expect(text).toContain("./dist/wisp.player.min.js");
+    // How the examples get the player matches PACKAGE.published.
+    await expectPackageState(page, "embed");
+    const S = await import("../../site/embed-snippets.ts");
+    expect(await page.locator("#code-tag").textContent()).toContain(PACKAGE.published ? S.PLAYER_SCRIPT_URL : "./dist/wisp.player.min.js");
 
     // 1. One tag: the iframe runs exactly the text shown, and the heart takes a click.
     const tagCode = (await page.locator("#code-tag").textContent())!;
     expect(tagCode).toContain('<wisp-player\n  src="./examples/ui-kit/like-button.wisp.json"');
+    expect(tagCode).toBe(S.TAG);
     const tag = await liveFrame(page, "live-tag");
     expect(await page.locator("#live-tag").evaluate((f: HTMLIFrameElement) => f.srcdoc)).toContain(tagCode);
     await tag.waitForFunction(() => !!(document.querySelector("wisp-player") as unknown as { instance: unknown } | null)?.instance, null, { timeout: 30_000 });
@@ -776,7 +863,9 @@ test.describe("embed page", () => {
 
     // 3. React: the component shown is the file that runs; pressing its button changes the picture.
     const reactCode = (await page.locator("#code-react").textContent())!;
-    expect(reactCode).toBe(readFileSync(join(process.cwd(), "site/embed/WispAnimation.jsx"), "utf8").trimEnd());
+    // Shown with the import a reader writes: the clone's file until published, then wisp-anim/player.
+    expect(reactCode).toBe(S.forPackage(readFileSync(join(process.cwd(), "site/embed/WispAnimation.jsx"), "utf8").trimEnd()));
+    expect(reactCode).toContain(PACKAGE.published ? `from "${PACKAGE.name}/player"` : 'from "./dist/wisp.player.min.js"');
     await page.locator("#live-react").scrollIntoViewIfNeeded();
     const reactCanvas = page.locator("#live-react canvas");
     await expect.poll(() => reactCanvas.evaluate(canvasPainted).catch(() => false), { timeout: 30_000 }).toBe(true);
@@ -788,7 +877,9 @@ test.describe("embed page", () => {
 
     // 4. One HTML file: the command and the iframe shown are the ones used; the file runs and pokes.
     const job = JSON.parse(readFileSync(join(process.cwd(), "site/embed-export.json"), "utf8")) as { doc: string; html: string };
-    await expect(page.locator("#code-export-cmd")).toHaveText(`./bin/wisp.mjs export ${job.doc} \\\n  --html ${job.html}`);
+    await expect(page.locator("#code-export-cmd")).toHaveText(PACKAGE.published
+      ? `npx ${PACKAGE.name} export ${basename(job.doc)} \\\n  --html ${job.html}`
+      : `./bin/wisp.mjs export ${job.doc} \\\n  --html ${job.html}`);
     await expect(page.locator("#code-export-iframe")).toContainText(`<iframe src="${job.html}"`);
     expect(await page.locator("#live-export").getAttribute("src")).toBe(job.html);
     const exported = await liveFrame(page, "live-export");
@@ -826,6 +917,7 @@ test.describe("embed page", () => {
     let br = 0;
     const rows: string[] = [];
     for (const url of urls) {
+      if (new URL(url).origin !== new URL(urls[0]!).origin) continue; // the page's own files only
       const p = new URL(url).pathname;
       if (url !== urls[0] && !/\.(js|css)$/.test(p)) continue;
       const body = await (await page.request.get(url)).body();
@@ -840,7 +932,7 @@ test.describe("embed page", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px: no sideways scroll`).toBeLessThanOrEqual(width);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(900);
-      await page.screenshot({ path: `${SHOTS}/embed-${width}-full.png`, fullPage: true });
+      await page.screenshot({ path: `${SHOTS}/embed-${width}${STATE}-full.png`, fullPage: true });
     }
   });
 });

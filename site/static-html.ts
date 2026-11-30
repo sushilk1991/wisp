@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { NATIVE_SIZES, PACKAGE, PLAYER_SIZES, type NativeSize } from "./numbers.ts";
-import { COMPOSE_SHORT, PHONE_TODAY, SWIFTUI_SHORT, WEB_ELEMENT, WEB_SHORT } from "./embed-snippets.ts";
+import { COMPOSE_SHORT, PHONE_TODAY, PLAYER_SCRIPT_URL, SWIFTUI_SHORT, WEB_ELEMENT, WEB_SHORT } from "./embed-snippets.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -147,9 +147,17 @@ export function devicesHtml(repoRoot: string): string {
           </div>`;
 }
 
-/** The start commands. Never an npm command while the package is unpublished. */
+/**
+ * The start commands. Never an npm command while the package is unpublished; once it is, three npx
+ * commands that run in an empty folder with nothing installed (checked against dist/npm).
+ */
 export const START_COMMANDS: readonly string[] = PACKAGE.published
-  ? [`npm install ${PACKAGE.name}`]
+  ? [
+    `npx ${PACKAGE.name} new hello`,
+    // Continued with a backslash so a phone never shows "--sheet hello.png" as a line of its own.
+    `npx ${PACKAGE.name} check hello.wisp.json \\\n  --sheet hello.png`,
+    `npx ${PACKAGE.name} dev hello.wisp.json`,
+  ]
   : [
     "git clone https://github.com/sushilk1991/wisp.git",
     "cd wisp",
@@ -162,9 +170,12 @@ export const CLI = PACKAGE.published ? `npx ${PACKAGE.name}` : "./bin/wisp.mjs";
 
 /**
  * Keeps paths, URLs and flags whole in escaped code: any run without spaces that holds a "-" or "/" is
- * wrapped so a line breaks only at spaces (browsers otherwise break after a hyphen or a slash).
+ * wrapped so a line breaks only at spaces (browsers otherwise break after a hyphen or a slash). A pinned
+ * CDN URL is too long for a narrow card, so it may also break after "/npm/" and "/dist/" (a <wbr>: the
+ * text, and so a copy, stays one URL).
  */
-export const keepTokens = (html: string): string => html.replace(/[^\s<>]*[-/][^\s<>]*/g, (m) => `<span class="nw">${m}</span>`);
+export const keepTokens = (html: string): string => html.replace(/[^\s<>]*[-/][^\s<>]*/g, (m) =>
+  (m.includes("cdn.jsdelivr.net/") ? m.split(/(?<=\/npm\/|\/dist\/)/) : [m]).map((part) => `<span class="nw">${part}</span>`).join("<wbr>"));
 
 export function installHtml(): string {
   return keepTokens(esc(START_COMMANDS.join("\n")));
@@ -172,9 +183,49 @@ export function installHtml(): string {
 
 export function installAfterHtml(): string {
   return PACKAGE.published
-    ? "Then follow the README to load an animation onto a canvas."
+    ? "The last one serves Studio on that file at the address it prints, and reloads it on every save."
     : "Then open the showcase at <code>127.0.0.1:5177</code>. An npm package is on the way.";
 }
+
+/** The published "Put it on a page" card: the README's CDN form, pinned to the version. */
+export const PAGE_SNIPPET = `<script src="${PLAYER_SCRIPT_URL}"></script>
+<wisp-player src="hello.wisp.json" pointer="canvas"
+  style="width: 320px; height: 200px"></wisp-player>`;
+
+/**
+ * Words that depend on how a visitor gets Wisp: from a clone of the repository (the unpublished text,
+ * kept exactly as it was) or from npm. Every value is HTML.
+ */
+const START_TEXT: Record<"published" | "unpublished", Record<string, string>> = {
+  unpublished: {
+    "step-intro": "Point any coding agent that can read files and run commands at the repository. Prompts this short are enough:",
+    "step-lead": "Read AGENTS.md, then",
+    reads: "                <li><a href=\"https://github.com/sushilk1991/wisp/blob/main/AGENTS.md\"><code>AGENTS.md</code></a><span>where to start, and when a change is done</span></li>\n                <li><a href=\"https://github.com/sushilk1991/wisp/blob/main/skills/wisp/SKILL.md\"><code>SKILL.md</code></a><span>the authoring guide, also printed by <code>./bin/wisp.mjs skill</code></span></li>\n                <li><a href=\"https://github.com/sushilk1991/wisp/blob/main/docs/SPEC.md\"><code>SPEC.md</code></a><span>the last word on how every field behaves</span></li>",
+    "lamp-dir": "examples/cookbook/",
+    "check-aside": "Each command starts in about 40 ms, and errors come with a code, the exact location and a fix.",
+    "agent-prompt": "Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped. Show me the sheet once its checks pass.",
+    "agent-aside": "Swap the like button for whatever you want made. The agent finds the rest in <code>AGENTS.md</code>: the format, the commands, and when the work counts as done.",
+    "install-note": "You need Node.js 22 or newer and pnpm.",
+    "embed-intro": "Save this as <code>embed.html</code> in the repository root, open it from the dev server and click the switch:",
+    "embed-code": "&lt;!doctype html&gt;\n&lt;meta charset=\"utf-8\"&gt;\n&lt;canvas id=\"animation\"\n  style=\"width:300px;height:180px\"&gt;\n&lt;/canvas&gt;\n&lt;script type=\"module\"&gt;\n  import { load } from\n    \"./dist/wisp.player.min.js\";\n  const canvas =\n    document.querySelector(\"#animation\");\n  const player = await load(\n    \"./examples/hello/toggle.wisp.json\",\n    canvas, { pointer: \"canvas\" });\n  player.on(\"input\", (e) =&gt;\n    console.log(e.name, e.value));\n  // player.set(\"on\", true);\n&lt;/script&gt;",
+    "embed-after": "To ship it, serve the page, <code>dist/wisp.player.min.js</code> and the JSON file together.",
+  },
+  published: {
+    "step-intro": "Any coding agent that can read files and run commands will do. Prompts this short are enough:",
+    "step-lead": `Run <code>npx ${PACKAGE.name} skill</code>, then`,
+    reads: `                <li><a href="https://github.com/sushilk1991/wisp/blob/main/skills/wisp/SKILL.md"><code>SKILL.md</code></a><span>the authoring guide, printed by <code>npx ${PACKAGE.name} skill</code>: the format, the commands, and when a change is done</span></li>
+                <li><a href="https://github.com/sushilk1991/wisp/blob/main/docs/SPEC.md"><code>SPEC.md</code></a><span>the last word on how every field behaves, in the package's <code>docs/</code></span></li>`,
+    // The package carries no examples/ folder of the visitor's own: the lamp is a file in their folder.
+    "lamp-dir": "",
+    "check-aside": "Errors come with a code, the exact location and a fix.",
+    "agent-prompt": keepTokens(esc(`Run npx ${PACKAGE.name} skill and read the guide it prints. Then make me a like button that bursts into hearts when tapped, and show me the sheet once npx ${PACKAGE.name} check passes.`)),
+    "agent-aside": "Swap the like button for whatever you want made. The guide has the rest: the format, the commands, and when the work counts as done.",
+    "install-note": "You need Node.js 20 or newer.",
+    "embed-intro": "Two tags in any page:",
+    "embed-code": keepTokens(esc(PAGE_SNIPPET)),
+    "embed-after": "Serve the page from the same folder as <code>hello.wisp.json</code>, the file the commands above made.",
+  },
+};
 
 /** Replaces every `<!--@name-->` marker; throws on a marker it does not know, so none ships. */
 export function fillLandingHtml(html: string, repoRoot: string): string {
@@ -193,6 +244,7 @@ export function fillLandingHtml(html: string, repoRoot: string): string {
     "snip-android": () => keepTokens(esc(COMPOSE_SHORT)),
     "phone-today": () => esc(PHONE_TODAY),
     "size-android": () => platformSizeLine("Android"),
+    ...Object.fromEntries(Object.entries(START_TEXT[PACKAGE.published ? "published" : "unpublished"]).map(([k, v]) => [k, () => v])),
   };
   return html.replace(/<!--@([a-z-]+)-->/g, (_m, name: string) => {
     const fill = parts[name];
