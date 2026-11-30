@@ -1,0 +1,299 @@
+<!doctype html>
+<!--
+  The landing page. In the dev server it lives at /site/; `pnpm build:site` moves it to the site root
+  (site/copy-site-assets.mjs), turning every "../" below into "./". Write site-relative links as "../…".
+-->
+<html lang="en" data-root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fff4e8" />
+    <title>Wisp: interactive animation, built by your coding agent</title>
+    <meta name="description" content="Ask your coding agent for an onboarding with a mascot, a dashboard, a game HUD or a hero for your site. Wisp is one readable JSON file, a command-line tool that checks the agent's work, and a 34 kB web player; the same file runs on iOS and Android. Free and open source." />
+    <link rel="canonical" href="https://sushilk1991.github.io/wisp/" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Wisp" />
+    <meta property="og:title" content="Wisp: interactive animation, built by your coding agent" />
+    <meta property="og:description" content="One readable file, tests the agent writes itself, a 34 kB web player, and the same file on iOS and Android. Free and open source." />
+    <meta property="og:url" content="https://sushilk1991.github.io/wisp/" />
+    <meta property="og:image" content="https://sushilk1991.github.io/wisp/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Kibo, Wisp's orange mascot, waving next to the words: interactive animation, built by your coding agent" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Wisp: interactive animation, built by your coding agent" />
+    <meta name="twitter:description" content="One readable file, tests the agent writes itself, a 34 kB web player, and the same file on iOS and Android. Free and open source." />
+    <meta name="twitter:image" content="https://sushilk1991.github.io/wisp/og.png" />
+    <link rel="preload" href="../examples/mascot/mascot.wisp.json" as="fetch" type="application/json" crossorigin vite-ignore />
+    <link rel="stylesheet" href="./landing.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="../" aria-label="Wisp home">
+          <svg viewBox="0 0 32 32" aria-hidden="true" class="brand-mark"><use href="#kibo-mark" /></svg>
+          <span>Wisp</span>
+        </a>
+        <nav aria-label="Sections">
+          <a href="#examples">Examples</a>
+          <a href="#how">How it works</a>
+          <a href="#compare">Compare</a>
+          <a href="../studio/">Studio</a>
+        </nav>
+        <a class="gh" href="https://github.com/sushilk1991/wisp">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#gh-mark" /></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- ── hero ─────────────────────────────────────────────────────────── -->
+      <section class="hero wrap" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Free and open source · MIT</p>
+          <h1 id="hero-title">Interactive animation, built by your coding&nbsp;agent.</h1>
+          <p class="lede">Tell your agent what should move: a mascot for your onboarding, a dashboard, a game HUD, a hero for your site. It writes one readable file, tests it from the command line and ships it to the web, iOS and Android.</p>
+          <div class="ctas">
+            <a class="btn primary" href="#examples">Try it live</a>
+            <a class="btn" href="https://github.com/sushilk1991/wisp">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#gh-mark" /></svg>
+              View on GitHub
+            </a>
+          </div>
+          <ul class="facts" aria-label="At a glance">
+            <li><b>34 kB</b> web player</li>
+            <li><b>1</b> JSON file per animation</li>
+            <li><b>0</b> editors to learn</li>
+          </ul>
+        </div>
+        <figure class="hero-stage" id="hero-stage" data-slug="hero">
+          <canvas id="hero-canvas" role="img" aria-label="Kibo, an orange mascot whose eyes follow your pointer. Click it to poke it."></canvas>
+          <figcaption>
+            <div class="moods" role="group" aria-label="Kibo's mood">
+              <button type="button" data-mood="1">Wave</button>
+              <button type="button" data-mood="2">Think</button>
+              <button type="button" data-mood="3">Cheer</button>
+              <button type="button" data-mood="4">Sulk</button>
+              <button type="button" data-mood="5">Sleep</button>
+              <button type="button" data-mood="6">Surprise</button>
+            </div>
+            <p class="hint">This is Kibo, a live Wisp file. Its eyes follow your pointer; click it to poke it.</p>
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- ── what you can ask for ─────────────────────────────────────────── -->
+      <section id="examples" class="band" aria-labelledby="examples-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">What you can ask for</p>
+            <h2 id="examples-title">Everything here is live. Go ahead and poke it.</h2>
+            <p class="sub">An agent wrote each of these as one file and tested it with the same tools you get. Use the controls the way your app would, or click straight into the artwork.</p>
+          </div>
+          <div class="bento" id="bento"></div>
+          <p class="more">More in the <a href="../showcase.html">full gallery</a>: the whole UI kit, the cookbook, the crying baby and the pieces fresh agents built from the docs alone.</p>
+        </div>
+      </section>
+
+      <!-- ── how it works ─────────────────────────────────────────────────── -->
+      <section id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">How it works</p>
+            <h2 id="how-title">Built so an agent can do the whole job.</h2>
+            <p class="sub">Animation tools grew up around a person with a mouse. An agent writes text, runs commands and reads what comes back, so Wisp is made of exactly those three things.</p>
+          </div>
+          <ol class="steps">
+            <li class="step">
+              <span class="step-n" aria-hidden="true">1</span>
+              <h3>You ask, in plain words</h3>
+              <p>Point any coding agent that can read files and run commands at the repository. A prompt this short is enough:</p>
+              <blockquote class="prompt">Read AGENTS.md, then make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
+              <p class="aside">It speaks MCP too: <code>wisp mcp</code> offers the same tools as a server.</p>
+            </li>
+            <li class="step">
+              <span class="step-n" aria-hidden="true">2</span>
+              <h3>It writes one file and checks it</h3>
+              <p>The animation is one JSON file: artwork, clips, a state machine and pointer behaviour. No project file, no export step. Then the agent runs one command after every edit:</p>
+              <pre class="term" aria-label="Terminal output of wisp check"><span class="c"># validate, lint, replay every test, render a sheet</span>
+<span class="p">$</span> wisp check toggle-lamp.wisp.json --sheet lamp.png
+validate <span class="ok">ok</span>
+lint     <span class="ok">ok</span> · 1 info <span class="c">(its note omitted here)</span>
+sim      <span class="ok">ok</span> · 1 script, 3 expects, continuity checked
+sheet    wrote lamp.png (10 frames) — look at it
+<span class="ok">check ok</span> — 1 sim script, 3 expects, continuity clean</pre>
+              <p class="aside">Each command starts in about 40 ms. Errors come with a code, the exact location and a fix.</p>
+            </li>
+            <li class="step step-wide">
+              <span class="step-n" aria-hidden="true">3</span>
+              <h3>It writes the test, and the test has to pass</h3>
+              <p>This is the lamp's test script, complete. Press <b>Run the test</b> and this page plays it on the live lamp, the same way <code>wisp sim</code> does.</p>
+              <pre class="code script" id="lamp-script" aria-label="toggle-lamp.sim.json"></pre>
+              <div class="lamp-row">
+                <div class="lamp-stage" data-slug="lamp"><canvas id="lamp-canvas" role="img" aria-label="A desk lamp. Click it to switch it on or off."></canvas></div>
+                <div class="lamp-box">
+                  <button type="button" class="btn small primary" id="lamp-run">Run the test</button>
+                  <ol class="checks" id="lamp-checks" aria-live="polite">
+                    <li>at 0.2 s: power is off, glow.opacity &lt; 0.01</li>
+                    <li>at 0.8 s: power is on, glow.opacity &gt; 0.3</li>
+                    <li>at 1.7 s: power is off, glow.opacity &lt; 0.05</li>
+                  </ol>
+                </div>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ── comparison ───────────────────────────────────────────────────── -->
+      <section id="compare" class="band" aria-labelledby="compare-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Next to Rive and Lottie</p>
+            <h2 id="compare-title">Good tools, different job.</h2>
+            <p class="sub">Rive and Lottie have years of work in them, and Rive has a text format, a command-line tool and an MCP server for agents too. If you have a motion designer and a workflow you like, keep it. Wisp is for when the one animating is your agent.</p>
+          </div>
+          <div class="compare">
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Comparison table">
+              <table>
+                <thead>
+                  <tr><th scope="col"></th><th scope="col" class="us">Wisp</th><th scope="col">Rive</th><th scope="col">Lottie and dotLottie</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Who animates</th><td data-label="Wisp" class="us">Your coding agent, from a prompt</td><td data-label="Rive">A designer in the Rive editor, or text compiled with the <a href="https://rive.app/docs/cli/overview">Rive CLI</a></td><td data-label="Lottie and dotLottie">A designer in After Effects or Lottie Creator</td></tr>
+                  <tr><th scope="row">The file you ship</th><td data-label="Wisp" class="us">The JSON the agent wrote. Text you can read and diff in a pull request</td><td data-label="Rive">A compiled binary <code>.riv</code> (<a href="https://rive.app/docs/runtimes/advanced-topic/format">format</a>)</td><td data-label="Lottie and dotLottie">Lottie JSON, or a <code>.lottie</code> ZIP for interactivity (<a href="https://docs.lottiefiles.com/en/format">format</a>)</td></tr>
+                  <tr><th scope="row">Interactivity</th><td data-label="Wisp" class="us">State machine, pointer events, springs and expressions in the same file</td><td data-label="Rive">State machines</td><td data-label="Lottie and dotLottie">None in Lottie JSON; state machines in dotLottie (<a href="https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines">docs</a>)</td></tr>
+                  <tr><th scope="row">Cost</th><td data-label="Wisp" class="us">Free and open source (MIT). No editor, no seats</td><td data-label="Rive">Paid plans from $9 per seat a month; the free plan adds a splash screen (<a href="https://rive.app/docs/account-admin/pricing">pricing</a>)</td><td data-label="Lottie and dotLottie">Open-source players; LottieFiles plans are per user (<a href="https://lottiefiles.com/pricing">pricing</a>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <figure class="bars" aria-labelledby="bars-title">
+              <figcaption id="bars-title"><b>What a browser downloads to play one animation</b> <span>JavaScript plus WebAssembly, Brotli, kB</span></figcaption>
+              <ul id="bars"></ul>
+              <p class="fine">Measured on 30 November 2026 from the published npm packages; the method and the caveats are in the <a href="https://github.com/sushilk1991/wisp#wisp-next-to-rive-and-lottie">README</a>. Where they are ahead, plainly: Rive has a visual editor, a GPU renderer, meshes, text layout and runtimes for Flutter, React Native and game engines; Lottie has the largest animation library there is. Wisp has none of that yet.</p>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── studio ───────────────────────────────────────────────────────── -->
+      <section id="studio" aria-labelledby="studio-title">
+        <div class="wrap studio-grid">
+          <div class="studio-copy">
+            <p class="eyebrow">Studio, for the people in the room</p>
+            <h2 id="studio-title">Look, poke, tweak. Then hand it back.</h2>
+            <p>Studio opens any Wisp file in your browser. See the artwork tree, every property and what is driving it, the state machine as a live graph, and the timeline. Replay the agent's test on the stage with each expectation marked green or red.</p>
+            <p>Change a colour, a size or a line of text. Every edit runs through the real validator. When it looks right, copy the changes as a note for your agent:</p>
+            <pre class="code note">In rating-stars.wisp.json, make these 2 changes (tried in Wisp Studio):
+- set palette.gold to #ff8fa3 (was #ffc947)
+- set component "star" clip "pop" duration to 0.4 s (was 0.32 s)
+Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
+            <div class="ctas">
+              <a class="btn primary" id="studio-open" href="../studio/?doc=examples%2Fmascot%2Fmascot.wisp.json">Open Kibo in Studio</a>
+              <a class="btn" href="../studio/">Open Studio</a>
+            </div>
+          </div>
+          <a class="studio-shot" href="../studio/?doc=examples%2Fmascot%2Fmascot.wisp.json" aria-label="Open Kibo in Studio">
+            <img id="studio-img" width="1600" height="1000" loading="lazy" decoding="async" alt="Wisp Studio with the Tweaks tab open, an edited palette colour, and an export menu offering Download, Copy JSON and Copy as a note for your agent" />
+          </a>
+        </div>
+      </section>
+
+      <!-- ── platforms ────────────────────────────────────────────────────── -->
+      <section id="platforms" class="band" aria-labelledby="platforms-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Where it runs</p>
+            <h2 id="platforms-title">One file, three platforms.</h2>
+            <p class="sub">Two engines, one in TypeScript and one in Rust, are held to one shared test suite and compared frame by frame, so an animation behaves the same everywhere.</p>
+          </div>
+          <ul class="platform-cards">
+            <li>
+              <h3>Web</h3>
+              <p>A standalone player, also a <code>&lt;wisp-player&gt;</code> element. Every animation on this page runs on it.</p>
+              <p class="measure"><b>34 kB</b> compressed, with no WebAssembly</p>
+            </li>
+            <li>
+              <h3>iOS</h3>
+              <p>A Swift package on the Rust core. A resting animation gets no frame callbacks at all.</p>
+              <p class="measure"><b>5.0 ms</b> a frame for the baby, on an iPhone simulator</p>
+            </li>
+            <li>
+              <h3>Android</h3>
+              <p>A Kotlin library with a Compose wrapper, on the same Rust core. Same rest behaviour.</p>
+              <p class="measure"><b>5.7 ms</b> a frame for the baby, on a two-core emulator</p>
+            </li>
+          </ul>
+          <div class="caveats">
+            <h3>Worth knowing before you build on it</h3>
+            <ul>
+              <li>No physical phone has been tested yet, only the iOS simulator and an Android emulator.</li>
+              <li>Native rendering runs on the CPU; a faster renderer is being built now.</li>
+              <li>Text is a preview: fonts embedded in the file, no wrapping or shaping. There are no images, bones or meshes yet.</li>
+            </ul>
+            <p><a href="https://github.com/sushilk1991/wisp/blob/main/docs/VERIFICATION.md">What was measured, on what hardware</a></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── get started ──────────────────────────────────────────────────── -->
+      <section id="start" aria-labelledby="start-title">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Get started</p>
+            <h2 id="start-title">Two ways in.</h2>
+          </div>
+          <div class="start-grid">
+            <div class="start-card">
+              <h3>Hand it to your agent</h3>
+              <p>Paste this into any coding agent that can read files and run commands:</p>
+              <div class="copyable">
+                <div class="copy-head"><span>Prompt</span><button type="button" class="copy" data-copy="agent-prompt">Copy</button></div>
+                <pre class="code wrap-text" id="agent-prompt">Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped.</pre>
+              </div>
+            </div>
+            <div class="start-card">
+              <h3 id="install-title">Run it yourself</h3>
+              <p id="install-note">You need Node.js 22 or newer and pnpm.</p>
+              <div class="copyable">
+                <div class="copy-head"><span>Terminal</span><button type="button" class="copy" data-copy="install-cmds">Copy</button></div>
+                <pre class="code" id="install-cmds"></pre>
+              </div>
+              <p class="aside" id="install-after"></p>
+            </div>
+          </div>
+          <nav class="link-grid" aria-label="More">
+            <a href="https://github.com/sushilk1991/wisp"><b>GitHub</b><span>Source, issues and the README</span></a>
+            <a href="../studio/"><b>Studio</b><span>Open any Wisp file in your browser</span></a>
+            <a href="../showcase.html"><b>All examples</b><span>The full gallery and UI kit</span></a>
+            <a href="https://github.com/sushilk1991/wisp/blob/main/docs/AUTHORING.md"><b>Docs</b><span>Authoring guide, cookbook and spec</span></a>
+          </nav>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>Wisp is free and open source under the <a href="https://github.com/sushilk1991/wisp/blob/main/LICENSE">MIT licence</a>. Built by a team of AI agents with a person setting the direction.</span>
+        <span><a href="../examples/baby/index.html">The baby</a> · <a href="../showcase.html">Gallery</a></span>
+      </div>
+    </footer>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="kibo-mark" viewBox="0 0 32 32">
+        <path fill="#f0643f" d="M9.2 2.6c1.9-.6 3.4 2.4 3.9 5.6.9-.2 1.9-.3 2.9-.3s2 .1 2.9.3c.5-3.2 2-6.2 3.9-5.6 2 .7 1.6 5 .4 8.3 2.8 2 4.3 5.3 4.3 9.3 0 6.6-5 9.8-11.5 9.8S4.5 26.8 4.5 20.2c0-4 1.5-7.3 4.3-9.3-1.2-3.3-1.6-7.6.4-8.3z"/>
+        <ellipse fill="#fde9cf" cx="16" cy="23.4" rx="6.3" ry="4.6"/>
+        <circle fill="#2a1a2e" cx="12.2" cy="15.6" r="2.1"/>
+        <circle fill="#2a1a2e" cx="19.8" cy="15.6" r="2.1"/>
+        <circle fill="#fff" cx="12.9" cy="14.9" r=".7"/>
+        <circle fill="#fff" cx="20.5" cy="14.9" r=".7"/>
+      </symbol>
+      <symbol id="gh-mark" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+    </svg>
+    <script type="module" src="./landing.ts"></script>
+  </body>
+</html>

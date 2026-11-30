@@ -133,6 +133,17 @@ Studio was reviewed against a list of ten defects found in its first version; al
 scenario panel was exercised with the baby's tour script and with a script that fails on purpose.
 Screenshots: `studio/out/`.
 
+## Landing page
+
+`pnpm build:site` builds the landing page, the gallery (`showcase.html`), Studio and the baby page for
+GitHub Pages. Before its first animation runs, the landing page makes 6 requests: the HTML, one
+stylesheet, three scripts and Kibo's document. HTML, CSS and JavaScript together are 169 kB, or 52 kB with
+Brotli compression (the player is 37 kB of that); Kibo's document adds 7.5 kB. Every other animation on
+the page is fetched and created only when its card comes within 600 px of the viewport, and paused when
+it scrolls away. The "landing weight" case in `test/e2e/site.spec.ts` measures this on every run and
+fails above 80 kB; the same file checks the page at 390 px (44 px tap targets, no sideways scroll, the
+comparison as stacked cards) and runs the lamp's test script on the page.
+
 ## Clean checkout
 
 On Linux, starting from a copy of the repository with no `node_modules`, `dist` or `target`: install,
