@@ -457,22 +457,52 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
     nodes.push(makeShape(`n${nextNodeNum++}`, width / 2, height / 2));
   }
 
-  // Optionally attach a clip shape to one group (using a sibling/external shape id not inside the group)
+  // Optionally attach a clip shape to one group (or shape in 0.2.5+) using a sibling/external shape id
   const collectIds = (n: Node, out: Set<string>): void => {
     out.add(n.id);
     if (n.type === "group") {
       for (const c of n.children) collectIds(c, out);
     }
   };
+  const findNodeById = (list: Node[], id: string): Node | undefined => {
+    for (const node of list) {
+      if (node.id === id) return node;
+      if (node.type === "group") {
+        const hit = findNodeById(node.children, id);
+        if (hit) return hit;
+      }
+    }
+    return undefined;
+  };
+  let clipMaskId: string | undefined;
   for (const n of nodes) {
-    if (n.type === "group" && chance(rng, 0.35)) {
+    if (n.type === "group" && chance(rng, features.fitClip025 ? 0.65 : 0.35)) {
       const inside = new Set<string>();
       collectIds(n, inside);
       const outsideShapes = shapeIds.filter((sid) => !inside.has(sid));
       if (outsideShapes.length > 0) {
-        n.clip = pick(rng, outsideShapes);
+        clipMaskId = pick(rng, outsideShapes);
+        n.clip = clipMaskId;
         break;
       }
+    }
+  }
+  if (!clipMaskId && features.fitClip025 && shapeIds.length >= 2 && chance(rng, 0.55)) {
+    const targetShape = nodes.find((n) => n.type === "rect" || n.type === "ellipse" || n.type === "path");
+    if (targetShape) {
+      const otherShapes = shapeIds.filter((sid) => sid !== targetShape.id);
+      if (otherShapes.length > 0) {
+        clipMaskId = pick(rng, otherShapes);
+        targetShape.clip = clipMaskId;
+      }
+    }
+  }
+  if (clipMaskId && features.fitClip025) {
+    const maskNode = findNodeById(nodes, clipMaskId);
+    if (maskNode) {
+      const mode = rng.next();
+      if (mode < 0.35) maskNode.opacity = 0;
+      else if (mode < 0.7) maskNode.visible = false;
     }
   }
 
@@ -1002,6 +1032,12 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       lineHeight: round2(rng.range(1.0, 1.5)),
       fill: randomColor(rng, paletteKeys),
     };
+    if (features.fitClip025 && chance(rng, 0.75)) {
+      const bucket = rng.next();
+      if (bucket < 0.25) tNode.maxWidth = round2(rng.range(0.5, 8));
+      else if (bucket < 0.65) tNode.maxWidth = round2(rng.range(15, 65));
+      else tNode.maxWidth = round2(rng.range(70, 220));
+    }
     doc.nodes.push(tNode);
   }
 
@@ -1041,6 +1077,7 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
         text: "${label}",
         font: "ui",
         size: 14,
+        ...(features.fitClip025 && chance(rng, 0.6) ? { maxWidth: round2(rng.range(12, 48)) } : {}),
         at: [0, 4],
         align: "center",
         fill: "#ffffff",

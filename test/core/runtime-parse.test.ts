@@ -27,9 +27,10 @@ const ALL_REVISIONS: SpecRevision[] = [
   "0.2",
   "0.2.1",
   "0.2.2",
+  "0.2.5",
 ];
 
-describe("parseRuntime (SPEC 0.2.4 parity)", () => {
+describe("parseRuntime (SPEC 0.2.5 parity)", () => {
   it("accepts every examples/**/*.wisp.json and produces the same initial displayList as parse()", () => {
     const files = findExampleDocs("examples");
     expect(files.length).toBeGreaterThanOrEqual(40);
@@ -174,5 +175,16 @@ describe("parseRuntime (SPEC 0.2.4 parity)", () => {
     expect(strLimits.doc).toBeUndefined();
     expect(strLimits.diagnostics.some((d) => d.code === "E170")).toBe(true);
     expect(strLimits.diagnostics.some((d) => d.code === "E103")).toBe(true);
+
+    // E103 on text.maxWidth <= 0 (0.2.5)
+    for (const badWidth of [0, -12]) {
+      const badMaxW = parseRuntime({
+        ...base,
+        fonts: { ui: { data: "" } },
+        nodes: [{ id: "t", type: "text", text: "Hi", font: "ui", size: 20, maxWidth: badWidth, fill: "#fff" }],
+      });
+      expect(badMaxW.doc).toBeUndefined();
+      expect(badMaxW.diagnostics.some((d) => d.code === "E103" && d.path === "/nodes/0/maxWidth")).toBe(true);
+    }
   });
 });

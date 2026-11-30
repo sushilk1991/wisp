@@ -241,11 +241,25 @@ export function lint(doc: WispDoc): Diagnostic[] {
     const compiledClips = compileClips({ clips: scene.clips, palette: doc.palette }, nodeById, compiledPoses);
 
     // ── L201 (loop seam), L202 (short segment), L207 (opacity/scale range) on clips ──
+    const clipUsedAdd = new Set<string>();
+    const clipUsedNonAdd = new Set<string>();
+    if (scene.machine?.layers) {
+      for (const layer of scene.machine.layers) {
+        const bucket = layer.mode === "add" ? clipUsedAdd : clipUsedNonAdd;
+        for (const st of Object.values(layer.states)) {
+          if (st.clip) bucket.add(st.clip);
+          if (st.blend) {
+            for (const bc of st.blend.clips) bucket.add(bc.clip);
+          }
+        }
+      }
+    }
     if (scene.clips) {
       for (const [clipName, clip] of Object.entries(scene.clips)) {
         const cp = sp("clips", clipName);
         const compiled = compiledClips.get(clipName);
         const isLoop = (clip.loop ?? "loop") === "loop";
+        const isAddOnlyClip = clipUsedAdd.has(clipName) && !clipUsedNonAdd.has(clipName);
 
         if (isLoop && compiled) {
           const reportedScaleNodes = new Set<string>();
@@ -301,7 +315,7 @@ export function lint(doc: WispDoc): Diagnostic[] {
             const prop = parsed?.prop ?? "";
 
             const checkRangeVal = (val: unknown, ptr: string): void => {
-              if (typeof val !== "number") return;
+              if (isAddOnlyClip || typeof val !== "number") return;
               if (prop === "opacity" && (val < 0 || val > 1)) {
                 warn(
                   "L207",
@@ -1093,6 +1107,7 @@ export function lint(doc: WispDoc): Diagnostic[] {
                     align: node.align ?? "left",
                     letterSpacing: node.letterSpacing ?? 0,
                     lineHeight: node.lineHeight ?? 1.2,
+                    maxWidth: node.maxWidth,
                   })
                 : [];
             }

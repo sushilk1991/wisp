@@ -10,11 +10,11 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 544 / 544 | `pnpm exec vitest run` |
-| Conformance, TypeScript engine | 307 / 307 | `pnpm exec vitest run test/conformance` |
-| Conformance, Rust core through WebAssembly | 307 / 307 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
+| Unit and integration tests | 557 / 557 | `pnpm exec vitest run` |
+| Conformance, TypeScript engine | 319 / 319 | `pnpm exec vitest run test/conformance` |
+| Conformance, Rust core through WebAssembly | 319 / 319 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
 | Same frames from both engines | 45,619 / 45,619 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
-| Random documents through both engines | 3,000 / 3,000 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.2` |
+| Random documents through both engines | 3,500 / 3,500 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.5` |
 
 Notes:
 
@@ -27,8 +27,8 @@ Notes:
   the line is (revision 0.2.4). Neither had been caught by the conformance suite or the fuzzer, and the
   fuzzer now generates that case.
 - The fuzzer generates random valid documents and random input sequences, runs both engines and shrinks
-  any disagreement to a minimal case. The 3,000 cases above are 500 at each feature level (0.1.7, 0.1.8,
-  0.1.9, 0.2, 0.2.1, 0.2.2); another 500 malformed documents per level check that neither parser crashes.
+  any disagreement to a minimal case. The 3,500 cases above are 500 at each feature level (0.1.7, 0.1.8,
+  0.1.9, 0.2, 0.2.1, 0.2.2, 0.2.5); another 500 malformed documents per level check that neither parser crashes.
 - The web player has its own small parser, and the first release of components shipped without teaching
   it about component instances: the engine and the command-line tool accepted the mascot, the standalone
   player rejected it. Every example is now also run through that parser, generated documents are checked
@@ -59,16 +59,19 @@ On a 4-core Linux machine `validate` takes 67 to 96 ms after a clean `pnpm insta
 ## Web runtime size
 
 `pnpm build:runtime` builds the standalone player and writes the sizes to `dist/SIZE.md`. The ESM bundle
-(player, canvas renderer and engine) is 32.8 KB with Brotli compression (34 kB in decimal units). It was
+(player, canvas renderer and engine) is 33.0 KB with Brotli compression (34 kB in decimal units). It was
 29.7 KB before components, runtime strings and rest detection were added and 36.5 KB when they first
-shipped; moving the error explanations that only an author needs out of the player brought it back down.
+shipped; moving the error explanations that only an author needs out of the player brought it back down
+(32.8 KB), and shrink-to-fit text added 0.2 KB.
 The npm package ships the same file.
 
 The same pass made the TypeScript engine faster. One engine step of the baby takes 0.048 ms on an Apple
 M4 Max, down from 0.199 ms; a moving toggle takes 0.009 ms, down from 0.015 ms
-(`pnpm -s bench baby`, `advanceMs`). What the command-line tool tells an author did not change: 9,537
-deliberately broken documents get the same error code, location, message and hint as before, and a test
-now holds every message template in place (`test/core/diagnostic-messages.test.ts`).
+(`pnpm -s bench baby`, `advanceMs`). What the command-line tool tells an author did not change. In a
+one-time comparison, 9,537 test documents (the examples and systematic breakages of them, 7,807 of which
+are rejected with an error) produced the same 12,126 messages from the old and the new engine: same code,
+location, text and hint. A test now holds every message template in place
+(`test/core/diagnostic-messages.test.ts`).
 
 ## Native raster performance
 

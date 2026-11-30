@@ -1,4 +1,4 @@
-# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.2.4
+# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.2.5
 
 This is the long-form workflow. The single file an agent should load first is
 [`skills/wisp/SKILL.md`](../skills/wisp/SKILL.md); this document explains *why* the recipes look the
@@ -217,6 +217,25 @@ and feet their weighty jiggle. Vary `stiffness` per part to get the 0.08–0.17 
 `prop("head.rotation")` is what makes this composable: the hair follows the head's *final* value for this
 step, including whatever a mood clip and an earlier binding did to it. In `when` conditions it is the
 previous step's value, which is what you want for "has the head turned far enough yet".
+
+### 4.2 A host string that must fit a pill
+
+When a label arrives through a string input, you do not know how long it will be at authoring time.
+Give the `text` node `maxWidth` equal to the pill's inner width (`align: "center"` keeps it centred
+on `at`), and embed `--range ascii` (or `--range latin1`) so every character has a glyph:
+
+```json
+"inputs": { "label": { "type": "string", "default": "Save", "maxLength": 48 } },
+"nodes": [
+  { "id": "pill", "type": "rect", "cx": 120, "cy": 40, "width": 160, "height": 44, "radius": 22, "fill": "#1e293b" },
+  { "id": "pillText", "type": "text", "text": "${label}", "font": "ui", "size": 20, "maxWidth": 132,
+    "at": [120, 47], "align": "center", "fill": "#ffffff" }
+]
+```
+
+Short strings stay at `size: 20`; long strings shrink in the same step (no settling frame) so no
+line's advance width exceeds `132` px. Check the fitted size in a sim or with `inspect` via the
+read-only `pillText.fitSize`.
 
 ## 5. Debugging
 

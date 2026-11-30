@@ -157,6 +157,12 @@ export interface TextNode extends NodeBase, Omit<ShapeStyle, "fillRule"> {
   letterSpacing?: number;
   /** Line advance as a multiple of size. Default 1.2. */
   lineHeight?: number;
+  /**
+   * Px, > 0. Static. Shrink to fit: when a line would be wider than this at `size`, the node is laid
+   * out at the largest smaller size at which every line fits (SPEC §18 "Fit"); read it back with
+   * `value("<id>.fitSize")`.
+   */
+  maxWidth?: number;
 }
 
 /** A reusable scene: the same parts as a document, in their own namespace (SPEC §21). */

@@ -787,26 +787,60 @@ export interface TextLayoutOptions {
   align: "left" | "center" | "right";
   letterSpacing: number;
   lineHeight: number;
+  maxWidth?: number;
 }
 
 /**
- * Lay out `text` using SPEC §18 simple rules into one normalized `PathSeg[]`
- * in node local space (y-down).
+ * Lay out `text` using SPEC §18 rules (including optional `maxWidth` shrink-to-fit)
+ * into normalized `PathSeg[]` in node local space (y-down) plus the fitted font size.
  */
-export function layoutTextToSegs(font: ParsedFont, text: string, opts: TextLayoutOptions): PathSeg[] {
-  const { size, atX, atY, align, letterSpacing, lineHeight } = opts;
-  if (size <= 0 || text.length === 0) return [];
-  const scale = size / font.unitsPerEm;
+export function layoutText(
+  font: ParsedFont,
+  text: string,
+  opts: TextLayoutOptions,
+): { segs: PathSeg[]; fitSize: number } {
+  const { size, atX, atY, align, letterSpacing, lineHeight, maxWidth } = opts;
+  if (size <= 0 || text.length === 0) return { segs: [], fitSize: size };
   const lines = text.split("\n");
+  const lineGids: number[][] = [];
+  let fitSize = size;
+
+  if (maxWidth !== undefined) {
+    let minFit = Infinity;
+    for (let li = 0; li < lines.length; li++) {
+      const gids: number[] = [];
+      for (const ch of lines[li]) gids.push(font.glyphIndex(ch.codePointAt(0)!));
+      lineGids.push(gids);
+      if (gids.length === 0) continue;
+      let advUnits = 0;
+      for (let gi = 0; gi < gids.length; gi++) {
+        if (gi > 0) advUnits += font.kerning(gids[gi - 1], gids[gi]);
+        advUnits += font.advanceWidth(gids[gi]);
+      }
+      const a = advUnits / font.unitsPerEm;
+      if (a > 0) {
+        const cand = (maxWidth - letterSpacing * (gids.length - 1)) / a;
+        if (cand < minFit) minFit = cand;
+      }
+    }
+    if (minFit < fitSize) fitSize = minFit > 0 ? minFit : 0;
+  }
+
+  if (fitSize <= 0) return { segs: [], fitSize: 0 };
+
+  const scale = fitSize / font.unitsPerEm;
   const out: PathSeg[] = [];
 
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     if (line.length === 0) continue;
 
-    const gids: number[] = [];
-    for (const ch of line) {
-      gids.push(font.glyphIndex(ch.codePointAt(0)!));
+    let gids: number[];
+    if (lineGids.length > 0) {
+      gids = lineGids[li];
+    } else {
+      gids = [];
+      for (const ch of line) gids.push(font.glyphIndex(ch.codePointAt(0)!));
     }
 
     const glyphX = new Float64Array(gids.length);
@@ -823,7 +857,7 @@ export function layoutTextToSegs(font: ParsedFont, text: string, opts: TextLayou
     const lineWidth = penX;
     const startX =
       align === "center" ? atX - lineWidth / 2 : align === "right" ? atX - lineWidth : atX;
-    const baselineY = atY + li * size * lineHeight;
+    const baselineY = atY + li * fitSize * lineHeight;
 
     for (let gi = 0; gi < gids.length; gi++) {
       const outline = font.glyphOutline(gids[gi]);
@@ -833,5 +867,21 @@ export function layoutTextToSegs(font: ParsedFont, text: string, opts: TextLayou
     }
   }
 
-  return out;
+  return { segs: out, fitSize };
+}
+
+/**
+ * Lay out `text` using SPEC §18 simple rules into one normalized `PathSeg[]`
+ * in node local space (y-down). When `fitOut` is given, writes the fitted font
+ * size (`fitSize`) to `fitOut.fitSize`.
+ */
+export function layoutTextToSegs(
+  font: ParsedFont,
+  text: string,
+  opts: TextLayoutOptions,
+  fitOut?: { fitSize?: number },
+): PathSeg[] {
+  const res = layoutText(font, text, opts);
+  if (fitOut) fitOut.fitSize = res.fitSize;
+  return res.segs;
 }

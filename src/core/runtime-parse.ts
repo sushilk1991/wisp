@@ -296,6 +296,7 @@ export function parseRuntime(input: string | unknown): ParseResult {
         num(n.size, `${path}/size`, undefined, 0);
         optNum(n, path, "letterSpacing");
         optNum(n, path, "lineHeight", undefined, 0);
+        optNum(n, path, "maxWidth", undefined, 0);
       } else if (t === "emitter") {
         range(n.life, `${path}/life`, 0);
         optNum(n, path, "rate", 0);

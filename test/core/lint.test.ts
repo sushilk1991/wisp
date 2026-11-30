@@ -164,6 +164,88 @@ describe("lint (SPEC §11 L201–L211)", () => {
     expect(l207.length).toBe(2);
   });
 
+  it("L207 (0.2.5): skips clips played only by additive layers, still checks unused or non-additive clips", () => {
+    // 1. Clip played ONLY by a mode: "add" layer (state.clip) -> 0 L207
+    const addOnly = cleanBase();
+    (addOnly.clips as Record<string, unknown>).pulse = {
+      duration: 1,
+      loop: "loop",
+      tracks: {
+        "hero.scale": [{ t: 0, v: 0 }, { t: 0.5, v: -0.1 }, { t: 1, v: 0 }],
+        "hero.opacity": [{ t: 0, v: 0 }, { t: 0.5, v: -0.2 }, { t: 1, v: 0 }],
+      },
+    };
+    ((addOnly.machine as Record<string, unknown>).layers as Record<string, unknown>[]).push({
+      name: "fx",
+      mode: "add",
+      initial: "on",
+      states: { on: { clip: "pulse" } },
+    });
+    expect(lint(mustParse(addOnly)).filter((f) => f.code === "L207")).toHaveLength(0);
+
+    // 2. Clip played ONLY inside a mode: "add" layer's blend -> 0 L207
+    const addBlend = cleanBase();
+    ((addBlend.machine as Record<string, unknown>).inputs as Record<string, unknown>).amt = {
+      type: "number",
+      default: 0.5,
+    };
+    (addBlend.clips as Record<string, unknown>).lo = {
+      duration: 1,
+      tracks: { "hero.scale": [{ t: 0, v: -0.15 }] },
+    };
+    (addBlend.clips as Record<string, unknown>).hi = {
+      duration: 1,
+      tracks: { "hero.scale": [{ t: 0, v: 0.15 }] },
+    };
+    ((addBlend.machine as Record<string, unknown>).layers as Record<string, unknown>[]).push({
+      name: "fx",
+      mode: "add",
+      initial: "blended",
+      states: {
+        blended: {
+          blend: {
+            input: "amt",
+            clips: [
+              { clip: "lo", at: 0 },
+              { clip: "hi", at: 1 },
+            ],
+          },
+        },
+      },
+    });
+    expect(lint(mustParse(addBlend)).filter((f) => f.code === "L207")).toHaveLength(0);
+
+    // 3. Unused clip with scale <= 0 / opacity < 0 -> still fires L207
+    const unused = cleanBase();
+    (unused.clips as Record<string, unknown>).orphan = {
+      duration: 1,
+      tracks: {
+        "hero.scale": [{ t: 0, v: 0 }],
+        "hero.opacity": [{ t: 0, v: -0.1 }],
+      },
+    };
+    expect(lint(mustParse(unused)).filter((f) => f.code === "L207")).toHaveLength(2);
+
+    // 4. Clip shared by an add layer AND an override layer -> still fires L207
+    const shared = cleanBase();
+    (shared.clips as Record<string, unknown>).sharedClip = {
+      duration: 1,
+      loop: "loop",
+      tracks: {
+        "hero.scale": [{ t: 0, v: 0 }, { t: 1, v: 0 }],
+      },
+    };
+    const sharedLayers = (shared.machine as Record<string, unknown>).layers as Record<string, unknown>[];
+    (sharedLayers[0].states as Record<string, unknown>).excited = { clip: "sharedClip" };
+    sharedLayers.push({
+      name: "fx",
+      mode: "add",
+      initial: "on",
+      states: { on: { clip: "sharedClip" } },
+    });
+    expect(lint(mustParse(shared)).filter((f) => f.code === "L207")).toHaveLength(2);
+  });
+
   it("L208: emitter exceeding max at highest keyed rate", () => {
     const raw = cleanBase();
     (raw.poses as Record<string, Record<string, unknown>>).big["sparks.rate"] = 50; // 50 * 1.0s = 50 > max 20

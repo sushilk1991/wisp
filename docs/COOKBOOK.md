@@ -1,4 +1,4 @@
-# Cookbook — 14 small documents, each one idea · Wisp format 0.1 · spec revision 0.2.4
+# Cookbook — 14 small documents, each one idea · Wisp format 0.1 · spec revision 0.2.5
 
 Every file in [`examples/cookbook/`](../examples/cookbook/) is a complete, valid Wisp format 0.1 document with a
 matching sim script. Copy one and grow it; run its script to see the behaviour before you change it.

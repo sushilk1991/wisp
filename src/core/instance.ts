@@ -308,6 +308,7 @@ interface TextLayoutCache {
   str?: string;
   size?: number;
   letterSpacing?: number;
+  fitSize?: number;
   segs?: PathSeg[];
 }
 
@@ -2210,33 +2211,40 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           scope.currentSegs[i] = cn.baseSegs;
         }
       } else if (n.type === "text") {
+        const size = numKey(wp, k[K_SIZE], n.size);
+        const cache = scope.textCache[i]!;
         if (cn.textFont && cn.textTemplate) {
           scope.readLivePropsInExpr = true;
           const resolvedText = evalTextTemplate(cn.textTemplate, scope.evalEnv);
           scope.readLivePropsInExpr = false;
-          const size = numKey(wp, k[K_SIZE], n.size);
           const letterSpacing = numKey(wp, k[K_LS], n.letterSpacing ?? 0);
-          const cache = scope.textCache[i]!;
           if (
             resolvedText !== cache.str ||
             size !== cache.size ||
             letterSpacing !== cache.letterSpacing ||
             cache.segs === undefined
           ) {
-            cache.segs = layoutTextToSegs(cn.textFont, resolvedText, {
-              size,
-              atX: n.at?.[0] ?? 0,
-              atY: n.at?.[1] ?? 0,
-              align: n.align ?? "left",
-              letterSpacing,
-              lineHeight: n.lineHeight ?? 1.2,
-            });
+            cache.segs = layoutTextToSegs(
+              cn.textFont,
+              resolvedText,
+              {
+                size,
+                atX: n.at?.[0] ?? 0,
+                atY: n.at?.[1] ?? 0,
+                align: n.align ?? "left",
+                letterSpacing,
+                lineHeight: n.lineHeight ?? 1.2,
+                maxWidth: n.maxWidth,
+              },
+              cache,
+            );
             cache.str = resolvedText;
             cache.size = size;
             cache.letterSpacing = letterSpacing;
           }
           scope.currentSegs[i] = cache.segs;
         } else {
+          cache.fitSize = size;
           scope.currentSegs[i] = [];
         }
       }
@@ -3270,9 +3278,10 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       if (!parsed) return undefined;
       const node = scope.compiled.nodeById.get(parsed.nodeId);
       if (!node) return undefined;
-      if (node.type === "text" && parsed.prop === "text") {
+      if (node.type === "text" && (parsed.prop === "text" || parsed.prop === "fitSize")) {
         const idx = scope.compiled.nodeIndexById.get(parsed.nodeId);
-        return idx !== undefined ? (scope.textCache[idx]?.str ?? node.text) : node.text;
+        const cache = idx !== undefined ? scope.textCache[idx] : undefined;
+        return parsed.prop === "text" ? (cache?.str ?? node.text) : (cache?.fitSize ?? node.size);
       }
       const concretePath = parsed.prop === "scale" ? `${parsed.nodeId}.scaleX` : localPropPath;
       const concreteProp = parsed.prop === "scale" ? "scaleX" : parsed.prop;

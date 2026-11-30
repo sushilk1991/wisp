@@ -24,6 +24,7 @@ interface CliOpts {
   tolerance: number;
   diffOnly: boolean;
   crashOnly: boolean;
+  self: boolean;
   shrink: boolean;
   maxFailures: number;
 }
@@ -36,6 +37,7 @@ function parseArgs(argv: string[]): CliOpts {
   let tolerance = 1e-9;
   let diffOnly = false;
   let crashOnly = false;
+  let self = false;
   let shrink = true;
   let maxFailures = 25;
 
@@ -49,6 +51,7 @@ function parseArgs(argv: string[]): CliOpts {
     else if (a === "--tolerance") tolerance = Number(argv[++i]);
     else if (a === "--diff-only") diffOnly = true;
     else if (a === "--crash-only") crashOnly = true;
+    else if (a === "--self") self = true;
     else if (a === "--no-shrink") shrink = false;
     else if (a === "--max-failures") maxFailures = Number(argv[++i]);
     else throw new Error(`Unknown option: ${a}`);
@@ -62,6 +65,7 @@ function parseArgs(argv: string[]): CliOpts {
     tolerance,
     diffOnly,
     crashOnly,
+    self,
     shrink,
     maxFailures,
   };
@@ -80,11 +84,14 @@ async function main(): Promise<void> {
   const failureSummaries: { seed: number; kind: string; message: string; file?: string }[] = [];
 
   if (!opts.crashOnly) {
-    const wasmPath = join(rootDir, "dist", "core-wasm", "wisp_wasm_bg.wasm");
-    if (!existsSync(wasmPath)) {
-      throw new Error(`Missing WASM build at ${wasmPath}. Run "pnpm wasm" first.`);
+    if (!opts.self) {
+      const wasmPath = join(rootDir, "dist", "core-wasm", "wisp_wasm_bg.wasm");
+      if (!existsSync(wasmPath)) {
+        throw new Error(`Missing WASM build at ${wasmPath}. Run "pnpm wasm" first.`);
+      }
+      await initWispWasm(new Uint8Array(readFileSync(wasmPath)));
     }
-    await initWispWasm(new Uint8Array(readFileSync(wasmPath)));
+    const otherCore = opts.self ? tsCore : rustCore;
 
     const t0 = performance.now();
     for (let i = 0; i < opts.cases; i++) {
@@ -104,10 +111,11 @@ async function main(): Promise<void> {
       const diffOpts = {
         checkSettled: features.restAndStrings021,
         checkRestGuarantee: features.restAndStrings021,
+        checkFitSize: features.fitClip025,
       };
       const mismatch = runDifferentialCase(
         tsCore,
-        rustCore,
+        otherCore,
         generated.doc,
         generated.script,
         opts.tolerance,
@@ -122,7 +130,7 @@ async function main(): Promise<void> {
         if (failuresWritten < opts.maxFailures) {
           mkdirSync(failuresDir, { recursive: true });
           const shrunk = opts.shrink
-            ? shrinkCase(tsCore, rustCore, generated.doc, generated.script, mismatch, opts.tolerance, 250, diffOpts)
+            ? shrinkCase(tsCore, otherCore, generated.doc, generated.script, mismatch, opts.tolerance, 250, diffOpts)
             : { doc: generated.doc, script: generated.script, mismatch, stepsTried: 0 };
           finalMismatch = shrunk.mismatch;
           filePath = join(failuresDir, `${seed}.json`);

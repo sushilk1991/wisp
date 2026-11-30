@@ -1939,6 +1939,9 @@ impl Scope {
                 .resolved_text(id)
                 .map(|text| Value::Text(text.into()));
         }
+        if let Some(id) = path.strip_suffix(".fitSize") {
+            return self.scene.text_fit_size(id).map(Value::Number);
+        }
         let index = *self.scene.property.get(path)?;
         Some(self.engine.previous[index].external())
     }
@@ -1962,6 +1965,7 @@ impl Scope {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::display::DrawOp;
     use crate::parse_value;
 
     fn setup(extra: Json) -> Instance {
@@ -1978,6 +1982,152 @@ mod tests {
             .doc
             .unwrap_or_else(|| panic!("{:?}", result.diagnostics));
         Instance::new(&doc, 1.0)
+    }
+
+    fn text_fit_source() -> Json {
+        use base64::Engine as _;
+
+        let font = base64::engine::general_purpose::STANDARD.encode(include_bytes!(
+            "../../../test/fixtures/fonts/WispTestSans-Regular.ttf"
+        ));
+        json!({
+            "wisp":"0.1","name":"fit","artboard":{"width":100,"height":100},
+            "fonts":{"ui":{"data":font}},
+            "nodes":[{
+                "id":"label","type":"text","text":"${label}","font":"ui","size":40,
+                "at":[50,40],"align":"center","lineHeight":1.5,"letterSpacing":4,
+                "maxWidth":29.84,"fill":"#fff"
+            }],
+            "machine":{"inputs":{
+                "label":{"type":"string","default":"AV\nA"},
+                "labelSize":{"type":"number","default":40},
+                "spacing":{"type":"number","default":4}
+            },"layers":[]},
+            "bindings":[
+                {"target":"label.size","expr":"labelSize","mode":"set"},
+                {"target":"label.letterSpacing","expr":"spacing","mode":"set"}
+            ]
+        })
+    }
+
+    #[test]
+    fn fitted_text_uses_kerning_and_pixel_spacing_and_updates_in_the_same_step() {
+        let source = text_fit_source();
+        let mut instance = setup(source.clone());
+        let near = |actual: Option<Value>, expected: f64| {
+            assert!(
+                matches!(actual, Some(Value::Number(n)) if (n - expected).abs() < 1e-9),
+                "expected {expected}, got {actual:?}"
+            );
+        };
+        let fit_size = |i: &Instance, expected| near(i.value("label.fitSize"), expected);
+        // AV uses (1360 + 1360 − 136) / 2000 em plus one 4px gap.
+        fit_size(&instance, 20.0);
+        near(instance.value("label.size"), 40.0);
+        near(instance.value("label.letterSpacing"), 4.0);
+
+        let mut reference = source;
+        reference["nodes"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("maxWidth");
+        reference["machine"]["inputs"]["labelSize"]["default"] = json!(20);
+        let reference = setup(reference);
+        fit_size(&reference, 20.0);
+        // The centered outlines, including the next line's baseline, match
+        // a layout at 20px with the original pixel spacing.
+        assert_eq!(
+            serde_json::to_value(instance.display_list()).unwrap(),
+            serde_json::to_value(reference.display_list()).unwrap()
+        );
+
+        assert!(instance.set_number("labelSize", 16.0));
+        instance.advance(STEP);
+        fit_size(&instance, 16.0);
+
+        assert!(instance.set_number("spacing", 10.0));
+        instance.advance(STEP);
+        fit_size(&instance, 19.84 / 1.292);
+
+        assert!(instance.set_string("label", "A"));
+        instance.advance(STEP);
+        fit_size(&instance, 16.0);
+
+        assert!(instance.set_string("label", ""));
+        instance.advance(STEP);
+        fit_size(&instance, 16.0);
+
+        assert!(instance.set_string("label", "AV"));
+        assert!(instance.set_number("spacing", 32.0));
+        instance.advance(STEP);
+        fit_size(&instance, 0.0);
+        assert!(instance.bounds("label").is_none());
+    }
+
+    #[test]
+    fn text_fit_keys_validate_as_static_width_and_inspection_only_size() {
+        let source = text_fit_source();
+        for invalid in [json!(0), json!(-1), json!("30"), Json::Null] {
+            let mut doc = source.clone();
+            doc["nodes"][0]["maxWidth"] = invalid;
+            let parsed = parse_value(doc);
+            assert!(
+                parsed
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.code == "E103" && d.path == "/nodes/0/maxWidth"),
+                "{:?}",
+                parsed.diagnostics
+            );
+        }
+        let mut doc = source;
+        doc["clips"] = json!({"fit":{"duration":1,"tracks":{
+            "label.fitSize":20,"label.maxWidth":30
+        }}});
+        doc["poses"] = json!({"fit":{"label.fitSize":20,"label.maxWidth":30}});
+        doc["bindings"] = json!([
+            {"target":"label.fitSize","expr":"20"},
+            {"target":"label.x","expr":"prop('label.fitSize')"},
+            {"target":"label.maxWidth","expr":"20"}
+        ]);
+        let diagnostics = parse_value(doc).diagnostics;
+        for (code, path) in [
+            ("E120", "/clips/fit/tracks/label.fitSize"),
+            ("E120", "/clips/fit/tracks/label.maxWidth"),
+            ("E120", "/poses/fit/label.fitSize"),
+            ("E120", "/poses/fit/label.maxWidth"),
+            ("E120", "/bindings/0/target"),
+            ("E152", "/bindings/1/expr"),
+            ("E120", "/bindings/2/target"),
+        ] {
+            assert!(
+                diagnostics.iter().any(|d| d.code == code && d.path == path),
+                "missing {code} at {path}: {diagnostics:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn invisible_masks_clip_display_and_hits_without_a_draw_op() {
+        for (key, value) in [("opacity", json!(0)), ("visible", json!(false))] {
+            let mut mask = json!({
+                "id":"mask","type":"rect","cx":10,"cy":10,"x":20,
+                "width":10,"height":10,"fill":"#f00"
+            });
+            mask[key] = value;
+            let instance = setup(json!({"nodes":[
+                {"id":"art","type":"rect","cx":20,"cy":10,"width":40,"height":20,
+                 "fill":"#fff","clip":"mask"},
+                mask
+            ]}));
+            assert!(matches!(
+                &instance.display_list().ops[..],
+                [DrawOp::Save, DrawOp::Clip { .. }, DrawOp::Path { id, .. }, DrawOp::Restore]
+                    if &**id == "art"
+            ));
+            assert_eq!(instance.hit_test(30.0, 10.0), ["art"]);
+            assert!(instance.hit_test(10.0, 10.0).is_empty());
+        }
     }
 
     #[test]

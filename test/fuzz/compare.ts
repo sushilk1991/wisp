@@ -45,6 +45,7 @@ export interface Mismatch {
 export interface DifferentialOptions {
   checkSettled?: boolean;
   checkRestGuarantee?: boolean;
+  checkFitSize?: boolean;
 }
 
 const SAMPLE_LIMIT = 8;
@@ -169,18 +170,20 @@ function textProperties(
   nodes: Node[],
   components?: WispDoc["components"],
   prefix = "",
+  includeFitSize = false,
 ): string[] {
   return nodes.flatMap((node) => {
-    if (node.type === "group") return textProperties(node.children, components, prefix);
+    if (node.type === "group") return textProperties(node.children, components, prefix, includeFitSize);
     if (node.type === "instance") {
       const comp = components?.[node.of];
       if (!comp) return [];
       const nextPrefix = prefix ? `${prefix}/${node.id}` : node.id;
-      return textProperties(comp.nodes, components, nextPrefix);
+      return textProperties(comp.nodes, components, nextPrefix, includeFitSize);
     }
     if (node.type !== "text") return [];
     const fullId = prefix ? `${prefix}/${node.id}` : node.id;
-    return ["text", "size", "letterSpacing"].map((property) => `${fullId}.${property}`);
+    const keys = includeFitSize ? ["text", "size", "letterSpacing", "fitSize"] : ["text", "size", "letterSpacing"];
+    return keys.map((property) => `${fullId}.${property}`);
   });
 }
 
@@ -304,7 +307,7 @@ export function runDifferentialCase(
 
   const tsEvents: WispEvent[] = [];
   const rustEvents: WispEvent[] = [];
-  const properties = textProperties(tsParsed.doc.nodes, tsParsed.doc.components);
+  const properties = textProperties(tsParsed.doc.nodes, tsParsed.doc.components, "", options.checkFitSize === true);
   tsInst.on("*", (e) => tsEvents.push(e));
   rustInst.on("*", (e) => rustEvents.push(e));
 

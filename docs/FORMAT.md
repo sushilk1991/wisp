@@ -1,7 +1,7 @@
-# Wisp format reference — Wisp format 0.1 · spec revision 0.2.4
+# Wisp format reference — Wisp format 0.1 · spec revision 0.2.5
 
 Field-by-field reference generated from `src/core/types.ts` (the normative type contract) and
-`docs/SPEC.md` revision 0.2.4 (the normative semantics). Every field, its type, its default, whether it is
+`docs/SPEC.md` revision 0.2.5 (the normative semantics). Every field, its type, its default, whether it is
 animatable, and one line on what it means. The same information is queryable live with
 `pnpm wisp schema [--search text]`; if this file and the schema disagree, `types.ts` wins and both
 are bugs.
@@ -101,8 +101,9 @@ Draws vector glyph outlines from an embedded TrueType (`glyf`) font as one `path
 | `size` | number | required | yes | pixels per em |
 | `at` | `[number, number]` | `[0,0]` | no | anchor on the first line's baseline (also the default `origin`) |
 | `align` | `"left" \| "center" \| "right"` | `"left"` | no | horizontal alignment per `\n`-delimited line relative to `at` |
-| `letterSpacing` | number | `0` | yes | extra px between glyphs |
-| `lineHeight` | number | `1.2` | no | line advance as a multiple of `size` |
+| `letterSpacing` | number | `0` | yes | extra px between glyphs (stays in px when `maxWidth` shrinks glyph scale) |
+| `lineHeight` | number | `1.2` | no | line advance as a multiple of `fitSize` (equals `size` without `maxWidth`) |
+| `maxWidth` | number > 0 | — | no | shrink-to-fit ceiling in px (spec §18, 0.2.5; `E103` if `<= 0`, `E120` if targeted): lays out at `fitSize = clamp(min over lines with a > 0 of (maxWidth − c) / a, 0, size)`; inspect via read-only `value("<id>.fitSize")` (`E120`/`E152` if targeted or read by `prop()`) |
 
 ### `EmbeddedFont` (entries of root `fonts`)
 
@@ -419,7 +420,7 @@ ordinary documents never approach these) · `E180` (0.2 preview) unknown font on
 
 Lints: `L201` loop seam · `L202` segment shorter than 2 frames · `L203` zero-duration pop ·
 `L204` unreachable/trap state · `L205` unused input/clip/pose/trigger · `L206` pointer binding without
-a spring · `L207` opacity/scale out of range · `L208` emitter can exceed `max` · `L209` drawn entirely
+a spring · `L207` opacity/scale out of range (skipped for clips played only by `mode: "add"` layers, spec §11, 0.2.5) · `L208` emitter can exceed `max` · `L209` drawn entirely
 off-artboard at rest **with nothing able to bring it in** — no clip, pose or binding drives the
 position, scale or rotation of the node or of any ancestor, so off-screen pages that slide in are fine
 (spec §11, revision 0.2.3) · `L210` (sim) a **pop**: a burst of one, two or three consecutive frames,

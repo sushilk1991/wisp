@@ -81,12 +81,25 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
     let mut nodes = Vec::new();
     collect(&doc.nodes, "/nodes", &mut nodes);
     let mut used_poses = BTreeSet::new();
-    let mut used_clips = BTreeSet::new();
+    let mut additive_only = BTreeMap::new();
     let mut used_inputs = BTreeSet::new();
     let mut trigger_reads = BTreeSet::new();
     let mut emitter_rates = BTreeMap::<&str, f64>::new();
 
     if let Some(machine) = &doc.machine {
+        for layer in &machine.layers {
+            let add = layer.mode == LayerMode::Add;
+            for state in layer.states.values() {
+                let blend_clips = state
+                    .blend
+                    .iter()
+                    .flat_map(|blend| blend.clips.iter().map(|stop| stop.clip.as_str()));
+                for clip in state.clip.as_deref().into_iter().chain(blend_clips) {
+                    let only_add = additive_only.entry(clip).or_insert(true);
+                    *only_add &= add;
+                }
+            }
+        }
         for (node, _) in &nodes {
             let NodeKind::Instance(instance) = &node.kind else {
                 continue;
@@ -208,6 +221,7 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
                 key,
                 value,
                 join(&path, key),
+                true,
                 &mut report,
                 &mut emitter_rates,
             );
@@ -215,6 +229,7 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
     }
     for (name, clip) in &doc.clips {
         let path = join("/clips", name);
+        let check_range = additive_only.get(name.as_str()) != Some(&true);
         if clip.r#loop == Loop::Loop {
             let mut warned = BTreeSet::new();
             for property in clips[name].seams() {
@@ -247,7 +262,7 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
             let at = join(&join(&path, "tracks"), key);
             match track {
                 Track::Constant(value) => {
-                    inspect_key(key, value, at, &mut report, &mut emitter_rates)
+                    inspect_key(key, value, at, check_range, &mut report, &mut emitter_rates)
                 }
                 Track::Keys(frames) => {
                     for (i, frame) in frames.iter().enumerate() {
@@ -255,6 +270,7 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
                             key,
                             &frame.v,
                             join(&join(&at, i), "v"),
+                            check_range,
                             &mut report,
                             &mut emitter_rates,
                         );
@@ -374,7 +390,6 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
             for (name, state) in &layer.states {
                 let mut sample = animation::PropertySet::new();
                 if let Some(clip) = &state.clip {
-                    used_clips.insert(clip.as_str());
                     if let Some(c) = clips.get(clip) {
                         sample = c.sample(0.0, 1, &scene.rest, add);
                     }
@@ -388,7 +403,6 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
                 if let Some(blend) = &state.blend {
                     used_inputs.insert(blend.input.clone());
                     for (i, stop) in blend.clips.iter().enumerate() {
-                        used_clips.insert(stop.clip.as_str());
                         if let Some(clip) = clips.get(&stop.clip) {
                             let next = clip.sample(0.0, 1, &scene.rest, add);
                             if i == 0 {
@@ -525,7 +539,11 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
 
     for (key, names, used) in [
         ("/poses", doc.poses.keys().collect::<Vec<_>>(), used_poses),
-        ("/clips", doc.clips.keys().collect::<Vec<_>>(), used_clips),
+        (
+            "/clips",
+            doc.clips.keys().collect::<Vec<_>>(),
+            additive_only.into_keys().collect(),
+        ),
     ] {
         for name in names
             .into_iter()
@@ -661,12 +679,20 @@ fn inspect_key<'a>(
     key: &'a str,
     value: &Value,
     path: String,
+    check_range: bool,
     report: &mut impl FnMut(&'static str, String, String, &str),
     rates: &mut BTreeMap<&'a str, f64>,
 ) {
     let (Some((id, property)), Value::Number(n)) = (path_parts(key), value) else {
         return;
     };
+    if property == "rate" {
+        let max = rates.entry(id).or_default();
+        *max = max.max(*n);
+    }
+    if !check_range {
+        return;
+    }
     if property == "opacity" && !(0.0..=1.0).contains(n) {
         report(
             "L207",
@@ -692,9 +718,6 @@ fn inspect_key<'a>(
             format!("Stroke trim value {n} is outside -1..2."),
             "Use fractions of the path length for trim keys.",
         );
-    } else if property == "rate" {
-        let max = rates.entry(id).or_default();
-        *max = max.max(*n);
     }
 }
 
@@ -816,6 +839,50 @@ fn reachable<'a>(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn l207_skips_clips_used_only_as_additive_offsets() {
+        let doc = crate::parse_value(json!({
+            "wisp":"0.1","name":"offsets","artboard":{"width":100,"height":100},
+            "nodes":[{"id":"n","type":"rect","width":10,"height":10,"fill":"#fff"}],
+            "poses":{"pose":{"n.scale":0}},
+            "clips":{
+                "unused":{"duration":1,"tracks":{"n.scale":0}},
+                "mixed":{"duration":1,"tracks":{"n.scaleX":-0.5}},
+                "override":{"duration":1,"tracks":{"n.scaleY":0}},
+                "addClip":{"duration":1,"tracks":{"n.opacity":-0.2}},
+                "addBlend":{"duration":1,"tracks":{"n.scale":[{"t":0,"v":0},{"t":1,"v":-0.5}]}}
+            },
+            "machine":{"inputs":{"speed":{"type":"number"}},"layers":[
+                {"name":"add","mode":"add","initial":"single","states":{
+                    "single":{"clip":"addClip"},
+                    "blend":{"blend":{"input":"speed","clips":[
+                        {"clip":"addBlend","at":0},{"clip":"mixed","at":1}]}}
+                }},
+                {"name":"base","initial":"single","states":{
+                    "single":{"clip":"override"},
+                    "blend":{"blend":{"input":"speed","clips":[
+                        {"clip":"override","at":0},{"clip":"mixed","at":1}]}}
+                }}
+            ]}
+        }))
+        .doc
+        .unwrap();
+        let paths: Vec<_> = lint(&doc)
+            .into_iter()
+            .filter(|d| d.code == "L207")
+            .map(|d| d.path)
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                "/poses/pose/n.scale",
+                "/clips/unused/tracks/n.scale",
+                "/clips/mixed/tracks/n.scaleX",
+                "/clips/override/tracks/n.scaleY",
+            ]
+        );
+    }
 
     #[test]
     fn finds_seams_short_keys_feedback_and_cycles() {

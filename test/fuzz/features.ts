@@ -1,6 +1,16 @@
 /** Spec revision feature flags for the differential fuzzer. */
 
-export type SpecRevision = "0.1.4" | "0.1.5" | "0.1.6" | "0.1.7" | "0.1.8" | "0.1.9" | "0.2" | "0.2.1" | "0.2.2";
+export type SpecRevision =
+  | "0.1.4"
+  | "0.1.5"
+  | "0.1.6"
+  | "0.1.7"
+  | "0.1.8"
+  | "0.1.9"
+  | "0.2"
+  | "0.2.1"
+  | "0.2.2"
+  | "0.2.5";
 
 export interface SpecFeatures {
   revision: SpecRevision;
@@ -26,6 +36,8 @@ export interface SpecFeatures {
   restAndStrings021: boolean;
   /** §21 0.2.2 components (`components`, `instance` nodes, `on: "event"`, `/` paths). */
   components022: boolean;
+  /** §18/§2 0.2.5 text `maxWidth`/`fitSize` and hidden/transparent clip masks. */
+  fitClip025: boolean;
 }
 
 export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatures {
@@ -39,6 +51,7 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     "0.2": 20,
     "0.2.1": 21,
     "0.2.2": 22,
+    "0.2.5": 25,
   };
   const v = order[revision];
   return {
@@ -54,5 +67,6 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     text02: v >= 20,
     restAndStrings021: v >= 21,
     components022: v >= 22,
+    fitClip025: v >= 25,
   };
 }

@@ -10,7 +10,7 @@ printed by `pnpm wisp skill`. Read it before writing or editing any document.
 
 | Path | What |
 |---|---|
-| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.2.4). Read this before arguing with a test. |
+| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.2.5). Read this before arguing with a test. |
 | `src/core/types.ts` | normative type contract; the spec and this file must agree. |
 | `src/core/` | the engine: `parse`, `lint`, `createInstance` (`src/core/index.ts`). |
 | `docs/FORMAT.md` | field-by-field reference generated from `types.ts`. |

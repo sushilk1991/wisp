@@ -82,7 +82,13 @@ struct World {
     opacity: f64,
     segs: Arc<[Segment]>,
     geometry: [f64; 5],
-    text: Option<String>,
+    text: Option<TextLayout>,
+}
+
+#[derive(Clone)]
+struct TextLayout {
+    resolved: String,
+    fit_size: f64,
 }
 
 impl Default for World {
@@ -635,13 +641,21 @@ impl Scene {
                     let size = values[source.size].number();
                     let spacing = values[source.spacing].number();
                     let geometry = [size, spacing, 0.0, 0.0, 0.0];
-                    if world.geometry != geometry || world.text.as_deref() != Some(&resolved) {
-                        world.segs = self.fonts.get_mut(&source.style.font).map_or_else(
-                            || Arc::from([]),
-                            |font| font.layout(&resolved, &source.style, size, spacing).into(),
-                        );
+                    if world.geometry != geometry
+                        || world.text.as_ref().map(|text| text.resolved.as_str())
+                            != Some(resolved.as_ref())
+                    {
+                        let (segments, fit_size) =
+                            self.fonts.get_mut(&source.style.font).map_or_else(
+                                || (Vec::new(), size),
+                                |font| font.layout(&resolved, &source.style, size, spacing),
+                            );
+                        world.segs = segments.into();
                         world.geometry = geometry;
-                        world.text = Some(resolved.into_owned());
+                        world.text = Some(TextLayout {
+                            resolved: resolved.into_owned(),
+                            fit_size,
+                        });
                     }
                 }
                 Kind::Shape(_, shape) => update_geometry(world, shape, values),
@@ -669,7 +683,11 @@ impl Scene {
     }
 
     pub fn resolved_text(&self, id: &str) -> Option<&str> {
-        self.world[self.find(id)?].text.as_deref()
+        Some(self.world[self.find(id)?].text.as_ref()?.resolved.as_str())
+    }
+
+    pub fn text_fit_size(&self, id: &str) -> Option<f64> {
+        Some(self.world[self.find(id)?].text.as_ref()?.fit_size)
     }
 
     pub fn font(&self, name: &str) -> Option<&Font> {

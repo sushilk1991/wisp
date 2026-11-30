@@ -48,7 +48,7 @@ WISP_ENGINE=wasm pnpm exec vitest run test/conformance
 
 The `wasm` script builds `wisp-wasm` and generates JS and WASM files in `dist/core-wasm/`. A host calls `initWispWasm()` before using the adapter's synchronous `parse`, `lint` and `createInstance` methods. In Node, pass the WASM bytes during initialization. The host drives the clock and pointers, renders the returned display list with its renderer, and calls `dispose()` when finished. This engine adapter is separate from the standalone web player bundle. [Build script](../src/core-wasm/build.sh) · [Adapter](../src/core-wasm/index.ts)
 
-The WASM build passes 307/307 shared conformance cases. [Verification](VERIFICATION.md#engines)
+The WASM build passes 319/319 shared conformance cases. [Verification](VERIFICATION.md#engines)
 
 ## Native raster shadows
 

@@ -111,6 +111,7 @@ const TEXT_KEYS = [
   "align",
   "letterSpacing",
   "lineHeight",
+  "maxWidth",
 ];
 const EMITTER_KEYS = [
   ...NODE_BASE_KEYS,
@@ -830,6 +831,7 @@ class Validator {
       }
       if (raw.letterSpacing !== undefined) this.checkNum(raw.letterSpacing, joinPointer(path, "letterSpacing"), "text.letterSpacing");
       if (raw.lineHeight !== undefined) this.checkNum(raw.lineHeight, joinPointer(path, "lineHeight"), "text.lineHeight", { gt: 0 });
+      if (raw.maxWidth !== undefined) this.checkNum(raw.maxWidth, joinPointer(path, "maxWidth"), "text.maxWidth", { gt: 0 });
     }
 
     if (id) {
@@ -1479,6 +1481,7 @@ function normalizeNode(n: Node): Node {
       align: n.align ?? "left",
       letterSpacing: n.letterSpacing ?? 0,
       lineHeight: n.lineHeight ?? 1.2,
+      ...(n.maxWidth !== undefined ? { maxWidth: n.maxWidth } : {}),
     } as TextNode;
   }
   const em = n as EmitterNode;

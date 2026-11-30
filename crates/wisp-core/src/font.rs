@@ -163,32 +163,59 @@ impl Font {
             .unwrap_or(0) as u16
     }
 
+    fn line_metrics<'a>(&'a self, line: &'a str) -> impl Iterator<Item = (u16, f64, f64)> + 'a {
+        let mut previous = None;
+        line.chars().map(move |ch| {
+            let glyph = self.glyph_index(ch);
+            let kern = previous
+                .and_then(|left| self.kern.get(&(left, glyph)))
+                .copied()
+                .unwrap_or(0);
+            previous = Some(glyph);
+            let advance = self.advances[usize::from(glyph)];
+            (glyph, f64::from(kern), f64::from(advance))
+        })
+    }
+
     pub fn layout(
         &mut self,
         text: &str,
         style: &TextShape,
         size: f64,
         spacing: f64,
-    ) -> Vec<Segment> {
-        let mut segments = Vec::new();
-        if size <= 0.0 {
-            return segments;
+    ) -> (Vec<Segment>, f64) {
+        let mut fit_size = size;
+        if let Some(max_width) = style.max_width.filter(|_| size > 0.0) {
+            for line in text.split('\n') {
+                let (advance, glyph_count) = self
+                    .line_metrics(line)
+                    .fold((0.0, 0_usize), |(total, count), (_, kern, advance)| {
+                        (total + advance + kern, count + 1)
+                    });
+                if advance > 0.0 {
+                    let advance_per_em = advance / self.units_per_em;
+                    let spacing_px = spacing * glyph_count.saturating_sub(1) as f64;
+                    fit_size = fit_size.min((max_width - spacing_px) / advance_per_em);
+                }
+            }
+            fit_size = fit_size.max(0.0);
         }
-        let scale = size / self.units_per_em;
+        let mut segments = Vec::new();
+        if fit_size <= 0.0 {
+            return (segments, fit_size);
+        }
+        let scale = fit_size / self.units_per_em;
         let mut positions = Vec::new();
         for (line_index, line) in text.split('\n').enumerate() {
             positions.clear();
             let mut pen = 0.0;
-            let mut previous = None;
-            for ch in line.chars() {
-                let glyph = self.glyph_index(ch);
-                if let Some(left) = previous {
-                    pen += f64::from(*self.kern.get(&(left, glyph)).unwrap_or(&0)) * scale;
+            for (glyph, kern, advance) in self.line_metrics(line) {
+                if !positions.is_empty() {
+                    pen += kern * scale;
                     pen += spacing;
                 }
                 positions.push((glyph, pen));
-                pen += f64::from(self.advances[usize::from(glyph)]) * scale;
-                previous = Some(glyph);
+                pen += advance * scale;
             }
             let [x, y] = style.at;
             let start = match style.align {
@@ -196,11 +223,11 @@ impl Font {
                 TextAlign::Center => x - pen / 2.0,
                 TextAlign::Right => x - pen,
             };
-            let baseline = y + line_index as f64 * size * style.line_height;
+            let baseline = y + line_index as f64 * fit_size * style.line_height;
             for &(glyph, x) in &positions {
                 let outline = self.outline(glyph);
                 if outline.len() > SEGMENTS_PER_PATH - segments.len() {
-                    return Vec::new();
+                    return (Vec::new(), fit_size);
                 }
                 let origin = start + x;
                 segments.extend(outline.iter().map(|&segment| {
@@ -208,7 +235,7 @@ impl Font {
                 }));
             }
         }
-        segments
+        (segments, fit_size)
     }
 
     fn outline(&mut self, glyph: u16) -> &[Segment] {

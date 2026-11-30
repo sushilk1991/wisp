@@ -961,6 +961,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn transparent_and_hidden_shapes_still_clip_without_painting() {
+        for mask_style in [r#""opacity":0"#, r#""visible":false"#] {
+            let source = format!(
+                r##"{{
+                    "wisp":"0.1","name":"mask","artboard":{{"width":40,"height":20}},
+                    "nodes":[
+                        {{"id":"art","type":"rect","cx":20,"cy":10,"width":40,"height":8,
+                         "fill":"#fff","clip":"mask"}},
+                        {{"id":"mask","type":"rect","cx":10,"cy":10,"x":20,"width":10,
+                         "height":16,"fill":"#f00",{mask_style}}}
+                    ]
+                }}"##
+            );
+            let result = wisp_core::parse(&source);
+            let document = result
+                .doc
+                .unwrap_or_else(|| panic!("{:?}", result.diagnostics));
+            let instance = wisp_core::Instance::new(&document, 1.0);
+            let pixmap = render(instance.display_list(), 1.0).unwrap();
+
+            let inside = pixmap.pixel(30, 10).unwrap();
+            assert_eq!(
+                [inside.red(), inside.green(), inside.blue(), inside.alpha()],
+                [255; 4]
+            );
+            assert_eq!(pixmap.pixel(10, 10).unwrap().alpha(), 0);
+            assert_eq!(pixmap.pixel(30, 4).unwrap().alpha(), 0);
+        }
+    }
+
+    #[test]
     fn shadows_keep_their_offset_and_blur_at_each_artboard_scale() {
         let result = wisp_core::parse(
             r##"{

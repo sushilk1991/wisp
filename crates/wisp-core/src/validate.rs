@@ -873,7 +873,7 @@ impl<'a> Validator<'a> {
             "path" => "d:!s fillRule:s",
             "ellipse" => "cx:n@ cy:n@ rx:!+@ ry:!+@ fillRule:s",
             "rect" => "cx:n@ cy:n@ width:!+@ height:!+@ radius:+@ fillRule:s",
-            "text" if !particle => "text:!s font:any size:!p@ at:pair@ align:s letterSpacing:n@ lineHeight:p@",
+            "text" if !particle => "text:!s font:any size:!p@ at:pair@ align:s letterSpacing:n@ lineHeight:p@ maxWidth:p@",
             _ => { self.type_error(&join(path,"type"),"a valid node type"); return; }
         };
         let shape = shape_kind(ty);

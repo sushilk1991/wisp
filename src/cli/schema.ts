@@ -111,7 +111,8 @@ export const TYPES: TypeMeta[] = [
     K("at", "[number, number]", { default: [0, 0], unit: "px", note: "anchor at the first line's baseline" }),
     K("align", "string", { default: "left", values: ["left", "center", "right"] }),
     K("letterSpacing", "number", { default: 0, unit: "px", ...ANIM }),
-    K("lineHeight", "number", { default: 1.2, note: "line advance as a multiple of size" })] },
+    K("lineHeight", "number", { default: 1.2, note: "line advance as a multiple of size" }),
+    K("maxWidth", "number", { unit: "px", range: "> 0", note: "shrink text to fit this width (static); read fitted size with value('<id>.fitSize')" })] },
   { name: "EmbeddedFont", aliases: ["font", "fonts"], summary: "a static TrueType font for text nodes", keys: [
     K("data", "string", { required: true, range: "up to 2 MiB decoded", note: "base64 TrueType font with glyf outlines; create a subset with wisp font embed" })] },
   { name: "EmitterNode", aliases: ["emitter"], summary: "a deterministic particle emitter", keys: [...NODE_BASE,

@@ -278,6 +278,8 @@ pub struct TextShape {
     pub letter_spacing: f64,
     #[serde(default = "line_height")]
     pub line_height: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width: Option<f64>,
 }
 
 fn line_height() -> f64 {

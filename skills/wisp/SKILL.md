@@ -1,4 +1,4 @@
-# Wisp authoring guide — Wisp format 0.1 · spec revision 0.2.4
+# Wisp authoring guide — Wisp format 0.1 · spec revision 0.2.5
 
 Wisp is vector art, clips, a layered state machine and pointer interactivity in **one JSON file**
 (`*.wisp.json`). You write text, never pixels, and cannot see the result: work in a loop.
@@ -119,7 +119,7 @@ node), `blend` (canvas composite mode), `note`.
 | `path` | `d` (SVG path data, `MmLlHhVvCcSsQqTtAaZz`), `fill`, `stroke`, `fillRule`, `shadow` |
 | `ellipse` | `cx`, `cy`, `rx`, `ry`, `fill`, `stroke`, `fillRule`, `shadow` |
 | `rect` | `cx`, `cy`, `width`, `height`, `radius` (center-based, like `ellipse`) |
-| `text` | `text` (supports `${expr}` / `${expr:N}` templates), `font` (key of `fonts`), `size` (animatable), `at` `[x, y]` (baseline anchor, default `origin`), `align` (`left`\|`center`\|`right`), `letterSpacing` (animatable), `lineHeight`, `fill`, `stroke`, `shadow` (always `"nonzero"`; no `fillRule`) — 0.2 preview (§7.4) |
+| `text` | `text` (supports `${expr}` / `${expr:N}` templates), `font` (key of `fonts`), `size` (animatable), `at` `[x, y]` (baseline anchor, default `origin`), `align` (`left`\|`center`\|`right`), `letterSpacing` (animatable), `lineHeight`, `maxWidth` (px > 0, static shrink-to-fit; read-only `fitSize`), `fill`, `stroke`, `shadow` (always `"nonzero"`; no `fillRule`) — 0.2 preview (§7.4) |
 | `emitter` | `particle` (a path/ellipse/rect **without** `id`), `colors` (optional `Color[]`: each particle takes one at spawn as its solid fill), `rate`, `max`, `life`, `speed`, `angle`, `spawnX`, `spawnY`, `gravity`, `drag`, `spin`, `scaleOverLife`, `opacityOverLife` |
 
 Paint: `fill` (color, gradient `{"type":"linear"|"radial", …, "stops":[{"offset":0,"color":"#fff"}]}`,
@@ -151,7 +151,7 @@ before blaming the layout keys.
 | `<emitter>.rate` | linear |
 
 Static (targeting them is `E120`): `origin`, paint kind and gradient stop count, `clip`, `blend`,
-`shadow`, `text` string / `font` / `at` / `align` / `lineHeight`, and all other emitter settings.
+`shadow`, `text` string / `font` / `at` / `align` / `lineHeight` / `maxWidth` (and read-only `fitSize`), and all other emitter settings.
 
 ### 2.4 Poses and clips
 
@@ -213,7 +213,7 @@ most of a sub-0.3 s clip: short one-shots (blinks) must set `duration` explicitl
 eats the clip (§3.2).
 
 Actions: `{"fire": triggerName}`, `{"set": {"input": value | "expression"}}`, `{"toggle": boolInput}`,
-`{"emit": eventName, "data"?: any}`.
+`{"emit": eventName, "data"?: any}`. An action's `set` is visible to transitions from the next step.
 
 Listeners: `on` is `pointerdown`, `pointerup`, `click`, `pointerenter`, `pointerleave`,
 `pointermove`; `target` is a node id (omit ⇒ the whole artboard; an emitter is `E148`); optional
@@ -730,7 +730,8 @@ A sim script drives the instance deterministically and asserts what you cannot s
 
 Step keys: `pointer` (`[x,y]`, `null` = leave), `down`, `up`, `click` (`[x,y]`), `cancel` (`true`:
 end the press with no click), `set` (inputs; a string input takes the text as written), `fire`,
-`expect`, `snapshot` (PNG). `expect` takes `states` (layer → state; `instance/layer` inside a
+`expect`, `snapshot` (PNG). A sim `click` presses and releases in the same frame — use separate
+`down` and `up` steps when a listener compares against a stored press position. `expect` takes `states` (layer → state; `instance/layer` inside a
 component, §4), `values` (`eq|gt|lt|gte|lte|near` + `tol`; `eq` also compares strings), `drawn` /
 `notDrawn` (node ids that must / must not emit a visible path; `"tears#*"` matches particles),
 `bounds` (`within: [x,y,w,h]`, `minWidth`, `minHeight`), `events` (emitted since the previous
@@ -975,3 +976,19 @@ stripped and the value cut to `maxLength` code points. Set it with `--set title=
 wrong kind `E144`, a trigger must be fired — because a silent no-op frame is worse than an error.
 Embed the glyphs a host may send (`--range ascii` at least): `L216` fires when a text node shows a
 string input whose font does not cover printable ASCII.
+
+**A host string that must fit a pill** (0.2.5): give the `text` node `maxWidth` (px > 0, static)
+equal to the pill's inner width so long strings shrink to fit in the same step with no settling
+frame, while short strings stay at `size`:
+
+```json
+"inputs": { "label": { "type": "string", "default": "Save", "maxLength": 48 } },
+"nodes": [
+  { "id": "pill", "type": "rect", "cx": 120, "cy": 40, "width": 160, "height": 44, "radius": 22, "fill": "#1e293b" },
+  { "id": "pillText", "type": "text", "text": "${label}", "font": "ui", "size": 20, "maxWidth": 132,
+    "at": [120, 47], "align": "center", "fill": "#ffffff" }
+]
+```
+
+`fitSize` scales both glyphs and `lineHeight` while `letterSpacing` stays in px; inspect it via
+read-only `value("pillText.fitSize")` (cannot be targeted or read by `prop()`).
