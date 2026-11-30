@@ -4,6 +4,7 @@
   "description": "Agent-first interactive animation: vector art, clips, state machines and pointer interactivity in one readable JSON document.",
   "type": "module",
   "license": "MIT",
+  "packageManager": "pnpm@10.28.0",
   "bin": {
     "wisp": "./bin/wisp.mjs"
   },
