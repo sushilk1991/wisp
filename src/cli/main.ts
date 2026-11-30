@@ -30,7 +30,7 @@ async function loadCore(): Promise<CoreApi> {
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
 /** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
 export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "help"] as const;
-export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet"]);
+export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background"]);
 export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
 
 function parseArgs(argv: string[]): Args {
@@ -166,7 +166,8 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   sheet <file> -o out.png (--clip name | --states | --layer name) [--frames n] [--cols n] [--scale n] [--set n=v]... [--pointer x,y]
   sim <file> --script s.json [--check-continuity] [--out dir] [--force] [--no-snapshots]
   export <file> --html out.html       self-contained HTML file
-  record <file> --script s.json -o out.mp4|out.gif|out.webm [--scale n] [--fps 30|60] [--show-pointer]
+  record <file> --script s.json -o out.mp4|out.gif|out.webm|out.mov|frames/ [--background <#rrggbb|transparent>] [--scale n] [--fps 30|60] [--show-pointer]
+                                      WebM, ProRes 4444 MOV, and PNG sequences preserve alpha. MP4 and GIF composite transparency over white.
   schema [type] [--search text] [--animatable]   queryable authoring schema
   typegen <file> -o bindings.d.ts     TypeScript declarations for a document
   diff <a> <b> [-o diff.png] [--scale n]  semantic diff (exit 1 when different)
@@ -1160,9 +1161,13 @@ async function recordCmd(file: string, args: Args, write: Write): Promise<number
     scale: flagNum(args, "scale", 1),
     fps: fpsVal,
     showPointer: args.flags.has("show-pointer"),
+    background: flag(args, "background"),
   });
   if (args.json) write(JSON.stringify({ ok: true, command: "record", ...res }));
-  else write(`wrote ${res.output} (${res.frames} frames, ${res.width}×${res.height} @ ${res.fps} fps)`);
+  else {
+    if (res.note) write(`note: ${res.note}`);
+    write(`wrote ${res.output} (${res.frames} frames, ${res.width}×${res.height} @ ${res.fps} fps)`);
+  }
   return 0;
 }
 

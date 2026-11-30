@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,22 +12,21 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
 const eyesDoc = join(root, "examples/cookbook/eyes-follow.wisp.json");
 const pulseDoc = join(root, "examples/cookbook/pulse-button.wisp.json");
+const toggleDoc = join(root, "examples/ui-kit/toggle.wisp.json");
 const chromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
-function resolveFfprobe(): string | null {
-  for (const c of ["/opt/homebrew/bin/ffprobe", "/usr/local/bin/ffprobe", "ffprobe"]) {
+function resolveFfmpegTool(tool: "ffmpeg" | "ffprobe"): string {
+  for (const c of [`/opt/homebrew/bin/${tool}`, `/usr/local/bin/${tool}`, tool]) {
     if (c.startsWith("/") && !existsSync(c)) continue;
     const p = spawnSync(c, ["-version"], { stdio: "ignore" });
     if (p.status === 0) return c;
   }
-  return null;
+  throw new Error(`${tool} not found`);
 }
 
 function probeFrameCount(filePath: string): number {
-  const ffprobe = resolveFfprobe();
-  if (!ffprobe) throw new Error("ffprobe not found");
   const res = spawnSync(
-    ffprobe,
+    resolveFfmpegTool("ffprobe"),
     [
       "-v", "error",
       "-count_frames",
@@ -42,6 +41,25 @@ function probeFrameCount(filePath: string): number {
     throw new Error(`ffprobe failed: ${res.stderr}`);
   }
   return Number(res.stdout.trim());
+}
+
+function probeVideo(filePath: string) {
+  const res = spawnSync(resolveFfmpegTool("ffprobe"), [
+    "-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=codec_name,profile,pix_fmt:stream_tags=alpha_mode",
+    "-of", "json", filePath,
+  ], { encoding: "utf8" });
+  if (res.status !== 0) throw new Error(`ffprobe failed: ${res.stderr}`);
+  return JSON.parse(res.stdout).streams[0];
+}
+
+function decodeFirstFrame(filePath: string, decoder?: string): Buffer {
+  const res = spawnSync(resolveFfmpegTool("ffmpeg"), [
+    "-v", "error", ...(decoder ? ["-c:v", decoder] : []), "-i", filePath,
+    "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1",
+  ]);
+  if (res.status !== 0) throw new Error(`ffmpeg decode failed: ${res.stderr}`);
+  return res.stdout;
 }
 
 async function cli(argv: string[]): Promise<{ code: number; lines: string[]; text: string }> {
@@ -150,6 +168,93 @@ describe("cli: wisp record", () => {
   let savedWrapper: string | undefined;
   beforeAll(() => { savedWrapper = process.env.WISP_ENCODE_WRAPPER; process.env.WISP_ENCODE_WRAPPER = "off"; });
   afterAll(() => { if (savedWrapper === undefined) delete process.env.WISP_ENCODE_WRAPPER; else process.env.WISP_ENCODE_WRAPPER = savedWrapper; });
+
+  async function recordShort(doc: string, out: string, ...flags: string[]) {
+    const scriptPath = join(tempDir, "alpha.sim.json");
+    writeFileSync(scriptPath, JSON.stringify({ fps: 12, until: 0.25 }));
+    const result = await cli(["record", doc, "--script", scriptPath, "-o", out, ...flags]);
+    expect(result.code, result.text).toBe(0);
+    return result;
+  }
+
+  it("preserves the toggle's transparency in VP9 WebM", async () => {
+    const out = join(tempDir, "toggle.webm");
+    await recordShort(toggleDoc, out, "--json");
+    expect(probeVideo(out)).toMatchObject({ codec_name: "vp9", tags: { alpha_mode: "1" } });
+    const pixels = decodeFirstFrame(out, "libvpx-vp9");
+    expect(pixels[3]).toBe(0);
+    expect(pixels[(48 * 160 + 80) * 4 + 3]).toBeGreaterThan(200);
+  });
+
+  it("writes ProRes 4444 MOV with decoded alpha", async () => {
+    const out = join(tempDir, "toggle.mov");
+    await recordShort(toggleDoc, out, "--json");
+    expect(probeVideo(out)).toMatchObject({ codec_name: "prores", profile: "4444" });
+    expect(probeVideo(out).pix_fmt).toMatch(/^yuva444p/);
+    const pixels = decodeFirstFrame(out);
+    expect(pixels[3]).toBe(0);
+    expect(pixels[(48 * 160 + 80) * 4 + 3]).toBeGreaterThan(200);
+  });
+
+  it("writes a numbered RGBA PNG sequence and reports its count and frame rate", async () => {
+    const dir = join(tempDir, "alpha-frames");
+    // PNG encoding happens directly on the canvas.
+    process.env.WISP_ENCODE_WRAPPER = "false";
+    try {
+      const result = await recordShort(toggleDoc, `${dir}/`);
+      expect(result.text).toContain("3 frames, 160×96 @ 12 fps");
+    } finally {
+      process.env.WISP_ENCODE_WRAPPER = "off";
+    }
+    const names = ["frame-000001.png", "frame-000002.png", "frame-000003.png"];
+    expect(readdirSync(dir).sort()).toEqual(names);
+    for (const name of names) {
+      const frame = join(dir, name);
+      expect(probeVideo(frame).pix_fmt).toBe("rgba");
+      expect(decodeFirstFrame(frame)[3]).toBe(0);
+    }
+  });
+
+  it("overrides the recording background in both directions", async () => {
+    const dir = join(tempDir, "black-frames");
+    mkdirSync(dir);
+    const result = await recordShort(toggleDoc, dir, "--background", "#000000", "--json");
+    expect(JSON.parse(result.text)).toMatchObject({ output: dir, frames: 3, fps: 12 });
+    const black = decodeFirstFrame(join(dir, "frame-000001.png"));
+    expect([...black.subarray(0, 4)]).toEqual([0, 0, 0, 255]);
+
+    const out = join(tempDir, "transparent-override.webm");
+    await recordShort(pulseDoc, out, "--background", "transparent");
+    expect(decodeFirstFrame(out, "libvpx-vp9")[3]).toBe(0);
+  });
+
+  it.each(["mp4", "gif"])("composites a transparent artboard over white for %s with one note", async (ext) => {
+    // Two flat colors let the GIF palette preserve the background sample exactly.
+    const doc = join(tempDir, "flat.wisp.json");
+    writeFileSync(doc, JSON.stringify({
+      wisp: "0.1", name: "flat", artboard: { width: 32, height: 32, background: null },
+      nodes: [{ id: "square", type: "rect", cx: 16, cy: 16, width: 16, height: 16, fill: "#f00" }],
+    }));
+    const out = join(tempDir, `white.${ext}`);
+    const result = await recordShort(doc, out);
+    expect(result.lines.filter((line) => line.startsWith("note:"))).toEqual([
+      expect.stringContaining("composited over white"),
+    ]);
+    expect([...decodeFirstFrame(out).subarray(0, 4)]).toEqual([255, 255, 255, 255]);
+  });
+
+  it("reports an invalid background as a usage error", async () => {
+    const scriptPath = join(tempDir, "invalid-background.sim.json");
+    writeFileSync(scriptPath, JSON.stringify({ until: 0.1 }));
+    const result = await cli([
+      "record", toggleDoc, "--script", scriptPath, "-o", join(tempDir, "invalid.webm"),
+      "--background", "black", "--json",
+    ]);
+    expect(result.code).toBe(2);
+    expect(JSON.parse(result.text).diagnostics[0]).toMatchObject({
+      code: "USAGE", message: expect.stringContaining("--background"),
+    });
+  });
 
   it("puts WISP_ENCODE_WRAPPER in front of ffmpeg when set, and runs ffmpeg directly when not", () => {
     expect(encoderCommand("ffmpeg", ["-y", "out.gif"], {})).toEqual({ cmd: "ffmpeg", args: ["-y", "out.gif"] });

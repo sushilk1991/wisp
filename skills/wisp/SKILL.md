@@ -285,6 +285,7 @@ document's TypeScript host contract; `wisp --help` lists every command (`export 
 `diff`, `text`, `font embed`, `dev`, `mcp`, …).
 `wisp record <file> --script s.json -o out.mp4` encodes a sim script with ffmpeg; `WISP_ENCODE_WRAPPER`
 (a command prefix, such as a job queue's run command) runs ffmpeg through it, unset or `off` directly.
+Use `-o out.webm`, `-o out.mov` (ProRes 4444), or `-o frames/` (numbered PNGs) to preserve alpha. MP4 and GIF composite transparency over white. Override the artboard with `--background '#rrggbb'` or `--background transparent`.
 
 ## 3. Recipes
 

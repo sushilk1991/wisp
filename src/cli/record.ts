@@ -1,11 +1,12 @@
-import { existsSync, mkdirSync } from "node:fs";
-import { dirname, extname } from "node:path";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
+import { pipeline } from "node:stream/promises";
 import { createCanvas } from "@napi-rs/canvas";
 import type { WispDoc } from "../core/types.ts";
 import { createInstance } from "../core/index.ts";
 import { drawDisplayList, type CtxLike } from "../canvas/draw.ts";
+import { usage } from "./common.ts";
 import { checkRasterSize } from "./raster.ts";
 
 export interface RecordSimStep {
@@ -32,6 +33,7 @@ export interface RecordOptions {
   scale?: number;
   fps?: number;
   showPointer?: boolean;
+  background?: string;
 }
 
 export interface RecordResult {
@@ -41,9 +43,10 @@ export interface RecordResult {
   width: number;
   height: number;
   duration: number;
+  note?: string;
 }
 
-const SUPPORTED_EXTS = new Set([".mp4", ".gif", ".webm"]);
+const SUPPORTED_EXTS = new Set([".mp4", ".gif", ".webm", ".mov"]);
 
 function resolveFfmpeg(): string | null {
   const candidates = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "ffmpeg"];
@@ -67,6 +70,51 @@ export function encoderCommand(ffmpegBin: string, ffmpegArgs: string[], env: Nod
   if (!wrapper || wrapper === "off") return { cmd: ffmpegBin, args: ffmpegArgs };
   const words = [...wrapper.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
   return { cmd: words[0]!, args: [...words.slice(1), ffmpegBin, ...ffmpegArgs] };
+}
+
+function videoOptions(ext: string, transparent: boolean): string[] {
+  const pad = "pad=ceil(iw/2)*2:ceil(ih/2)*2";
+  switch (ext) {
+    case ".mp4":
+      return [
+        "-vf", transparent ? `${pad}:color=white` : pad,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-movflags", "+faststart",
+      ];
+    case ".webm":
+      return [
+        "-vf", transparent ? `format=rgba,${pad}:color=black@0` : pad,
+        "-c:v", "libvpx-vp9", "-pix_fmt", transparent ? "yuva420p" : "yuv420p", "-b:v", "0", "-crf", "30",
+      ];
+    case ".mov":
+      return ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "16"];
+    default:
+      return ["-vf", "split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer"];
+  }
+}
+
+async function encodeVideo(args: string[], frames: Iterable<Buffer>): Promise<void> {
+  const ffmpegBin = resolveFfmpeg();
+  if (!ffmpegBin) {
+    throw new Error(
+      "ffmpeg was not found (checked /opt/homebrew/bin/ffmpeg and PATH). Install it with: brew install ffmpeg",
+    );
+  }
+  const encoder = encoderCommand(ffmpegBin, args);
+  const proc = spawn(encoder.cmd, encoder.args, { stdio: ["pipe", "ignore", "pipe"] });
+  let stderrText = "";
+  proc.stderr.on("data", (chunk: Buffer) => {
+    stderrText += chunk.toString("utf8");
+  });
+  const exit = new Promise<number | null>((resolve, reject) => {
+    proc.once("error", reject);
+    proc.once("close", resolve);
+  });
+  const [sent, finished] = await Promise.allSettled([pipeline(frames, proc.stdin), exit]);
+  if (finished.status === "rejected") throw finished.reason;
+  if (finished.value !== 0) {
+    throw new Error(`ffmpeg exited with code ${finished.value}: ${stderrText.trim() || "(no stderr)"}`);
+  }
+  if (sent.status === "rejected") throw sent.reason;
 }
 
 function drawPointerOverlay(
@@ -114,21 +162,19 @@ function drawPointerOverlay(
 /**
  * Deterministically simulate a Wisp document according to a sim script,
  * rasterize every frame with the existing @napi-rs/canvas + src/canvas renderer,
- * and pipe raw RGBA frames to ffmpeg (through `WISP_ENCODE_WRAPPER` when it is set).
+ * and write PNGs or pipe raw RGBA frames to ffmpeg through the configured wrapper.
  */
 export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<RecordResult> {
   const ext = extname(opts.outPath).toLowerCase();
-  if (!SUPPORTED_EXTS.has(ext)) {
+  const sequence = opts.outPath.endsWith("/") || statSync(opts.outPath, { throwIfNoEntry: false })?.isDirectory();
+  if (!sequence && !SUPPORTED_EXTS.has(ext)) {
     throw new Error(
-      `Unsupported output extension "${ext || "(none)"}". Use .mp4, .gif, or .webm.`,
+      `Unsupported output extension "${ext || "(none)"}". Use .mp4, .gif, .webm, .mov, or a directory path ending in /.`,
     );
   }
-
-  const ffmpegBin = resolveFfmpeg();
-  if (!ffmpegBin) {
-    throw new Error(
-      "ffmpeg was not found (checked /opt/homebrew/bin/ffmpeg and PATH). Install it with: brew install ffmpeg",
-    );
+  const background = opts.background;
+  if (background !== undefined && background !== "transparent" && !/^#[0-9a-f]{6}$/i.test(background)) {
+    throw usage(`Invalid --background value "${background}".`, "Pass a #rrggbb color or transparent.");
   }
 
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1;
@@ -146,6 +192,10 @@ export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<Re
   }
 
   const inst = createInstance(doc, { seed: opts.script.seed ?? 1 });
+  const transparent = background === undefined
+    ? (inst.displayList().background?.[3] ?? 0) < 1
+    : background === "transparent";
+  const flatten = transparent && !sequence && (ext === ".mp4" || ext === ".gif");
   const width = Math.max(2, Math.round(doc.artboard.width * scale));
   const height = Math.max(2, Math.round(doc.artboard.height * scale));
   checkRasterSize(width, height);
@@ -203,76 +253,6 @@ export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<Re
     if (s.fire) inst.fire(s.fire);
   };
 
-  mkdirSync(dirname(opts.outPath), { recursive: true });
-
-  const ffmpegArgs: string[] = [
-    "-y",
-    "-loglevel",
-    "error",
-    "-f",
-    "rawvideo",
-    "-pixel_format",
-    "rgba",
-    "-video_size",
-    `${width}x${height}`,
-    "-framerate",
-    String(fps),
-    "-i",
-    "pipe:0",
-  ];
-
-  if (ext === ".mp4") {
-    ffmpegArgs.push(
-      "-vf",
-      "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      "-crf",
-      "18",
-      "-preset",
-      "fast",
-      "-movflags",
-      "+faststart",
-      opts.outPath,
-    );
-  } else if (ext === ".webm") {
-    ffmpegArgs.push(
-      "-vf",
-      "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-      "-c:v",
-      "libvpx-vp9",
-      "-pix_fmt",
-      "yuv420p",
-      "-b:v",
-      "0",
-      "-crf",
-      "30",
-      opts.outPath,
-    );
-  } else {
-    // .gif with high-quality palette
-    ffmpegArgs.push(
-      "-vf",
-      "split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer",
-      opts.outPath,
-    );
-  }
-
-  const encoder = encoderCommand(ffmpegBin, ffmpegArgs);
-
-  const proc = spawn(encoder.cmd, encoder.args, { stdio: ["pipe", "ignore", "pipe"] });
-  let stderrText = "";
-  proc.stderr?.on("data", (chunk: Buffer) => {
-    stderrText += chunk.toString("utf8");
-  });
-
-  const procExit = new Promise<number | null>((resolve, reject) => {
-    proc.on("error", reject);
-    proc.on("close", (code) => resolve(code));
-  });
-
   // Step deterministically at 60 Hz (matching SPEC §1.4 & `wisp sim`) and capture `totalFrames` at `fps`
   const simFps = 60;
   const totalSimTicks = Math.max(1, Math.round(duration * simFps));
@@ -285,50 +265,66 @@ export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<Re
   }
 
   let simTick = 0;
-  let framesWritten = 0;
-
-  try {
-    for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-      const targetTick = Math.min(totalSimTicks, Math.round(((frameIdx + 1) * simFps) / fps));
-      while (simTick < targetTick) {
-        inst.advance(1 / simFps);
-        simTick++;
-        const t = simTick / simFps;
-        if (clickPulse > 0) clickPulse = Math.max(0, clickPulse - (1 / simFps) / 0.18);
-        while (stepIdx < steps.length && steps[stepIdx]!.at <= t + 1e-6) {
-          applyStep(steps[stepIdx++]!);
-        }
+  const drawFrame = (frame: number): void => {
+    const targetTick = Math.min(totalSimTicks, Math.round((frame * simFps) / fps));
+    while (simTick < targetTick) {
+      inst.advance(1 / simFps);
+      simTick++;
+      const t = simTick / simFps;
+      if (clickPulse > 0) clickPulse = Math.max(0, clickPulse - (1 / simFps) / 0.18);
+      while (stepIdx < steps.length && steps[stepIdx]!.at <= t + 1e-6) {
+        applyStep(steps[stepIdx++]!);
       }
-
-      const list = inst.displayList();
-      ctx2d.clearRect(0, 0, width, height);
-      drawDisplayList(ctxLike, list, [scale, 0, 0, scale, 0, 0]);
-      if (opts.showPointer && ptrVisible) {
-        drawPointerOverlay(ctx2d, ptrX, ptrY, scale, ptrDown, clickPulse);
-      }
-
-      const img = ctx2d.getImageData(0, 0, width, height);
-      const buf = Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength);
-      if (!proc.stdin!.write(buf)) {
-        await once(proc.stdin!, "drain");
-      }
-      framesWritten++;
     }
-  } finally {
-    proc.stdin!.end();
-  }
 
-  const exitCode = await procExit;
-  if (exitCode !== 0) {
-    throw new Error(`ffmpeg exited with code ${exitCode}: ${stderrText.trim() || "(no stderr)"}`);
+    ctx2d.clearRect(0, 0, width, height);
+    if (background !== undefined && background !== "transparent") {
+      ctx2d.fillStyle = background;
+      ctx2d.fillRect(0, 0, width, height);
+    }
+    const list = inst.displayList();
+    drawDisplayList(ctxLike, background === undefined ? list : { ...list, background: null }, [scale, 0, 0, scale, 0, 0]);
+    if (opts.showPointer && ptrVisible) {
+      drawPointerOverlay(ctx2d, ptrX, ptrY, scale, ptrDown, clickPulse);
+    }
+    if (flatten) {
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = "destination-over";
+      ctx2d.fillStyle = "#fff";
+      ctx2d.fillRect(0, 0, width, height);
+      ctx2d.restore();
+    }
+  };
+
+  mkdirSync(sequence ? opts.outPath : dirname(opts.outPath), { recursive: true });
+  if (sequence) {
+    for (let frame = 1; frame <= totalFrames; frame++) {
+      drawFrame(frame);
+      const name = `frame-${String(frame).padStart(6, "0")}.png`;
+      writeFileSync(join(opts.outPath, name), canvas.toBuffer("image/png"));
+    }
+  } else {
+    function* rgbaFrames(): Iterable<Buffer> {
+      for (let frame = 1; frame <= totalFrames; frame++) {
+        drawFrame(frame);
+        const { data } = ctx2d.getImageData(0, 0, width, height);
+        yield Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+      }
+    }
+    await encodeVideo([
+      "-y", "-loglevel", "error", "-f", "rawvideo", "-pixel_format", "rgba",
+      "-video_size", `${width}x${height}`, "-framerate", String(fps), "-i", "pipe:0",
+      ...videoOptions(ext, transparent), opts.outPath,
+    ], rgbaFrames());
   }
 
   return {
     output: opts.outPath,
-    frames: framesWritten,
+    frames: totalFrames,
     fps,
     width,
     height,
     duration,
+    ...(flatten ? { note: `${ext.slice(1).toUpperCase()} frames were composited over white to produce opaque output.` } : {}),
   };
 }

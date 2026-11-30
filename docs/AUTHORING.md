@@ -332,3 +332,4 @@ Common debugging patterns:
   out.mp4` renders a sim script to video (set `WISP_ENCODE_WRAPPER` to a command prefix, such as a
   job queue's run command, to run ffmpeg through it; unset or `off` runs it directly). `pnpm wisp
   --help` is the current command list.
+  Use `-o out.webm`, `-o out.mov` (ProRes 4444), or `-o frames/` (numbered PNGs) to preserve alpha. MP4 and GIF composite transparency over white. Override the artboard with `--background '#rrggbb'` or `--background transparent`.
