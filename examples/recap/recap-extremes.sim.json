@@ -4,9 +4,25 @@
  "steps": [
   {
    "at": 0.05,
+   "expect": {
+    "values": {
+     "c0/hiA.fitSize": {
+      "eq": 19
+     },
+     "c4/tagName.fitSize": {
+      "eq": 26
+     },
+     "c4/plateTitle.fitSize": {
+      "eq": 16
+     }
+    }
+   }
+  },
+  {
+   "at": 0.1,
    "set": {
-    "name": "Wolfgang Schwarzk",
-    "title": "The Name of the Wind: Day Thre",
+    "name": "Alexandria Elizabeth Montgomery-Ashworth",
+    "title": "The Extraordinary Chronicle of the Glass Compass",
     "books": 999,
     "pages": 999999,
     "streak": 9999
@@ -15,6 +31,15 @@
   {
    "at": 3.5,
    "expect": {
+    "values": {
+     "c0/hiA.text": {
+      "eq": "This year, Alexandria Elizabeth Montgomery-Ashworth,"
+     },
+     "c0/hiA.fitSize": {
+      "lt": 19,
+      "gt": 8
+     }
+    },
     "bounds": {
      "c0/hiA": {
       "within": [
@@ -180,6 +205,22 @@
   {
    "at": 20,
    "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Alexandria Elizabeth Montgomery-Ashworth"
+     },
+     "c4/tagName.fitSize": {
+      "lt": 26,
+      "gt": 10
+     },
+     "c4/plateTitle.text": {
+      "eq": "The Extraordinary Chronicle of the Glass Compass"
+     },
+     "c4/plateTitle.fitSize": {
+      "lt": 16,
+      "gt": 9
+     }
+    },
     "bounds": {
      "c4/tagName": {
       "within": [
@@ -218,6 +259,14 @@
   {
    "at": 21,
    "expect": {
+    "values": {
+     "c4/tagName.fitSize": {
+      "eq": 26
+     },
+     "c4/plateTitle.fitSize": {
+      "eq": 16
+     }
+    },
     "bounds": {
      "c4/tagName": {
       "within": [
@@ -231,20 +280,71 @@
    }
   },
   {
+   "at": 21.1,
+   "set": {
+    "name": "Maya",
+    "title": "The Lighthouse Keeper’s Atlas"
+   }
+  },
+  {
+   "at": 21.5,
+   "expect": {
+    "values": {
+     "c4/tagName.fitSize": {
+      "eq": 26
+     },
+     "c4/plateTitle.fitSize": {
+      "eq": 16
+     },
+     "c0/hiA.fitSize": {
+      "eq": 19
+     }
+    },
+    "bounds": {
+     "c4/tagName": {
+      "within": [
+       42,
+       360,
+       306,
+       50
+      ]
+     },
+     "c4/plateTitle": {
+      "within": [
+       86,
+       470,
+       260,
+       30
+      ]
+     }
+    }
+   }
+  },
+  {
    "at": 21.6,
    "set": {
-    "name": "Alexandria Montgom"
+    "name": "ALEXANDRIA ELIZABETH MONTGOMERY-ASHWORTH"
    }
   },
   {
    "at": 22.4,
    "expect": {
+    "values": {
+     "c4/tagName.fitSize": {
+      "lt": 26,
+      "gt": 8
+     },
+     "c0/hiA.fitSize": {
+      "lt": 19,
+      "gt": 6
+     }
+    },
     "bounds": {
      "c4/tagName": {
       "within": [
-       30,
+       42,
        360,
-       330,
+       306,
        50
       ]
      },
@@ -254,27 +354,6 @@
        350,
        330,
        20
-      ]
-     }
-    }
-   }
-  },
-  {
-   "at": 22.5,
-   "set": {
-    "name": "ALEXANDRIA MONTGOM"
-   }
-  },
-  {
-   "at": 23.3,
-   "expect": {
-    "bounds": {
-     "c4/tagName": {
-      "within": [
-       30,
-       360,
-       330,
-       50
       ]
      }
     }
@@ -305,7 +384,8 @@
    "at": 27.6,
    "set": {
     "card": 4,
-    "name": ""
+    "name": "",
+    "title": ""
    }
   },
   {
@@ -317,6 +397,12 @@
      },
      "c4/plateTitle.text": {
       "eq": ""
+     },
+     "c4/tagName.fitSize": {
+      "eq": 26
+     },
+     "c4/plateTitle.fitSize": {
+      "eq": 16
      }
     }
    }

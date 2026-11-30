@@ -1,7 +1,7 @@
 {
  "wisp": "0.1",
  "name": "orbit-recap",
- "description": "Orbit: a personalised year-in-reading story at phone size (390x844), five tap-through cards. Host contract. Inputs: `card` (0..4, the visible card; the viewer also moves it by tapping the right two thirds (next) or left third (back), or by swiping), `books` (0..999), `pages` (0..999999), `streak` (0..9999 days), `m0`..`m11` (0..999, books per month, January first), `name` (string, up to 18 characters: a first name) and `title` (string, up to 30 characters, the book of the year), `theme` (0 Dusk, 1 Paper, 2 Citrus; cross-dissolves). Changing any number restages its card: counters glide, the page tower regrows, bars re-rise, the ring refills. Inputs `sx`, `sy`, `pk` and `o1x`..`o4y` are gesture state kept by the document; hosts leave them alone. No triggers and no events: gestures, the closing card's Replay button and its theme swatches change `card` and `theme` themselves, so a host that wants to follow along listens for `input` events on those two. Pointer: forward the pointer, down and up in artboard coordinates; a drag or a tap anywhere on the artboard navigates. The name and title are not auto-fitted (SPEC has no text-measure function): keep them within their declared lengths.",
+ "description": "Orbit: a personalised year-in-reading story at phone size (390x844), five tap-through cards. Host contract. Inputs: `card` (0..4, the visible card; the viewer also moves it by tapping the right two thirds (next) or left third (back), or by swiping), `books` (0..999), `pages` (0..999999), `streak` (0..9999 days), `m0`..`m11` (0..999, books per month, January first), `name` (string, up to 40 characters: the reader's name) and `title` (string, up to 48 characters, the book of the year), `theme` (0 Dusk, 1 Paper, 2 Citrus; cross-dissolves). Changing any number restages its card: counters glide, the page tower regrows, bars re-rise, the ring refills. Inputs `sx`, `sy`, `pk` and `o1x`..`o4y` are gesture state kept by the document; hosts leave them alone. No triggers and no events: gestures, the closing card's Replay button and its theme swatches change `card` and `theme` themselves, so a host that wants to follow along listens for `input` events on those two. Pointer: forward the pointer, down and up in artboard coordinates; a drag or a tap anywhere on the artboard navigates. The greeting, name tag and title plate shrink to fit their containers via maxWidth (SPEC §18), so short strings keep their authored size and long ones stay readable inside their margins; shorten titles longer than 48 characters with an ellipsis before passing them in.",
  "artboard": {
   "width": 390,
   "height": 844,
@@ -3818,7 +3818,8 @@
       28,
       176
      ],
-     "fill": "#FFF4E6c7"
+     "fill": "#FFF4E6c7",
+     "maxWidth": 334
     },
     {
      "id": "hiB",
@@ -4316,7 +4317,7 @@
      "name": {
       "type": "string",
       "default": "Reader",
-      "maxLength": 18
+      "maxLength": 40
      },
      "books": {
       "type": "number",
@@ -6617,7 +6618,8 @@
         394
        ],
        "align": "center",
-       "fill": "#2A1445"
+       "fill": "#2A1445",
+       "maxWidth": 298
       }
      ],
      "rotation": -2
@@ -6682,7 +6684,8 @@
         88,
         492
        ],
-       "fill": "#FFF4E6"
+       "fill": "#FFF4E6",
+       "maxWidth": 254
       }
      ]
     },
@@ -7412,12 +7415,12 @@
      "name": {
       "type": "string",
       "default": "Reader",
-      "maxLength": 18
+      "maxLength": 40
      },
      "title": {
       "type": "string",
       "default": "",
-      "maxLength": 30
+      "maxLength": 48
      },
      "theme": {
       "type": "number",
@@ -7855,12 +7858,12 @@
    "name": {
     "type": "string",
     "default": "Maya",
-    "maxLength": 18
+    "maxLength": 40
    },
    "title": {
     "type": "string",
     "default": "The Lighthouse Keeper’s Atlas",
-    "maxLength": 30
+    "maxLength": 48
    },
    "theme": {
     "type": "number",

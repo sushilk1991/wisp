@@ -33,8 +33,8 @@ Drive it with `setInput(name, value)` (or `--set name=value` in the CLI).
 | `pages` | number 0–999 999 | 9640 | pages read; sets the tower height and the count-up |
 | `streak` | number 0–9999 | 41 | longest streak in days; the ring fills toward the next milestone above it |
 | `m0` … `m11` | number 0–999 | 2 1 3 2 2 4 5 3 2 1 1 1 | books finished per month, January first; the tallest is highlighted and named |
-| `name` | string, ≤ 18 characters | `Maya` | the reader's first name (shown on cards 1 and 5) |
-| `title` | string, ≤ 30 characters | `The Lighthouse Keeper’s Atlas` | the book of the year (card 5) |
+| `name` | string, ≤ 40 characters | `Maya` | the reader's name (shown on cards 1 and 5; shrinks to fit via `maxWidth`) |
+| `title` | string, ≤ 48 characters | `The Lighthouse Keeper’s Atlas` | the book of the year (card 5; shrinks to fit via `maxWidth`) |
 | `theme` | number 0–2 | 0 | 0 Dusk, 1 Paper, 2 Citrus; cross-dissolves, even mid-story |
 
 `sx`, `sy`, `pk` and `o1x`…`o4y` are gesture state the document keeps for itself; hosts leave them alone.
@@ -64,12 +64,15 @@ a release delivered in the same frame (a trackpad tap, a dropped frame) navigate
 
 ### Long text
 
-The runtime has no text-measure expression, so `name` and `title` do not shrink to fit; the layout is sized for
-their declared lengths instead (strings beyond the length are cut by the engine). `recap-extremes.sim.json` proves
-the limits with `bounds` expectations: an 18-character name, in mixed case *and* in capitals, sits inside the
-334 px name tag (Inter Bold 26 px), and a 30-character mixed-case title sits inside its plate (Inter Bold 16 px).
-A title set entirely in capitals fits to about 24 characters. A row of capital Ws or Ms is wider than any such
-limit; if your names are long, shorten them before they reach the document.
+All three host-supplied text fields carry `maxWidth` (SPEC §18, 0.2.5): the card 1 greeting (`334 px`,
+Inter Regular 19 px), the closing card's name tag (`298 px` inside the 334 px pill, Inter Bold 26 px) and
+the book-of-the-year plate (`254 px`, Inter Bold 16 px). Short strings — including the defaults — keep
+their authored size (`fitSize === size`); longer strings up to the input caps (`40` characters for `name`,
+`48` for `title`, cut by the engine beyond that) shrink in the same step so they never overflow their
+containers while staying readable on a phone screen. For book titles longer than 48 characters, shorten
+them in the host with an ellipsis (`…`) before passing them to the document. `recap-extremes.sim.json`
+verifies both `fitSize` and `bounds` for the defaults, a 40-character name (mixed case and ALL CAPS) and
+a 48-character title.
 
 ## Components
 
@@ -115,7 +118,7 @@ done
 | `recap-tour.sim.json` | the tighter walk (with a swipe) the GIF is recorded from |
 | `recap-gestures.sim.json` | same-frame clicks, tap, swipe, slop, drag preview and cancel, clamps at both ends, host jumps, a mid-wipe reversal, and that the closing card's buttons cannot eat taps while it is leaving or still opening |
 | `recap-inputs.sim.json` | every input: books 0/999, pages 1/4,200/999,999, streak 7/365/9999, months (one peak, all zero, a flat year), accents and control characters in strings, and a recolour check of all three themes on a card and on a node three components deep |
-| `recap-extremes.sim.json` | the longest and widest names (18 characters, capitals), a 30-character title, "September" as the peak month, 999 in every bar, 999,999 pages: all inside their margins |
+| `recap-extremes.sim.json` | 40-character names (mixed case and capitals) and a 48-character title shrink via `maxWidth` while defaults keep their authored `fitSize`; "September" as the peak month, 999 in every bar, 999,999 pages: all inside their margins |
 
 The GIF is made with `node examples/recap/make-gif.mjs` (needs ffmpeg and gifsicle). The document is never at rest (the satellites and the tap hint always move), so a host that cares about battery should stop calling `advance` when the story is off screen.
 

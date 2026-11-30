@@ -169,7 +169,7 @@ sets the numbers and fires the triggers.
 
 **[Orbit](examples/recap/)** is a tap-through story in five cards: books read, pages as a growing stack,
 your best month, your longest streak and a closing card. Your app passes the numbers, the reader's name
-and the book title, and every card restages itself. It is built from reusable components and comes in
+and the book title, and every card restages itself; a long name shrinks to fit its tag. It is built from reusable components and comes in
 three colour themes.
 
 </td>
@@ -445,7 +445,8 @@ Shapes, paths, groups, animated gradients, clipping, blend modes and shadows. Ti
 poses and oscillators. A state machine with layers that override or add to each other, transitions with
 conditions and timers, and triggers. Pointer listeners on any shape. Bindings that tie a property to an
 expression, with springs for follow-through. Particles. Stroke trimming for draw-on effects. Text from a
-font embedded in the file, with live numbers such as `${temp:0}°` and strings your app sets at run time.
+font embedded in the file, with live numbers such as `${temp:0}°` and strings your app sets at run time;
+give the text a `maxWidth` and a long name shrinks to fit instead of overflowing.
 Reusable components, each with its own state machine, placed as many times as you like. And when nothing
 is moving, the players stop drawing, so an idle animation costs no CPU.
 

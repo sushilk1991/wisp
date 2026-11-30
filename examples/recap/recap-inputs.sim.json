@@ -421,7 +421,7 @@
   {
    "at": 49.5,
    "set": {
-    "name": "Maya\u0007 Rose Elizabeth Anne-Marie"
+    "name": "Maya\u0007 Rose Elizabeth Anne-Marie Montgomery-Smythe"
    }
   },
   {
@@ -429,7 +429,7 @@
    "expect": {
     "values": {
      "c4/tagName.text": {
-      "eq": "Maya Rose Elizabet"
+      "eq": "Maya Rose Elizabeth Anne-Marie Montgomer"
      }
     }
    }

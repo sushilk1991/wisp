@@ -42,13 +42,13 @@ const description =
   'Orbit: a personalised year-in-reading story at phone size (390x844), five tap-through cards. ' +
   'Host contract. Inputs: `card` (0..4, the visible card; the viewer also moves it by tapping the right two thirds ' +
   '(next) or left third (back), or by swiping), `books` (0..999), `pages` (0..999999), `streak` (0..9999 days), ' +
-  '`m0`..`m11` (0..999, books per month, January first), `name` (string, up to 18 characters: a first name) and `title` ' +
-  '(string, up to 30 characters, the book of the year), `theme` (0 Dusk, 1 Paper, 2 Citrus; cross-dissolves). ' +
+  '`m0`..`m11` (0..999, books per month, January first), `name` (string, up to 40 characters: the reader\'s name) and `title` ' +
+  '(string, up to 48 characters, the book of the year), `theme` (0 Dusk, 1 Paper, 2 Citrus; cross-dissolves). ' +
   'Changing any number restages its card: counters glide, the page tower regrows, bars re-rise, the ring refills. ' +
   'Inputs `sx`, `sy`, `pk` and `o1x`..`o4y` are gesture state kept by the document; hosts leave them alone. ' +
   'No triggers and no events: gestures, the closing card\'s Replay button and its theme swatches change `card` and `theme` themselves, so a host that wants to follow along listens for `input` events on those two. ' +
   'Pointer: forward the pointer, down and up in artboard coordinates; a drag or a tap anywhere on the artboard navigates. ' +
-  'The name and title are not auto-fitted (SPEC has no text-measure function): keep them within their declared lengths.';
+  'The greeting, name tag and title plate shrink to fit their containers via maxWidth (SPEC §18), so short strings keep their authored size and long ones stay readable inside their margins; shorten titles longer than 48 characters with an ellipsis before passing them in.';
 
 function buildDoc() {
   const componentDefs = {
@@ -145,8 +145,8 @@ function buildDoc() {
         pages: { type: 'number', default: SAMPLE.pages, min: 0, max: 999999 },
         streak: { type: 'number', default: SAMPLE.streak, min: 0, max: 9999, note: 'longest streak, in days' },
         ...monthInputs,
-        name: { type: 'string', default: SAMPLE.name, maxLength: 18 },
-        title: { type: 'string', default: SAMPLE.title, maxLength: 30 },
+        name: { type: 'string', default: SAMPLE.name, maxLength: 40 },
+        title: { type: 'string', default: SAMPLE.title, maxLength: 48 },
         theme: { type: 'number', default: 0, min: 0, max: 2, note: '0 Dusk, 1 Paper, 2 Citrus' },
         sx: { type: 'number', default: 0, note: 'gesture state: x where the press began' },
         sy: { type: 'number', default: 0, note: 'gesture state: y where the press began' },

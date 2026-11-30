@@ -166,8 +166,8 @@ function inputs() {
   s.push({ at: 45.1, set: { name: 'Åsa-Linnéa', title: 'Ficciones', books: 12, pages: 5400, theme: 1 } });
   at(48.0, val({ 'c4/tagName.text': { eq: 'Åsa-Linnéa' }, 'c4/plateTitle.text': { eq: 'Ficciones' }, ...digits('c4/t0/num', 12), ...digits('c4/t1/num', 5400) }));
   s.push({ at: 48.1, set: { theme: 2 } }); s.push({ at: 49.0, set: { theme: 0 } });
-  // control characters are stripped, over-long strings are cut to maxLength
-  s.push({ at: 49.5, set: { name: 'Maya\u0007 Rose Elizabeth Anne-Marie' } }); at(50.2, val({ 'c4/tagName.text': { eq: 'Maya Rose Elizabet' } }));
+  // control characters are stripped, over-long strings are cut to maxLength (40)
+  s.push({ at: 49.5, set: { name: 'Maya\u0007 Rose Elizabeth Anne-Marie Montgomery-Smythe' } }); at(50.2, val({ 'c4/tagName.text': { eq: 'Maya Rose Elizabeth Anne-Marie Montgomer' } }));
   // the three themes recolour a card and a node nested three components deep
   s.push({ at: 51.0, set: { theme: 1 } }); at(54.2, val({ 'c4/bg.fill': { eq: '#f4e2ec' }, 'c4/t0/num/d0.fill': { eq: '#1e2433' } }));
   s.push({ at: 54.3, set: { theme: 2 } }); at(57.5, val({ 'c4/bg.fill': { eq: '#ff8db4' }, 'c4/t0/num/d0.fill': { eq: '#14213d' } }));
@@ -179,11 +179,19 @@ function inputs() {
 function extremes() {
   const s = [];
   const at = (t, expect) => s.push({ at: t, expect });
-  const LONG_NAME = 'Wolfgang Schwarzk'; // 17 wide capitals-and-lowercase characters
-  const LONG_TITLE = 'The Name of the Wind: Day Three'.slice(0, 30);
-  s.push({ at: 0.05, set: { name: LONG_NAME, title: LONG_TITLE, books: 999, pages: 999999, streak: 9999 } });
-  // card 0: name line and the three-digit hero fit inside the 28 px margins
-  at(3.5, { bounds: { 'c0/hiA': { within: [20, 150, 350, 40] }, 'c0/hero/num/d2': { within: [20, 330, 350, 240] }, 'c0/pillText': { within: [60, 680, 270, 40] } } });
+  const LONG_NAME = 'Alexandria Elizabeth Montgomery-Ashworth'; // 40 characters
+  const LONG_TITLE = 'The Extraordinary Chronicle of the Glass Compass'; // 48 characters
+  if (LONG_NAME.length !== 40) throw new Error(`expected 40-char LONG_NAME, got ${LONG_NAME.length}`);
+  if (LONG_TITLE.length !== 48) throw new Error(`expected 48-char LONG_TITLE, got ${LONG_TITLE.length}`);
+
+  // default short strings keep their authored sizes (fitSize === size)
+  at(0.05, val({ 'c0/hiA.fitSize': { eq: 19 }, 'c4/tagName.fitSize': { eq: 26 }, 'c4/plateTitle.fitSize': { eq: 16 } }));
+  s.push({ at: 0.1, set: { name: LONG_NAME, title: LONG_TITLE, books: 999, pages: 999999, streak: 9999 } });
+  // card 0: 40-character name shrinks to fit inside the 28 px margins, and the three-digit hero fits
+  at(3.5, {
+    values: { 'c0/hiA.text': { eq: `This year, ${LONG_NAME},` }, 'c0/hiA.fitSize': { lt: 19, gt: 8 } },
+    bounds: { 'c0/hiA': { within: [20, 150, 350, 40] }, 'c0/hero/num/d2': { within: [20, 330, 350, 240] }, 'c0/pillText': { within: [60, 680, 270, 40] } },
+  });
   s.push({ at: 3.6, set: { card: 1 } });
   at(7.5, { bounds: { 'c1/hero/num/d5': { within: [20, 180, 350, 120] }, 'c1/hero/num/d0': { within: [20, 180, 350, 120] }, 'c1/hero/num/comma': { within: [20, 180, 350, 130] } } });
   s.push({ at: 7.6, set: { card: 2 } });
@@ -192,16 +200,36 @@ function extremes() {
   s.push({ at: 11.6, set: { card: 3 } });
   at(15.5, { bounds: { 'c3/hero/num/d3': { within: [90, 440, 210, 140] }, 'c3/hero/num/d0': { within: [90, 440, 210, 140] }, 'c3/mileHit': { within: [45, 690, 300, 50] } } });
   s.push({ at: 15.6, set: { card: 4 } });
-  // card 4: the longest name and title stay inside their plates
-  at(20.0, { bounds: { 'c4/tagName': { within: [42, 360, 306, 50] }, 'c4/plateTitle': { within: [86, 470, 260, 30] }, 'c4/t1/num/d5': { within: [150, 590, 90, 60] } } });
-  // shortest name: one letter
+  // card 4: 40-character name and 48-character title shrink below authored size and stay inside their plates
+  at(20.0, {
+    values: {
+      'c4/tagName.text': { eq: LONG_NAME },
+      'c4/tagName.fitSize': { lt: 26, gt: 10 },
+      'c4/plateTitle.text': { eq: LONG_TITLE },
+      'c4/plateTitle.fitSize': { lt: 16, gt: 9 },
+    },
+    bounds: { 'c4/tagName': { within: [42, 360, 306, 50] }, 'c4/plateTitle': { within: [86, 470, 260, 30] }, 'c4/t1/num/d5': { within: [150, 590, 90, 60] } },
+  });
+  // shortest name: one letter, keeps authored size
   s.push({ at: 20.1, set: { name: 'J', title: '' } });
-  at(21.0, { bounds: { 'c4/tagName': { within: [42, 360, 306, 50] } } });
-  // exactly 18 characters, mixed case and ALL CAPS, inside the name tag (334 px wide at x 28..362)
-  s.push({ at: 21.6, set: { name: 'Alexandria Montgom' } }); at(22.4, { bounds: { 'c4/tagName': { within: [30, 360, 330, 50] }, 'c4/tagLabel': { within: [30, 350, 330, 20] } } });
-  s.push({ at: 22.5, set: { name: 'ALEXANDRIA MONTGOM' } }); at(23.3, { bounds: { 'c4/tagName': { within: [30, 360, 330, 50] } } });
+  at(21.0, {
+    values: { 'c4/tagName.fitSize': { eq: 26 }, 'c4/plateTitle.fitSize': { eq: 16 } },
+    bounds: { 'c4/tagName': { within: [42, 360, 306, 50] } },
+  });
+  // default short strings on card 4 keep their authored sizes unchanged
+  s.push({ at: 21.1, set: { name: 'Maya', title: 'The Lighthouse Keeper’s Atlas' } });
+  at(21.5, {
+    values: { 'c4/tagName.fitSize': { eq: 26 }, 'c4/plateTitle.fitSize': { eq: 16 }, 'c0/hiA.fitSize': { eq: 19 } },
+    bounds: { 'c4/tagName': { within: [42, 360, 306, 50] }, 'c4/plateTitle': { within: [86, 470, 260, 30] } },
+  });
+  // 40 characters in ALL CAPS still fits inside the name tag (334 px wide at x 28..362) and greeting
+  s.push({ at: 21.6, set: { name: LONG_NAME.toUpperCase() } });
+  at(22.4, {
+    values: { 'c4/tagName.fitSize': { lt: 26, gt: 8 }, 'c0/hiA.fitSize': { lt: 19, gt: 6 } },
+    bounds: { 'c4/tagName': { within: [42, 360, 306, 50] }, 'c4/tagLabel': { within: [30, 350, 330, 20] } },
+  });
   s.push({ at: 23.4, set: { card: 0 } }); at(27.5, { bounds: { 'c0/hiA': { within: [20, 150, 350, 40] } } });
-  s.push({ at: 27.6, set: { card: 4, name: '' } }); at(30.4, val({ 'c4/tagName.text': { eq: '' }, 'c4/plateTitle.text': { eq: '' } }));
+  s.push({ at: 27.6, set: { card: 4, name: '', title: '' } }); at(30.4, val({ 'c4/tagName.text': { eq: '' }, 'c4/plateTitle.text': { eq: '' }, 'c4/tagName.fitSize': { eq: 26 }, 'c4/plateTitle.fitSize': { eq: 16 } }));
   // "September" is the widest month name; give it the peak, then fill the year with 999s
   s.push({ at: 30.5, set: { card: 2, name: 'Maya', m0: 1, m1: 1, m2: 1, m3: 1, m4: 1, m5: 1, m6: 1, m7: 1, m8: 9, m9: 1, m10: 1, m11: 1 } });
   at(34.0, { bounds: { 'c2/mn8': { within: [20, 150, 350, 120] } }, values: { 'c2/mn8.opacity': { gt: 0.9 } } });

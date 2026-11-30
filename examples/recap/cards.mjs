@@ -62,7 +62,7 @@ export function card0() {
       ell('d2', 195, 468, 150, 150, { fill: '@bg2/70' }),
       ell('d3', 195, 468, 104, 104, { fill: '@bg2' }),
     ]),
-    txt('hiA', 'This year, ${name},', [28, 176], 19, { font: 'ui', fill: '@ink/78' }),
+    txt('hiA', 'This year, ${name},', [28, 176], 19, { font: 'ui', fill: '@ink/78', maxWidth: 334 }),
     txt('hiB', 'you read', [28, 226], 46, { font: 'display', fill: '@ink' }),
     grp('orbBack', [195, 468], rings.map(([rx, ry, t, sp, ph, kd, sz], i) => orbit(`ob${i}`, false, rx, ry, t, sp, ph, kd, sz))),
     inst('hero', 'stat', { value: 'books', p: 'is("go", "on") ? books : 0', w: 330, cap: 232, gap: 58, lsize: 28, label: 'books', tp: T }, { x: 195, y: 560 }),
@@ -78,7 +78,7 @@ export function card0() {
   ];
   return finish(0, E, { nodes, bindings }, {
     inputs: {
-      name: { type: 'string', default: 'Reader', maxLength: 18 },
+      name: { type: 'string', default: 'Reader', maxLength: 40 },
       books: { type: 'number', default: 0, min: 0, max: 999 },
     },
     countAfter: 0.55,
@@ -235,14 +235,14 @@ export function card4() {
     grp('tag', [195, 380], [
       rect('tagBg', 195, 380, 334, 74, { radius: 22, fill: '@acc' }),
       txt('tagLabel', 'A READER NAMED', [195, 361], 10.5, { font: 'display', align: 'center', fill: '@on/70', letterSpacing: 2.2 }),
-      txt('tagName', '${name}', [195, 394], 26, { font: 'display', align: 'center', fill: '@on' }),
+      txt('tagName', '${name}', [195, 394], 26, { font: 'display', align: 'center', fill: '@on', maxWidth: 298 }),
     ], { rotation: -2 }),
     grp('plate', [195, 480], [
       rect('plateBg', 195, 480, 334, 84, { radius: 20, fill: '@bg2' }),
       rect('plateBook', 62, 480, 30, 46, { radius: 5, fill: '@acc2' }),
       rect('plateSpine', 52, 480, 5, 46, { fill: '@bg/30' }),
       txt('plateLabel', 'BOOK OF THE YEAR', [88, 466], 10.5, { font: 'display', fill: '@hi', letterSpacing: 2 }),
-      txt('plateTitle', '${title}', [88, 492], 16, { font: 'display', fill: '@ink' }),
+      txt('plateTitle', '${title}', [88, 492], 16, { font: 'display', fill: '@ink', maxWidth: 254 }),
     ]),
     grp('trio', [195, 628], [
       miniRing('r0', 72, 'min(books / 24, 1)', 'is("go", "on") ? min(books / 24, 1) : 0'),
@@ -283,8 +283,8 @@ export function card4() {
   ];
   return finish(4, E, { nodes, bindings }, {
     inputs: {
-      name: { type: 'string', default: 'Reader', maxLength: 18 },
-      title: { type: 'string', default: '', maxLength: 30 },
+      name: { type: 'string', default: 'Reader', maxLength: 40 },
+      title: { type: 'string', default: '', maxLength: 48 },
       theme: { type: 'number', default: 0, min: 0, max: 2 },
       live: { type: 'bool', default: false, note: 'true while this is the visible card and its bloom has mostly opened: the buttons answer only then' },
       books: { type: 'number', default: 0, min: 0, max: 999 },
