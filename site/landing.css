@@ -420,9 +420,20 @@ canvas[role="button"]:focus-visible { outline: 3px solid var(--teal); outline-of
 
 /* Phone sizes next to Rive (site/numbers.ts NATIVE_SIZES); absent until measured. */
 .native-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px; }
+.bars.native figcaption { display: grid; gap: 0.35rem; }
+.bars.native .native-plat { font-size: 0.86rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--kibo-deep); }
+.bars.native .native-fig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; }
+.bars.native .native-fig b { font-size: clamp(2.4rem, 4.4vw, 3.6rem); font-weight: 900; letter-spacing: -0.04em; line-height: 1; color: var(--kibo-deep); white-space: nowrap; }
+.bars.native .native-fig span { font-size: clamp(1.1rem, 1.8vw, 1.4rem); font-weight: 800; color: var(--ink); white-space: nowrap; }
+.bars.native figcaption .native-lede { color: var(--ink-2); font-size: 0.95rem; }
 .bars.native li { grid-template-areas: none; grid-template-columns: minmax(0, 1fr) auto; }
-.bars.native li > .bar-track, .bars.native li > .bar-sub { grid-area: auto; grid-column: 1 / -1; }
-.bar-sub { font-size: 0.8rem; color: var(--ink-3); font-weight: 700; }
+.bars.native li > * { grid-area: auto; }
+.bars.native li > .bar-name { grid-column: 1; }
+.bars.native li > .bar-kb { grid-column: 2; }
+.bars.native li > .bar-track, .bars.native li > .bar-sub { grid-column: 1 / -1; }
+.bar-track.thin { height: 6px; }
+.bar-track.thin .bar { opacity: 0.55; }
+.bar-sub { font-size: 0.8rem; color: var(--ink-3); font-weight: 700; margin-top: 2px; }
 .native-note { margin: 14px 0 0; color: #e9d6c6; font-size: 0.95rem; max-width: 60rem; }
 @media (max-width: 860px) { .native-sizes { grid-template-columns: minmax(0, 1fr); } }
 .band-dark .bars .bar-name a { color: var(--ink); }

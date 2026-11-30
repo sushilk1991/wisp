@@ -378,10 +378,13 @@ agent, and it makes different choices because of that.
 | The file you ship | The JSON file the agent wrote. No export step | A compiled binary `.riv`, exported from the editor or compiled from RML ([format](https://rive.app/docs/runtimes/advanced-topic/format)) | Lottie JSON, or a `.lottie` ZIP when you need interactivity ([format](https://docs.lottiefiles.com/en/format)) |
 | Interactivity | State machine, pointer events, springs and expressions, in the same file | State machines | None in Lottie JSON. State machines in dotLottie ([docs](https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines)) |
 | What a browser downloads to play it | **34 kB** | 349 kB for the smallest runtime, 910 kB for the recommended one | 406 kB for dotLottie. 64 kB for `lottie-web`, which has no interactivity |
+| What it adds to a phone app's download | **0.9 MB** on iOS, **1.1 MB** on Android | 2.3 MB on iOS, 3.3 MB on Android, measured the same way. Rive's [own page](https://rive.app/docs/runtimes/runtime-sizes) lists about 1.67 MB and 2.40 MB for an earlier version | Not measured |
 | Cost | Free and open source. No editor, no seats | The free plan adds a Rive splash screen to exports. Paid plans start at $9 per seat a month, billed yearly ([pricing](https://rive.app/docs/account-admin/pricing)) | The players are open source. LottieFiles plans are paid per user ([pricing](https://lottiefiles.com/pricing)) |
 
 So Wisp's web player is about ten times smaller than Rive's smallest one and twelve times smaller than
-dotLottie's.
+dotLottie's. On a phone, Wisp adds about a third of what Rive adds on Android and about 40 percent of what
+it adds on iOS. Rive's runtime does more for those bytes: text shaping, audio, layout, scripting and a GPU
+renderer.
 
 How we measured: each figure is the JavaScript plus any WebAssembly a browser fetches to play one
 animation, compressed with Brotli at its highest setting, taken on 30 November 2026 from the published npm
@@ -393,6 +396,15 @@ minified, [`@lottiefiles/dotlottie-web`](https://www.npmjs.com/package/@lottiefi
 [size page](https://rive.app/docs/runtimes/runtime-sizes), dated January 2026, counts only the WebAssembly
 and lists 222 kB and 648 kB. Wisp's player has no WebAssembly; `pnpm build:runtime` builds it and
 `node build/size-report.mjs` prints its size.
+
+On phones, each figure is the difference between an otherwise empty app with and without the runtime,
+with no animation file in it, taken on 30 November 2026. On Android: release APKs for arm64-v8a with R8,
+download size as estimated by `apkanalyzer`. Wisp adds 1.07 MB to the download and 2.38 MB installed;
+`rive-android` 11.17.0 adds 3.26 MB and 8.59 MB. On iOS: unsigned Release builds for arm64, zipped. Wisp
+adds 0.92 MB and 2.01 MB installed; `RiveRuntime` 6.31.0 adds 2.34 MB and 5.79 MB. Rive's size page uses
+Apple's App Thinning report, which needs a signed export and may give different values; its Android figure
+predates scripting being included. No physical phone was used. [`bench/native-size`](bench/native-size)
+holds the three apps and the command that rebuilds and measures them.
 
 Where they are ahead, plainly. Rive has a visual editor that many designers already know, a GPU renderer,
 meshes, text layout, data binding, scripting and audio, and official runtimes for Flutter, React Native

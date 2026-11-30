@@ -62,13 +62,13 @@ export function barsHtml(): string {
 
 /** Decimal megabytes or kilobytes, as the size chart writes them. */
 export function formatBytes(n: number): string {
-  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.round(n / 1000)} kB`;
+  return n >= 500_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.round(n / 1000)} kB`;
 }
 
 /**
- * Phone sizes next to Rive, one card per platform in the size chart's visual language. Empty while
- * `NATIVE_SIZES` is null. The bars are scaled per platform to the larger figure, so a platform where Wisp
- * is larger reads that way as plainly as one where it is smaller.
+ * Phone sizes next to Rive, one card per platform: a display figure (what the download grows by) over a
+ * bar chart like the web one. Empty while `NATIVE_SIZES` is null. Everything is worded from the numbers,
+ * so a platform where Wisp is larger says so as plainly as one where it is smaller.
  */
 export function nativeSizesHtml(sizes: typeof NATIVE_SIZES = NATIVE_SIZES): string {
   if (!sizes) return "";
@@ -78,29 +78,46 @@ export function nativeSizesHtml(sizes: typeof NATIVE_SIZES = NATIVE_SIZES): stri
       { name: "Rive", us: false, d: p.rive.downloadBytes, i: p.rive.installedBytes, note: p.rive.version },
     ];
     const max = Math.max(...rows.flatMap((r) => [r.d, r.i]));
-    const bar = (v: number) => `<span class="bar-track"><span class="bar" style="--w:${((v / max) * 100).toFixed(2)}%"></span></span>`;
-    const ratio = p.wisp.downloadBytes <= p.rive.downloadBytes
-      ? `Wisp adds ${(p.rive.downloadBytes / p.wisp.downloadBytes).toFixed(1)}&times; less to the download`
-      : `Wisp adds ${(p.wisp.downloadBytes / p.rive.downloadBytes).toFixed(1)}&times; more to the download`;
+    const w = (v: number) => ((v / max) * 100).toFixed(2);
+    // Worded as a share of what Rive adds, never as "N times smaller"; a larger Wisp reads as plainly.
+    const share = p.wisp.downloadBytes / p.rive.downloadBytes;
+    const pct = Math.round(share * 10) * 10;
+    const lede = share > 1.05 ? `About ${Math.round((share - 1) * 100)} percent more than Rive adds`
+      : share >= 0.95 ? "About the same as Rive adds"
+      : share >= 0.3 && share < 0.36 ? "About a third of what Rive adds"
+      : `About ${pct} percent of what Rive adds`;
     return `
             <figure class="bars native">
-              <figcaption><b>${esc(p.platform)}: what an empty app grows by</b> <span>${ratio}</span></figcaption>
+              <figcaption>
+                <span class="native-plat">${esc(p.platform)}</span>
+                <span class="native-fig"><b>${formatBytes(p.wisp.downloadBytes)}</b> <span>vs ${formatBytes(p.rive.downloadBytes)}</span></span>
+                <span class="native-lede">${lede} to the download of an otherwise empty app.</span>
+              </figcaption>
               <ul>${rows.map((r) => `
                 <li${r.us ? ' class="us"' : ""}>
-                  <span class="bar-name">${esc(r.name)}<small>${esc(r.note)} · download, then installed</small></span>
+                  <span class="bar-name">${esc(r.name)}<small>${esc(r.note)}</small></span>
                   <span class="bar-kb">${formatBytes(r.d)}</span>
-                  ${bar(r.d)}
-                  <span class="bar-sub">${formatBytes(r.i)} installed</span>
-                  ${bar(r.i)}
+                  <span class="bar-track"><span class="bar" style="--w:${w(r.d)}%"></span></span>
+                  <span class="bar-sub">${formatBytes(r.i)} once installed</span>
+                  <span class="bar-track thin"><span class="bar" style="--w:${w(r.i)}%"></span></span>
                 </li>`).join("")}
               </ul>
-              ${p.rive.published ? `<p class="fine">Rive publishes ${formatBytes(p.rive.published.bytes)} for ${esc(p.rive.published.what)} (<a href="${esc(p.rive.published.href)}">source</a>).</p>` : ""}
             </figure>`;
   };
+  const listed = sizes.platforms.filter((p) => p.rive.published);
+  const listedLine = listed.length
+    ? ` Rive's own page lists about ${listed.map((p) => `${(p.rive.published!.bytes / 1_000_000).toFixed(2)} MB`).join(" and ")} for an earlier version (<a href="${esc(listed[0]!.rive.published!.href)}">sizes</a>).`
+    : "";
   return `
           <div class="native-sizes card-row">${sizes.platforms.map(card).join("")}
           </div>
-          <p class="native-note">Measured ${esc(sizes.measured)} on an empty app, one method for both. Rive's runtime also brings text shaping, audio, layout and a GPU renderer; Wisp's does not. <a href="${esc(sizes.methodHref)}">How it was measured</a>.</p>`;
+          <p class="native-note">Rive's runtime does more for those bytes: text shaping, audio, layout, scripting and a GPU renderer.${listedLine} Measured ${esc(sizes.measured)} on unsigned builds with no physical phone (<a href="${esc(sizes.methodHref)}">method</a>).</p>`;
+}
+
+/** One sentence for a "Where it runs" card, or nothing while the size is unmeasured. */
+export function platformSizeLine(platform: NativeSize["platform"]): string {
+  const p = NATIVE_SIZES?.platforms.find((x) => x.platform === platform);
+  return p ? ` It adds about ${formatBytes(p.wisp.downloadBytes)} to an app's download (<a href="#compare">next to Rive</a>).` : "";
 }
 
 /** The start commands. Never an npm command while the package is unpublished. */
@@ -136,6 +153,8 @@ export function fillLandingHtml(html: string, repoRoot: string): string {
     "start-count": () => String(START_COMMANDS.length === 1 ? "one command" : `${["zero", "one", "two", "three", "four", "five", "six", "seven"][START_COMMANDS.length] ?? START_COMMANDS.length} commands`),
     cli: () => CLI,
     "native-sizes": () => nativeSizesHtml(),
+    "size-ios": () => platformSizeLine("iOS"),
+    "size-android": () => platformSizeLine("Android"),
   };
   return html.replace(/<!--@([a-z-]+)-->/g, (_m, name: string) => {
     const fill = parts[name];

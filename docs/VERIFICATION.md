@@ -73,6 +73,38 @@ are rejected with an error) produced the same 12,126 messages from the old and t
 location, text and hint. A test now holds every message template in place
 (`test/core/diagnostic-messages.test.ts`).
 
+## Native app size
+
+What a runtime adds to an otherwise empty phone app, measured on 30 November 2026 for Wisp and for Rive
+with one method. Each row is the app with one runtime view on screen minus the same app without it. No app
+contains an animation file.
+
+| Platform | Runtime | Added to download | Added installed |
+| --- | --- | ---: | ---: |
+| Android, arm64-v8a | Wisp at 5eac9f9 | 1,069,361 B (1.07 MB) | 2,383,567 B (2.38 MB) |
+| Android, arm64-v8a | `rive-android` 11.17.0 | 3,260,700 B (3.26 MB) | 8,591,876 B (8.59 MB) |
+| iOS, arm64 | Wisp at 5eac9f9 | 924,784 B (0.92 MB) | 2,014,472 B (2.01 MB) |
+| iOS, arm64 | `RiveRuntime` 6.31.0 | 2,341,258 B (2.34 MB) | 5,790,657 B (5.79 MB) |
+
+- Android: release APKs, R8 and resource shrinking on, one ABI. Download is the `apkanalyzer apk
+  download-size` estimate; installed is the sum of the APK entries' uncompressed sizes. Wisp's native
+  library is 1,977,272 B and it brings a 157,720 B JNA dispatch library; Rive's is 6,368,360 B plus a
+  1,292,904 B shared C++ standard library.
+- iOS: unsigned Release archives built with `CODE_SIGNING_ALLOWED=NO`. Download is the size of the `.app`
+  zipped at the highest level, an estimate; installed is the `.app`'s file bytes. Apple's App Thinning
+  report needs a signed export and was not available, so the same unsigned method was used for all three
+  apps.
+- Rive publishes about 1.67 MB download and 4.66 MB installed for iOS (from App Thinning) and 2.40 MB and
+  7.03 MB for Android arm64, on a [page](https://rive.app/docs/runtimes/runtime-sizes) dated January 2026.
+  Its Android figures exclude the scripting engine, which the current package includes. Our Rive figures
+  are larger than those, so the ratios quoted in the README would be smaller against Rive's own numbers:
+  Wisp's download cost is 45 percent of Rive's published Android figure and 55 percent of its iOS one.
+- Rive's runtime includes text shaping, audio, layout, scripting and a GPU renderer. Wisp's does not.
+- Not tested: a physical phone, App Store or Play Store delivery, other ABIs.
+
+`bash bench/native-size/run.sh` rebuilds the apps and prints the table; see
+[`bench/native-size/README.md`](../bench/native-size/README.md) for the toolchain.
+
 ## Native raster performance
 
 The native renderer is a CPU rasterizer. On an Apple M4 Max, for the baby document:

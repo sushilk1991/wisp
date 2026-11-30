@@ -372,12 +372,14 @@ test("landing keyboard: the UI kit and the lamp take Enter and Space", async ({ 
  * Rows of sibling cards. Each group lists the cards; cards whose tops are within 2 px form one row.
  * `inner` names parts that must line up across a row (their top, or their bottom for `pin`).
  */
-const CARD_ROWS: { name: string; cards: string; inner?: { sel: string; edge: "top" | "bottom" }[] }[] = [
+const CARD_ROWS: { name: string; cards: string; optional?: boolean; inner?: { sel: string; edge: "top" | "bottom" }[] }[] = [
   { name: "steps", cards: ".steps > .step", inner: [{ sel: ":scope > h3", edge: "top" }] },
   { name: "lamp", cards: ".lamp-layout > *" },
   { name: "start", cards: ".start-grid > .start-card", inner: [{ sel: ":scope > h3", edge: "top" }, { sel: ":scope > .copyable", edge: "top" }] },
   { name: "platforms", cards: ".platform-cards > li", inner: [{ sel: ":scope > h3", edge: "top" }, { sel: ".measure b", edge: "top" }] },
   { name: "compare", cards: "#compare .compare > *" },
+  // Phone sizes appear only once site/numbers.ts NATIVE_SIZES is filled.
+  { name: "native sizes", cards: "#compare .native-sizes > *", optional: true, inner: [{ sel: ".native-fig", edge: "top" }, { sel: "ul", edge: "top" }] },
   { name: "stats", cards: "#compare .stats > .stat", inner: [{ sel: ".stat-fig b", edge: "top" }, { sel: ":scope > p:last-child", edge: "top" }] },
   { name: "examples", cards: "#bento > .tile", inner: [{ sel: "h3", edge: "top" }, { sel: ".tile-foot", edge: "bottom" }] },
 ];
@@ -409,7 +411,7 @@ test("landing card rows: at 1280 and 1920 px every row of cards shares a top and
       };
       for (const g of groups) {
         const cards = [...document.querySelectorAll(g.cards)].filter((c) => (c as HTMLElement).offsetParent !== null);
-        if (cards.length < 2) problems.push(`${g.name}: ${cards.length} cards found for ${g.cards}`);
+        if (cards.length < 2 && !(g.optional && cards.length === 0)) problems.push(`${g.name}: ${cards.length} cards found for ${g.cards}`);
         const rows: Element[][] = [];
         for (const c of cards) {
           const top = c.getBoundingClientRect().top;
@@ -443,6 +445,30 @@ test("landing card rows: at 1280 and 1920 px every row of cards shares a top and
     }, CARD_ROWS);
     expect(found, `${width}px`).toEqual([]);
   }
+});
+
+test("phone sizes next to Rive: worded from the numbers either way, with the required notes", async ({ page }) => {
+  const { nativeSizesHtml } = await import("../../site/static-html.ts");
+  expect(nativeSizesHtml(null)).toBe("");
+  // The published page: the download figures and every required note, no installed-size headline.
+  await page.goto("./");
+  const slot = page.locator("#compare .native-sizes");
+  await expect(slot.locator(".native-fig")).toHaveText(["0.9 MB vs 2.3 MB", "1.1 MB vs 3.3 MB"]);
+  await expect(slot).toContainText("About 40 percent of what Rive adds");
+  await expect(slot).toContainText("About a third of what Rive adds");
+  const note = page.locator("#compare .native-note");
+  await expect(note).toContainText("Rive's runtime does more for those bytes: text shaping, audio, layout, scripting and a GPU renderer.");
+  await expect(note).toContainText("Rive's own page lists about 1.67 MB and 2.40 MB for an earlier version");
+  await expect(note).toContainText("on unsigned builds with no physical phone");
+  await expect(note.getByRole("link", { name: "method" })).toHaveAttribute("href", "https://github.com/sushilk1991/wisp/tree/main/bench/native-size");
+  expect(await page.locator("#compare").innerText()).not.toMatch(/times smaller than Rive's runtime|half the size/i);
+  // The same component says so plainly when Wisp is the larger one.
+  const side = (bytes: number) => ({ downloadBytes: bytes, installedBytes: bytes * 2, version: "x" });
+  const html = nativeSizesHtml({
+    measured: "today", methodHref: "https://example.com/method",
+    platforms: [{ platform: "Android", wisp: side(4_000_000), rive: side(3_300_000) }],
+  });
+  expect(html).toContain("About 21 percent more than Rive adds");
 });
 
 test("full-page screenshots at 390, 768, 1280 and 1920 px", async ({ page }) => {

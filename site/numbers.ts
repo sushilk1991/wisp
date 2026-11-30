@@ -50,4 +50,20 @@ export interface NativeSize {
  * it is null the page shows nothing about phone sizes (site/static-html.ts). When filled, the comparison
  * shows one pair per platform, whichever way the numbers go.
  */
-export const NATIVE_SIZES: { measured: string; methodHref: string; platforms: readonly NativeSize[] } | null = null;
+export const NATIVE_SIZES: { measured: string; methodHref: string; platforms: readonly NativeSize[] } | null = {
+  // Same figures as README.md; measured by bench/native-size on unsigned builds, no physical phone.
+  measured: "30 November 2026",
+  methodHref: "https://github.com/sushilk1991/wisp/tree/main/bench/native-size",
+  platforms: [
+    {
+      platform: "iOS",
+      wisp: { downloadBytes: 920_000, installedBytes: 2_010_000, version: "commit 5eac9f9, arm64" },
+      rive: { downloadBytes: 2_340_000, installedBytes: 5_790_000, version: "RiveRuntime 6.31.0, arm64", published: { bytes: 1_670_000, what: "iOS", href: "https://rive.app/docs/runtimes/runtime-sizes" } },
+    },
+    {
+      platform: "Android",
+      wisp: { downloadBytes: 1_070_000, installedBytes: 2_380_000, version: "commit 5eac9f9, arm64-v8a" },
+      rive: { downloadBytes: 3_260_000, installedBytes: 8_590_000, version: "rive-android 11.17.0, arm64-v8a", published: { bytes: 2_400_000, what: "Android", href: "https://rive.app/docs/runtimes/runtime-sizes" } },
+    },
+  ],
+};
