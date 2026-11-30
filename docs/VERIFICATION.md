@@ -136,13 +136,20 @@ Screenshots: `studio/out/`.
 ## Landing page
 
 `pnpm build:site` builds the landing page, the gallery (`showcase.html`), Studio and the baby page for
-GitHub Pages. Before its first animation runs, the landing page makes 6 requests: the HTML, one
-stylesheet, three scripts and Kibo's document. HTML, CSS and JavaScript together are 169 kB, or 52 kB with
-Brotli compression (the player is 37 kB of that); Kibo's document adds 7.5 kB. Every other animation on
-the page is fetched and created only when its card comes within 600 px of the viewport, and paused when
-it scrolls away. The "landing weight" case in `test/e2e/site.spec.ts` measures this on every run and
-fails above 80 kB; the same file checks the page at 390 px (44 px tap targets, no sideways scroll, the
-comparison as stacked cards) and runs the lamp's test script on the page.
+GitHub Pages. Before its first animation runs, the landing page makes 7 requests: the HTML, one
+stylesheet, three scripts, Kibo's document and an 8 kB still of Kibo that shows until the player draws.
+HTML, CSS and JavaScript together are 54 kB with Brotli compression. The chunk that holds the player is
+37 kB of that: the site bundles the player from source together with code its pages share, so it is a
+little larger than the standalone 34 kB file. Kibo's document adds 7.5 kB. Every other animation on the
+page is fetched and created only when its card comes within 600 px of the viewport, and paused when it
+scrolls away.
+
+`test/e2e/site.spec.ts` checks the built page in Chromium on every run: the weight above (it fails over
+80 kB), the page at 390 px (every visible control at least 44 px tall, no sideways scroll, the comparison
+as stacked cards), a touch screen, JavaScript switched off, a document that fails to load, keyboard use
+of the small controls, and the lamp's test script running on the page. Safari's engine was checked once
+by hand with `site/tools/webkit-shots.mjs` at 390 and 1280 px (same headline wraps as Chromium, no
+overflow, no console errors); it is not part of the automated run, and no real iPhone has opened the page.
 
 ## Clean checkout
 

@@ -8,9 +8,8 @@
  */
 import { load, type WispPlayer } from "../src/player/index.ts";
 import type { WispEvent } from "../src/core/types.ts";
-import { PACKAGE, PLAYER_SIZES, REPO_URL } from "./numbers.ts";
+import { REPO_URL } from "./numbers.ts";
 import lampScriptText from "../examples/cookbook/toggle-lamp.sim.json?raw";
-import studioShot from "../studio/out/19-tweaks-export-light.png";
 
 // ── site paths ───────────────────────────────────────────────────────────
 // The page sits at /site/ in the dev server and at the site root once built; data-root says which.
@@ -67,7 +66,10 @@ async function fetchDoc(src: string): Promise<string> {
 async function startHero(): Promise<void> {
   const canvas = document.getElementById("hero-canvas") as HTMLCanvasElement;
   const stage = document.getElementById("hero-stage") as HTMLElement;
-  const player = await load(await fetchDoc("examples/mascot/mascot.wisp.json"), canvas, { pointer: "window", autoplay: false });
+  // The page's head started this fetch already; fall back to fetching here.
+  const early = (window as unknown as { __kiboDoc?: Promise<string> }).__kiboDoc;
+  const doc = early ? await early : await fetchDoc("examples/mascot/mascot.wisp.json");
+  const player = await load(doc, canvas, { pointer: "window", autoplay: false });
   registry.player = player;
   register("hero", player, stage);
   // The hero is above the fold by construction: start now rather than a frame later when the
@@ -89,6 +91,7 @@ async function startHero(): Promise<void> {
   }
   player.on("input", (e) => { if (e.type === "input" && e.name === "mood") sync(); });
   sync();
+  for (const b of buttons) b.disabled = false;
   stage.classList.add("ready");
 }
 
@@ -110,6 +113,8 @@ interface Piece {
   ask: string;
   blurb: string;
   hint: string;
+  /** What a finger does, where it differs from the mouse (checked with a touch-screen browser). */
+  touchHint?: string;
   pointer: "window" | "canvas";
   controls: Control[];
 }
@@ -125,7 +130,7 @@ const PIECES: Piece[] = [
     slug: "mascot-everywhere", src: "examples/mascot/mascot-everywhere.wisp.json", w: 960, h: 540, layout: "wide",
     ask: "A mascot you make once and use everywhere",
     blurb: "One component placed four times: it waves on welcome, thinks while files sync, cheers when the build ships and sulks offline.",
-    hint: "Move your pointer; click a mascot to poke it.", pointer: "window",
+    hint: "Move your pointer; click a mascot to poke it.", touchHint: "Tap a mascot to poke it; tap a card's button to change its mood.", pointer: "window",
     controls: [
       { kind: "action", label: "Shuffle moods", run: (p) => { for (const k of ["welcomeMood", "loadingMood", "successMood", "offlineMood"]) p.set(k, randomInt(0, 6)); } },
       { kind: "toggle", label: "Follow pointer", input: "followPointer" },
@@ -134,7 +139,7 @@ const PIECES: Piece[] = [
   {
     slug: "onboarding", src: "examples/onboarding/onboarding.wisp.json", w: 390, h: 844, layout: "phone",
     ask: "Onboarding for your app",
-    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number.",
+    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number to change the page.",
     hint: "Tap Next in the phone, or pick a page.", pointer: "canvas",
     controls: [{ kind: "choice", label: "Page", input: "page", options: [["1", 0], ["2", 1], ["3", 2]] }],
   },
@@ -153,7 +158,7 @@ const PIECES: Piece[] = [
     slug: "cluster", src: "examples/cluster/cluster.wisp.json", w: 960, h: 480, layout: "wide",
     ask: "A dashboard driven by live numbers",
     blurb: "The instrument cluster of an imaginary e-scooter. The needle settles like a real one and the digits never jump.",
-    hint: "Drag the throttle on the right edge, or use the controls.", pointer: "canvas",
+    hint: "Drag the throttle on the right edge, or use the controls.", touchHint: "Use the controls below to drive it.", pointer: "canvas",
     controls: [
       { kind: "range", label: "Speed", input: "speed", min: 0, max: 60, step: 1, format: (v) => `${v} km/h` },
       { kind: "choice", label: "Mode", input: "mode", options: [["Eco", 0], ["City", 1], ["Boost", 2]] },
@@ -165,7 +170,7 @@ const PIECES: Piece[] = [
     slug: "tidepool", src: "examples/hud/tidepool.wisp.json", w: 960, h: 540, layout: "wide",
     ask: "A HUD for your game",
     blurb: "Oxygen and hull bars with a damage trail, a harpoon drum that ratchets per shot and a radial tool wheel.",
-    hint: "Press and drag on the scene to open the tool wheel.", pointer: "canvas",
+    hint: "Press and drag on the scene to open the tool wheel.", touchHint: "Use the controls below; with a mouse, press and drag for the tool wheel.", pointer: "canvas",
     controls: [
       { kind: "action", label: "Take a hit", run: (p) => { p.set("hull", Math.max(10, Number(p.instance.getInput("hull")) - 22)); p.fire("hit"); } },
       { kind: "action", label: "Fire", run: (p) => { p.set("fire", true); setTimeout(() => p.set("fire", false), 650); } },
@@ -177,7 +182,7 @@ const PIECES: Piece[] = [
     slug: "mochi", src: "examples/mochi/mochi.wisp.json", w: 720, h: 480, layout: "wide",
     ask: "A character that reacts",
     blurb: "Mochi watches the ball of yarn, which is your pointer. Bring it close and she bats at it. Leave her and she dozes off.",
-    hint: "Move your pointer over the scene; click to pounce.", pointer: "window",
+    hint: "Move your pointer over the scene; click to pounce.", touchHint: "Tap the scene: the yarn jumps there and Mochi pounces.", pointer: "window",
     controls: [
       { kind: "action", label: "Pounce", run: (p) => p.fire("pounce") },
       { kind: "action", label: "Yawn", run: (p) => p.fire("yawn") },
@@ -187,7 +192,7 @@ const PIECES: Piece[] = [
     slug: "landing-hero", src: "examples/landing-hero/landing-hero.wisp.json", w: 640, h: 360, layout: "wide",
     ask: "A hero for your website",
     blurb: "A sky drifting from twilight to dawn, four layers of parallax that follow the pointer, and a shooting star.",
-    hint: "Move your pointer; click the sky.", pointer: "window",
+    hint: "Move your pointer; click the sky.", touchHint: "Tap the sky for a shooting star.", pointer: "window",
     controls: [
       { kind: "action", label: "Shooting star", run: (p) => p.fire("shoot") },
       { kind: "toggle", label: "Sky cycle", input: "cycle" },
@@ -214,6 +219,12 @@ const KIT = [
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
+function hintHtml(hint: string, touchHint?: string): string {
+  return touchHint
+    ? `<span class="hint"><span class="for-mouse">${esc(hint)}</span><span class="for-touch">${esc(touchHint)}</span></span>`
+    : `<span class="hint">${esc(hint)}</span>`;
+}
+
 function cardShell(cls: string, ask: string, blurb: string, hint: string, links: string): HTMLElement {
   const card = document.createElement("article");
   card.className = `tile ${cls}`;
@@ -223,14 +234,14 @@ function cardShell(cls: string, ask: string, blurb: string, hint: string, links:
       <h3><span class="ask-label">Ask for</span> ${esc(ask)}</h3>
       <p class="blurb">${esc(blurb)}</p>
       <div class="controls" role="group" aria-label="${esc(ask)} controls"></div>
-      <p class="tile-foot"><span class="hint">${esc(hint)}</span>${links}</p>
+      <p class="tile-foot">${hint}${links}</p>
     </div>`;
   return card;
 }
 
 function pieceCard(piece: Piece): HTMLElement {
   const links = `<span class="tile-links"><a href="${esc(studioUrl(piece.src))}">Open in Studio</a><a href="${esc(sourceUrl(piece.src))}">Source</a></span>`;
-  const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, piece.hint, links);
+  const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, hintHtml(piece.hint, piece.touchHint), links);
   card.id = `piece-${piece.slug}`;
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
   stage.innerHTML = `<canvas role="img" aria-label="${esc(piece.ask)}: live animation"></canvas>`;
@@ -242,11 +253,11 @@ function pieceCard(piece: Piece): HTMLElement {
 
 function kitCard(): HTMLElement {
   const links = `<span class="tile-links"><a href="${esc(siteUrl("showcase.html#ui-kit"))}">All nine</a></span>`;
-  const card = cardShell("tile-small tile-kit", "Interactive components", "A like button, a toggle, a download button and a checkbox that draws its tick.", "Click each one.", links);
+  const card = cardShell("tile-small tile-kit", "Interactive components", "A like button, a toggle, a download button and a checkbox that draws its tick.", hintHtml("Click each one, or Tab to it and press Enter.", "Tap each one."), links);
   card.id = "piece-ui-kit";
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
   stage.classList.add("kit");
-  stage.innerHTML = KIT.map((k) => `<div class="kit-cell"><canvas role="img" aria-label="${esc(k.label)}: click it"></canvas></div>`).join("");
+  stage.innerHTML = KIT.map((k) => `<div class="kit-cell"><canvas role="button" tabindex="0" aria-label="${esc(k.label)}"></canvas></div>`).join("");
   card.querySelector(".controls")!.remove();
   return card;
 }
@@ -317,21 +328,48 @@ async function mountPiece(piece: Piece, card: HTMLElement): Promise<void> {
   card.classList.add("ready");
 }
 
+/**
+ * Lets a keyboard press an artwork canvas: Enter or Space sends a press and release at the middle of
+ * the artboard, which is where each of these controls sits.
+ */
+function pressableByKeyboard(canvas: HTMLCanvasElement, current: () => WispPlayer, slug: string): void {
+  canvas.setAttribute("role", "button");
+  canvas.tabIndex = 0;
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    const inst = current().instance;
+    const { width, height } = inst.displayList();
+    inst.pointerMove(width / 2, height / 2);
+    inst.pointerDown(width / 2, height / 2);
+    inst.pointerUp(width / 2, height / 2);
+    engage(slug);
+  });
+}
+
 async function mountKit(card: HTMLElement): Promise<void> {
   const cells = [...card.querySelectorAll<HTMLElement>(".kit-cell")];
   await Promise.all(KIT.map(async (k, i) => {
-    const player = await load(await fetchDoc(k.src), cells[i]!.querySelector("canvas")!, { pointer: "canvas", autoplay: false, maxPixelRatio: 2 });
+    const canvas = cells[i]!.querySelector("canvas")!;
+    const player = await load(await fetchDoc(k.src), canvas, { pointer: "canvas", autoplay: false, maxPixelRatio: 2 });
     register(k.slug, player, cells[i]!);
+    pressableByKeyboard(canvas, () => player, k.slug);
   }));
   card.classList.add("ready");
 }
 
 function failed(card: HTMLElement, err: unknown): void {
   console.error("piece failed", err);
+  if (card.classList.contains("lamp-stage")) {
+    document.getElementById("lamp-err")!.hidden = false;
+    return;
+  }
   const p = document.createElement("p");
   p.className = "err";
   p.textContent = "This animation did not load. Reload the page, or open it in Studio.";
-  card.querySelector(".tile-body")!.prepend(p);
+  card.querySelector(".tile-body")?.prepend(p);
+  card.querySelector(".controls")?.replaceChildren();
+  card.classList.add("ready");
 }
 
 /** Creates players only as their cards approach the viewport. */
@@ -374,7 +412,9 @@ async function startLamp(): Promise<void> {
   const lampDoc = await fetchDoc("examples/cookbook/toggle-lamp.wisp.json");
   let player = await load(lampDoc, canvas, { pointer: "canvas", autoplay: false });
   register("lamp", player, stage);
+  pressableByKeyboard(canvas, () => player, "lamp");
   const run = document.getElementById("lamp-run") as HTMLButtonElement;
+  run.disabled = false;
   const list = document.getElementById("lamp-checks")!;
   const describe = (e: NonNullable<SimStep["expect"]>) => [
     ...Object.entries(e.states ?? {}).map(([layer, state]) => `${layer} is ${state}`),
@@ -441,44 +481,8 @@ async function startLamp(): Promise<void> {
   });
 }
 
-function highlightJson(json: string): string {
-  const safe = json.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-  return safe.replace(/("(?:\\u[a-f0-9]{4}|\\[^u]|[^\\"])*")(\s*:)?|-?\d+(?:\.\d+)?/g, (m: string, str?: string, colon?: string) => {
-    if (str) return colon ? `<span class="k">${str}</span>${colon}` : `<span class="s">${str}</span>`;
-    return `<span class="n">${m}</span>`;
-  });
-}
-
-// ── size bars ────────────────────────────────────────────────────────────
-function renderBars(): void {
-  const ul = document.getElementById("bars")!;
-  const max = Math.max(...PLAYER_SIZES.map((s) => s.kb));
-  ul.innerHTML = PLAYER_SIZES.map((s) => `
-    <li class="${s.name === "Wisp" ? "us" : ""}">
-      <span class="bar-name"><a href="${esc(s.href)}">${esc(s.name)}</a><small>${esc(s.note)}</small></span>
-      <span class="bar-track"><span class="bar" style="--w:${((s.kb / max) * 100).toFixed(2)}%"></span></span>
-      <span class="bar-kb">${s.kb} kB</span>
-    </li>`).join("");
-}
-
-// ── get started ──────────────────────────────────────────────────────────
-function renderInstall(): void {
-  const cmds = document.getElementById("install-cmds")!;
-  const after = document.getElementById("install-after")!;
-  if (PACKAGE.published) {
-    cmds.textContent = `npm install ${PACKAGE.name}`;
-    after.innerHTML = `Then follow the README to load an animation onto a canvas.`;
-    document.getElementById("install-note")!.textContent = "Add the player to your app:";
-  } else {
-    cmds.textContent = [
-      "git clone https://github.com/sushilk1991/wisp.git",
-      "cd wisp",
-      "pnpm install --frozen-lockfile",
-      "pnpm build:runtime",
-      "pnpm dev --host 127.0.0.1 --port 5177",
-    ].join("\n");
-    after.innerHTML = `Then open the showcase at <code>127.0.0.1:5177</code>. Ship an animation with <code>dist/wisp.player.min.js</code> and its JSON file. An npm package is on the way.`;
-  }
+// ── copy buttons ─────────────────────────────────────────────────────────
+function wireCopyButtons(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
     b.addEventListener("click", async () => {
       const text = document.getElementById(b.dataset["copy"]!)?.textContent ?? "";
@@ -494,12 +498,14 @@ function renderInstall(): void {
 }
 
 // ── go ───────────────────────────────────────────────────────────────────
-const hero = startHero().catch((err) => console.error("hero failed", err));
+// The size bars, the lamp script and the start commands are in the HTML already (site/static-html.ts).
+const hero = startHero().catch((err) => {
+  console.error("hero failed", err);
+  document.getElementById("hero-err")!.hidden = false;
+  document.getElementById("hero-stage")!.classList.add("failed");
+});
 buildBento();
-renderBars();
-renderInstall();
-document.getElementById("lamp-script")!.innerHTML = highlightJson(lampScriptText.trim());
-(document.getElementById("studio-img") as HTMLImageElement).src = studioShot;
+wireCopyButtons();
 // The lamp is the first player below the hero section; create it lazily like the cards.
 mounts.set(document.getElementById("lamp-canvas")!.parentElement!, startLamp);
 // The hero goes first; only then do the cards near the viewport start fetching their documents.

@@ -103,7 +103,7 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
   expect((await page.request.get(await page.locator('link[rel="icon"]').getAttribute("href") ?? "")).ok()).toBe(true);
 
   await mountEverything(page);
-  await expect(page.locator(".err")).toHaveCount(0);
+  await expect(page.locator(".err:visible")).toHaveCount(0);
   const names = await playerNames(page);
   for (const slug of ["hero", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "kit-like", "kit-toggle", "kit-download", "kit-checkbox", "lamp"]) {
     expect(names, `player ${slug}`).toContain(slug);
@@ -219,8 +219,12 @@ test("landing at 390 px: 44 px tap targets, stacked comparison, lamp test surviv
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./");
   await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
-  const heights = await page.locator(".moods button, .ctas .btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
-  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+  await mountEverything(page);
+  const small = await page.locator(".moods button, .ctas .btn, .chip, .seg button, .tile-links a, button.copy, #lamp-run, .controls input[type=text], .top nav a, .gh")
+    .evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null)
+      .map((e) => ({ what: (e.textContent || (e as HTMLInputElement).name || e.className).trim().slice(0, 30), h: Math.round(e.getBoundingClientRect().height) }))
+      .filter((t) => t.h < 44));
+  expect(small, "tap targets under 44 px").toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   // The comparison table is one card per row, with no sideways scroll.
   const table = page.locator(".table-scroll");
@@ -236,6 +240,125 @@ test("landing at 390 px: 44 px tap targets, stacked comparison, lamp test surviv
   await page.locator("#lamp-checks").scrollIntoViewIfNeeded();
   await expect(page.locator("#lamp-checks .sum")).toHaveText("sim ok · 3 expects", { timeout: 10_000 });
   expect(problems).toEqual([]);
+});
+
+test.describe("landing on a touch screen (390 px, no hover)", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test("a tap does what the touch hints say", async ({ page }) => {
+    const problems = watchConsole(page);
+    await page.goto("./");
+    await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
+    await expect(page.locator("#hero-hint .for-touch")).toBeVisible();
+    await expect(page.locator("#hero-hint .for-mouse")).toBeHidden();
+    const events: string[] = [];
+    await page.exposeFunction("__note", (s: string) => { events.push(s); });
+    const listen = (slug: string) => page.evaluate((s) => {
+      const p = (window as unknown as { __wisp: { players: Record<string, { on(t: string, cb: (e: { type: string; name?: string; to?: string }) => void): void }> } }).__wisp.players[s]!;
+      p.on("*", (e) => (window as unknown as { __note(x: string): void }).__note(`${s}:${e.type}:${e.name ?? e.to ?? ""}`));
+    }, slug);
+    const heroPixels = () => page.locator("#hero-canvas").evaluate((c: HTMLCanvasElement) => c.toDataURL());
+
+    // "Tap anywhere and Kibo looks there; tap Kibo to poke it."
+    await page.touchscreen.tap(12, 160);
+    await page.waitForTimeout(900);
+    const lookLeft = await heroPixels();
+    await page.touchscreen.tap(378, 160);
+    await page.waitForTimeout(900);
+    expect(await heroPixels(), "Kibo's gaze follows a tap").not.toBe(lookLeft);
+    await listen("hero");
+    const kibo = (await page.locator("#hero-canvas").boundingBox())!;
+    await page.touchscreen.tap(kibo.x + kibo.width / 2, kibo.y + kibo.height * 0.6);
+    await expect.poll(() => events.some((e) => e.startsWith("hero:") && e.includes("poke"))).toBe(true);
+
+    // "Tap the scene: the yarn jumps there and Mochi pounces."
+    const mochiCard = page.locator("#piece-mochi");
+    await mochiCard.scrollIntoViewIfNeeded();
+    await expect(mochiCard).toHaveClass(/ready/, { timeout: 20_000 });
+    await expect(mochiCard.locator(".for-touch")).toBeVisible();
+    const mochi = (await mochiCard.locator("canvas").boundingBox())!;
+    const yarn = () => page.evaluate(() => Number((window as LandingWindow).__wisp!.players["mochi"]!.instance.value("yarn.x")));
+    await listen("mochi");
+    await page.touchscreen.tap(mochi.x + mochi.width * 0.3, mochi.y + mochi.height * 0.5);
+    await page.waitForTimeout(700);
+    const left = await yarn();
+    await page.touchscreen.tap(mochi.x + mochi.width * 0.8, mochi.y + mochi.height * 0.5);
+    await expect.poll(yarn).toBeGreaterThan(left + 20);
+    await expect.poll(() => events.some((e) => e.startsWith("mochi:") && /pounce/.test(e))).toBe(true);
+
+    // "Tap the sky for a shooting star."
+    const skyCard = page.locator("#piece-landing-hero");
+    await skyCard.scrollIntoViewIfNeeded();
+    await expect(skyCard).toHaveClass(/ready/, { timeout: 20_000 });
+    await listen("landing-hero");
+    const sky = (await skyCard.locator("canvas").boundingBox())!;
+    await page.touchscreen.tap(sky.x + sky.width * 0.5, sky.y + sky.height * 0.25);
+    await expect.poll(() => events.some((e) => e.startsWith("landing-hero:") && /wish|shoot/.test(e))).toBe(true);
+
+    // "Tap a mascot to poke it."
+    const four = page.locator("#piece-mascot-everywhere");
+    await four.scrollIntoViewIfNeeded();
+    await expect(four).toHaveClass(/ready/, { timeout: 20_000 });
+    await listen("mascot-everywhere");
+    const box = (await four.locator("canvas").boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width * 0.125, box.y + box.height * 0.38);
+    await expect.poll(() => events.some((e) => e.startsWith("mascot-everywhere:") && /poke/.test(e))).toBe(true);
+    console.log(`TOUCH EVENTS: ${[...new Set(events)].join(", ")}`);
+    expect(problems).toEqual([]);
+  });
+});
+
+test("landing without JavaScript: Kibo's still, the size bars, the lamp script and the start commands are in the HTML", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto("./");
+  await expect(page.locator("#bars li")).toHaveCount(5);
+  await expect(page.locator("#bars li.us .bar-kb")).toHaveText("34 kB");
+  await expect(page.locator("#install-cmds")).toContainText("git clone https://github.com/sushilk1991/wisp.git");
+  expect(await page.locator("body").innerText()).not.toMatch(/(^|[^p])npm (install|i) |npx /m);
+  await expect(page.locator("#studio-img")).toHaveAttribute("src", /studio-kibo/);
+  await expect(page.locator("noscript")).toHaveCount(1);
+  const still = await page.locator(".hero-canvas-wrap").evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(still).toMatch(/kibo-still/);
+  expect((await page.request.get(still.replace(/^url\("?|"?\)$/g, ""))).ok()).toBe(true);
+  // The script shown is the real file: same data, only whitespace differs, and no line passes 42 columns.
+  const shown = await page.locator("#lamp-script").textContent();
+  const file = JSON.parse(readFileSync(join(process.cwd(), "examples/cookbook/toggle-lamp.sim.json"), "utf8"));
+  expect(JSON.parse(shown!)).toEqual(file);
+  expect(Math.max(...shown!.split("\n").map((l) => l.length))).toBeLessThanOrEqual(42);
+  await context.close();
+});
+
+test("landing load failures show a message, and controls wait for their player", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.route("**/examples/mascot/mascot.wisp.json", (r) => r.abort());
+  await page.route("**/examples/cookbook/toggle-lamp.wisp.json", (r) => r.abort());
+  await page.goto("./");
+  await expect(page.locator("#hero-err")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Wave" })).toBeDisabled();
+  await page.locator("#lamp-run").scrollIntoViewIfNeeded();
+  await expect(page.locator("#lamp-err")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#lamp-run")).toBeDisabled();
+  // The expected failures are the two blocked requests and their logged errors, nothing else.
+  expect(problems.filter((p) => !/mascot\.wisp\.json|toggle-lamp\.wisp\.json|hero failed|piece failed|Failed to fetch|Load failed|Failed to load resource: net::ERR_FAILED/.test(p))).toEqual([]);
+});
+
+test("landing keyboard: the UI kit and the lamp take Enter and Space", async ({ page }) => {
+  await page.goto("./");
+  await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
+  await mountEverything(page);
+  const input = (slug: string, name: string) => page.evaluate(([s, n]) => (window as LandingWindow).__wisp!.players[s]!.instance.getInput(n), [slug, name] as const);
+  const like = page.getByRole("button", { name: "Like button" });
+  await like.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => input("kit-like", "liked")).toBe(true);
+  const toggle = page.getByRole("button", { name: "Toggle", exact: true });
+  await toggle.focus();
+  await page.keyboard.press(" ");
+  await expect.poll(() => input("kit-toggle", "on")).toBe(true);
+  const lamp = page.getByRole("button", { name: /Desk lamp/ });
+  await lamp.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => input("lamp", "on")).toBe(true);
 });
 
 test("full-page screenshots at 390, 768, 1280 and 1920 px", async ({ page }) => {

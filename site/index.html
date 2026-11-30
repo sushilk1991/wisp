@@ -10,7 +10,7 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fff4e8" />
     <title>Wisp: interactive animation, built by your coding agent</title>
-    <meta name="description" content="Ask your coding agent for an onboarding with a mascot, a dashboard, a game HUD or a hero for your site. Wisp is one readable JSON file, a command-line tool that checks the agent's work, and a 34 kB web player; the same file runs on iOS and Android. Free and open source." />
+    <meta name="description" content="Ask your coding agent for an onboarding with a mascot, a dashboard, a game HUD or a hero for your site. Wisp is one readable JSON file, a command-line tool that checks the agent's work, and a 34 kB web player. The same file plays on the web, iOS and Android. Free and open source." />
     <link rel="canonical" href="https://sushilk1991.github.io/wisp/" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
@@ -26,7 +26,13 @@
     <meta name="twitter:title" content="Wisp: interactive animation, built by your coding agent" />
     <meta name="twitter:description" content="One readable file, tests the agent writes itself, a 34 kB web player, and the same file on iOS and Android. Free and open source." />
     <meta name="twitter:image" content="https://sushilk1991.github.io/wisp/og.png" />
-    <link rel="preload" href="../examples/mascot/mascot.wisp.json" as="fetch" type="application/json" crossorigin vite-ignore />
+    <script>
+      // Start fetching Kibo's document while the page's script downloads (a fetch preload is not
+      // reused by Safari). site/landing.ts picks the promise up.
+      window.__kiboDoc = fetch(new URL(document.documentElement.dataset.root + "examples/mascot/mascot.wisp.json", location.href))
+        .then((r) => (r.ok ? r.text() : Promise.reject(new Error("HTTP " + r.status))));
+      window.__kiboDoc.catch(() => {});
+    </script>
     <link rel="stylesheet" href="./landing.css" />
   </head>
   <body>
@@ -41,7 +47,8 @@
           <a href="#examples">Examples</a>
           <a href="#how">How it works</a>
           <a href="#compare">Compare</a>
-          <a href="../studio/">Studio</a>
+          <a href="../studio/" class="nav-studio">Studio</a>
+          <a href="#start" class="nav-start">Get started</a>
         </nav>
         <a class="gh" href="https://github.com/sushilk1991/wisp">
           <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#gh-mark" /></svg>
@@ -56,7 +63,7 @@
         <div class="hero-copy">
           <p class="eyebrow">Free and open source · MIT</p>
           <h1 id="hero-title">Interactive animation, built by your coding&nbsp;agent.</h1>
-          <p class="lede">Tell your agent what should move: a mascot for your onboarding, a dashboard, a game HUD, a hero for your site. It writes one readable file, tests it from the command line and ships it to the web, iOS and Android.</p>
+          <p class="lede">Tell your agent what should move: a mascot for your onboarding, a dashboard, a game HUD, a hero for your site. It writes one readable file and tests it from the command line. The same file plays on the web, iOS and Android.</p>
           <div class="ctas">
             <a class="btn primary" href="#examples">Try it live</a>
             <a class="btn" href="https://github.com/sushilk1991/wisp">
@@ -71,17 +78,20 @@
           </ul>
         </div>
         <figure class="hero-stage" id="hero-stage" data-slug="hero">
-          <canvas id="hero-canvas" role="img" aria-label="Kibo, an orange mascot whose eyes follow your pointer. Click it to poke it."></canvas>
+          <!-- A still of Kibo shows until the live player draws over it, and stays if scripts are off. -->
+          <div class="hero-canvas-wrap"><canvas id="hero-canvas" role="img" aria-label="Kibo, an orange mascot whose eyes follow your pointer. Click it to poke it."></canvas></div>
           <figcaption>
             <div class="moods" role="group" aria-label="Kibo's mood">
-              <button type="button" data-mood="1">Wave</button>
-              <button type="button" data-mood="2">Think</button>
-              <button type="button" data-mood="3">Cheer</button>
-              <button type="button" data-mood="4">Sulk</button>
-              <button type="button" data-mood="5">Sleep</button>
-              <button type="button" data-mood="6">Surprise</button>
+              <button type="button" data-mood="1" disabled>Wave</button>
+              <button type="button" data-mood="2" disabled>Think</button>
+              <button type="button" data-mood="3" disabled>Cheer</button>
+              <button type="button" data-mood="4" disabled>Sulk</button>
+              <button type="button" data-mood="5" disabled>Sleep</button>
+              <button type="button" data-mood="6" disabled>Surprise</button>
             </div>
-            <p class="hint">This is Kibo, a live Wisp file. Its eyes follow your pointer; click it to poke it.</p>
+            <p class="hint" id="hero-hint"><span class="for-mouse">This is Kibo, a live Wisp file. Its eyes follow your pointer; click it to poke it.</span><span class="for-touch">This is Kibo, a live Wisp file. Tap anywhere and Kibo looks there; tap Kibo to poke it.</span></p>
+            <p class="err" id="hero-err" hidden>Kibo did not load. Reload the page, or see the README for what Wisp is.</p>
+            <noscript><p class="hint">The animations on this page need JavaScript. The <a href="https://github.com/sushilk1991/wisp#readme">README</a> has recordings of every one.</p></noscript>
           </figcaption>
         </figure>
       </section>
@@ -112,37 +122,51 @@
               <span class="step-n" aria-hidden="true">1</span>
               <h3>You ask, in plain words</h3>
               <p>Point any coding agent that can read files and run commands at the repository. A prompt this short is enough:</p>
-              <blockquote class="prompt">Read AGENTS.md, then make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
-              <p class="aside">It speaks MCP too: <code>wisp mcp</code> offers the same tools as a server.</p>
+              <div class="prompt-box">
+                <blockquote class="prompt" id="step-prompt">Read AGENTS.md, then make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
+                <button type="button" class="copy light" data-copy="step-prompt">Copy</button>
+              </div>
+              <p>What it reads, in order:</p>
+              <ul class="reads">
+                <li><a href="https://github.com/sushilk1991/wisp/blob/main/AGENTS.md"><code>AGENTS.md</code></a><span>where to start, and when a change is done</span></li>
+                <li><a href="https://github.com/sushilk1991/wisp/blob/main/skills/wisp/SKILL.md"><code>SKILL.md</code></a><span>the authoring guide, also printed by <code><!--@cli--> skill</code></span></li>
+                <li><a href="https://github.com/sushilk1991/wisp/blob/main/docs/SPEC.md"><code>SPEC.md</code></a><span>the last word on how every field behaves</span></li>
+              </ul>
+              <p class="aside">It speaks MCP too: <code><!--@cli--> mcp</code> offers the same tools as a server (<a href="https://github.com/sushilk1991/wisp/blob/main/docs/MCP.md">setup</a>).</p>
             </li>
             <li class="step">
               <span class="step-n" aria-hidden="true">2</span>
               <h3>It writes one file and checks it</h3>
               <p>The animation is one JSON file: artwork, clips, a state machine and pointer behaviour. No project file, no export step. Then the agent runs one command after every edit:</p>
-              <pre class="term" aria-label="Terminal output of wisp check"><span class="c"># validate, lint, replay every test, render a sheet</span>
-<span class="p">$</span> wisp check toggle-lamp.wisp.json --sheet lamp.png
+              <pre class="term" aria-label="Terminal: the command and its complete output"><span class="p">$</span> <!--@cli--> check examples/cookbook/toggle-lamp.wisp.json --sheet lamp.png
 validate <span class="ok">ok</span>
-lint     <span class="ok">ok</span> · 1 info <span class="c">(its note omitted here)</span>
+lint     <span class="ok">ok</span> · 1 info (fix, or justify each in one sentence)
+  L211 /machine: Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.
+    hint: Add subtle idle motion (e.g. a looping clip or oscillator on an initial state) or a binding so the animation feels alive at rest.
 sim      <span class="ok">ok</span> · 1 script, 3 expects, continuity checked
-sheet    wrote lamp.png (10 frames) — look at it
-<span class="ok">check ok</span> — 1 sim script, 3 expects, continuity clean</pre>
-              <p class="aside">Each command starts in about 40 ms. Errors come with a code, the exact location and a fix.</p>
+  <span class="ok">ok</span>   examples/cookbook/toggle-lamp.sim.json · 3 expects, 1.8 s
+sheet    wrote lamp.png (10 frames) — look at it: joints attached, states distinct, nothing clipped
+<span class="ok">check ok</span> — 1 sim script, 3 expects, continuity clean; now LOOK at lamp.png</pre>
+              <p class="aside">That is the whole output, unedited: one info note the agent either fixes or justifies. Each command starts in about 40 ms, and errors come with a code, the exact location and a fix.</p>
             </li>
             <li class="step step-wide">
               <span class="step-n" aria-hidden="true">3</span>
               <h3>It writes the test, and the test has to pass</h3>
-              <p>This is the lamp's test script, complete. Press <b>Run the test</b> and this page plays it on the live lamp, the same way <code>wisp sim</code> does.</p>
-              <pre class="code script" id="lamp-script" aria-label="toggle-lamp.sim.json"></pre>
+              <p>This is the lamp's test script, complete. Press <b>Run the test</b> and this page plays it on the live lamp, the same way <code><!--@cli--> sim</code> does.</p>
+              <div class="lamp-layout">
+              <pre class="code script" id="lamp-script" aria-label="toggle-lamp.sim.json"><!--@lamp-script--></pre>
               <div class="lamp-row">
-                <div class="lamp-stage" data-slug="lamp"><canvas id="lamp-canvas" role="img" aria-label="A desk lamp. Click it to switch it on or off."></canvas></div>
+                <div class="lamp-stage" data-slug="lamp"><canvas id="lamp-canvas" aria-label="Desk lamp: press to switch it on or off"></canvas></div>
                 <div class="lamp-box">
-                  <button type="button" class="btn small primary" id="lamp-run">Run the test</button>
+                  <button type="button" class="btn small primary" id="lamp-run" disabled>Run the test</button>
+                  <p class="err" id="lamp-err" hidden>The lamp did not load, so the test cannot run here. Reload the page to try again.</p>
                   <ol class="checks" id="lamp-checks" aria-live="polite">
                     <li>at 0.2 s: power is off, glow.opacity &lt; 0.01</li>
                     <li>at 0.8 s: power is on, glow.opacity &gt; 0.3</li>
                     <li>at 1.7 s: power is off, glow.opacity &lt; 0.05</li>
                   </ol>
                 </div>
+              </div>
               </div>
             </li>
           </ol>
@@ -165,17 +189,21 @@ sheet    wrote lamp.png (10 frames) — look at it
                 </thead>
                 <tbody>
                   <tr><th scope="row">Who animates</th><td data-label="Wisp" class="us">Your coding agent, from a prompt</td><td data-label="Rive">A designer in the Rive editor, or text compiled with the <a href="https://rive.app/docs/cli/overview">Rive CLI</a></td><td data-label="Lottie and dotLottie">A designer in After Effects or Lottie Creator</td></tr>
-                  <tr><th scope="row">The file you ship</th><td data-label="Wisp" class="us">The JSON the agent wrote. Text you can read and diff in a pull request</td><td data-label="Rive">A compiled binary <code>.riv</code> (<a href="https://rive.app/docs/runtimes/advanced-topic/format">format</a>)</td><td data-label="Lottie and dotLottie">Lottie JSON, or a <code>.lottie</code> ZIP for interactivity (<a href="https://docs.lottiefiles.com/en/format">format</a>)</td></tr>
+                  <tr><th scope="row">The file you ship</th><td data-label="Wisp" class="us">The JSON the agent wrote. Text you can read and diff in a pull request</td><td data-label="Rive">A compiled binary <code>.riv</code>, exported from the editor or compiled from RML text (<a href="https://rive.app/docs/runtimes/advanced-topic/format">format</a>)</td><td data-label="Lottie and dotLottie">Lottie JSON, or a <code>.lottie</code> ZIP for interactivity (<a href="https://docs.lottiefiles.com/en/format">format</a>)</td></tr>
                   <tr><th scope="row">Interactivity</th><td data-label="Wisp" class="us">State machine, pointer events, springs and expressions in the same file</td><td data-label="Rive">State machines</td><td data-label="Lottie and dotLottie">None in Lottie JSON; state machines in dotLottie (<a href="https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines">docs</a>)</td></tr>
-                  <tr><th scope="row">Cost</th><td data-label="Wisp" class="us">Free and open source (MIT). No editor, no seats</td><td data-label="Rive">Paid plans from $9 per seat a month; the free plan adds a splash screen (<a href="https://rive.app/docs/account-admin/pricing">pricing</a>)</td><td data-label="Lottie and dotLottie">Open-source players; LottieFiles plans are per user (<a href="https://lottiefiles.com/pricing">pricing</a>)</td></tr>
+                  <tr><th scope="row">Cost</th><td data-label="Wisp" class="us">Free and open source (MIT). No editor, no seats</td><td data-label="Rive">Paid plans from $9 per seat a month, billed yearly; the free plan adds a Rive splash screen to exports (<a href="https://rive.app/docs/account-admin/pricing">pricing</a>)</td><td data-label="Lottie and dotLottie">Open-source players; LottieFiles plans are per user (<a href="https://lottiefiles.com/pricing">pricing</a>)</td></tr>
                 </tbody>
               </table>
             </div>
             <figure class="bars" aria-labelledby="bars-title">
               <figcaption id="bars-title"><b>What a browser downloads to play one animation</b> <span>JavaScript plus WebAssembly, Brotli, kB</span></figcaption>
-              <ul id="bars"></ul>
-              <p class="fine">Measured on 30 November 2026 from the published npm packages; the method and the caveats are in the <a href="https://github.com/sushilk1991/wisp#wisp-next-to-rive-and-lottie">README</a>. Where they are ahead, plainly: Rive has a visual editor, a GPU renderer, meshes, text layout and runtimes for Flutter, React Native and game engines; Lottie has the largest animation library there is. Wisp has none of that yet.</p>
+              <ul id="bars"><!--@bars--></ul>
+              <p class="fine">Measured on 30 November 2026 from the published npm packages; the method and the caveats are in the <a href="https://github.com/sushilk1991/wisp#wisp-next-to-rive-and-lottie">README</a>.</p>
             </figure>
+          </div>
+          <div class="ahead">
+            <h3>Where they are ahead, plainly</h3>
+            <p>Rive has a visual editor that many designers already know, a GPU renderer, meshes, text layout, data binding, scripting and audio, and official runtimes for Flutter, React Native and game engines (<a href="https://rive.app/docs/feature-support">features</a>, <a href="https://rive.app/docs/runtimes/getting-started">runtimes</a>). Lottie has the largest library of ready-made animations there is and a player for nearly every platform (<a href="https://docs.lottiefiles.com/en/runtimes">runtimes</a>). Wisp has none of that yet.</p>
           </div>
         </div>
       </section>
@@ -185,7 +213,7 @@ sheet    wrote lamp.png (10 frames) — look at it
         <div class="wrap studio-grid">
           <div class="studio-copy">
             <p class="eyebrow">Studio, for the people in the room</p>
-            <h2 id="studio-title">Look, poke, tweak. Then hand it back.</h2>
+            <h2 id="studio-title">Look, poke, tweak.<br />Then hand it back.</h2>
             <p>Studio opens any Wisp file in your browser. See the artwork tree, every property and what is driving it, the state machine as a live graph, and the timeline. Replay the agent's test on the stage with each expectation marked green or red.</p>
             <p>Change a colour, a size or a line of text. Every edit runs through the real validator. When it looks right, copy the changes as a note for your agent:</p>
             <pre class="code note">In rating-stars.wisp.json, make these 2 changes (tried in Wisp Studio):
@@ -198,7 +226,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
             </div>
           </div>
           <a class="studio-shot" href="../studio/?doc=examples%2Fmascot%2Fmascot.wisp.json" aria-label="Open Kibo in Studio">
-            <img id="studio-img" width="1600" height="1000" loading="lazy" decoding="async" alt="Wisp Studio with the Tweaks tab open, an edited palette colour, and an export menu offering Download, Copy JSON and Copy as a note for your agent" />
+            <img id="studio-img" src="./studio-kibo.webp" width="1200" height="647" loading="lazy" decoding="async" alt="Wisp Studio with Kibo on the stage, the Tweaks tab open on its input defaults, and the live machine inputs below" />
           </a>
         </div>
       </section>
@@ -220,12 +248,12 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
             <li>
               <h3>iOS</h3>
               <p>A Swift package on the Rust core. A resting animation gets no frame callbacks at all.</p>
-              <p class="measure"><b>5.0 ms</b> a frame for the baby, on an iPhone simulator</p>
+              <p class="measure"><b>5.0 ms</b> a frame for the <a href="../examples/baby/index.html">crying-baby demo</a>, on an iPhone simulator</p>
             </li>
             <li>
               <h3>Android</h3>
-              <p>A Kotlin library with a Compose wrapper, on the same Rust core. Same rest behaviour.</p>
-              <p class="measure"><b>5.7 ms</b> a frame for the baby, on a two-core emulator</p>
+              <p>A Kotlin library with a Compose wrapper, on the same Rust core. It also stops drawing when nothing moves.</p>
+              <p class="measure"><b>5.7 ms</b> a frame for the <a href="../examples/baby/index.html">crying-baby demo</a>, on a two-core emulator</p>
             </li>
           </ul>
           <div class="caveats">
@@ -245,7 +273,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Get started</p>
-            <h2 id="start-title">Two ways in.</h2>
+            <h2 id="start-title">Start with one prompt, or <!--@start-count-->.</h2>
           </div>
           <div class="start-grid">
             <div class="start-card">
@@ -261,9 +289,27 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
               <p id="install-note">You need Node.js 22 or newer and pnpm.</p>
               <div class="copyable">
                 <div class="copy-head"><span>Terminal</span><button type="button" class="copy" data-copy="install-cmds">Copy</button></div>
-                <pre class="code" id="install-cmds"></pre>
+                <pre class="code" id="install-cmds"><!--@install--></pre>
               </div>
-              <p class="aside" id="install-after"></p>
+              <p class="aside" id="install-after"><!--@install-after--></p>
+            </div>
+            <div class="start-card">
+              <h3>Put it on a page</h3>
+              <p>Save this as <code>embed.html</code> in the repository root, open it from the dev server and click the switch:</p>
+              <div class="copyable">
+                <div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="embed-code">Copy</button></div>
+                <pre class="code wrap-text" id="embed-code">&lt;!doctype html&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;canvas id="animation" style="width:300px;height:180px"&gt;&lt;/canvas&gt;
+&lt;script type="module"&gt;
+  import { load } from "./dist/wisp.player.min.js";
+  const player = await load("./examples/hello/toggle.wisp.json",
+    document.querySelector("#animation"), { pointer: "canvas" });
+  player.on("input", (e) =&gt; console.log(e.name, e.value));
+  // player.set("on", true);
+&lt;/script&gt;</pre>
+              </div>
+              <p class="aside">To ship it, serve the page, <code>dist/wisp.player.min.js</code> and the JSON file together.</p>
             </div>
           </div>
           <nav class="link-grid" aria-label="More">
@@ -279,7 +325,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
     <footer class="foot">
       <div class="wrap foot-row">
         <span>Wisp is free and open source under the <a href="https://github.com/sushilk1991/wisp/blob/main/LICENSE">MIT licence</a>. Built by a team of AI agents with a person setting the direction.</span>
-        <span><a href="../examples/baby/index.html">The baby</a> · <a href="../showcase.html">Gallery</a></span>
+        <span><a href="../examples/baby/index.html">Baby demo</a> · <a href="../showcase.html">Gallery</a></span>
       </div>
     </footer>
 

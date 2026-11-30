@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { studioManifestPlugin } from "../studio/manifest-plugin.ts";
+import { fillLandingHtml } from "./static-html.ts";
 
 const SITE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SITE_DIR, "..");
@@ -26,6 +27,20 @@ function slimPlayerCore(): Plugin {
   };
 }
 
+/** Writes the landing page's build-time parts (size bars, lamp script, start commands) into its HTML. */
+function landingHtml(): Plugin {
+  const page = path.join(SITE_DIR, "index.html");
+  return {
+    name: "wisp-site-landing-html",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        return path.resolve(ctx.filename) === page ? fillLandingHtml(html, REPO_ROOT) : html;
+      },
+    },
+  };
+}
+
 // Static site build for GitHub Pages. A relative base means the same output
 // works at a domain root and under a project sub-path such as /wisp/.
 // site/copy-site-assets.mjs then moves the landing page to the root and the
@@ -33,7 +48,7 @@ function slimPlayerCore(): Plugin {
 export default defineConfig({
   root: REPO_ROOT,
   base: "./",
-  plugins: [slimPlayerCore(), studioManifestPlugin(REPO_ROOT)],
+  plugins: [slimPlayerCore(), landingHtml(), studioManifestPlugin(REPO_ROOT)],
   build: {
     outDir: path.join(REPO_ROOT, "dist", "site"),
     emptyOutDir: true,

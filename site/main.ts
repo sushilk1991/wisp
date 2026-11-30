@@ -273,7 +273,8 @@ function renderControls(
     span.textContent = "pointer-driven — move your cursor";
     controls.appendChild(span);
   }
-  const onInput = (name: string, update: (value: number | boolean) => void) => {
+  type InputValue = number | boolean | string;
+  const onInput = (name: string, update: (value: InputValue) => void) => {
     for (const { player } of previews) {
       player.on("input", (event) => {
         if (event.type !== "input" || event.name !== name) return;
@@ -296,7 +297,7 @@ function renderControls(
     } else if (def.type === "bool") {
       const b = document.createElement("button");
       b.type = "button"; b.className = "small"; b.textContent = name;
-      const syncBtn = (value: number | boolean) => b.setAttribute("aria-pressed", String(Boolean(value)));
+      const syncBtn = (value: InputValue) => b.setAttribute("aria-pressed", String(Boolean(value)));
       b.addEventListener("click", () => {
         primary.set(name, !primary.instance.getInput(name));
         resumeVisible();
@@ -304,6 +305,22 @@ function renderControls(
       onInput(name, syncBtn);
       syncBtn(primary.instance.getInput(name) ?? false);
       controls.appendChild(b);
+    } else if (def.type === "string") {
+      // Text the host passes in (a name, a title): a text field, never a slider.
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "text"; input.spellcheck = false; input.autocomplete = "off";
+      if (def.maxLength !== undefined) input.maxLength = def.maxLength;
+      input.setAttribute("aria-label", name);
+      input.style.width = "8.5rem";
+      input.addEventListener("input", () => {
+        for (const { player } of previews) player.set(name, input.value);
+        resumeVisible();
+      });
+      onInput(name, (value) => { if (document.activeElement !== input) input.value = String(value); });
+      input.value = String(primary.instance.getInput(name) ?? def.default ?? "");
+      label.append(name, input);
+      controls.appendChild(label);
     } else {
       const min = def.min ?? 0;
       const max = def.max ?? (Number.isInteger(def.default) && (def.default ?? 0) > 1 ? (def.default as number) : name === "tab" ? 2 : 1);
@@ -318,7 +335,7 @@ function renderControls(
       input.step = String(step);
       input.setAttribute("aria-label", name);
       const display = document.createElement("span");
-      const syncNumber = (value: number | boolean) => {
+      const syncNumber = (value: InputValue) => {
         input.value = String(value);
         display.textContent = input.value;
       };
