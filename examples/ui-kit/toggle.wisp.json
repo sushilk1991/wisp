@@ -1,0 +1,407 @@
+{
+  "wisp": "0.1",
+  "name": "toggle",
+  "description": "Interactive toggle switch (160×96, 8px grid). Host contract — inputs: on (bool, toggled by click); events: \"change\". Knob travels on a spring with velocity stretch, track gradient animates across states, and moon/sun icons cross-fade.",
+  "artboard": {
+    "width": 160,
+    "height": 96,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "switch",
+      "origin": [
+        80,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "track",
+          "type": "rect",
+          "cx": 80,
+          "cy": 48,
+          "width": 112,
+          "height": 48,
+          "radius": 24,
+          "fill": {
+            "type": "linear",
+            "x1": 24,
+            "y1": 24,
+            "x2": 136,
+            "y2": 72,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$surface"
+              },
+              {
+                "offset": 1,
+                "color": "$track"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$border",
+            "width": 2
+          }
+        },
+        {
+          "id": "iconSun",
+          "origin": [
+            50,
+            48
+          ],
+          "type": "group",
+          "opacity": 0,
+          "children": [
+            {
+              "id": "sunCore",
+              "type": "ellipse",
+              "cx": 50,
+              "cy": 48,
+              "rx": 5.5,
+              "ry": 5.5,
+              "fill": "$ink"
+            },
+            {
+              "id": "sunRays",
+              "type": "path",
+              "d": "M50 37 L50 39 M50 57 L50 59 M39 48 L41 48 M59 48 L61 48 M42.5 40.5 L44 42 M56 54 L57.5 55.5 M57.5 40.5 L56 42 M44 54 L42.5 55.5",
+              "stroke": {
+                "color": "$ink",
+                "width": 2,
+                "cap": "round"
+              }
+            }
+          ]
+        },
+        {
+          "id": "iconMoon",
+          "origin": [
+            110,
+            48
+          ],
+          "type": "group",
+          "opacity": 0.85,
+          "children": [
+            {
+              "id": "moonShape",
+              "type": "path",
+              "d": "M112 40 C106 41 102 46 104 52 C106 57 112 59 117 56 C112 56 109 52 109 47 C109 44 110 41.5 112 40 Z",
+              "fill": "$inkMuted"
+            }
+          ]
+        },
+        {
+          "id": "knob",
+          "origin": [
+            48,
+            48
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "knobPill",
+              "type": "rect",
+              "cx": 48,
+              "cy": 48,
+              "width": 36,
+              "height": 36,
+              "radius": 18,
+              "fill": "$ink"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "off": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "track.fill.stops.0.color": [
+          {
+            "t": 0,
+            "v": "$surface"
+          }
+        ],
+        "track.fill.stops.1.color": [
+          {
+            "t": 0,
+            "v": "$track"
+          }
+        ],
+        "track.fill.x1": [
+          {
+            "t": 0,
+            "v": 24
+          }
+        ],
+        "track.fill.x2": [
+          {
+            "t": 0,
+            "v": 136
+          }
+        ],
+        "track.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          }
+        ],
+        "iconSun.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconSun.scaleX": [
+          {
+            "t": 0,
+            "v": 0.6
+          }
+        ],
+        "iconSun.scaleY": [
+          {
+            "t": 0,
+            "v": 0.6
+          }
+        ],
+        "iconMoon.opacity": [
+          {
+            "t": 0,
+            "v": 0.85
+          }
+        ],
+        "iconMoon.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconMoon.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "on": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "track.fill.stops.0.color": [
+          {
+            "t": 0,
+            "v": "$accentDeep"
+          }
+        ],
+        "track.fill.stops.1.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          }
+        ],
+        "track.fill.x1": [
+          {
+            "t": 0,
+            "v": 16
+          }
+        ],
+        "track.fill.x2": [
+          {
+            "t": 0,
+            "v": 144
+          }
+        ],
+        "track.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          }
+        ],
+        "iconSun.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconSun.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconSun.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconMoon.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMoon.scaleX": [
+          {
+            "t": 0,
+            "v": 0.6
+          }
+        ],
+        "iconMoon.scaleY": [
+          {
+            "t": 0,
+            "v": 0.6
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "on": {
+        "type": "bool",
+        "default": false,
+        "note": "Toggle state (toggled by click)"
+      },
+      "_press": {
+        "type": "bool",
+        "default": false
+      }
+    },
+    "layers": [
+      {
+        "name": "state",
+        "mode": "override",
+        "initial": "off",
+        "states": {
+          "off": {
+            "clip": "off"
+          },
+          "on": {
+            "clip": "on",
+            "onEnter": [
+              {
+                "emit": "change",
+                "data": true
+              }
+            ],
+            "onExit": [
+              {
+                "emit": "change",
+                "data": false
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "off",
+            "to": "on",
+            "when": "on",
+            "duration": 0.26,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "on",
+            "to": "off",
+            "when": "!on",
+            "duration": 0.26,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerdown",
+        "target": "switch",
+        "do": [
+          {
+            "set": {
+              "_press": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerup",
+        "do": [
+          {
+            "set": {
+              "_press": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "switch",
+        "do": [
+          {
+            "toggle": "on"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "knob.x",
+      "expr": "on ? 64 : 0",
+      "mode": "set",
+      "spring": {
+        "stiffness": 260,
+        "damping": 21
+      },
+      "clamp": [
+        -4,
+        68
+      ]
+    },
+    {
+      "target": "knob.scaleX",
+      "expr": "1 + clamp(abs((on ? 64 : 0) - prop(\"knob.x\")) * 0.0065, 0, 0.28) + (_press ? 0.14 : 0)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.045
+      },
+      "clamp": [
+        0.9,
+        1.34
+      ]
+    },
+    {
+      "target": "knob.scaleY",
+      "expr": "1 - clamp(abs((on ? 64 : 0) - prop(\"knob.x\")) * 0.0032, 0, 0.14) - (_press ? 0.06 : 0)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.045
+      },
+      "clamp": [
+        0.82,
+        1.05
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "seed": 1,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0.0,
+      "expect": {
+        "states": {
+          "main": "idle"
+        },
+        "drawn": [
+          "word_0",
+          "word_5"
+        ]
+      }
+    },
+    {
+      "at": 0.2,
+      "fire": "go"
+    },
+    {
+      "at": 0.35,
+      "expect": {
+        "states": {
+          "main": "pop"
+        },
+        "values": {
+          "word_0.scaleX": {
+            "gt": 0.2
+          },
+          "word_5.scaleX": {
+            "lt": 0.2
+          }
+        }
+      }
+    },
+    {
+      "at": 1.4,
+      "expect": {
+        "values": {
+          "word_5.scaleX": {
+            "near": 1,
+            "tol": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 2.0,
+      "expect": {
+        "states": {
+          "main": "idle"
+        },
+        "drawn": [
+          "word_0",
+          "word_1",
+          "word_2",
+          "word_3",
+          "word_4",
+          "word_5"
+        ]
+      }
+    }
+  ],
+  "continuity": {
+    "limits": {
+      "scale": 0.6
+    },
+    "reason": "glyph pop-in grows from ~0 with an outBack overshoot, and entering pop hides the word inside the 0.05s crossfade \u2014 both are the point of the effect"
+  }
+}

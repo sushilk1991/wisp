@@ -1,0 +1,61 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 3,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        80,
+        80
+      ]
+    },
+    {
+      "at": 0.5,
+      "expect": {
+        "states": {
+          "mode": "orbit"
+        },
+        "drawn": [
+          "dot0",
+          "dot1",
+          "dot2"
+        ]
+      }
+    },
+    {
+      "at": 0.9,
+      "set": {
+        "kind": 1
+      }
+    },
+    {
+      "at": 1.5,
+      "expect": {
+        "states": {
+          "mode": "ring"
+        },
+        "drawn": [
+          "ringArc"
+        ]
+      }
+    },
+    {
+      "at": 1.8,
+      "set": {
+        "kind": 2
+      }
+    },
+    {
+      "at": 2.5,
+      "expect": {
+        "states": {
+          "mode": "blob"
+        },
+        "drawn": [
+          "blobShape"
+        ]
+      }
+    }
+  ]
+}

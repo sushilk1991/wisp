@@ -1,0 +1,209 @@
+{
+  "wisp": "0.1",
+  "name": "tab-bar",
+  "description": "A three-tab bar driven by the number input \"tab\" (0, 1 or 2). Click a tab or set the input; the indicator slides and the active icon brightens over 0.28 s.",
+  "artboard": {
+    "width": 300,
+    "height": 140,
+    "background": "#0f1116"
+  },
+  "nodes": [
+    {
+      "id": "bar",
+      "type": "rect",
+      "cx": 150,
+      "cy": 96,
+      "width": 260,
+      "height": 56,
+      "radius": 18,
+      "fill": "#1b2130"
+    },
+    {
+      "id": "indicator",
+      "type": "rect",
+      "cx": 96,
+      "cy": 96,
+      "width": 56,
+      "height": 44,
+      "radius": 14,
+      "fill": "#2c3a56"
+    },
+    {
+      "id": "tabs",
+      "type": "group",
+      "children": [
+        {
+          "id": "tab0",
+          "type": "group",
+          "origin": [
+            96,
+            96
+          ],
+          "children": [
+            {
+              "id": "icon0a",
+              "type": "rect",
+              "cx": 96,
+              "cy": 96,
+              "width": 18,
+              "height": 18,
+              "radius": 4,
+              "fill": "#5d7bb5"
+            },
+            {
+              "id": "icon0b",
+              "type": "rect",
+              "cx": 96,
+              "cy": 96,
+              "width": 8,
+              "height": 8,
+              "radius": 2,
+              "fill": "#0f1116"
+            }
+          ]
+        },
+        {
+          "id": "tab1",
+          "type": "group",
+          "origin": [
+            150,
+            96
+          ],
+          "children": [
+            {
+              "id": "icon1",
+              "type": "ellipse",
+              "cx": 150,
+              "cy": 96,
+              "rx": 10,
+              "ry": 10,
+              "fill": "#5d7bb5"
+            }
+          ]
+        },
+        {
+          "id": "tab2",
+          "type": "group",
+          "origin": [
+            204,
+            96
+          ],
+          "children": [
+            {
+              "id": "icon2",
+              "type": "path",
+              "d": "M204 86 L214 96 L204 106 L194 96 Z",
+              "fill": "#5d7bb5"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "poses": {
+    "t0": {
+      "indicator.x": -54,
+      "icon0a.fill": "#a8c6ff",
+      "icon1.fill": "#5d7bb5",
+      "icon2.fill": "#5d7bb5"
+    },
+    "t1": {
+      "indicator.x": 0,
+      "icon0a.fill": "#5d7bb5",
+      "icon1.fill": "#a8c6ff",
+      "icon2.fill": "#5d7bb5"
+    },
+    "t2": {
+      "indicator.x": 54,
+      "icon0a.fill": "#5d7bb5",
+      "icon1.fill": "#5d7bb5",
+      "icon2.fill": "#a8c6ff"
+    }
+  },
+  "machine": {
+    "inputs": {
+      "tab": {
+        "type": "number",
+        "default": 1,
+        "min": 0,
+        "max": 2,
+        "note": "active tab index"
+      }
+    },
+    "layers": [
+      {
+        "name": "tabs",
+        "initial": "one",
+        "states": {
+          "zero": {
+            "pose": "t0"
+          },
+          "one": {
+            "pose": "t1"
+          },
+          "two": {
+            "pose": "t2"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "zero",
+            "when": "tab == 0",
+            "duration": 0.28,
+            "ease": "outBack"
+          },
+          {
+            "from": "*",
+            "to": "one",
+            "when": "tab == 1",
+            "duration": 0.28,
+            "ease": "outBack"
+          },
+          {
+            "from": "*",
+            "to": "two",
+            "when": "tab == 2",
+            "duration": 0.28,
+            "ease": "outBack"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "tab0",
+        "do": [
+          {
+            "set": {
+              "tab": 0
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "tab1",
+        "do": [
+          {
+            "set": {
+              "tab": 1
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "tab2",
+        "do": [
+          {
+            "set": {
+              "tab": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "wisp": "0.1",
+  "name": "check-draw",
+  "description": "A confirmation checkmark badge that draws its ring and check stroke on when the \"done\" trigger fires (or when clicked), with a brief scale overshoot. Fire \"reset\" to return to idle.",
+  "artboard": { "width": 240, "height": 240, "background": "#0f1218" },
+  "palette": {
+    "track": "#252e3f",
+    "fill": "#14382c",
+    "emerald": "#2dd49c",
+    "ink": "#ffffff"
+  },
+  "nodes": [
+    {
+      "id": "badge",
+      "type": "group",
+      "origin": [120, 120],
+      "children": [
+        {
+          "id": "ringTrack",
+          "type": "ellipse",
+          "cx": 120,
+          "cy": 120,
+          "rx": 64,
+          "ry": 64,
+          "fill": "#161b26",
+          "stroke": { "color": "$track", "width": 8 }
+        },
+        {
+          "id": "badgeBg",
+          "type": "ellipse",
+          "cx": 120,
+          "cy": 120,
+          "rx": 62,
+          "ry": 62,
+          "fill": "$fill",
+          "opacity": 0
+        },
+        {
+          "id": "ring",
+          "type": "path",
+          "d": "M 120 56 A 64 64 0 1 1 119.99 56 Z",
+          "fill": null,
+          "stroke": { "color": "$emerald", "width": 8, "cap": "round", "trimStart": 0, "trimEnd": 0 }
+        },
+        {
+          "id": "check",
+          "type": "path",
+          "d": "M 88 122 L 110 144 L 154 96",
+          "fill": null,
+          "stroke": { "color": "$ink", "width": 11, "cap": "round", "join": "round", "trimStart": 0, "trimEnd": 0 }
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "idlePulse": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "ringTrack.opacity": [
+          { "t": 0, "v": 0.82 },
+          { "t": 1.2, "v": 1, "ease": "inOutSine" },
+          { "t": 2.4, "v": 0.82, "ease": "inOutSine" }
+        ]
+      }
+    },
+    "drawCheck": {
+      "duration": 0.9,
+      "loop": "once",
+      "tracks": {
+        "ring.stroke.trimEnd": [
+          { "t": 0, "v": 0 },
+          { "t": 0.42, "v": 1, "ease": "outCubic" },
+          { "t": 0.9, "v": 1, "ease": "linear" }
+        ],
+        "badgeBg.opacity": [
+          { "t": 0, "v": 0 },
+          { "t": 0.14, "v": 0, "ease": "linear" },
+          { "t": 0.48, "v": 1, "ease": "outSine" },
+          { "t": 0.9, "v": 1, "ease": "linear" }
+        ],
+        "check.stroke.trimEnd": [
+          { "t": 0, "v": 0 },
+          { "t": 0.24, "v": 0, "ease": "linear" },
+          { "t": 0.64, "v": 1, "ease": "outCubic" },
+          { "t": 0.9, "v": 1, "ease": "linear" }
+        ],
+        "badge.scale": [
+          { "t": 0, "v": 1 },
+          { "t": 0.18, "v": 0.94, "ease": "inOutSine" },
+          { "t": 0.56, "v": 1.09, "ease": "outBack" },
+          { "t": 0.9, "v": 1, "ease": "inOutSine" }
+        ]
+      },
+      "events": [
+        { "t": 0.64, "name": "checked" }
+      ]
+    }
+  },
+  "machine": {
+    "inputs": {
+      "done": { "type": "trigger", "note": "draw on the checkmark" },
+      "reset": { "type": "trigger", "note": "reset back to idle" }
+    },
+    "layers": [
+      {
+        "name": "main",
+        "initial": "idle",
+        "states": {
+          "idle": { "clip": "idlePulse" },
+          "complete": { "clip": "drawCheck" }
+        },
+        "transitions": [
+          { "from": "idle", "to": "complete", "when": "done", "duration": 0.12 },
+          { "from": "complete", "to": "idle", "when": "reset", "duration": 0.25 }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "click", "target": "badge", "do": [{ "fire": "done" }] }
+    ]
+  }
+}

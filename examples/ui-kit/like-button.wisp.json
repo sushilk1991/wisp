@@ -1,0 +1,647 @@
+{
+  "wisp": "0.1",
+  "name": "like-button",
+  "description": "Interactive like button (128×128, 8px grid). Host contract — inputs: liked (bool, toggled by click); events: \"like\" on entering liked, \"unlike\" on returning to unliked. Hover lifts, press squashes, click morphs the heart plump with a multi-color burst.",
+  "artboard": {
+    "width": 128,
+    "height": 128,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "btn",
+      "origin": [
+        64,
+        64
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "btnCard",
+          "type": "rect",
+          "cx": 64,
+          "cy": 64,
+          "width": 80,
+          "height": 80,
+          "radius": 24,
+          "fill": "$surface",
+          "stroke": {
+            "color": "$border",
+            "width": 2
+          }
+        },
+        {
+          "id": "ring",
+          "origin": [
+            64,
+            64
+          ],
+          "type": "ellipse",
+          "cx": 64,
+          "cy": 64,
+          "rx": 28,
+          "ry": 28,
+          "stroke": {
+            "color": "$rose",
+            "width": 2.5
+          },
+          "opacity": 0
+        },
+        {
+          "id": "heart",
+          "origin": [
+            64,
+            62
+          ],
+          "type": "path",
+          "d": "M64 81 C51 71 42 63 42 54 C42 46 48 42 55 42 C60 42 63 45 64 48 C65 45 68 42 73 42 C80 42 86 46 86 54 C86 63 77 71 64 81 Z",
+          "fill": "#F43F6E00",
+          "stroke": {
+            "color": "$inkMuted",
+            "width": 2.5,
+            "cap": "round",
+            "join": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "burst",
+      "type": "emitter",
+      "x": 64,
+      "y": 62,
+      "particle": {
+        "type": "ellipse",
+        "cx": 0,
+        "cy": 0,
+        "rx": 4.2,
+        "ry": 4.2,
+        "fill": "$rose"
+      },
+      "colors": [
+        "$rose",
+        "$roseBright",
+        "$amber",
+        "$accentBright"
+      ],
+      "rate": 0,
+      "max": 28,
+      "life": [
+        0.34,
+        0.56
+      ],
+      "speed": [
+        140,
+        225
+      ],
+      "angle": [
+        0,
+        360
+      ],
+      "spawnX": [
+        -14,
+        14
+      ],
+      "spawnY": [
+        -14,
+        14
+      ],
+      "gravity": [
+        0,
+        45
+      ],
+      "drag": 1.7,
+      "scaleOverLife": [
+        1.15,
+        0.15
+      ],
+      "opacityOverLife": [
+        1,
+        0
+      ]
+    }
+  ],
+  "clips": {
+    "hoverOff": {
+      "duration": 0.2,
+      "loop": "once",
+      "tracks": {
+        "btn.y": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "btn.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "btn.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "btnCard.fill": [
+          {
+            "t": 0,
+            "v": "$surface"
+          }
+        ]
+      }
+    },
+    "hoverOn": {
+      "duration": 0.2,
+      "loop": "once",
+      "tracks": {
+        "btn.y": [
+          {
+            "t": 0,
+            "v": -4
+          }
+        ],
+        "btn.scaleX": [
+          {
+            "t": 0,
+            "v": 1.03
+          }
+        ],
+        "btn.scaleY": [
+          {
+            "t": 0,
+            "v": 1.03
+          }
+        ],
+        "btnCard.fill": [
+          {
+            "t": 0,
+            "v": "$surfaceHover"
+          }
+        ]
+      }
+    },
+    "pressed": {
+      "duration": 0.12,
+      "loop": "once",
+      "tracks": {
+        "btn.y": [
+          {
+            "t": 0,
+            "v": 2
+          }
+        ],
+        "btn.scaleX": [
+          {
+            "t": 0,
+            "v": 0.92
+          }
+        ],
+        "btn.scaleY": [
+          {
+            "t": 0,
+            "v": 0.92
+          }
+        ],
+        "btnCard.fill": [
+          {
+            "t": 0,
+            "v": "$surfaceHover"
+          }
+        ]
+      }
+    },
+    "unliked": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "heart.d": [
+          {
+            "t": 0,
+            "v": "M64 81 C51 71 42 63 42 54 C42 46 48 42 55 42 C60 42 63 45 64 48 C65 45 68 42 73 42 C80 42 86 46 86 54 C86 63 77 71 64 81 Z"
+          }
+        ],
+        "heart.fill": [
+          {
+            "t": 0,
+            "v": "#F43F6E00"
+          }
+        ],
+        "heart.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "heart.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "heart.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "btnCard.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          }
+        ],
+        "ring.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "ring.scaleX": [
+          {
+            "t": 0,
+            "v": 0.7
+          }
+        ],
+        "ring.scaleY": [
+          {
+            "t": 0,
+            "v": 0.7
+          }
+        ],
+        "burst.rate": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ]
+      }
+    },
+    "liked": {
+      "duration": 0.42,
+      "loop": "once",
+      "tracks": {
+        "heart.d": [
+          {
+            "t": 0,
+            "v": "M64 81 C51 71 42 63 42 54 C42 46 48 42 55 42 C60 42 63 45 64 48 C65 45 68 42 73 42 C80 42 86 46 86 54 C86 63 77 71 64 81 Z"
+          },
+          {
+            "t": 0.14,
+            "v": "M64 84 C49 73 39 64 39 53 C39 44 46 39 54 39 C60 39 63 43 64 47 C65 43 68 39 74 39 C82 39 89 44 89 53 C89 64 79 73 64 84 Z",
+            "ease": "outBack"
+          },
+          {
+            "t": 0.34,
+            "v": "M64 81 C51 71 42 63 42 54 C42 46 48 42 55 42 C60 42 63 45 64 48 C65 45 68 42 73 42 C80 42 86 46 86 54 C86 63 77 71 64 81 Z",
+            "ease": "inOutSine"
+          }
+        ],
+        "heart.fill": [
+          {
+            "t": 0,
+            "v": "#F43F6E00"
+          },
+          {
+            "t": 0.14,
+            "v": "$rose",
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": "$rose"
+          }
+        ],
+        "heart.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          },
+          {
+            "t": 0.14,
+            "v": "$rose",
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": "$rose"
+          }
+        ],
+        "heart.scaleX": [
+          {
+            "t": 0,
+            "v": 0.86
+          },
+          {
+            "t": 0.15,
+            "v": 1.2,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 0.97,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "heart.scaleY": [
+          {
+            "t": 0,
+            "v": 0.86
+          },
+          {
+            "t": 0.15,
+            "v": 1.2,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 0.97,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "btnCard.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          },
+          {
+            "t": 0.18,
+            "v": "$rose",
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": "$rose"
+          }
+        ],
+        "ring.scaleX": [
+          {
+            "t": 0,
+            "v": 0.6
+          },
+          {
+            "t": 0.28,
+            "v": 1.35,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.42,
+            "v": 1.35
+          }
+        ],
+        "ring.scaleY": [
+          {
+            "t": 0,
+            "v": 0.6
+          },
+          {
+            "t": 0.28,
+            "v": 1.35,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.42,
+            "v": 1.35
+          }
+        ],
+        "ring.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.08,
+            "v": 0.65,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          }
+        ],
+        "burst.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.04,
+            "v": 36,
+            "ease": "linear"
+          },
+          {
+            "t": 0.18,
+            "v": 36,
+            "ease": "linear"
+          },
+          {
+            "t": 0.22,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "liked": {
+        "type": "bool",
+        "default": false,
+        "note": "Liked state (toggled by click)"
+      },
+      "_hover": {
+        "type": "bool",
+        "default": false
+      },
+      "_press": {
+        "type": "bool",
+        "default": false
+      }
+    },
+    "layers": [
+      {
+        "name": "feel",
+        "mode": "override",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "hoverOff"
+          },
+          "hover": {
+            "clip": "hoverOn"
+          },
+          "press": {
+            "clip": "pressed"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "hover",
+            "when": "_hover && !_press",
+            "duration": 0.14,
+            "ease": "outCubic"
+          },
+          {
+            "from": "hover",
+            "to": "idle",
+            "when": "!_hover && !_press",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "*",
+            "to": "press",
+            "when": "_press",
+            "duration": 0.08,
+            "ease": "outQuad"
+          },
+          {
+            "from": "press",
+            "to": "hover",
+            "when": "!_press && _hover",
+            "duration": 0.16,
+            "ease": "outBack"
+          },
+          {
+            "from": "press",
+            "to": "idle",
+            "when": "!_press && !_hover",
+            "duration": 0.16,
+            "ease": "outCubic"
+          }
+        ]
+      },
+      {
+        "name": "state",
+        "mode": "override",
+        "initial": "unliked",
+        "states": {
+          "unliked": {
+            "clip": "unliked"
+          },
+          "liked": {
+            "clip": "liked",
+            "onEnter": [
+              {
+                "emit": "like"
+              }
+            ],
+            "onExit": [
+              {
+                "emit": "unlike"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "unliked",
+            "to": "liked",
+            "when": "liked",
+            "duration": 0.12,
+            "ease": "outCubic"
+          },
+          {
+            "from": "liked",
+            "to": "unliked",
+            "when": "!liked",
+            "duration": 0.18,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "_hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "_hover": false,
+              "_press": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerdown",
+        "target": "btn",
+        "do": [
+          {
+            "set": {
+              "_press": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerup",
+        "do": [
+          {
+            "set": {
+              "_press": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "btn",
+        "do": [
+          {
+            "toggle": "liked"
+          }
+        ]
+      }
+    ]
+  }
+}

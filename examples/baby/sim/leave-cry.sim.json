@@ -1,0 +1,25 @@
+{
+  "seed": 6,
+  "fps": 60,
+  "until": 8.5,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [300, 232] },
+    { "at": 0.3, "expect": { "states": { "mood": "idle", "presence": "present" } } },
+    { "at": 0.5, "pointer": null },
+    { "at": 5.0, "expect": { "states": { "mood": "idle", "presence": "away" } } },
+    {
+      "at": 6.0,
+      "expect": {
+        "states": { "mood": "cry", "presence": "awayLong" },
+        "drawn": ["eyesSqueeze_path103", "tearsL#*", "tearsR#*"]
+      }
+    },
+    { "at": 6.5, "pointer": [750, 300] },
+    { "at": 7.0, "expect": { "states": { "mood": "cry", "presence": "returned" } } },
+    { "at": 8.0, "expect": { "states": { "mood": "idle", "presence": "present" } } }
+  ]
+}

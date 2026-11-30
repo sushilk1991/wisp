@@ -1,0 +1,13 @@
+pub(crate) const DOCUMENT_BYTES: usize = 8 * 1024 * 1024;
+pub(crate) const NODES: usize = 20_000;
+pub(crate) const TREE_DEPTH: usize = 64;
+pub(crate) const SEGMENTS_PER_PATH: usize = 20_000;
+pub(crate) const TOTAL_SEGMENTS: usize = 400_000;
+pub(crate) const KEYFRAMES: usize = 10_000;
+pub(crate) const EXPRESSION_LENGTH: usize = 4_000;
+pub(crate) const EXPRESSION_DEPTH: usize = 64;
+pub(crate) const LAYERS: usize = 64;
+pub(crate) const STATES: usize = 256;
+pub(crate) const TRANSITIONS: usize = 2_048;
+pub(crate) const PARTICLES: usize = 2_000;
+pub(crate) const NUMBER: f64 = 1e9;

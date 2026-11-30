@@ -1,0 +1,63 @@
+{
+  "wisp": "0.1",
+  "name": "heart-burst",
+  "description": "A heart emitter that bursts on click: the emitter's rate is animated up and back to zero over 0.9 s, so hearts spawn, float up and fade. Click anywhere; the burst ends by itself.",
+  "artboard": { "width": 300, "height": 260, "background": "#1a1220" },
+  "nodes": [
+    { "id": "halo", "type": "ellipse", "cx": 150, "cy": 200, "rx": 70, "ry": 14, "fill": "#ff5f8f", "opacity": 0.12 },
+    {
+      "id": "gift",
+      "type": "group",
+      "origin": [150, 200],
+      "children": [
+        { "id": "box", "type": "rect", "cx": 150, "cy": 190, "width": 64, "height": 48, "radius": 6, "fill": "#ff5f8f" },
+        { "id": "lid", "type": "rect", "cx": 150, "cy": 162, "width": 76, "height": 14, "radius": 5, "fill": "#ff88ab" },
+        { "id": "ribbon", "type": "rect", "cx": 150, "cy": 190, "width": 10, "height": 48, "fill": "#ffe3ec" }
+      ]
+    },
+    {
+      "id": "hearts",
+      "type": "emitter",
+      "x": 150,
+      "y": 150,
+      "particle": { "type": "path", "d": "M0 5 C-9 -3 -7 -11 0 -6 C7 -11 9 -3 0 5 Z", "fill": "#ff5f8f" },
+      "rate": 0,
+      "max": 16,
+      "life": [1.2, 1.8],
+      "speed": [40, 80],
+      "angle": [250, 290],
+      "gravity": [0, -30],
+      "spin": [-15, 15],
+      "scaleOverLife": [0.7, 1.2],
+      "opacityOverLife": [1, 0]
+    }
+  ],
+  "clips": {
+    "idle": { "duration": 1, "loop": "loop", "tracks": { "halo.opacity": [{ "t": 0, "v": 0.12 }] } },
+    "burst": {
+      "duration": 0.9,
+      "loop": "once",
+      "tracks": {
+        "hearts.rate": [ { "t": 0, "v": 0 }, { "t": 0.08, "v": 8, "ease": "outQuad" }, { "t": 0.9, "v": 0, "ease": "inOutSine" } ],
+        "gift.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.08, "v": 1.12, "ease": "outBack" }, { "t": 0.24, "v": 1 } ],
+        "gift.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.08, "v": 1.1, "ease": "outBack" }, { "t": 0.24, "v": 1 } ],
+        "halo.opacity": [ { "t": 0, "v": 0.12 }, { "t": 0.1, "v": 0.3 }, { "t": 0.9, "v": 0.12, "ease": "inOutSine" } ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": { "pop": { "type": "trigger", "note": "fired by a click" } },
+    "layers": [
+      {
+        "name": "burst",
+        "initial": "idle",
+        "states": { "idle": { "clip": "idle" }, "burst": { "clip": "burst" } },
+        "transitions": [
+          { "from": "idle", "to": "burst", "when": "pop", "duration": 0.06 },
+          { "from": "burst", "to": "idle", "onDone": true, "duration": 0.2 }
+        ]
+      }
+    ],
+    "listeners": [ { "on": "click", "do": [{ "fire": "pop" }, { "emit": "burst" }] } ]
+  }
+}

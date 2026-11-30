@@ -1,0 +1,203 @@
+{
+  "seed": 2,
+  "fps": 60,
+  "until": 2.5,
+  "continuity": {
+    "ignore": [
+      "lidL.y",
+      "lidR.y",
+      "yarn.x",
+      "yarn.y"
+    ],
+    "reason": "Fast 0.07 s natural blink and spring-driven yarn cursor tracking brisk pointer sweeps across 720 px room"
+  },
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        560,
+        290
+      ]
+    },
+    {
+      "at": 0.292,
+      "pointer": [
+        557,
+        290
+      ]
+    },
+    {
+      "at": 0.333,
+      "pointer": [
+        549,
+        290
+      ]
+    },
+    {
+      "at": 0.375,
+      "pointer": [
+        536,
+        289
+      ]
+    },
+    {
+      "at": 0.417,
+      "pointer": [
+        519,
+        289
+      ]
+    },
+    {
+      "at": 0.458,
+      "pointer": [
+        499,
+        289
+      ]
+    },
+    {
+      "at": 0.5,
+      "pointer": [
+        478,
+        288
+      ]
+    },
+    {
+      "at": 0.542,
+      "pointer": [
+        456,
+        287
+      ]
+    },
+    {
+      "at": 0.583,
+      "pointer": [
+        436,
+        287
+      ]
+    },
+    {
+      "at": 0.625,
+      "pointer": [
+        419,
+        287
+      ]
+    },
+    {
+      "at": 0.667,
+      "pointer": [
+        406,
+        286
+      ]
+    },
+    {
+      "at": 0.708,
+      "pointer": [
+        398,
+        286
+      ]
+    },
+    {
+      "at": 0.75,
+      "pointer": [
+        395,
+        286
+      ]
+    },
+    {
+      "at": 1.32,
+      "expect": {
+        "states": {
+          "mood": "bat"
+        },
+        "events": [
+          "mood"
+        ],
+        "drawn": [
+          "bapStars#*",
+          "pawBatMitten"
+        ]
+      }
+    },
+    {
+      "at": 1.39,
+      "pointer": [
+        399,
+        286
+      ]
+    },
+    {
+      "at": 1.43,
+      "pointer": [
+        409,
+        285
+      ]
+    },
+    {
+      "at": 1.47,
+      "pointer": [
+        425,
+        285
+      ]
+    },
+    {
+      "at": 1.51,
+      "pointer": [
+        445,
+        284
+      ]
+    },
+    {
+      "at": 1.55,
+      "pointer": [
+        468,
+        283
+      ]
+    },
+    {
+      "at": 1.59,
+      "pointer": [
+        490,
+        282
+      ]
+    },
+    {
+      "at": 1.63,
+      "pointer": [
+        510,
+        281
+      ]
+    },
+    {
+      "at": 1.67,
+      "pointer": [
+        526,
+        281
+      ]
+    },
+    {
+      "at": 1.71,
+      "pointer": [
+        536,
+        280
+      ]
+    },
+    {
+      "at": 1.75,
+      "pointer": [
+        540,
+        280
+      ]
+    },
+    {
+      "at": 2.3,
+      "expect": {
+        "states": {
+          "mood": "watch"
+        },
+        "events": [
+          "mood"
+        ]
+      }
+    }
+  ]
+}

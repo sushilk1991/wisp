@@ -1,0 +1,131 @@
+{
+  "wisp": "0.1",
+  "name": "loader",
+  "description": "An endless three-dot loader built only from oscillators, so there is no loop seam and no clip: the ring rotates continuously and the dots pulse out of phase. Nothing to drive.",
+  "artboard": {
+    "width": 240,
+    "height": 240,
+    "background": "#0f1116"
+  },
+  "nodes": [
+    {
+      "id": "ring",
+      "type": "ellipse",
+      "cx": 120,
+      "cy": 120,
+      "rx": 62,
+      "ry": 62,
+      "fill": null,
+      "stroke": {
+        "color": "#232a36",
+        "width": 6
+      }
+    },
+    {
+      "id": "spin",
+      "type": "group",
+      "origin": [
+        120,
+        120
+      ],
+      "children": [
+        {
+          "id": "dotA",
+          "type": "ellipse",
+          "cx": 120,
+          "cy": 58,
+          "rx": 11,
+          "ry": 11,
+          "fill": "#7fb8ff"
+        },
+        {
+          "id": "dotB",
+          "type": "ellipse",
+          "cx": 173.7,
+          "cy": 151,
+          "rx": 11,
+          "ry": 11,
+          "fill": "#5f8fe0"
+        },
+        {
+          "id": "dotC",
+          "type": "ellipse",
+          "cx": 66.3,
+          "cy": 151,
+          "rx": 11,
+          "ry": 11,
+          "fill": "#41659f"
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "spinLoop": {
+      "duration": 2.5,
+      "loop": "loop",
+      "osc": {
+        "spin.rotation": {
+          "wave": "saw",
+          "amp": 180,
+          "freq": 0.4,
+          "bias": 180
+        },
+        "dotA.scaleX": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0
+        },
+        "dotA.scaleY": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0
+        },
+        "dotB.scaleX": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0.33
+        },
+        "dotB.scaleY": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0.33
+        },
+        "dotC.scaleX": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0.66
+        },
+        "dotC.scaleY": {
+          "wave": "sine",
+          "amp": 0.22,
+          "freq": 0.8,
+          "bias": 0,
+          "phase": 0.66
+        }
+      }
+    }
+  },
+  "machine": {
+    "layers": [
+      {
+        "name": "load",
+        "initial": "spin",
+        "states": {
+          "spin": {
+            "clip": "spinLoop"
+          }
+        }
+      }
+    ]
+  }
+}

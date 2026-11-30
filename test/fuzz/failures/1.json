@@ -1,0 +1,144 @@
+{
+  "seed": 1,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 25,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.016666666666666666
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": false,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-1",
+    "palette": {
+      "c0": "#fbf747",
+      "c1": "#b86dfe",
+      "c2": "#7d236749"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 200
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "rect",
+        "cx": 72.13,
+        "cy": 87.35,
+        "width": 32.4,
+        "height": 41.47,
+        "radius": 8.71,
+        "fill": "#34a88b",
+        "stroke": {
+          "color": "$c2",
+          "width": 4.18,
+          "cap": "square",
+          "join": "bevel",
+          "dash": [
+            8.06,
+            2.92
+          ],
+          "dashOffset": -3.47,
+          "trimStart": 0.06,
+          "trimEnd": 0.77
+        },
+        "rotation": -17.79
+      },
+      {
+        "id": "n3",
+        "type": "rect",
+        "cx": 96.83,
+        "cy": 71.79,
+        "width": 63.68,
+        "height": 24.9,
+        "fill": "#3e25d2",
+        "stroke": {
+          "color": "#6daf589b",
+          "width": 6.34,
+          "cap": "square",
+          "join": "miter",
+          "dash": [
+            7.05,
+            5.88
+          ],
+          "dashOffset": -6.95,
+          "trimStart": 0.35,
+          "trimEnd": 0.81,
+          "trimOffset": -0.15
+        },
+        "y": -21.49,
+        "scaleX": 1.21,
+        "scaleY": 1.14,
+        "origin": [
+          96.83,
+          71.79
+        ]
+      }
+    ],
+    "poses": {
+      "p0": {
+        "n0.stroke.trimStart": -3.61,
+        "n3.scaleY": -12.49,
+        "n3.radius": -14.56
+      }
+    },
+    "clips": {},
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": true
+        }
+      },
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "pose": "p0",
+              "onEnter": [
+                {
+                  "toggle": "b0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 38,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.016666666666666666
+      }
+    ]
+  }
+}

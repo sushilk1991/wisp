@@ -1,0 +1,10 @@
+language = "C"
+include_guard = "WISP_H"
+cpp_compat = true
+autogen_warning = "/* Generated from wisp-ffi with cbindgen. ABI contract: platforms/wisp.h. */"
+documentation = false
+style = "both"
+usize_is_size_t = true
+
+[export]
+item_types = ["opaque", "functions"]

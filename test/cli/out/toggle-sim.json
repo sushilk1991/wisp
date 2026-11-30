@@ -1,0 +1,1 @@
+{"seed":1,"until":1.2,"steps":[{"at":0.1,"click":[122,90]},{"at":0.8,"expect":{"states":{"main":"on"},"values":{"knob.x":{"gt":30}}}}]}

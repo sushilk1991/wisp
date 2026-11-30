@@ -1,0 +1,36 @@
+{
+  "wisp": "0.1",
+  "name": "progress-ring",
+  "description": "A ring progress indicator driven by the number input \"p\" (0..1). The knob rides the circle and the value arc grows as a moving dot trail; set \"p\" from the host to animate it.",
+  "artboard": { "width": 260, "height": 260, "background": "#0f1116" },
+  "nodes": [
+    { "id": "track", "type": "ellipse", "cx": 130, "cy": 130, "rx": 78, "ry": 78, "fill": null, "stroke": { "color": "#232a36", "width": 14 } },
+    { "id": "glow", "type": "ellipse", "cx": 130, "cy": 130, "rx": 78, "ry": 78, "fill": null, "stroke": { "color": "#4f7cff", "width": 14, "cap": "round" }, "opacity": 0.55 },
+    {
+      "id": "knobG",
+      "type": "group",
+      "origin": [130, 130],
+      "children": [
+        { "id": "knob", "type": "ellipse", "cx": 208, "cy": 130, "rx": 11, "ry": 11, "fill": "#dfe7ff" }
+      ]
+    },
+    { "id": "readout", "type": "rect", "cx": 130, "cy": 130, "width": 60, "height": 8, "radius": 4, "fill": "#2b3550" }
+  ],
+  "clips": {
+    "hum": {
+      "duration": 2,
+      "loop": "loop",
+      "tracks": { "glow.opacity": [ { "t": 0, "v": 0.55 }, { "t": 1, "v": 0.8, "ease": "inOutSine" }, { "t": 2, "v": 0.55 } ] }
+    }
+  },
+  "machine": {
+    "inputs": { "p": { "type": "number", "default": 0.25, "min": 0, "max": 1, "note": "progress 0..1" } },
+    "layers": [ { "name": "ring", "initial": "hum", "states": { "hum": { "clip": "hum" } } } ]
+  },
+  "bindings": [
+    { "target": "knobG.rotation", "expr": "360 * p", "mode": "set", "spring": { "smooth": 0.14 } },
+    { "target": "glow.rotation", "expr": "360 * p", "mode": "set" },
+    { "target": "readout.width", "expr": "8 + 52 * p", "mode": "set", "spring": { "smooth": 0.14 } },
+    { "target": "readout.opacity", "expr": "0.4 + 0.6 * p", "mode": "set" }
+  ]
+}

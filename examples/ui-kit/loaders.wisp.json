@@ -1,0 +1,504 @@
+{
+  "wisp": "0.1",
+  "name": "loaders",
+  "description": "Three loaders in one document (160×160, 8px grid). Host contract — inputs: kind (number 0..2: 0=orbiting dots, 1=trim-path chasing ring, 2=morphing blob). Clicking cycles kind.",
+  "artboard": {
+    "width": 160,
+    "height": 160,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "loaderCard",
+      "type": "rect",
+      "cx": 80,
+      "cy": 80,
+      "width": 112,
+      "height": 112,
+      "radius": 24,
+      "fill": "$surface",
+      "stroke": {
+        "color": "$border",
+        "width": 2
+      }
+    },
+    {
+      "id": "orbitGroup",
+      "origin": [
+        80,
+        80
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "dot0",
+          "origin": [
+            80,
+            52
+          ],
+          "type": "ellipse",
+          "cx": 80,
+          "cy": 52,
+          "rx": 7,
+          "ry": 7,
+          "fill": "$accent"
+        },
+        {
+          "id": "dot1",
+          "origin": [
+            104,
+            94
+          ],
+          "type": "ellipse",
+          "cx": 104,
+          "cy": 94,
+          "rx": 6,
+          "ry": 6,
+          "fill": "$accentBright"
+        },
+        {
+          "id": "dot2",
+          "origin": [
+            56,
+            94
+          ],
+          "type": "ellipse",
+          "cx": 56,
+          "cy": 94,
+          "rx": 5,
+          "ry": 5,
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ringGroup",
+      "origin": [
+        80,
+        80
+      ],
+      "type": "group",
+      "opacity": 0,
+      "children": [
+        {
+          "id": "ringTrack",
+          "type": "ellipse",
+          "cx": 80,
+          "cy": 80,
+          "rx": 32,
+          "ry": 32,
+          "stroke": {
+            "color": "$track",
+            "width": 5
+          }
+        },
+        {
+          "id": "ringArc",
+          "type": "path",
+          "d": "M80 48 C97.7 48 112 62.3 112 80 C112 97.7 97.7 112 80 112 C62.3 112 48 97.7 48 80 C48 62.3 62.3 48 80 48 Z",
+          "stroke": {
+            "color": "$accent",
+            "width": 5,
+            "cap": "round",
+            "trimStart": 0,
+            "trimEnd": 0.35,
+            "trimOffset": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "blobGroup",
+      "origin": [
+        80,
+        80
+      ],
+      "type": "group",
+      "opacity": 0,
+      "children": [
+        {
+          "id": "blobShape",
+          "origin": [
+            80,
+            80
+          ],
+          "type": "path",
+          "d": "M80 44 C104 42 118 62 112 84 C106 104 90 116 70 110 C50 104 44 88 50 70 C56 52 60 46 80 44 Z",
+          "fill": {
+            "type": "linear",
+            "x1": 48,
+            "y1": 48,
+            "x2": 112,
+            "y2": 112,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$accentBright"
+              },
+              {
+                "offset": 1,
+                "color": "$accentDeep"
+              }
+            ]
+          }
+        },
+        {
+          "id": "blobCore",
+          "origin": [
+            80,
+            80
+          ],
+          "type": "ellipse",
+          "cx": 80,
+          "cy": 80,
+          "rx": 10,
+          "ry": 10,
+          "fill": "$ink",
+          "opacity": 0.25
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "orbit": {
+      "duration": 1.4,
+      "loop": "loop",
+      "tracks": {
+        "orbitGroup.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "ringGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "blobGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "dot0.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.7,
+            "v": 1.28,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "dot0.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.7,
+            "v": 1.28,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "dot1.scaleX": [
+          {
+            "t": 0,
+            "v": 1.2
+          },
+          {
+            "t": 0.45,
+            "v": 0.82,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 1.2,
+            "ease": "inOutSine"
+          }
+        ],
+        "dot1.scaleY": [
+          {
+            "t": 0,
+            "v": 1.2
+          },
+          {
+            "t": 0.45,
+            "v": 0.82,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 1.2,
+            "ease": "inOutSine"
+          }
+        ],
+        "dot2.scaleX": [
+          {
+            "t": 0,
+            "v": 0.88
+          },
+          {
+            "t": 0.95,
+            "v": 1.24,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 0.88,
+            "ease": "inOutSine"
+          }
+        ],
+        "dot2.scaleY": [
+          {
+            "t": 0,
+            "v": 0.88
+          },
+          {
+            "t": 0.95,
+            "v": 1.24,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 0.88,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "ring": {
+      "duration": 1.4,
+      "loop": "loop",
+      "tracks": {
+        "orbitGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "ringGroup.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "blobGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "ringArc.stroke.trimOffset": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.4,
+            "v": 1,
+            "ease": "linear"
+          }
+        ],
+        "ringArc.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0.16
+          },
+          {
+            "t": 0.7,
+            "v": 0.72,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.4,
+            "v": 0.16,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "blob": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "orbitGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "ringGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "blobGroup.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "blobShape.d": [
+          {
+            "t": 0,
+            "v": "M80 44 C104 42 118 62 112 84 C106 104 90 116 70 110 C50 104 44 88 50 70 C56 52 60 46 80 44 Z"
+          },
+          {
+            "t": 0.8,
+            "v": "M80 54 C98 42 118 54 114 78 C110 100 96 106 80 118 C58 120 44 98 46 76 C48 56 64 62 80 54 Z",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": "M80 42 C92 50 108 58 116 78 C120 98 98 114 80 112 C62 110 44 104 44 82 C44 60 66 36 80 42 Z",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": "M80 44 C104 42 118 62 112 84 C106 104 90 116 70 110 C50 104 44 88 50 70 C56 52 60 46 80 44 Z",
+            "ease": "inOutSine"
+          }
+        ],
+        "blobCore.scaleX": [
+          {
+            "t": 0,
+            "v": 0.85
+          },
+          {
+            "t": 1.2,
+            "v": 1.25,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0.85,
+            "ease": "inOutSine"
+          }
+        ],
+        "blobCore.scaleY": [
+          {
+            "t": 0,
+            "v": 0.85
+          },
+          {
+            "t": 1.2,
+            "v": 1.25,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0.85,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "kind": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 2,
+        "note": "Loader style: 0=orbit, 1=ring, 2=blob"
+      }
+    },
+    "layers": [
+      {
+        "name": "mode",
+        "mode": "override",
+        "initial": "orbit",
+        "states": {
+          "orbit": {
+            "clip": "orbit"
+          },
+          "ring": {
+            "clip": "ring"
+          },
+          "blob": {
+            "clip": "blob"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "orbit",
+            "when": "round(kind) == 0",
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "ring",
+            "when": "round(kind) == 1",
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "blob",
+            "when": "round(kind) == 2",
+            "duration": 0.22,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "loaderCard",
+        "do": [
+          {
+            "set": {
+              "kind": "round(kind) >= 2 ? 0 : round(kind) + 1"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "orbitGroup.rotation",
+      "expr": "time * 257.14",
+      "mode": "set"
+    },
+    {
+      "target": "blobShape.rotation",
+      "expr": "time * 150",
+      "mode": "set"
+    }
+  ]
+}

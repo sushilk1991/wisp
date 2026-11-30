@@ -1,0 +1,111 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 18.0,
+  "steps": [
+    {
+      "at": 0.4,
+      "expect": {
+        "states": {
+          "weather": "clear",
+          "dayNight": "day",
+          "celestialFx": "idle",
+          "refreshFx": "idle"
+        },
+        "drawn": ["cardBase", "skyGrad", "sunCore", "tempReadout", "labelClear"]
+      }
+    },
+    {
+      "at": 1.6,
+      "click": [142, 132]
+    },
+    {
+      "at": 1.72,
+      "snapshot": "snap-sun-happy.png",
+      "expect": {
+        "states": { "celestialFx": "happy" }
+      }
+    },
+    {
+      "at": 3.0,
+      "set": { "condition": 1 }
+    },
+    {
+      "at": 3.9,
+      "snapshot": "snap-partly-cloudy.png",
+      "expect": {
+        "states": { "weather": "partlyCloudy" }
+      }
+    },
+    {
+      "at": 4.2,
+      "set": { "condition": 2 }
+    },
+    {
+      "at": 5.3,
+      "snapshot": "snap-rain.png",
+      "expect": {
+        "states": { "weather": "rain" }
+      }
+    },
+    {
+      "at": 5.6,
+      "set": { "condition": 0 }
+    },
+    {
+      "at": 5.85,
+      "set": { "condition": 3 }
+    },
+    {
+      "at": 6.75,
+      "snapshot": "snap-storm-flash.png",
+      "expect": {
+        "states": { "weather": "storm" }
+      }
+    },
+    {
+      "at": 7.6,
+      "set": { "condition": 4, "temp": -8 }
+    },
+    {
+      "at": 9.2,
+      "snapshot": "snap-snow-cold.png",
+      "expect": {
+        "states": { "weather": "snow" }
+      }
+    },
+    {
+      "at": 9.6,
+      "set": { "condition": 0, "night": true, "temp": 38 }
+    },
+    {
+      "at": 11.4,
+      "snapshot": "snap-night-clear-hot.png",
+      "expect": {
+        "states": { "weather": "clear", "dayNight": "night" }
+      }
+    },
+    {
+      "at": 11.8,
+      "click": [142, 132]
+    },
+    {
+      "at": 12.15,
+      "snapshot": "snap-moon-happy.png",
+      "expect": {
+        "states": { "celestialFx": "happy" }
+      }
+    },
+    {
+      "at": 13.8,
+      "fire": "refresh"
+    },
+    {
+      "at": 14.25,
+      "snapshot": "snap-refresh-mid.png",
+      "expect": {
+        "states": { "refreshFx": "updating" }
+      }
+    }
+  ]
+}

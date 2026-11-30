@@ -1,0 +1,32 @@
+# dependencies and build outputs
+node_modules/
+dist/
+target/
+**/build/
+!/build/
+.gradle/
+.cxx/
+local.properties
+*.apk
+*.aab
+*.so
+*.a
+*.wasm
+*.xcframework/
+DerivedData/
+xcuserdata/
+*.xcresult/
+pkg/
+playwright-report/
+test-results/
+art/**/tools/node_modules/
+.DS_Store
+*.log
+
+# private working notes (not part of the public repository)
+/.orchestra/
+/research/
+/PROGRESS.md
+
+# stray render outputs at the repository root
+/out/

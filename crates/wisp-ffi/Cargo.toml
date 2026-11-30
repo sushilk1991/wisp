@@ -1,0 +1,14 @@
+[package]
+name = "wisp-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wisp-core.workspace = true
+wisp-raster.workspace = true

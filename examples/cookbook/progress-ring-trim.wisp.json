@@ -1,0 +1,90 @@
+{
+  "wisp": "0.1",
+  "name": "progress-ring-trim",
+  "description": "A circular progress ring whose stroke.trimEnd is bound to the number input \"progress\" (0..1) through a smooth spring. Set \"progress\" from the host to animate the arc clockwise from 12 o'clock.",
+  "artboard": { "width": 240, "height": 240, "background": "#0f1218" },
+  "nodes": [
+    {
+      "id": "track",
+      "type": "ellipse",
+      "cx": 120,
+      "cy": 120,
+      "rx": 74,
+      "ry": 74,
+      "fill": null,
+      "stroke": { "color": "#222938", "width": 14 }
+    },
+    {
+      "id": "glow",
+      "type": "path",
+      "d": "M 120 46 A 74 74 0 1 1 119.99 46 Z",
+      "fill": null,
+      "opacity": 0.22,
+      "stroke": { "color": "#8ab4ff", "width": 22, "cap": "round", "trimStart": 0, "trimEnd": 0 }
+    },
+    {
+      "id": "arc",
+      "type": "path",
+      "d": "M 120 46 A 74 74 0 1 1 119.99 46 Z",
+      "fill": null,
+      "stroke": { "color": "#4f7cff", "width": 14, "cap": "round", "trimStart": 0, "trimEnd": 0 }
+    },
+    {
+      "id": "centerDot",
+      "type": "ellipse",
+      "cx": 120,
+      "cy": 120,
+      "rx": 10,
+      "ry": 10,
+      "origin": [120, 120],
+      "fill": "#4f7cff"
+    }
+  ],
+  "clips": {
+    "idle": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "glow.opacity": [
+          { "t": 0, "v": 0.18 },
+          { "t": 1.2, "v": 0.3, "ease": "inOutSine" },
+          { "t": 2.4, "v": 0.18, "ease": "inOutSine" }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "progress": { "type": "number", "default": 0.35, "min": 0, "max": 1, "note": "completion fraction 0..1" }
+    },
+    "layers": [
+      {
+        "name": "ring",
+        "initial": "active",
+        "states": {
+          "active": { "clip": "idle" }
+        }
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "arc.stroke.trimEnd",
+      "expr": "clamp(progress, 0, 1)",
+      "mode": "set",
+      "spring": { "smooth": 0.12 }
+    },
+    {
+      "target": "glow.stroke.trimEnd",
+      "expr": "clamp(progress, 0, 1)",
+      "mode": "set",
+      "spring": { "smooth": 0.12 }
+    },
+    {
+      "target": "centerDot.scale",
+      "expr": "0.65 + 0.55 * clamp(progress, 0, 1)",
+      "mode": "set",
+      "spring": { "smooth": 0.14 }
+    }
+  ]
+}

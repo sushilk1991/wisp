@@ -1,0 +1,11 @@
+{
+  "seed": 1,
+  "until": 1.8,
+  "steps": [
+    { "at": 0.2, "expect": { "states": { "power": "off" }, "values": { "glow.opacity": { "lt": 0.01 } } } },
+    { "at": 0.4, "click": [150, 120] },
+    { "at": 0.8, "expect": { "states": { "power": "on" }, "values": { "glow.opacity": { "gt": 0.3 } } } },
+    { "at": 1.2, "click": [150, 120] },
+    { "at": 1.7, "expect": { "states": { "power": "off" }, "values": { "glow.opacity": { "lt": 0.05 } } } }
+  ]
+}

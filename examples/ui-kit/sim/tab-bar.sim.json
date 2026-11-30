@@ -1,0 +1,113 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.8,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        64,
+        48
+      ]
+    },
+    {
+      "at": 0.15,
+      "expect": {
+        "states": {
+          "tabs": "t0"
+        },
+        "values": {
+          "pill.x": {
+            "near": 0,
+            "tol": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.25,
+      "click": [
+        144,
+        48
+      ]
+    },
+    {
+      "at": 0.36,
+      "expect": {
+        "states": {
+          "tabs": "t1"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "pill.scaleX": {
+            "gt": 1.06
+          }
+        }
+      }
+    },
+    {
+      "at": 0.85,
+      "expect": {
+        "states": {
+          "tabs": "t1"
+        },
+        "values": {
+          "pill.x": {
+            "near": 80,
+            "tol": 2
+          }
+        }
+      }
+    },
+    {
+      "at": 1,
+      "click": [
+        224,
+        48
+      ]
+    },
+    {
+      "at": 1.55,
+      "expect": {
+        "states": {
+          "tabs": "t2"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "pill.x": {
+            "near": 160,
+            "tol": 2
+          }
+        }
+      }
+    },
+    {
+      "at": 1.75,
+      "click": [
+        304,
+        48
+      ]
+    },
+    {
+      "at": 2.4,
+      "expect": {
+        "states": {
+          "tabs": "t3"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "pill.x": {
+            "near": 240,
+            "tol": 2
+          }
+        }
+      }
+    }
+  ]
+}

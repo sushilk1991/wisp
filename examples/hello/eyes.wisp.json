@@ -1,0 +1,63 @@
+{
+  "wisp": "0.1",
+  "name": "hello-eyes",
+  "description": "A pair of eyes that follow the pointer with spring lag, and blink. Move the pointer anywhere on the page.",
+  "artboard": { "width": 400, "height": 260, "background": "#fdf3e3" },
+  "nodes": [
+    { "type": "ellipse", "id": "face", "cx": 200, "cy": 132, "rx": 150, "ry": 106, "fill": "#ffd8b0" },
+    {
+      "type": "group", "id": "eyeL", "origin": [148, 116],
+      "children": [
+        { "type": "ellipse", "id": "whiteL", "cx": 148, "cy": 116, "rx": 34, "ry": 38, "fill": "#ffffff" },
+        {
+          "type": "group", "id": "pupilL", "origin": [148, 116],
+          "children": [
+            { "type": "ellipse", "id": "irisL", "cx": 148, "cy": 116, "rx": 15, "ry": 17, "fill": "#2b2118" },
+            { "type": "ellipse", "id": "hiL", "cx": 143, "cy": 108, "rx": 5, "ry": 5, "fill": "#ffffff" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "group", "id": "eyeR", "origin": [252, 116],
+      "children": [
+        { "type": "ellipse", "id": "whiteR", "cx": 252, "cy": 116, "rx": 34, "ry": 38, "fill": "#ffffff" },
+        {
+          "type": "group", "id": "pupilR", "origin": [252, 116],
+          "children": [
+            { "type": "ellipse", "id": "irisR", "cx": 252, "cy": 116, "rx": 15, "ry": 17, "fill": "#2b2118" },
+            { "type": "ellipse", "id": "hiR", "cx": 247, "cy": 108, "rx": 5, "ry": 5, "fill": "#ffffff" }
+          ]
+        }
+      ]
+    },
+    { "type": "path", "id": "smile", "d": "M172 178 C186 192 214 192 228 178", "fill": null, "stroke": { "color": "#b06a3b", "width": 5, "cap": "round" } }
+  ],
+  "clips": {
+    "blink": {
+      "duration": 3.4,
+      "loop": "loop",
+      "tracks": {
+        "eyeL.scaleY": [
+          { "t": 0, "v": 1 }, { "t": 3.05, "v": 1 }, { "t": 3.18, "v": 0.08 }, { "t": 3.31, "v": 1 }, { "t": 3.4, "v": 1 }
+        ],
+        "eyeR.scaleY": [
+          { "t": 0, "v": 1 }, { "t": 3.05, "v": 1 }, { "t": 3.18, "v": 0.08 }, { "t": 3.31, "v": 1 }, { "t": 3.4, "v": 1 }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "layers": [
+      { "name": "main", "initial": "look", "states": { "look": { "clip": "blink" } } }
+    ]
+  },
+  "bindings": [
+    { "target": "pupilL.x", "expr": "lookX(\"pupilL\", 13, 260)", "spring": { "smooth": 0.12 }, "note": "pupils chase the pointer" },
+    { "target": "pupilL.y", "expr": "lookY(\"pupilL\", 10, 260)", "spring": { "smooth": 0.12 } },
+    { "target": "pupilR.x", "expr": "lookX(\"pupilR\", 13, 260)", "spring": { "smooth": 0.12 } },
+    { "target": "pupilR.y", "expr": "lookY(\"pupilR\", 10, 260)", "spring": { "smooth": 0.12 } },
+    { "target": "eyeL.x", "expr": "lookX(\"eyeL\", 4, 300)", "spring": { "smooth": 0.25 }, "note": "slight whole-eye parallax" },
+    { "target": "eyeR.x", "expr": "lookX(\"eyeR\", 4, 300)", "spring": { "smooth": 0.25 } }
+  ]
+}

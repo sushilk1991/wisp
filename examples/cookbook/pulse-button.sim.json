@@ -1,0 +1,13 @@
+{
+  "seed": 1,
+  "until": 2.0,
+  "steps": [
+    { "at": 0.0, "pointer": [160, 100] },
+    { "at": 0.4, "expect": { "states": { "btn": "hover" }, "values": { "glow.opacity": { "gt": 0.3 } } } },
+    { "at": 0.8, "click": [160, 100] },
+    { "at": 0.9, "expect": { "states": { "btn": "press" }, "values": { "btn.scaleX": { "lt": 1 } } } },
+    { "at": 1.4, "expect": { "states": { "btn": "hover" }, "values": { "btn.scaleX": { "near": 1.04, "tol": 0.02 } } } },
+    { "at": 1.8, "pointer": null },
+    { "at": 2.0, "expect": { "states": { "btn": "idle" } } }
+  ]
+}

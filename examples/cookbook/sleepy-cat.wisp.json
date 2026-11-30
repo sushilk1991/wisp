@@ -1,0 +1,347 @@
+{
+  "wisp": "0.1",
+  "name": "sleepy-cat",
+  "description": "A cat that dozes off when the pointer has been still for two seconds and wakes on any pointer move. Move the pointer to wake it, hold still to watch it settle; the tail sways in its sleep.",
+  "artboard": {
+    "width": 320,
+    "height": 220,
+    "background": "#1d2430"
+  },
+  "nodes": [
+    {
+      "id": "mat",
+      "type": "rect",
+      "cx": 160,
+      "cy": 186,
+      "width": 240,
+      "height": 22,
+      "radius": 11,
+      "fill": "#2b3346"
+    },
+    {
+      "id": "cat",
+      "type": "group",
+      "origin": [
+        160,
+        180
+      ],
+      "children": [
+        {
+          "id": "tailG",
+          "type": "group",
+          "origin": [
+            206,
+            172
+          ],
+          "children": [
+            {
+              "id": "tail",
+              "type": "path",
+              "d": "M206 172 C232 168 244 150 236 132",
+              "fill": null,
+              "stroke": {
+                "color": "#c98c5a",
+                "width": 12,
+                "cap": "round"
+              }
+            }
+          ]
+        },
+        {
+          "id": "body",
+          "type": "ellipse",
+          "cx": 160,
+          "cy": 168,
+          "rx": 62,
+          "ry": 30,
+          "fill": "#e0a06a"
+        },
+        {
+          "id": "head",
+          "type": "ellipse",
+          "cx": 112,
+          "cy": 150,
+          "rx": 34,
+          "ry": 30,
+          "fill": "#efb681"
+        },
+        {
+          "id": "earL",
+          "type": "path",
+          "d": "M88 132 L92 104 L112 126 Z",
+          "fill": "#efb681"
+        },
+        {
+          "id": "earR",
+          "type": "path",
+          "d": "M118 126 L138 104 L140 134 Z",
+          "fill": "#efb681"
+        },
+        {
+          "id": "eyeOpenL",
+          "type": "ellipse",
+          "cx": 102,
+          "cy": 148,
+          "rx": 5,
+          "ry": 6,
+          "fill": "#2a2118"
+        },
+        {
+          "id": "eyeOpenR",
+          "type": "ellipse",
+          "cx": 124,
+          "cy": 148,
+          "rx": 5,
+          "ry": 6,
+          "fill": "#2a2118"
+        },
+        {
+          "id": "eyeShutL",
+          "type": "path",
+          "d": "M96 148 C100 153 105 153 108 148",
+          "fill": null,
+          "stroke": {
+            "color": "#2a2118",
+            "width": 3,
+            "cap": "round"
+          },
+          "visible": false
+        },
+        {
+          "id": "eyeShutR",
+          "type": "path",
+          "d": "M118 148 C122 153 127 153 130 148",
+          "fill": null,
+          "stroke": {
+            "color": "#2a2118",
+            "width": 3,
+            "cap": "round"
+          },
+          "visible": false
+        },
+        {
+          "id": "nose",
+          "type": "path",
+          "d": "M110 160 L116 160 L113 164 Z",
+          "fill": "#c96b52"
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "awake": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "body.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.0,
+            "v": 1.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 1
+          }
+        ],
+        "tailG.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.8,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 0
+          }
+        ],
+        "eyeShutL.visible": [
+          {
+            "t": 0,
+            "v": false
+          }
+        ],
+        "eyeShutR.visible": [
+          {
+            "t": 0,
+            "v": false
+          }
+        ]
+      }
+    },
+    "asleep": {
+      "duration": 3.6,
+      "loop": "loop",
+      "tracks": {
+        "body.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.8,
+            "v": 1.05,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.6,
+            "v": 1
+          }
+        ],
+        "head.y": [
+          {
+            "t": 0,
+            "v": 4
+          },
+          {
+            "t": 1.8,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.6,
+            "v": 4
+          }
+        ],
+        "eyeShutL.visible": [
+          {
+            "t": 0,
+            "v": true
+          }
+        ],
+        "eyeShutR.visible": [
+          {
+            "t": 0,
+            "v": true
+          }
+        ]
+      },
+      "osc": {
+        "tailG.rotation": {
+          "wave": "sine",
+          "amp": 4,
+          "freq": 0.25,
+          "phase": 0.1
+        }
+      }
+    },
+    "wakeUp": {
+      "duration": 0.6,
+      "loop": "once",
+      "tracks": {
+        "head.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": -8,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "head.y": [
+          {
+            "t": 0,
+            "v": 4
+          },
+          {
+            "t": 0.2,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.6,
+            "v": 0
+          }
+        ],
+        "eyeShutL.visible": [
+          {
+            "t": 0,
+            "v": false
+          }
+        ],
+        "eyeShutR.visible": [
+          {
+            "t": 0,
+            "v": false
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "wake": {
+        "type": "trigger",
+        "note": "fired by any pointer move"
+      }
+    },
+    "layers": [
+      {
+        "name": "sleep",
+        "initial": "awake",
+        "states": {
+          "awake": {
+            "clip": "awake"
+          },
+          "waking": {
+            "clip": "wakeUp"
+          },
+          "asleep": {
+            "clip": "asleep"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "waking",
+            "when": "wake",
+            "duration": 0.15
+          },
+          {
+            "from": "waking",
+            "to": "awake",
+            "onDone": true,
+            "duration": 0.2
+          },
+          {
+            "from": "awake",
+            "to": "asleep",
+            "when": "pointer.idle > 2",
+            "duration": 0.6,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointermove",
+        "do": [
+          {
+            "fire": "wake"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,443 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <!-- Backdrop gradients -->
+    <linearGradient id="bgGrad" gradientUnits="userSpaceOnUse" x1="300" y1="0" x2="300" y2="600">
+      <stop offset="0" stop-color="#FFF9F0"/>
+      <stop offset="1" stop-color="#FBE9D7"/>
+    </linearGradient>
+    <radialGradient id="haloGrad" gradientUnits="userSpaceOnUse" cx="300" cy="300" r="245">
+      <stop offset="0" stop-color="#E4F4EE" stop-opacity="0.76"/>
+      <stop offset="0.72" stop-color="#E4F4EE" stop-opacity="0.46"/>
+      <stop offset="1" stop-color="#E4F4EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorShadowGrad" gradientUnits="userSpaceOnUse" cx="300" cy="516" r="172">
+      <stop offset="0" stop-color="#C99E7A" stop-opacity="0.42"/>
+      <stop offset="0.58" stop-color="#C99E7A" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#C99E7A" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Skin gradients (consistent top-left light source, all userSpaceOnUse) -->
+    <radialGradient id="headSkinGrad" gradientUnits="userSpaceOnUse" cx="268" cy="186" r="168">
+      <stop offset="0" stop-color="#FFE4C6"/>
+      <stop offset="0.58" stop-color="#FFC99B"/>
+      <stop offset="1" stop-color="#EEA06D"/>
+    </radialGradient>
+    <linearGradient id="lidSkinGrad" gradientUnits="userSpaceOnUse" x1="300" y1="138" x2="300" y2="202">
+      <stop offset="0" stop-color="#FFD1A5"/>
+      <stop offset="0.78" stop-color="#FFC697"/>
+      <stop offset="1" stop-color="#F5B282"/>
+    </linearGradient>
+    <radialGradient id="earLGrad" gradientUnits="userSpaceOnUse" cx="182" cy="228" r="32">
+      <stop offset="0" stop-color="#FFD7B2"/>
+      <stop offset="1" stop-color="#EEA06D"/>
+    </radialGradient>
+    <radialGradient id="earRGrad" gradientUnits="userSpaceOnUse" cx="408" cy="228" r="32">
+      <stop offset="0" stop-color="#FFD3AA"/>
+      <stop offset="1" stop-color="#E79460"/>
+    </radialGradient>
+    <linearGradient id="armLGrad" gradientUnits="userSpaceOnUse" x1="162" y1="362" x2="210" y2="432">
+      <stop offset="0" stop-color="#FFDBB9"/>
+      <stop offset="0.6" stop-color="#FFC696"/>
+      <stop offset="1" stop-color="#EA9B68"/>
+    </linearGradient>
+    <linearGradient id="armRGrad" gradientUnits="userSpaceOnUse" x1="390" y1="362" x2="438" y2="432">
+      <stop offset="0" stop-color="#FFD8B4"/>
+      <stop offset="0.6" stop-color="#FFC290"/>
+      <stop offset="1" stop-color="#E79562"/>
+    </linearGradient>
+    <radialGradient id="handLGrad" gradientUnits="userSpaceOnUse" cx="152" cy="428" r="32">
+      <stop offset="0" stop-color="#FFE1C1"/>
+      <stop offset="0.65" stop-color="#FFC798"/>
+      <stop offset="1" stop-color="#EC9C69"/>
+    </radialGradient>
+    <radialGradient id="handRGrad" gradientUnits="userSpaceOnUse" cx="438" cy="428" r="32">
+      <stop offset="0" stop-color="#FFDEC0"/>
+      <stop offset="0.65" stop-color="#FFC493"/>
+      <stop offset="1" stop-color="#E89764"/>
+    </radialGradient>
+    <linearGradient id="legLGrad" gradientUnits="userSpaceOnUse" x1="192" y1="436" x2="232" y2="516">
+      <stop offset="0" stop-color="#FFDBB8"/>
+      <stop offset="0.62" stop-color="#FFC595"/>
+      <stop offset="1" stop-color="#E89966"/>
+    </linearGradient>
+    <linearGradient id="legRGrad" gradientUnits="userSpaceOnUse" x1="368" y1="436" x2="408" y2="516">
+      <stop offset="0" stop-color="#FFD7B3"/>
+      <stop offset="0.62" stop-color="#FFC190"/>
+      <stop offset="1" stop-color="#E59360"/>
+    </linearGradient>
+    <radialGradient id="footLGrad" gradientUnits="userSpaceOnUse" cx="164" cy="482" r="46">
+      <stop offset="0" stop-color="#FFE0BF"/>
+      <stop offset="0.68" stop-color="#FFC696"/>
+      <stop offset="1" stop-color="#EA9B68"/>
+    </radialGradient>
+    <radialGradient id="footRGrad" gradientUnits="userSpaceOnUse" cx="426" cy="482" r="46">
+      <stop offset="0" stop-color="#FFDCBA"/>
+      <stop offset="0.68" stop-color="#FFC392"/>
+      <stop offset="1" stop-color="#E69562"/>
+    </radialGradient>
+
+    <!-- Soft shadow & blush gradients -->
+    <radialGradient id="chinShadowGrad" gradientUnits="userSpaceOnUse" cx="300" cy="316" r="56">
+      <stop offset="0" stop-color="#A85E3B" stop-opacity="0.34"/>
+      <stop offset="0.65" stop-color="#A85E3B" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#A85E3B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cheekLGrad" gradientUnits="userSpaceOnUse" cx="215" cy="264" r="24">
+      <stop offset="0" stop-color="#FF8383" stop-opacity="0.64"/>
+      <stop offset="0.6" stop-color="#FF8F8F" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FF8F8F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cheekRGrad" gradientUnits="userSpaceOnUse" cx="385" cy="264" r="24">
+      <stop offset="0" stop-color="#FF8383" stop-opacity="0.64"/>
+      <stop offset="0.6" stop-color="#FF8F8F" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#FF8F8F" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blushStrongLGrad" gradientUnits="userSpaceOnUse" cx="215" cy="264" r="28">
+      <stop offset="0" stop-color="#FF5B70" stop-opacity="0.74"/>
+      <stop offset="0.62" stop-color="#FF7888" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#FF7888" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blushStrongRGrad" gradientUnits="userSpaceOnUse" cx="385" cy="264" r="28">
+      <stop offset="0" stop-color="#FF5B70" stop-opacity="0.74"/>
+      <stop offset="0.62" stop-color="#FF7888" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#FF7888" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Onesie & sleeve gradients (harmonized tones for seamless shoulder blend) -->
+    <linearGradient id="onesieGrad" gradientUnits="userSpaceOnUse" x1="230" y1="312" x2="376" y2="486">
+      <stop offset="0" stop-color="#69D3C2"/>
+      <stop offset="0.55" stop-color="#4DB9A8"/>
+      <stop offset="1" stop-color="#37978A"/>
+    </linearGradient>
+    <linearGradient id="sleeveLGrad" gradientUnits="userSpaceOnUse" x1="186" y1="322" x2="226" y2="394">
+      <stop offset="0" stop-color="#6DD6C6"/>
+      <stop offset="0.6" stop-color="#52BEB0"/>
+      <stop offset="1" stop-color="#3E9F91"/>
+    </linearGradient>
+    <linearGradient id="sleeveRGrad" gradientUnits="userSpaceOnUse" x1="374" y1="322" x2="414" y2="394">
+      <stop offset="0" stop-color="#65CEBE"/>
+      <stop offset="0.6" stop-color="#4BB5A6"/>
+      <stop offset="1" stop-color="#37978A"/>
+    </linearGradient>
+    <radialGradient id="bellyGlowGrad" gradientUnits="userSpaceOnUse" cx="294" cy="404" r="64">
+      <stop offset="0" stop-color="#B9F5EB" stop-opacity="0.32"/>
+      <stop offset="0.7" stop-color="#8DE6D8" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#8DE6D8" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Hair & iris gradients -->
+    <linearGradient id="hairGrad" gradientUnits="userSpaceOnUse" x1="274" y1="78" x2="336" y2="132">
+      <stop offset="0" stop-color="#8B542E"/>
+      <stop offset="0.55" stop-color="#6B3E22"/>
+      <stop offset="1" stop-color="#4F2B15"/>
+    </linearGradient>
+    <radialGradient id="irisLGrad" gradientUnits="userSpaceOnUse" cx="246" cy="242" r="20">
+      <stop offset="0" stop-color="#9A5F31"/>
+      <stop offset="0.58" stop-color="#5B351D"/>
+      <stop offset="1" stop-color="#3A2011"/>
+    </radialGradient>
+    <radialGradient id="irisRGrad" gradientUnits="userSpaceOnUse" cx="354" cy="242" r="20">
+      <stop offset="0" stop-color="#9A5F31"/>
+      <stop offset="0.58" stop-color="#5B351D"/>
+      <stop offset="1" stop-color="#3A2011"/>
+    </radialGradient>
+  </defs>
+
+  <g id="scene">
+    <g id="bg">
+      <rect x="0" y="0" width="600" height="600" fill="url(#bgGrad)"/>
+      <circle cx="300" cy="300" r="245" fill="url(#haloGrad)"/>
+      <!-- Subtle playful nursery speckles -->
+      <circle cx="96" cy="122" r="11" fill="#F9CFA3" opacity="0.55"/>
+      <circle cx="118" cy="154" r="5" fill="#F4A896" opacity="0.55"/>
+      <circle cx="504" cy="142" r="9" fill="#BFE7DC" opacity="0.7"/>
+      <circle cx="484" cy="108" r="5" fill="#F4A896" opacity="0.55"/>
+    </g>
+
+    <g id="floorShadow">
+      <ellipse cx="300" cy="516" rx="172" ry="30" fill="url(#floorShadowGrad)"/>
+    </g>
+
+    <g id="baby" data-pivot="300,455">
+      <!-- Legs behind body with generous circular hip & knee overlap (leg > shin > foot) -->
+      <g id="legL" data-pivot="246,448">
+        <path d="M246 420 C264 420 274 434 272 452 C268 468 242 482 222 489 C206 496 188 488 188 472 C188 456 196 446 212 436 C224 428 236 420 246 420 Z" fill="url(#legLGrad)"/>
+        <path d="M206 462 C210 472 216 478 224 482" fill="none" stroke="#DE8F5E" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+        <g id="shinL" data-pivot="210,470">
+          <path d="M200 450 C216 444 232 454 232 470 C232 484 222 492 206 498 L184 510 C168 516 154 504 158 486 C162 470 182 457 200 450 Z" fill="url(#legLGrad)"/>
+          <g id="footL" data-pivot="174,492">
+            <!-- Rounded baby foot + snug sculpted toes -->
+            <ellipse cx="164" cy="494" rx="34" ry="26" fill="url(#footLGrad)"/>
+            <ellipse cx="165" cy="498" rx="19" ry="13.5" fill="#F7B39B" opacity="0.45"/>
+            <circle cx="182" cy="472" r="9.2" fill="#FFD1A7"/>
+            <circle cx="166" cy="468" r="7.8" fill="#FFD1A7"/>
+            <circle cx="151" cy="471" r="7" fill="#FFCCA0"/>
+            <circle cx="139" cy="478" r="6" fill="#FBC496"/>
+            <!-- Subtle warm toe creases & specular dots -->
+            <circle cx="180" cy="469" r="2.6" fill="#FFE8CE" opacity="0.72"/>
+            <circle cx="164" cy="466" r="2.1" fill="#FFE8CE" opacity="0.72"/>
+            <circle cx="149" cy="469" r="1.9" fill="#FFE8CE" opacity="0.65"/>
+          </g>
+        </g>
+      </g>
+
+      <g id="legR" data-pivot="354,448">
+        <path d="M354 420 C336 420 326 434 328 452 C332 468 358 482 378 489 C394 496 412 488 412 472 C412 456 404 446 388 436 C376 428 364 420 354 420 Z" fill="url(#legRGrad)"/>
+        <path d="M394 462 C390 472 384 478 376 482" fill="none" stroke="#D98856" stroke-width="2.5" stroke-linecap="round" opacity="0.5"/>
+        <g id="shinR" data-pivot="390,470">
+          <path d="M400 450 C384 444 368 454 368 470 C368 484 378 492 394 498 L416 510 C432 516 446 504 442 486 C438 470 418 457 400 450 Z" fill="url(#legRGrad)"/>
+          <g id="footR" data-pivot="426,492">
+            <ellipse cx="436" cy="494" rx="34" ry="26" fill="url(#footRGrad)"/>
+            <ellipse cx="435" cy="498" rx="19" ry="13.5" fill="#F7B39B" opacity="0.45"/>
+            <circle cx="418" cy="472" r="9.2" fill="#FFCCA0"/>
+            <circle cx="434" cy="468" r="7.8" fill="#FFCCA0"/>
+            <circle cx="449" cy="471" r="7" fill="#FBC699"/>
+            <circle cx="461" cy="478" r="6" fill="#F5BC8E"/>
+            <circle cx="416" cy="469" r="2.6" fill="#FFE4C6" opacity="0.65"/>
+            <circle cx="432" cy="466" r="2.1" fill="#FFE4C6" opacity="0.65"/>
+            <circle cx="447" cy="469" r="1.9" fill="#FFE4C6" opacity="0.6"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- Body (seat pivot): torso, belly, front-mounted arms with sleeves, and head -->
+      <g id="body" data-pivot="300,455">
+        <g id="torso">
+          <!-- Main onesie shape -->
+          <path d="M300 306 C252 306 218 330 212 378 C206 432 232 486 300 486 C368 486 394 432 388 378 C382 330 348 306 300 306 Z" fill="url(#onesieGrad)"/>
+          <!-- Leg opening buttercream trims -->
+          <path d="M214 426 C222 448 238 468 260 479" fill="none" stroke="#FFF0C2" stroke-width="6" stroke-linecap="round"/>
+          <path d="M386 426 C378 448 362 468 340 479" fill="none" stroke="#FFF0C2" stroke-width="6" stroke-linecap="round"/>
+          <!-- Ribbed collar -->
+          <path d="M256 312 C272 334 328 334 344 312 C338 304 322 302 300 302 C278 302 262 304 256 312 Z" fill="#FFF0C2"/>
+          <path d="M262 314 C276 328 324 328 338 314" fill="none" stroke="#E4C77B" stroke-width="2" stroke-linecap="round"/>
+          <!-- Neck skin bridge (tucked behind head so head tilts show zero gap) -->
+          <ellipse cx="300" cy="308" rx="34" ry="16" fill="#F7B786"/>
+          <!-- Soft chin shadow on collar/chest -->
+          <ellipse cx="300" cy="318" rx="48" ry="18" fill="url(#chinShadowGrad)"/>
+          <!-- Cute chest badge (warm sun-star) -->
+          <circle cx="300" cy="364" r="19" fill="#FFF0C2"/>
+          <circle cx="300" cy="364" r="16" fill="none" stroke="#E8CE86" stroke-width="1.5"/>
+          <path d="M300 351 L303.6 359.4 L312.6 360.2 L305.8 366.2 L307.8 375 L300 370.4 L292.2 375 L294.2 366.2 L287.4 360.2 L296.4 359.4 Z" fill="#FF8C6B"/>
+          <!-- Diaper snaps -->
+          <circle cx="286" cy="470" r="4.2" fill="#FFF0C2"/>
+          <circle cx="300" cy="473" r="4.2" fill="#FFF0C2"/>
+          <circle cx="314" cy="470" r="4.2" fill="#FFF0C2"/>
+        </g>
+
+        <g id="belly" data-pivot="300,410">
+          <ellipse cx="298" cy="412" rx="54" ry="44" fill="url(#bellyGlowGrad)"/>
+        </g>
+
+        <!-- Left Arm: IN FRONT of torso, split into armL > forearmL > handL with circular elbow overlap at (187,395) -->
+        <g id="armL" data-pivot="210,348">
+          <!-- Upper arm skin stub extending to circular elbow cap centered at (187,395) -->
+          <path d="M196 364 L175.5 389 C172 396 175 404 181.5 406.5 C188 409 196 406.5 198.5 400.5 L218 375 Z" fill="url(#armLGrad)"/>
+          <!-- Forearm: pivoted at elbow (187,395) with matching circular cap so -110°..+110° bends stay seamless -->
+          <g id="forearmL" data-pivot="187,395">
+            <path d="M176.3 388 C180.5 381.5 188.5 380 194.5 384.5 C200.5 389 201.5 396.5 197.7 402 L174 436.6 C170 442.5 162 443.5 156.5 439.5 C151 435.5 150 428.5 154 423.4 Z" fill="url(#armLGrad)"/>
+            <!-- Subtle wrist dimple -->
+            <path d="M161 418 C167 422 173 425 179 427" fill="none" stroke="#DF8E5D" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>
+            <!-- Mitten hand with distinct sculpted inner thumb -->
+            <g id="handL" data-pivot="164,430">
+              <path d="M168 414 C152 412 138 424 139 439 C140 454 155 462 170 456 C181 452 186 440 184 428 C182 420 176 415 168 414 Z" fill="url(#handLGrad)"/>
+              <!-- Distinct inner thumb pointing up-inward -->
+              <path d="M168 424 C178 417 190 421 190 430 C190 438 179 443 169 439 Z" fill="#FFD1A7"/>
+              <path d="M168 436 C174 437 180 435 184 431" fill="none" stroke="#DF8E5D" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+              <ellipse cx="151" cy="432" rx="6" ry="4" fill="#FFEBD3" opacity="0.5"/>
+            </g>
+          </g>
+          <!-- Puffed short sleeve with circular shoulder dome centered directly on (210,348), cuff sits cleanly above elbow -->
+          <path d="M229 332 C238 344 236 361 224 373 L211 393 C203 400 177 389 180 377 L188 340 C193 324 218 320 229 332 Z" fill="url(#sleeveLGrad)"/>
+          <!-- Buttercream sleeve cuff -->
+          <path d="M177 376 C186 385 199 392 212 394" fill="none" stroke="#FFF0C2" stroke-width="7.5" stroke-linecap="round"/>
+          <path d="M179 374 C187 383 200 389 212 391" fill="none" stroke="#E4C77B" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Right Arm: mirrored cleanly around x=300, shoulder pivot (390,348), elbow pivot (413,395) -->
+        <g id="armR" data-pivot="390,348">
+          <path d="M404 364 L424.5 389 C428 396 425 404 418.5 406.5 C412 409 404 406.5 401.5 400.5 L382 375 Z" fill="url(#armRGrad)"/>
+          <g id="forearmR" data-pivot="413,395">
+            <path d="M423.7 388 C419.5 381.5 411.5 380 405.5 384.5 C399.5 389 398.5 396.5 402.3 402 L426 436.6 C430 442.5 438 443.5 443.5 439.5 C449 435.5 450 428.5 446 423.4 Z" fill="url(#armRGrad)"/>
+            <path d="M439 418 C433 422 427 425 421 427" fill="none" stroke="#DA8856" stroke-width="2.2" stroke-linecap="round" opacity="0.5"/>
+            <g id="handR" data-pivot="436,430">
+              <path d="M432 414 C448 412 462 424 461 439 C460 454 445 462 430 456 C419 452 414 440 416 428 C418 420 424 415 432 414 Z" fill="url(#handRGrad)"/>
+              <path d="M432 424 C422 417 410 421 410 430 C410 438 421 443 431 439 Z" fill="#FFCCA0"/>
+              <path d="M432 436 C426 437 420 435 416 431" fill="none" stroke="#DA8856" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+              <ellipse cx="449" cy="432" rx="6" ry="4" fill="#FFE6CC" opacity="0.45"/>
+            </g>
+          </g>
+          <path d="M371 332 C362 344 364 361 376 373 L389 393 C397 400 423 389 420 377 L412 340 C407 324 382 320 371 332 Z" fill="url(#sleeveRGrad)"/>
+          <path d="M423 376 C414 385 401 392 388 394" fill="none" stroke="#FFF0C2" stroke-width="7.5" stroke-linecap="round"/>
+          <path d="M421 374 C413 383 400 389 388 391" fill="none" stroke="#E4C77B" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Head: child of body so it rides on body sway; drawn after arms so raised arms frame cheeks cleanly -->
+        <g id="head" data-pivot="300,308">
+          <g id="earL" data-pivot="184,238">
+            <ellipse cx="182" cy="238" rx="24" ry="26" fill="url(#earLGrad)"/>
+            <path d="M188 226 C174 226 170 248 185 250" fill="none" stroke="#DA8858" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="184" cy="239" rx="9" ry="11" fill="#F0A576" opacity="0.6"/>
+          </g>
+          <g id="earR" data-pivot="416,238">
+            <ellipse cx="418" cy="238" rx="24" ry="26" fill="url(#earRGrad)"/>
+            <path d="M412 226 C426 226 430 248 415 250" fill="none" stroke="#D58252" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="416" cy="239" rx="9" ry="11" fill="#EA9B6C" opacity="0.6"/>
+          </g>
+
+          <!-- Sculpted baby-schema head: domed forehead, soft wide chubby cheeks, gentle chin -->
+          <g id="headShape">
+            <path d="M300 116 C366 116 414 156 418 214 C422 258 410 294 366 310 C344 318 322 321 300 321 C278 321 256 318 234 310 C190 294 178 258 182 214 C186 156 234 116 300 116 Z" fill="url(#headSkinGrad)"/>
+            <!-- Soft forehead specular sheen (top-left light source) -->
+            <ellipse cx="268" cy="150" rx="40" ry="15" fill="#FFF2E0" opacity="0.32"/>
+          </g>
+
+          <!-- Expressive multi-swoop baby hair tuft & curl -->
+          <g id="hair" data-pivot="300,116">
+            <path d="M262 126 C268 106 286 98 304 106 C292 108 282 115 278 124 C272 119 266 121 262 126 Z" fill="#6B3E22"/>
+            <path d="M288 122 C284 96 302 74 326 78 C344 81 348 102 332 110 C322 115 312 108 316 99 C320 91 330 96 325 102 C334 99 334 89 324 88 C308 87 302 104 304 120 Z" fill="url(#hairGrad)"/>
+            <path d="M302 118 C312 104 328 104 338 115 C326 112 316 116 308 123 Z" fill="#6B3E22"/>
+            <path d="M298 100 C304 88 318 82 329 84" fill="none" stroke="#9F653C" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+          </g>
+
+          <g id="face" data-pivot="300,235">
+            <!-- Everyday rosy cheeks (tucked cleanly inside cheek silhouette) -->
+            <g id="cheekL" data-pivot="215,264">
+              <ellipse cx="215" cy="264" rx="24" ry="15" fill="url(#cheekLGrad)"/>
+            </g>
+            <g id="cheekR" data-pivot="385,264">
+              <ellipse cx="385" cy="264" rx="24" ry="15" fill="url(#cheekRGrad)"/>
+            </g>
+
+            <!-- Left Eye: iris shifts ±8px inside eyeWhiteL; lidL sits just above eyeWhiteL & slides +Y to blink -->
+            <g id="eyeL" data-pivot="246,232">
+              <g id="eyeWhiteL" data-pivot="246,232">
+                <ellipse cx="246" cy="232" rx="29" ry="32" fill="#FFFDF9"/>
+              </g>
+              <g id="irisL" data-pivot="246,234">
+                <circle cx="246" cy="234" r="18.5" fill="url(#irisLGrad)"/>
+                <path d="M233 240 C238 249 254 249 259 240 C254 245 238 245 233 240 Z" fill="#C48349" opacity="0.72"/>
+                <g id="pupilL" data-pivot="246,234">
+                  <circle cx="246" cy="234" r="10.2" fill="#23150E"/>
+                </g>
+                <circle cx="239" cy="225" r="5.6" fill="#FFFFFF"/>
+                <circle cx="253" cy="242" r="2.6" fill="#FFFFFF" opacity="0.92"/>
+              </g>
+              <!-- Upper lid: curved U-lash bottom so at ty=34 it's droopy sleepy and at ty=64 it closes cleanly with a wide gentle lash arc -->
+              <g id="lidL" data-pivot="246,199">
+                <path d="M216 184 L216 146 C216 130 232 126 246 126 C260 126 276 130 276 146 L276 184 C267 200 225 200 216 184 Z" fill="url(#lidSkinGrad)"/>
+                <path d="M217 185 C226 201 266 201 275 185" fill="none" stroke="#352015" stroke-width="5" stroke-linecap="round"/>
+              </g>
+              <g id="lashL" data-pivot="246,208">
+                <path d="M216 225 C220 197 271 196 276 223" fill="none" stroke="#352015" stroke-width="4.8" stroke-linecap="round"/>
+                <path d="M217 219 L210 214" fill="none" stroke="#352015" stroke-width="3.6" stroke-linecap="round"/>
+              </g>
+            </g>
+
+            <!-- Right Eye: mirrored around x=300 -->
+            <g id="eyeR" data-pivot="354,232">
+              <g id="eyeWhiteR" data-pivot="354,232">
+                <ellipse cx="354" cy="232" rx="29" ry="32" fill="#FFFDF9"/>
+              </g>
+              <g id="irisR" data-pivot="354,234">
+                <circle cx="354" cy="234" r="18.5" fill="url(#irisRGrad)"/>
+                <path d="M341 240 C346 249 362 249 367 240 C362 245 346 245 341 240 Z" fill="#C48349" opacity="0.72"/>
+                <g id="pupilR" data-pivot="354,234">
+                  <circle cx="354" cy="234" r="10.2" fill="#23150E"/>
+                </g>
+                <circle cx="347" cy="225" r="5.6" fill="#FFFFFF"/>
+                <circle cx="361" cy="242" r="2.6" fill="#FFFFFF" opacity="0.92"/>
+              </g>
+              <g id="lidR" data-pivot="354,199">
+                <path d="M324 184 L324 146 C324 130 340 126 354 126 C368 126 384 130 384 146 L384 184 C375 200 333 200 324 184 Z" fill="url(#lidSkinGrad)"/>
+                <path d="M325 185 C334 201 374 201 383 185" fill="none" stroke="#352015" stroke-width="5" stroke-linecap="round"/>
+              </g>
+              <g id="lashR" data-pivot="354,208">
+                <path d="M324 223 C329 196 380 197 384 225" fill="none" stroke="#352015" stroke-width="4.8" stroke-linecap="round"/>
+                <path d="M383 219 L390 214" fill="none" stroke="#352015" stroke-width="3.6" stroke-linecap="round"/>
+              </g>
+            </g>
+
+            <!-- Morph-compatible Brows (command structure: M C) -->
+            <g id="browL" data-pivot="246,184">
+              <path id="browLPath" d="M222 186 C234 176 258 175 270 183" fill="none" stroke="#6B3E22" stroke-width="6.5" stroke-linecap="round"/>
+            </g>
+            <g id="browR" data-pivot="354,184">
+              <path id="browRPath" d="M330 183 C342 175 366 176 378 186" fill="none" stroke="#6B3E22" stroke-width="6.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Cute button nose -->
+            <g id="nose" data-pivot="300,256">
+              <ellipse cx="300" cy="256" rx="7.5" ry="5.5" fill="#F2AC7E" opacity="0.72"/>
+              <path d="M294 257 C297 261 303 261 306 257" fill="none" stroke="#D98456" stroke-width="2.8" stroke-linecap="round"/>
+              <ellipse cx="298" cy="254" rx="3" ry="1.8" fill="#FFEAD2" opacity="0.75"/>
+            </g>
+
+            <!-- Morph-compatible Mouth (mouthShape: M C C C C Z; mouthInner tongue: M C C Z) -->
+            <g id="mouth" data-pivot="300,282">
+              <path id="mouthShape" d="M274 277 C284 282 292 283 300 283 C308 283 316 282 326 277 C322 292 312 296 300 296 C288 296 278 292 274 277 Z" fill="#8C312B"/>
+              <path id="mouthInner" d="M286 293 C292 288 308 288 314 293 C309 299 291 299 286 293 Z" fill="#FF8494" opacity="0"/>
+            </g>
+
+            <!-- Hidden Expression & Reaction Extras (display="none") -->
+            <g id="eyesHappy" data-pivot="300,232" display="none">
+              <path d="M218 238 C228 214 264 214 274 238" fill="none" stroke="#352015" stroke-width="6.5" stroke-linecap="round"/>
+              <path d="M219 233 L211 228" fill="none" stroke="#352015" stroke-width="4" stroke-linecap="round"/>
+              <path d="M326 238 C336 214 372 214 382 238" fill="none" stroke="#352015" stroke-width="6.5" stroke-linecap="round"/>
+              <path d="M381 233 L389 228" fill="none" stroke="#352015" stroke-width="4" stroke-linecap="round"/>
+            </g>
+
+            <g id="eyesSqueeze" data-pivot="300,234" display="none">
+              <path d="M222 218 C238 226 250 231 264 234 C250 237 238 242 222 250" fill="none" stroke="#352015" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M378 218 C362 226 350 231 336 234 C350 237 362 242 378 250" fill="none" stroke="#352015" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+
+            <g id="heartEyeL" data-pivot="246,233" display="none">
+              <path d="M246 253 C227 239 218 227 222 216 C226 206 239 207 246 217 C253 207 266 206 270 216 C274 227 265 239 246 253 Z" fill="#FF4B6E"/>
+              <circle cx="235" cy="220" r="4.5" fill="#FFFFFF" opacity="0.88"/>
+              <circle cx="253" cy="238" r="2.2" fill="#FFFFFF" opacity="0.82"/>
+            </g>
+
+            <g id="heartEyeR" data-pivot="354,233" display="none">
+              <path d="M354 253 C335 239 326 227 330 216 C334 206 347 207 354 217 C361 207 374 206 378 216 C382 227 373 239 354 253 Z" fill="#FF4B6E"/>
+              <circle cx="343" cy="220" r="4.5" fill="#FFFFFF" opacity="0.88"/>
+              <circle cx="361" cy="238" r="2.2" fill="#FFFFFF" opacity="0.82"/>
+            </g>
+
+            <g id="blushStrong" data-pivot="300,264" display="none">
+              <ellipse cx="215" cy="264" rx="28" ry="18" fill="url(#blushStrongLGrad)"/>
+              <ellipse cx="385" cy="264" rx="28" ry="18" fill="url(#blushStrongRGrad)"/>
+              <path d="M201 269 L209 258 M211 271 L219 260 M221 271 L229 260" fill="none" stroke="#E8586B" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
+              <path d="M371 271 L379 260 M381 271 L389 260 M391 269 L399 258" fill="none" stroke="#E8586B" stroke-width="2.6" stroke-linecap="round" opacity="0.82"/>
+            </g>
+
+            <!-- Single reusable teardrop (positioned cleanly below left outer eye corner) -->
+            <g id="tear" data-pivot="222,248" display="none">
+              <path d="M222 246 C213 262 209 272 213 280 C217 288 227 288 231 280 C235 272 231 262 222 246 Z" fill="#69C5FF"/>
+              <path d="M217 272 C217 266 219 262 221 258" fill="none" stroke="#E6F6FF" stroke-width="3" stroke-linecap="round"/>
+            </g>
+
+            <!-- Single reusable floating heart (upper-right of head) -->
+            <g id="heart" data-pivot="452,158" display="none">
+              <path d="M452 184 C431 168 418 154 424 140 C429 128 444 129 452 141 C460 129 475 128 480 140 C486 154 473 168 452 184 Z" fill="#FF4B6E"/>
+              <path d="M432 145 C435 138 441 137 446 140" fill="none" stroke="#FFC4D0" stroke-width="3.6" stroke-linecap="round"/>
+            </g>
+
+            <!-- Nervous / flustered sweat drop -->
+            <g id="sweat" data-pivot="404,174" display="none">
+              <path d="M404 156 C396 170 393 179 396 186 C399 193 409 193 412 186 C415 179 412 170 404 156 Z" fill="#7CD0FF"/>
+              <path d="M400 179 C400 174 401 170 403 167" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+            </g>
+
+            <!-- Sleepy Zzz shapes (pure paths, zero <text>) -->
+            <g id="zzz" data-pivot="442,148" display="none">
+              <path d="M412 164 L426 164 L412 178 L426 178" fill="none" stroke="#6E86B8" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M434 136 L453 136 L434 155 L453 155" fill="none" stroke="#6E86B8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>
+              <path d="M460 104 L484 104 L460 128 L484 128" fill="none" stroke="#6E86B8" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.68"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

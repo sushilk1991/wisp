@@ -1,0 +1,40 @@
+{
+  "wisp": "0.1",
+  "name": "hello-toggle",
+  "description": "A toggle switch driven by the bool input \"on\". Click the switch (or set \"on\") to flip it.",
+  "artboard": { "width": 300, "height": 180, "background": "#f4f1ea" },
+  "nodes": [
+    {
+      "type": "group", "id": "switchG",
+      "children": [
+        { "type": "rect", "id": "track", "cx": 150, "cy": 90, "width": 120, "height": 56, "radius": 28, "fill": "#cbd5d1" },
+        { "type": "ellipse", "id": "knob", "cx": 122, "cy": 90, "rx": 22, "ry": 22, "fill": "#ffffff", "stroke": { "color": "#b9c4bf", "width": 2 } }
+      ]
+    }
+  ],
+  "poses": {
+    "offPose": { "knob.x": 0, "track.fill": "#cbd5d1" },
+    "onPose": { "knob.x": 56, "track.fill": "#3ec97f" }
+  },
+  "machine": {
+    "inputs": {
+      "on": { "type": "bool", "default": false, "note": "switch position" }
+    },
+    "layers": [
+      {
+        "name": "main", "initial": "off",
+        "states": {
+          "off": { "pose": "offPose" },
+          "on": { "pose": "onPose" }
+        },
+        "transitions": [
+          { "from": "off", "to": "on", "when": "on", "duration": 0.25 },
+          { "from": "on", "to": "off", "when": "!on", "duration": 0.25 }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "click", "target": "switchG", "do": [{ "toggle": "on" }] }
+    ]
+  }
+}

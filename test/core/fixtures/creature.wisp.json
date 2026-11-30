@@ -1,0 +1,207 @@
+{
+  "wisp": "0.1",
+  "name": "creature-fixture",
+  "description": "Small interactive character fixture for engine scenario tests.",
+  "artboard": { "width": 400, "height": 400, "background": "$bg" },
+  "palette": {
+    "bg": "#f5f5f5",
+    "skin": "#ffd7c2",
+    "ink": "#222222",
+    "blush": "#ff8899",
+    "tear": "#44aaff"
+  },
+  "nodes": [
+    {
+      "id": "body",
+      "type": "group",
+      "origin": [200, 260],
+      "children": [
+        {
+          "id": "head",
+          "type": "group",
+          "origin": [200, 200],
+          "children": [
+            {
+              "id": "face",
+              "type": "ellipse",
+              "cx": 200,
+              "cy": 200,
+              "rx": 70,
+              "ry": 65,
+              "fill": "$skin",
+              "stroke": { "color": "$ink", "width": 3 }
+            },
+            {
+              "id": "eye_clip",
+              "type": "ellipse",
+              "cx": 180,
+              "cy": 190,
+              "rx": 16,
+              "ry": 16,
+              "fill": "#ffffff",
+              "stroke": { "color": "$ink", "width": 2 }
+            },
+            {
+              "id": "pupil",
+              "type": "ellipse",
+              "origin": [180, 190],
+              "cx": 180,
+              "cy": 190,
+              "rx": 6,
+              "ry": 6,
+              "fill": "$ink",
+              "clip": "eye_clip"
+            },
+            {
+              "id": "mouth",
+              "type": "path",
+              "d": "M 180 225 Q 200 235 220 225",
+              "stroke": { "color": "$ink", "width": 3, "cap": "round" }
+            }
+          ]
+        },
+        {
+          "id": "tears",
+          "type": "emitter",
+          "origin": [180, 205],
+          "rate": 0,
+          "max": 8,
+          "life": [0.4, 0.8],
+          "speed": [40, 80],
+          "angle": [80, 100],
+          "gravity": [0, 200],
+          "drag": 0.5,
+          "scaleOverLife": [1, 0.5],
+          "opacityOverLife": [1, 0],
+          "particle": {
+            "type": "ellipse",
+            "rx": 3,
+            "ry": 4,
+            "fill": "$tear"
+          }
+        }
+      ]
+    }
+  ],
+  "poses": {
+    "base_happy": {
+      "mouth.d": "M 180 225 Q 200 248 220 225",
+      "head.scale": 1.05
+    },
+    "super_happy": {
+      "$extends": "base_happy",
+      "head.rotation": 10
+    },
+    "sad": {
+      "mouth.d": "M 180 232 Q 200 218 220 232",
+      "head.rotation": -8,
+      "tears.rate": 20
+    }
+  },
+  "clips": {
+    "idle": {
+      "duration": 2,
+      "loop": "loop",
+      "osc": {
+        "head.y": { "wave": "sine", "amp": 3, "freq": 0.5 }
+      }
+    },
+    "cry_clip": {
+      "duration": 1.0,
+      "loop": "once",
+      "poses": [
+        { "t": 0, "pose": "sad" },
+        { "t": 1.0, "pose": "sad" }
+      ],
+      "events": [
+        { "t": 0.25, "name": "sob", "data": { "volume": 1 } }
+      ]
+    },
+    "happy_clip": {
+      "duration": 1.0,
+      "loop": "loop",
+      "poses": [
+        { "t": 0, "pose": "super_happy" },
+        { "t": 1, "pose": "super_happy" }
+      ],
+      "tracks": {
+        "head.rotation": [
+          { "t": 0, "v": 12, "ease": "linear" },
+          { "t": 1, "v": 12, "ease": "linear" }
+        ]
+      }
+    },
+    "nod_add": {
+      "duration": 0.5,
+      "loop": "once",
+      "tracks": {
+        "head.y": [
+          { "t": 0, "v": 0, "ease": "linear" },
+          { "t": 0.25, "v": 10, "ease": "linear" },
+          { "t": 0.5, "v": 0, "ease": "linear" }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "cry": { "type": "trigger" },
+      "cheer": { "type": "trigger" },
+      "nod": { "type": "trigger" },
+      "alert": { "type": "bool", "default": false },
+      "energy": { "type": "number", "default": 0.5, "min": 0, "max": 1 }
+    },
+    "layers": [
+      {
+        "name": "mood",
+        "mode": "override",
+        "initial": "idle",
+        "states": {
+          "idle": { "clip": "idle" },
+          "cry": {
+            "clip": "cry_clip",
+            "onEnter": [{ "emit": "entered_cry" }],
+            "onExit": [{ "emit": "exited_cry" }]
+          },
+          "happy": { "clip": "happy_clip" }
+        },
+        "transitions": [
+          { "from": "*", "to": "cry", "when": "cry", "duration": 0.2, "ease": "linear" },
+          { "from": "*", "to": "happy", "when": "cheer", "duration": 0.2, "ease": "linear" },
+          { "from": "cry", "to": "idle", "onDone": true, "duration": 0.2, "ease": "linear" }
+        ]
+      },
+      {
+        "name": "gesture",
+        "mode": "add",
+        "initial": "none",
+        "states": {
+          "none": {},
+          "nodding": { "clip": "nod_add" }
+        },
+        "transitions": [
+          { "from": "none", "to": "nodding", "when": "nod || cry", "duration": 0.1, "ease": "linear" },
+          { "from": "nodding", "to": "none", "onDone": true, "duration": 0.1, "ease": "linear" }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "click", "target": "face", "do": [{ "fire": "cheer" }] },
+      { "on": "pointerenter", "target": "face", "do": [{ "set": { "alert": true } }] },
+      { "on": "pointerleave", "target": "face", "do": [{ "set": { "alert": false } }] }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "pupil.x",
+      "expr": "lookX(\"pupil\", 8, 100)",
+      "weight": "1 - 0.5 * mix(\"mood\", \"cry\")",
+      "spring": { "smooth": 0.1 }
+    },
+    {
+      "target": "pupil.y",
+      "expr": "lookY(\"pupil\", 8, 100)",
+      "spring": { "stiffness": 180, "damping": 24, "mass": 1 }
+    }
+  ]
+}

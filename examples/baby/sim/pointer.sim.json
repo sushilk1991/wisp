@@ -1,0 +1,87 @@
+{
+  "seed": 3,
+  "fps": 60,
+  "until": 32.0,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [300, 155] },
+    { "at": 0.2, "click": [300, 155] },
+    {
+      "at": 0.6,
+      "expect": {
+        "states": { "mood": "love" },
+        "drawn": ["heartEyeL_path105", "hearts#*"]
+      }
+    },
+    { "at": 1.0, "fire": "calm" },
+    { "at": 1.5, "click": [300, 410] },
+    {
+      "at": 1.9,
+      "expect": {
+        "states": { "mood": "laugh" },
+        "drawn": ["eyesHappy_path99"]
+      }
+    },
+    { "at": 2.3, "fire": "calm" },
+    { "at": 2.8, "click": [160, 435] },
+    {
+      "at": 3.2,
+      "expect": {
+        "states": { "mood": "flail" }
+      }
+    },
+    { "at": 3.6, "fire": "calm" },
+    { "at": 4.1, "click": [436, 494] },
+    {
+      "at": 4.5,
+      "expect": {
+        "states": { "mood": "flail" }
+      }
+    },
+    { "at": 4.9, "fire": "calm", "pointer": [300, 256] },
+    { "at": 5.5, "click": [300, 256] },
+    {
+      "at": 5.8,
+      "expect": {
+        "states": { "mood": "surprise" },
+        "drawn": ["sweat_path119"]
+      }
+    },
+    { "at": 6.8, "expect": { "states": { "mood": "idle" } } },
+
+    { "at": 7.0, "pointer": null },
+    { "at": 11.5, "expect": { "states": { "mood": "idle" } } },
+    {
+      "at": 12.6,
+      "expect": {
+        "states": { "mood": "cry" },
+        "drawn": ["eyesSqueeze_path103", "tearsL#*"]
+      }
+    },
+    { "at": 13.0, "pointer": [300, 232] },
+    { "at": 13.5, "expect": { "states": { "mood": "cry" } } },
+    { "at": 14.5, "expect": { "states": { "mood": "idle" } } },
+
+    { "at": 15.0, "pointer": [120, 232] },
+    { "at": 15.05, "pointer": [480, 232] },
+    { "at": 15.10, "pointer": [120, 232] },
+    { "at": 15.15, "pointer": [480, 232] },
+    { "at": 15.20, "pointer": [120, 232] },
+    { "at": 15.25, "pointer": [300, 232] },
+    {
+      "at": 15.5,
+      "expect": {
+        "states": { "mood": "no" }
+      }
+    },
+    { "at": 17.0, "expect": { "states": { "mood": "idle" } } },
+
+    { "at": 26.8, "expect": { "states": { "mood": "sleepy" }, "drawn": ["zzz_path121"] } },
+    { "at": 27.2, "pointer": [320, 232] },
+    { "at": 27.5, "expect": { "states": { "mood": "surprise" } } },
+    { "at": 28.8, "expect": { "states": { "mood": "idle" } } }
+  ]
+}

@@ -1,0 +1,463 @@
+{
+  "wisp": "0.1",
+  "name": "menu-toggle",
+  "description": "Hamburger-to-close menu toggle (128×128, 8px grid). Host contract — inputs: open (bool, toggled by click); events: \"change\". Top and bottom bars travel along bowed curved arcs into an X while the middle bar trims cleanly to center.",
+  "artboard": {
+    "width": 128,
+    "height": 128,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "menuBtn",
+      "origin": [
+        64,
+        64
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "menuCard",
+          "type": "rect",
+          "cx": 64,
+          "cy": 64,
+          "width": 80,
+          "height": 80,
+          "radius": 24,
+          "fill": "$surface",
+          "stroke": {
+            "color": "$border",
+            "width": 2
+          }
+        },
+        {
+          "id": "lineTop",
+          "origin": [
+            64,
+            64
+          ],
+          "type": "path",
+          "d": "M46 52 Q64 52 82 52",
+          "stroke": {
+            "color": "$ink",
+            "width": 3.5,
+            "cap": "round"
+          }
+        },
+        {
+          "id": "lineMid",
+          "origin": [
+            64,
+            64
+          ],
+          "type": "path",
+          "d": "M46 64 L82 64",
+          "stroke": {
+            "color": "$ink",
+            "width": 3.5,
+            "cap": "round",
+            "trimStart": 0,
+            "trimEnd": 1
+          }
+        },
+        {
+          "id": "lineBot",
+          "origin": [
+            64,
+            64
+          ],
+          "type": "path",
+          "d": "M46 76 Q64 76 82 76",
+          "stroke": {
+            "color": "$ink",
+            "width": 3.5,
+            "cap": "round"
+          }
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "closed": {
+      "duration": 0.2,
+      "loop": "once",
+      "tracks": {
+        "menuCard.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          }
+        ],
+        "lineTop.d": [
+          {
+            "t": 0,
+            "v": "M46 52 Q64 52 82 52"
+          }
+        ],
+        "lineBot.d": [
+          {
+            "t": 0,
+            "v": "M46 76 Q64 76 82 76"
+          }
+        ],
+        "lineTop.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "lineBot.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "lineMid.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "lineMid.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "lineMid.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "closing": {
+      "duration": 0.28,
+      "loop": "once",
+      "tracks": {
+        "menuCard.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          },
+          {
+            "t": 0.28,
+            "v": "$border",
+            "ease": "outCubic"
+          }
+        ],
+        "lineTop.d": [
+          {
+            "t": 0,
+            "v": "M50 50 Q64 64 78 78"
+          },
+          {
+            "t": 0.14,
+            "v": "M48 46 Q68 38 80 60",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": "M46 52 Q64 52 82 52",
+            "ease": "outCubic"
+          }
+        ],
+        "lineBot.d": [
+          {
+            "t": 0,
+            "v": "M50 78 Q64 64 78 50"
+          },
+          {
+            "t": 0.14,
+            "v": "M48 82 Q68 90 80 68",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": "M46 76 Q64 76 82 76",
+            "ease": "outCubic"
+          }
+        ],
+        "lineTop.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          },
+          {
+            "t": 0.28,
+            "v": "$ink",
+            "ease": "outCubic"
+          }
+        ],
+        "lineBot.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          },
+          {
+            "t": 0.28,
+            "v": "$ink",
+            "ease": "outCubic"
+          }
+        ],
+        "lineMid.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0.5
+          },
+          {
+            "t": 0.24,
+            "v": 0,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.28,
+            "v": 0
+          }
+        ],
+        "lineMid.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0.5
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.28,
+            "v": 1
+          }
+        ],
+        "lineMid.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "opened": {
+      "duration": 0.28,
+      "loop": "once",
+      "tracks": {
+        "menuCard.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          },
+          {
+            "t": 0.28,
+            "v": "$accentBright",
+            "ease": "outCubic"
+          }
+        ],
+        "lineTop.d": [
+          {
+            "t": 0,
+            "v": "M46 52 Q64 52 82 52"
+          },
+          {
+            "t": 0.14,
+            "v": "M48 46 Q68 38 80 60",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": "M50 50 Q64 64 78 78",
+            "ease": "outCubic"
+          }
+        ],
+        "lineBot.d": [
+          {
+            "t": 0,
+            "v": "M46 76 Q64 76 82 76"
+          },
+          {
+            "t": 0.14,
+            "v": "M48 82 Q68 90 80 68",
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": "M50 78 Q64 64 78 50",
+            "ease": "outCubic"
+          }
+        ],
+        "lineTop.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          },
+          {
+            "t": 0.28,
+            "v": "$accentBright",
+            "ease": "outCubic"
+          }
+        ],
+        "lineBot.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          },
+          {
+            "t": 0.28,
+            "v": "$accentBright",
+            "ease": "outCubic"
+          }
+        ],
+        "lineMid.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0.5,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.5
+          }
+        ],
+        "lineMid.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.16,
+            "v": 0.5,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.5
+          }
+        ],
+        "lineMid.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.16,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "open": {
+        "type": "bool",
+        "default": false,
+        "note": "Menu open state (toggled by click)"
+      }
+    },
+    "layers": [
+      {
+        "name": "state",
+        "mode": "override",
+        "initial": "closed",
+        "states": {
+          "closed": {
+            "clip": "closed"
+          },
+          "opened": {
+            "clip": "opened",
+            "onEnter": [
+              {
+                "emit": "change",
+                "data": true
+              }
+            ],
+            "onExit": [
+              {
+                "emit": "change",
+                "data": false
+              }
+            ]
+          },
+          "closing": {
+            "clip": "closing"
+          }
+        },
+        "transitions": [
+          {
+            "from": "closed",
+            "to": "opened",
+            "when": "open",
+            "duration": 0.04,
+            "ease": "outQuad"
+          },
+          {
+            "from": "closing",
+            "to": "opened",
+            "when": "open",
+            "duration": 0.06,
+            "ease": "outQuad"
+          },
+          {
+            "from": "opened",
+            "to": "closing",
+            "when": "!open",
+            "duration": 0.04,
+            "ease": "outQuad"
+          },
+          {
+            "from": "closing",
+            "to": "closed",
+            "onDone": true,
+            "duration": 0.06,
+            "ease": "outSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "menuBtn",
+        "do": [
+          {
+            "toggle": "open"
+          }
+        ]
+      }
+    ]
+  }
+}

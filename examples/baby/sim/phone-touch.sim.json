@@ -1,0 +1,37 @@
+{
+  "seed": 7,
+  "fps": 60,
+  "until": 8.4,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "click": [300, 410] },
+    {
+      "at": 0.5,
+      "expect": {
+        "states": { "mood": "laugh", "presence": "present" },
+        "drawn": ["eyesHappy_path99"]
+      }
+    },
+    {
+      "at": 3.0,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" }
+      }
+    },
+    {
+      "at": 5.5,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" }
+      }
+    },
+    {
+      "at": 8.0,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" }
+      }
+    }
+  ]
+}

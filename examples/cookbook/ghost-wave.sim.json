@@ -1,0 +1,10 @@
+{
+  "seed": 1,
+  "until": 2.2,
+  "steps": [
+    { "at": 0.3, "expect": { "states": { "gesture": "none" } } },
+    { "at": 0.4, "click": [150, 150] },
+    { "at": 0.6, "expect": { "states": { "gesture": "wave" }, "values": { "armR.rotation": { "lt": -8 } } } },
+    { "at": 1.8, "expect": { "states": { "gesture": "none" }, "values": { "ghost.scaleY": { "near": 1, "tol": 0.03 } } } }
+  ]
+}

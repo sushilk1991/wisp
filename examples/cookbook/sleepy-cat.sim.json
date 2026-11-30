@@ -1,0 +1,11 @@
+{
+  "seed": 1,
+  "until": 5.2,
+  "steps": [
+    { "at": 0.2, "pointer": [160, 120] },
+    { "at": 1.0, "expect": { "states": { "sleep": "awake" }, "values": { "eyeShutL.visible": { "eq": 0 } } } },
+    { "at": 3.6, "expect": { "states": { "sleep": "asleep" }, "values": { "eyeShutL.visible": { "eq": 1 } } } },
+    { "at": 3.8, "pointer": [180, 140] },
+    { "at": 4.8, "expect": { "states": { "sleep": "awake" }, "values": { "eyeShutL.visible": { "eq": 0 } } } }
+  ]
+}

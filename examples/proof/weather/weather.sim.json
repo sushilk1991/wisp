@@ -1,0 +1,236 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 18.0,
+  "steps": [
+    {
+      "at": 0.4,
+      "expect": {
+        "states": {
+          "weather": "clear",
+          "dayNight": "day",
+          "celestialFx": "idle",
+          "refreshFx": "idle"
+        },
+        "drawn": ["cardBase", "skyGrad", "sunCore", "sunRaysOuter", "tempArcFill", "tempReadout", "labelClear", "labelDay"],
+        "notDrawn": ["moonCrescent", "lightningCore", "labelStorm", "labelNight"],
+        "values": {
+          "sunRaysOuter.rotation": { "gt": 3 },
+          "tempArcFill.stroke.trimEnd": { "near": 0.64, "tol": 0.05 },
+          "tempReadout.scaleX": { "near": 1.0, "tol": 0.02 }
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "pointer": [390, 90]
+    },
+    {
+      "at": 1.1,
+      "expect": {
+        "values": {
+          "parallaxFar.x": { "gt": 2.5, "lt": 6 },
+          "parallaxCelestial.x": { "gt": 6, "lt": 10.5 },
+          "parallaxMidClouds.x": { "gt": 11, "lt": 16.5 },
+          "parallaxNear.x": { "gt": 18, "lt": 24.5 }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "pointer": [142, 132]
+    },
+    {
+      "at": 1.6,
+      "click": [142, 132]
+    },
+    {
+      "at": 1.72,
+      "expect": {
+        "states": { "celestialFx": "happy" },
+        "events": ["celestialHappy"],
+        "values": {
+          "celestialReact.scaleX": { "gt": 1.1 }
+        }
+      }
+    },
+    {
+      "at": 2.15,
+      "expect": {
+        "states": { "celestialFx": "happy" },
+        "values": {
+          "celestialReact.rotation": { "gt": 120, "lt": 300 }
+        }
+      }
+    },
+    {
+      "at": 2.9,
+      "expect": {
+        "states": { "celestialFx": "idle" },
+        "values": {
+          "celestialReact.rotation": { "near": 0, "tol": 1 }
+        }
+      }
+    },
+    {
+      "at": 3.0,
+      "pointer": null,
+      "set": { "condition": 1 }
+    },
+    {
+      "at": 3.9,
+      "expect": {
+        "states": { "weather": "partlyCloudy" },
+        "drawn": ["sunCore", "midCloudMainBody", "nearCloudRightBody", "labelCloudy"],
+        "notDrawn": ["labelClear"],
+        "values": {
+          "midCloudMain.opacity": { "gt": 0.9 }
+        }
+      }
+    },
+    {
+      "at": 4.2,
+      "set": { "condition": 2 }
+    },
+    {
+      "at": 5.3,
+      "expect": {
+        "states": { "weather": "rain" },
+        "drawn": ["midCloudMainBody", "midCloudLeftBody", "rainNear#*", "rainFar#*", "labelRain"],
+        "values": {
+          "rainNear.rate": { "near": 30, "tol": 1 }
+        }
+      }
+    },
+    {
+      "at": 5.6,
+      "set": { "condition": 0 }
+    },
+    {
+      "at": 5.85,
+      "set": { "condition": 3 }
+    },
+    {
+      "at": 6.75,
+      "expect": {
+        "states": { "weather": "storm" },
+        "drawn": ["lightningCore", "rainNear#*", "labelStorm"],
+        "values": {
+          "lightningGroup.opacity": { "gt": 0.5 },
+          "sceneShake.x": { "lt": -2 }
+        }
+      }
+    },
+    {
+      "at": 7.6,
+      "set": { "condition": 4, "temp": -8 }
+    },
+    {
+      "at": 7.9,
+      "expect": {
+        "values": {
+          "tempReadout.scaleX": { "gt": 1.05 }
+        }
+      }
+    },
+    {
+      "at": 9.3,
+      "expect": {
+        "states": { "weather": "snow" },
+        "drawn": ["snowNear#*", "snowFar#*", "midCloudMainBody", "labelSnow", "tempReadout"],
+        "values": {
+          "snowNear.rate": { "near": 20, "tol": 1 },
+          "tempArcFill.stroke.trimEnd": { "near": 0.04, "tol": 0.04 },
+          "tempReadout.scaleX": { "near": 1.0, "tol": 0.03 }
+        }
+      }
+    },
+    {
+      "at": 9.6,
+      "set": { "condition": 0, "night": true, "temp": 38 }
+    },
+    {
+      "at": 9.9,
+      "expect": {
+        "values": {
+          "tempReadout.scaleX": { "gt": 1.08 }
+        }
+      }
+    },
+    {
+      "at": 11.4,
+      "expect": {
+        "states": { "weather": "clear", "dayNight": "night" },
+        "drawn": ["moonCrescent", "star1", "star3", "labelClear", "labelNight", "tempReadout"],
+        "notDrawn": ["sunCore", "labelDay"],
+        "values": {
+          "moonGroup.opacity": { "gt": 0.95 },
+          "tempArcFill.stroke.trimEnd": { "near": 0.96, "tol": 0.04 },
+          "tempTipOrbit.rotation": { "near": 230.4, "tol": 8 }
+        }
+      }
+    },
+    {
+      "at": 11.8,
+      "click": [142, 132]
+    },
+    {
+      "at": 12.25,
+      "expect": {
+        "states": { "celestialFx": "happy" },
+        "values": {
+          "celestialReact.rotation": { "gt": 100, "lt": 300 }
+        }
+      }
+    },
+    {
+      "at": 13.4,
+      "expect": {
+        "states": { "celestialFx": "idle" },
+        "values": {
+          "celestialReact.rotation": { "near": 0, "tol": 1 }
+        }
+      }
+    },
+    {
+      "at": 13.8,
+      "fire": "refresh"
+    },
+    {
+      "at": 14.25,
+      "expect": {
+        "states": { "refreshFx": "updating" },
+        "drawn": ["refreshSpinnerArc"],
+        "events": ["refreshStart"],
+        "values": {
+          "refreshSpinnerArc.opacity": { "gt": 0.8 },
+          "refreshSpinnerArc.stroke.trimEnd": { "gt": 0.5 }
+        }
+      }
+    },
+    {
+      "at": 15.5,
+      "expect": {
+        "states": { "refreshFx": "idle" },
+        "events": ["refreshDone"],
+        "values": {
+          "cardBounce.y": { "near": 0, "tol": 0.5 }
+        }
+      }
+    },
+    {
+      "at": 15.8,
+      "set": { "night": false, "condition": 2, "temp": 12 }
+    },
+    {
+      "at": 17.5,
+      "expect": {
+        "states": { "weather": "rain", "dayNight": "day" },
+        "values": {
+          "sunGroup.opacity": { "gt": 0.95 },
+          "tempArcFill.stroke.trimEnd": { "near": 0.44, "tol": 0.04 }
+        }
+      }
+    }
+  ]
+}

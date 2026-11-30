@@ -1,0 +1,871 @@
+{
+  "wisp": "0.1",
+  "name": "tab-bar",
+  "description": "Four-tab icon bar (368×96, 8px grid). Host contract — inputs: active (number 0..3, smoothed); events: \"change\". Clicking any tab sets active, slides the accent pill with travel stretch-and-catch-up, and triggers each tab icon signature animation (door opens, lens sweeps, bell rings, profile nods).",
+  "artboard": {
+    "width": 368,
+    "height": 96,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "barBg",
+      "type": "rect",
+      "cx": 184,
+      "cy": 48,
+      "width": 336,
+      "height": 64,
+      "radius": 20,
+      "fill": "$surface",
+      "stroke": {
+        "color": "$border",
+        "width": 2
+      }
+    },
+    {
+      "id": "pill",
+      "origin": [
+        64,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "pillShape",
+          "type": "rect",
+          "cx": 64,
+          "cy": 48,
+          "width": 72,
+          "height": 48,
+          "radius": 14,
+          "fill": "$accent"
+        }
+      ]
+    },
+    {
+      "id": "tab0",
+      "origin": [
+        64,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "tab0Hit",
+          "type": "rect",
+          "cx": 64,
+          "cy": 48,
+          "width": 72,
+          "height": 48,
+          "radius": 14,
+          "fill": "$surface",
+          "opacity": 0.01
+        },
+        {
+          "id": "homeIcon",
+          "origin": [
+            64,
+            48
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "homeHouse",
+              "type": "path",
+              "d": "M52 47 L64 36 L76 47 L76 59 L52 59 Z",
+              "stroke": {
+                "color": "$ink",
+                "width": 2.5,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "homeDoorGlow",
+              "type": "rect",
+              "cx": 64,
+              "cy": 54,
+              "width": 8,
+              "height": 10,
+              "radius": 2,
+              "fill": "$amber",
+              "opacity": 0
+            },
+            {
+              "id": "homeDoor",
+              "origin": [
+                60,
+                54
+              ],
+              "type": "rect",
+              "cx": 64,
+              "cy": 54,
+              "width": 8,
+              "height": 10,
+              "radius": 1.5,
+              "fill": "$surface",
+              "stroke": {
+                "color": "$ink",
+                "width": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tab1",
+      "origin": [
+        144,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "tab1Hit",
+          "type": "rect",
+          "cx": 144,
+          "cy": 48,
+          "width": 72,
+          "height": 48,
+          "radius": 14,
+          "fill": "$surface",
+          "opacity": 0.01
+        },
+        {
+          "id": "searchIcon",
+          "origin": [
+            144,
+            48
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "searchLens",
+              "type": "ellipse",
+              "cx": 141,
+              "cy": 45,
+              "rx": 9,
+              "ry": 9,
+              "stroke": {
+                "color": "$inkMuted",
+                "width": 2.5
+              }
+            },
+            {
+              "id": "searchHandle",
+              "type": "path",
+              "d": "M148 52 L156 60",
+              "stroke": {
+                "color": "$inkMuted",
+                "width": 3,
+                "cap": "round"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tab2",
+      "origin": [
+        224,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "tab2Hit",
+          "type": "rect",
+          "cx": 224,
+          "cy": 48,
+          "width": 72,
+          "height": 48,
+          "radius": 14,
+          "fill": "$surface",
+          "opacity": 0.01
+        },
+        {
+          "id": "tabBell",
+          "origin": [
+            224,
+            38
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "tabBellBody",
+              "type": "path",
+              "d": "M214 54 C214 45 218 39 224 39 C230 39 234 45 234 54 L237 57 L211 57 Z",
+              "stroke": {
+                "color": "$inkMuted",
+                "width": 2.5,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "tabBellClapper",
+              "origin": [
+                224,
+                39
+              ],
+              "type": "ellipse",
+              "cx": 224,
+              "cy": 60,
+              "rx": 2.6,
+              "ry": 2.6,
+              "fill": "$inkMuted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tab3",
+      "origin": [
+        304,
+        48
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "tab3Hit",
+          "type": "rect",
+          "cx": 304,
+          "cy": 48,
+          "width": 72,
+          "height": 48,
+          "radius": 14,
+          "fill": "$surface",
+          "opacity": 0.01
+        },
+        {
+          "id": "profileIcon",
+          "origin": [
+            304,
+            48
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "profileHead",
+              "origin": [
+                304,
+                44
+              ],
+              "type": "ellipse",
+              "cx": 304,
+              "cy": 42,
+              "rx": 6,
+              "ry": 6,
+              "stroke": {
+                "color": "$inkMuted",
+                "width": 2.5
+              }
+            },
+            {
+              "id": "profileBody",
+              "type": "path",
+              "d": "M292 60 C292 53 297 50 304 50 C311 50 316 53 316 60",
+              "stroke": {
+                "color": "$inkMuted",
+                "width": 2.5,
+                "cap": "round"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "tab0": {
+      "duration": 0.36,
+      "loop": "once",
+      "tracks": {
+        "homeHouse.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "homeDoor.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "homeDoor.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.22,
+            "v": 0.32,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.36,
+            "v": 0.38,
+            "ease": "inOutSine"
+          }
+        ],
+        "homeDoorGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 0.9,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.36,
+            "v": 0.85
+          }
+        ],
+        "searchLens.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "searchHandle.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellClapper.fill": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileHead.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ]
+      }
+    },
+    "tab1": {
+      "duration": 0.42,
+      "loop": "once",
+      "tracks": {
+        "homeHouse.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "homeDoorGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "searchLens.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "searchHandle.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "searchIcon.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": -20,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "searchIcon.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": -3.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "tabBellBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellClapper.fill": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileHead.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ]
+      }
+    },
+    "tab2": {
+      "duration": 0.5,
+      "loop": "once",
+      "tracks": {
+        "homeHouse.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "homeDoorGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "searchLens.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "searchHandle.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "tabBellClapper.fill": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "tabBell.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -18,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.22,
+            "v": 16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.34,
+            "v": -10,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.5,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "profileHead.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ]
+      }
+    },
+    "tab3": {
+      "duration": 0.38,
+      "loop": "once",
+      "tracks": {
+        "homeHouse.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "homeDoor.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "homeDoorGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "searchLens.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "searchHandle.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "tabBellClapper.fill": [
+          {
+            "t": 0,
+            "v": "$inkMuted"
+          }
+        ],
+        "profileHead.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "profileBody.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "profileHead.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.26,
+            "v": -1.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "profileIcon.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "active": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 3,
+        "smooth": 0.055,
+        "note": "Active tab index 0..3 (smoothed)"
+      }
+    },
+    "layers": [
+      {
+        "name": "tabs",
+        "mode": "override",
+        "initial": "t0",
+        "states": {
+          "t0": {
+            "clip": "tab0"
+          },
+          "t1": {
+            "clip": "tab1"
+          },
+          "t2": {
+            "clip": "tab2"
+          },
+          "t3": {
+            "clip": "tab3"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "t0",
+            "when": "round(active) == 0",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "*",
+            "to": "t1",
+            "when": "round(active) == 1",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "*",
+            "to": "t2",
+            "when": "round(active) == 2",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "*",
+            "to": "t3",
+            "when": "round(active) == 3",
+            "duration": 0.16,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "tab0",
+        "do": [
+          {
+            "set": {
+              "active": 0
+            }
+          },
+          {
+            "emit": "change",
+            "data": 0
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "tab1",
+        "do": [
+          {
+            "set": {
+              "active": 1
+            }
+          },
+          {
+            "emit": "change",
+            "data": 1
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "tab2",
+        "do": [
+          {
+            "set": {
+              "active": 2
+            }
+          },
+          {
+            "emit": "change",
+            "data": 2
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "tab3",
+        "do": [
+          {
+            "set": {
+              "active": 3
+            }
+          },
+          {
+            "emit": "change",
+            "data": 3
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "pill.x",
+      "expr": "clamp(active, 0, 3) * 80",
+      "mode": "set",
+      "spring": {
+        "stiffness": 260,
+        "damping": 22
+      },
+      "clamp": [
+        -8,
+        248
+      ]
+    },
+    {
+      "target": "pill.scaleX",
+      "expr": "1 + clamp(abs(clamp(active, 0, 3) * 80 - prop(\"pill.x\")) * 0.008, 0, 0.28)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.04
+      },
+      "clamp": [
+        0.95,
+        1.32
+      ]
+    },
+    {
+      "target": "pill.scaleY",
+      "expr": "1 - clamp(abs(clamp(active, 0, 3) * 80 - prop(\"pill.x\")) * 0.003, 0, 0.1)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.04
+      },
+      "clamp": [
+        0.88,
+        1.02
+      ]
+    },
+    {
+      "target": "tabBellClapper.rotation",
+      "expr": "prop(\"tabBell.rotation\")",
+      "mode": "add",
+      "spring": {
+        "stiffness": 100,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 0.85,
+      "clamp": [
+        -24,
+        24
+      ]
+    }
+  ]
+}

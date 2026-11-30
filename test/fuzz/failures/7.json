@@ -1,0 +1,103 @@
+{
+  "seed": 7,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 31,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.016666666666666666
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": false,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-7",
+    "palette": {
+      "c0": "#b28567",
+      "c1": "#3d8dba",
+      "c2": "#27c38477",
+      "c3": "#4b884b"
+    },
+    "artboard": {
+      "width": 200,
+      "height": 200
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "group",
+        "children": [],
+        "scaleX": 1.02,
+        "scaleY": 1.22
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 0.58,
+        "loop": "once",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": true
+        }
+      },
+      "layers": [
+        {
+          "name": "L1",
+          "mode": "add",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "clip": "c0",
+              "onEnter": [
+                {
+                  "toggle": "b0"
+                }
+              ],
+              "onExit": [
+                {
+                  "emit": "L1_s0_out_e0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 224,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.016666666666666666
+      }
+    ]
+  }
+}

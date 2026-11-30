@@ -1,0 +1,386 @@
+{
+  "wisp": "0.1",
+  "name": "checkbox",
+  "description": "Interactive checkbox (128×128, 8px grid). Host contract — inputs: checked (bool, toggled by click), indeterminate (bool); events: \"change\". Box fills smoothly, check draws on via stroke.trimEnd with a crisp overshoot, and indeterminate morphs smoothly to a center dash.",
+  "artboard": {
+    "width": 128,
+    "height": 128,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "boxGroup",
+      "origin": [
+        64,
+        64
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "box",
+          "type": "rect",
+          "cx": 64,
+          "cy": 64,
+          "width": 56,
+          "height": 56,
+          "radius": 14,
+          "fill": "$surface",
+          "stroke": {
+            "color": "$border",
+            "width": 2.5
+          }
+        },
+        {
+          "id": "mark",
+          "origin": [
+            64,
+            64
+          ],
+          "type": "path",
+          "d": "M48 64 L59 75 L81 52",
+          "stroke": {
+            "color": "$ink",
+            "width": 4.5,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 0
+          },
+          "opacity": 0
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "unchecked": {
+      "duration": 0.2,
+      "loop": "once",
+      "tracks": {
+        "box.fill": [
+          {
+            "t": 0,
+            "v": "$surface"
+          }
+        ],
+        "box.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          }
+        ],
+        "boxGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "boxGroup.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "mark.d": [
+          {
+            "t": 0,
+            "v": "M48 64 L59 75 L81 52"
+          }
+        ],
+        "mark.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "mark.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ]
+      }
+    },
+    "checked": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "box.fill": [
+          {
+            "t": 0,
+            "v": "$surface"
+          },
+          {
+            "t": 0.14,
+            "v": "$accent",
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": "$accent"
+          }
+        ],
+        "box.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          },
+          {
+            "t": 0.14,
+            "v": "$accentBright",
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": "$accentBright"
+          }
+        ],
+        "boxGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 0.92
+          },
+          {
+            "t": 0.14,
+            "v": 1.08,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "boxGroup.scaleY": [
+          {
+            "t": 0,
+            "v": 0.92
+          },
+          {
+            "t": 0.14,
+            "v": 1.08,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "mark.d": [
+          {
+            "t": 0,
+            "v": "M48 64 L59 75 L81 52"
+          }
+        ],
+        "mark.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1
+          }
+        ],
+        "mark.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0.05,
+            "ease": "linear"
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "indeterminate": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "box.fill": [
+          {
+            "t": 0,
+            "v": "$accentDeep"
+          }
+        ],
+        "box.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          }
+        ],
+        "boxGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 0.95
+          },
+          {
+            "t": 0.14,
+            "v": 1.05,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "boxGroup.scaleY": [
+          {
+            "t": 0,
+            "v": 0.95
+          },
+          {
+            "t": 0.14,
+            "v": 1.05,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "mark.d": [
+          {
+            "t": 0,
+            "v": "M49 64 L64 64 L79 64"
+          }
+        ],
+        "mark.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "mark.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "checked": {
+        "type": "bool",
+        "default": false,
+        "note": "Checked state (toggled by click)"
+      },
+      "indeterminate": {
+        "type": "bool",
+        "default": false,
+        "note": "Indeterminate dash state (takes precedence over checked)"
+      }
+    },
+    "layers": [
+      {
+        "name": "state",
+        "mode": "override",
+        "initial": "unchecked",
+        "states": {
+          "unchecked": {
+            "clip": "unchecked"
+          },
+          "checked": {
+            "clip": "checked",
+            "onEnter": [
+              {
+                "emit": "change",
+                "data": true
+              }
+            ]
+          },
+          "indeterminate": {
+            "clip": "indeterminate"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "indeterminate",
+            "when": "indeterminate",
+            "duration": 0.2,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "indeterminate",
+            "to": "checked",
+            "when": "!indeterminate && checked",
+            "duration": 0.2,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "indeterminate",
+            "to": "unchecked",
+            "when": "!indeterminate && !checked",
+            "duration": 0.18,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "unchecked",
+            "to": "checked",
+            "when": "!indeterminate && checked",
+            "duration": 0.12,
+            "ease": "outCubic"
+          },
+          {
+            "from": "checked",
+            "to": "unchecked",
+            "when": "!indeterminate && !checked",
+            "duration": 0.16,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "boxGroup",
+        "do": [
+          {
+            "set": {
+              "indeterminate": false
+            }
+          },
+          {
+            "toggle": "checked"
+          }
+        ]
+      }
+    ]
+  }
+}

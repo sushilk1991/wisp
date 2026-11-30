@@ -1,0 +1,66 @@
+{
+  "wisp": "0.1",
+  "name": "eyes-follow",
+  "description": "Two eyes whose pupils track the pointer anywhere on the page. Pupils are clipped to their eye whites, saccade fast (critically damped spring), and stay inside a 9 px circle. Move the pointer; there is nothing to fire.",
+  "artboard": { "width": 320, "height": 220, "background": "#f5f1e8" },
+  "nodes": [
+    { "id": "face", "type": "ellipse", "cx": 160, "cy": 110, "rx": 104, "ry": 96, "fill": "#ffe0c2" },
+    {
+      "id": "eyeL",
+      "type": "group",
+      "origin": [124, 96],
+      "children": [
+        { "id": "eyeWhiteL", "type": "ellipse", "cx": 124, "cy": 96, "rx": 30, "ry": 26, "fill": "#ffffff" },
+        {
+          "id": "pupilL",
+          "type": "group",
+          "clip": "eyeWhiteL",
+          "origin": [124, 96],
+          "children": [
+            { "id": "irisL", "type": "ellipse", "cx": 124, "cy": 96, "rx": 13, "ry": 13, "fill": "#2b3550" },
+            { "id": "glintL", "type": "ellipse", "cx": 120, "cy": 91, "rx": 4, "ry": 4, "fill": "#ffffff" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eyeR",
+      "type": "group",
+      "origin": [196, 96],
+      "children": [
+        { "id": "eyeWhiteR", "type": "ellipse", "cx": 196, "cy": 96, "rx": 30, "ry": 26, "fill": "#ffffff" },
+        {
+          "id": "pupilR",
+          "type": "group",
+          "clip": "eyeWhiteR",
+          "origin": [196, 96],
+          "children": [
+            { "id": "irisR", "type": "ellipse", "cx": 196, "cy": 96, "rx": 13, "ry": 13, "fill": "#2b3550" },
+            { "id": "glintR", "type": "ellipse", "cx": 192, "cy": 91, "rx": 4, "ry": 4, "fill": "#ffffff" }
+          ]
+        }
+      ]
+    },
+    { "id": "mouth", "type": "path", "d": "M142 154 C152 166 168 166 178 154", "fill": null, "stroke": { "color": "#c96b52", "width": 4, "cap": "round" } }
+  ],
+  "clips": {
+    "breath": {
+      "duration": 2.2,
+      "loop": "loop",
+      "tracks": {
+        "face.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.92, "v": 1.012, "ease": "inOutSine" }, { "t": 2.2, "v": 1 } ],
+        "face.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.92, "v": 0.995, "ease": "inOutSine" }, { "t": 2.2, "v": 1 } ]
+      }
+    }
+  },
+  "machine": {
+    "layers": [ { "name": "face", "initial": "idle", "states": { "idle": { "clip": "breath" } } } ]
+  },
+  "bindings": [
+    { "target": "pupilL.x", "expr": "lookX(\"pupilL\", 9, 260)", "mode": "add", "spring": { "smooth": 0.06 } },
+    { "target": "pupilL.y", "expr": "lookY(\"pupilL\", 9, 260)", "mode": "add", "spring": { "smooth": 0.06 } },
+    { "target": "pupilR.x", "expr": "lookX(\"pupilR\", 9, 260)", "mode": "add", "spring": { "smooth": 0.06 } },
+    { "target": "pupilR.y", "expr": "lookY(\"pupilR\", 9, 260)", "mode": "add", "spring": { "smooth": 0.06 } },
+    { "target": "face.rotation", "expr": "lookX(\"face\", 6, 420) * 0.4", "mode": "add", "spring": { "smooth": 0.18 }, "clamp": [-4, 4] }
+  ]
+}

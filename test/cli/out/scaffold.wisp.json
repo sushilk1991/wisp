@@ -1,0 +1,56 @@
+{
+  "wisp": "0.1",
+  "name": "scaffold",
+  "description": "A minimal Wisp animation. Edit me, then: wisp validate && wisp render -o out.png",
+  "artboard": {
+    "width": 400,
+    "height": 300,
+    "background": "#fff6e8"
+  },
+  "nodes": [
+    {
+      "type": "ellipse",
+      "id": "ball",
+      "cx": 200,
+      "cy": 150,
+      "rx": 40,
+      "ry": 40,
+      "fill": "#ff8a5c"
+    }
+  ],
+  "clips": {
+    "bob": {
+      "duration": 1.6,
+      "loop": "loop",
+      "tracks": {
+        "ball.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.8,
+            "v": -30
+          },
+          {
+            "t": 1.6,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "layers": [
+      {
+        "name": "main",
+        "initial": "bob",
+        "states": {
+          "bob": {
+            "clip": "bob"
+          }
+        }
+      }
+    ]
+  }
+}

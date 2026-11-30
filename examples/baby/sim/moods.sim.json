@@ -1,0 +1,114 @@
+{
+  "seed": 2,
+  "fps": 60,
+  "until": 22.0,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [300, 232] },
+    { "at": 0.2, "fire": "cry" },
+    {
+      "at": 1.0,
+      "expect": {
+        "states": { "mood": "cry" },
+        "events": ["mood"],
+        "values": { "tearsL.rate": { "gt": 0 }, "tearsR.rate": { "gt": 0 } },
+        "drawn": ["eyesSqueeze_path103", "mouthShape", "mouthInner", "tearsL#*", "tearsR#*"],
+        "notDrawn": ["irisL_circle77", "irisR_circle87"]
+      }
+    },
+    { "at": 1.2, "fire": "calm" },
+    {
+      "at": 1.7,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"],
+        "drawn": ["irisL_circle77", "irisR_circle87", "mouthShape"]
+      }
+    },
+    { "at": 2.0, "fire": "love" },
+    {
+      "at": 3.0,
+      "expect": {
+        "states": { "mood": "love" },
+        "events": ["mood"],
+        "values": { "hearts.rate": { "gt": 0 } },
+        "drawn": ["heartEyeL_path105", "heartEyeR_path108", "blushStrong_ellipse111", "hearts#*", "mouthShape", "mouthInner"]
+      }
+    },
+    {
+      "at": 5.7,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"]
+      }
+    },
+    { "at": 6.0, "fire": "no" },
+    {
+      "at": 6.3,
+      "expect": {
+        "states": { "mood": "no" },
+        "events": ["mood"],
+        "drawn": ["mouthShape", "browLPath", "browRPath"]
+      }
+    },
+    {
+      "at": 7.3,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"]
+      }
+    },
+    { "at": 7.6, "fire": "flail" },
+    {
+      "at": 8.4,
+      "expect": {
+        "states": { "mood": "flail" },
+        "events": ["mood"],
+        "drawn": ["armL_path44", "armR_path53", "mouthShape", "mouthInner"]
+      }
+    },
+    {
+      "at": 10.7,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"]
+      }
+    },
+    { "at": 11.0, "fire": "laugh" },
+    {
+      "at": 11.7,
+      "expect": {
+        "states": { "mood": "laugh" },
+        "events": ["mood"],
+        "drawn": ["eyesHappy_path99", "blushStrong_ellipse111", "mouthShape", "mouthInner"],
+        "notDrawn": ["irisL_circle77"]
+      }
+    },
+    {
+      "at": 13.9,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"]
+      }
+    },
+    { "at": 14.2, "fire": "surprise" },
+    {
+      "at": 14.5,
+      "expect": {
+        "states": { "mood": "surprise" },
+        "events": ["mood"],
+        "drawn": ["sweat_path119", "mouthShape"]
+      }
+    },
+    {
+      "at": 15.5,
+      "expect": {
+        "states": { "mood": "idle" },
+        "events": ["mood"]
+      }
+    }
+  ]
+}

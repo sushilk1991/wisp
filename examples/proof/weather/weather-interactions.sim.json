@@ -1,0 +1,137 @@
+{
+  "seed": 42,
+  "fps": 60,
+  "until": 12.0,
+  "steps": [
+    {
+      "at": 0.2,
+      "set": { "condition": 2, "night": true, "temp": -10 }
+    },
+    {
+      "at": 0.45,
+      "set": { "condition": 4, "night": false, "temp": 40 }
+    },
+    {
+      "at": 0.70,
+      "set": { "condition": 1, "night": true }
+    },
+    {
+      "at": 0.95,
+      "set": { "condition": 3 }
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "states": { "weather": "storm", "dayNight": "night" },
+        "drawn": ["rainNear#*", "midCloudMainBody", "labelStorm", "labelNight"],
+        "values": {
+          "tempArcFill.stroke.trimEnd": { "near": 1.0, "tol": 0.04 },
+          "tempTipOrbit.rotation": { "near": 240, "tol": 6 },
+          "labelNight.opacity": { "gt": 0.9 }
+        }
+      }
+    },
+    {
+      "at": 2.4,
+      "set": { "temp": -10, "condition": 1, "night": false }
+    },
+    {
+      "at": 4.2,
+      "expect": {
+        "states": { "weather": "partlyCloudy", "dayNight": "day" },
+        "drawn": ["labelCloudy", "labelDay"],
+        "values": {
+          "tempArcFill.stroke.trimEnd": { "near": 0.03, "tol": 0.04 },
+          "tempTipOrbit.rotation": { "near": 7.2, "tol": 6 }
+        }
+      }
+    },
+    {
+      "at": 4.4,
+      "pointer": [20, 380]
+    },
+    {
+      "at": 5.2,
+      "expect": {
+        "values": {
+          "parallaxFar.x": { "lt": -2.5 },
+          "parallaxNear.x": { "lt": -16 },
+          "parallaxNear.y": { "gt": 8 }
+        }
+      }
+    },
+    {
+      "at": 5.4,
+      "pointer": [400, 40]
+    },
+    {
+      "at": 6.2,
+      "expect": {
+        "values": {
+          "parallaxFar.x": { "gt": 2.5 },
+          "parallaxNear.x": { "gt": 16 },
+          "parallaxNear.y": { "lt": -8 }
+        }
+      }
+    },
+    {
+      "at": 6.4,
+      "pointer": null
+    },
+    {
+      "at": 7.6,
+      "expect": {
+        "values": {
+          "parallaxFar.x": { "near": 0, "tol": 0.5 },
+          "parallaxNear.x": { "near": 0, "tol": 0.5 }
+        }
+      }
+    },
+    {
+      "at": 7.8,
+      "click": [354, 68]
+    },
+    {
+      "at": 8.2,
+      "expect": {
+        "states": { "refreshFx": "updating" },
+        "events": ["refreshStart"],
+        "drawn": ["refreshSpinnerArc"]
+      }
+    },
+    {
+      "at": 9.4,
+      "expect": {
+        "states": { "refreshFx": "idle" },
+        "events": ["refreshDone"]
+      }
+    },
+    {
+      "at": 9.6,
+      "set": { "condition": 0, "temp": 14 }
+    },
+    {
+      "at": 10.6,
+      "click": [142, 132]
+    },
+    {
+      "at": 11.1,
+      "expect": {
+        "states": { "celestialFx": "happy" },
+        "events": ["celestialHappy"],
+        "values": {
+          "celestialReact.rotation": { "gt": 100, "lt": 300 }
+        }
+      }
+    },
+    {
+      "at": 11.9,
+      "expect": {
+        "states": { "celestialFx": "idle" },
+        "values": {
+          "celestialReact.rotation": { "near": 0, "tol": 1 }
+        }
+      }
+    }
+  ]
+}

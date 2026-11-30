@@ -1,0 +1,34 @@
+{
+  "seed": 1,
+  "until": 1.5,
+  "steps": [
+    {
+      "at": 0.3,
+      "expect": {
+        "states": { "main": "spinning" },
+        "values": {
+          "arc.stroke.trimOffset": { "near": 0.25, "tol": 0.03 },
+          "arc.stroke.trimEnd": { "gt": 0.28 }
+        }
+      }
+    },
+    {
+      "at": 1.05,
+      "expect": {
+        "states": { "main": "spinning" },
+        "values": {
+          "arc.stroke.trimOffset": { "near": 0.875, "tol": 0.03 }
+        }
+      }
+    },
+    {
+      "at": 1.5,
+      "expect": {
+        "states": { "main": "spinning" },
+        "values": {
+          "arc.stroke.trimOffset": { "near": 0.25, "tol": 0.03 }
+        }
+      }
+    }
+  ]
+}

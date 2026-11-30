@@ -1,0 +1,136 @@
+{
+  "seed": 70,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 27,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.12
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "event",
+        "name": "L0_s0_in_e0",
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-70",
+    "palette": {
+      "c0": "#7cfbdabf",
+      "c1": "#9df9ed"
+    },
+    "artboard": {
+      "width": 400,
+      "height": 200,
+      "background": "#a294f7"
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "emitter",
+        "x": 83.89,
+        "y": 78.73,
+        "particle": {
+          "type": "ellipse",
+          "cx": 0,
+          "cy": 0,
+          "rx": 4.31,
+          "ry": 3.03,
+          "fill": "rgba(38, 212, 54, 0.89)"
+        },
+        "rate": 5.25,
+        "max": 11,
+        "life": [
+          0.49,
+          0.64
+        ],
+        "speed": [
+          14.07,
+          76.06
+        ],
+        "angle": 117.52,
+        "spawnX": [
+          -8,
+          8
+        ],
+        "spawnY": [
+          -8,
+          8
+        ],
+        "gravity": [
+          8.64,
+          -30.43
+        ],
+        "drag": 0.11,
+        "spin": 0,
+        "scaleOverLife": [
+          0.81,
+          0.78
+        ],
+        "opacityOverLife": [
+          0.97,
+          0.15
+        ],
+        "colors": [
+          "rgba(100, 187, 215, 0.81)",
+          "#39cf13",
+          "#59237c"
+        ]
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 1.06,
+        "loop": "once",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {},
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "clip": "c0",
+              "onEnter": [
+                {
+                  "emit": "L0_s0_in_e0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 2177,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.12
+      }
+    ]
+  }
+}

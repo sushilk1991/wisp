@@ -1,0 +1,115 @@
+{
+  "seed": 8,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 32,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.12
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "input",
+        "name": "v0",
+        "value": 0.25,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-8",
+    "palette": {
+      "c0": "#b29573",
+      "c1": "#3d810f"
+    },
+    "artboard": {
+      "width": 200,
+      "height": 300
+    },
+    "nodes": [
+      {
+        "id": "n7",
+        "type": "rect",
+        "cx": 42.85,
+        "cy": 203.51,
+        "width": 75.46,
+        "height": 89.12,
+        "fill": "rgba(45, 173, 194, 0.61)",
+        "scaleY": 1.18,
+        "origin": [
+          42.85,
+          203.51
+        ]
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 1.05,
+        "loop": "once",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "tr0": {
+          "type": "trigger"
+        },
+        "v0": {
+          "type": "number",
+          "default": 0.46,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "layers": [
+        {
+          "name": "L1",
+          "mode": "add",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "clip": "c0",
+              "onEnter": [
+                {
+                  "set": {
+                    "v0": 0.25
+                  }
+                }
+              ],
+              "onExit": [
+                {
+                  "fire": "tr0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 255,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.12
+      }
+    ]
+  }
+}

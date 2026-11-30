@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Wisp — interactive animation that agents can author</title>
+    <link rel="stylesheet" href="/site/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="/">Wisp<span class="dot">.</span></a>
+        <div class="links">
+          <a href="#how">How it works</a>
+          <a href="#gallery">Gallery</a>
+          <a href="#ui-kit">UI kit</a>
+          <a href="#agents">For agents</a>
+          <a href="/examples/baby/index.html">Baby page</a>
+          <a href="/examples/hello/index.html">Hello examples</a>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <div class="hero-copy">
+          <h1>Animation an agent can write, run, and prove.</h1>
+          <p class="lede">Build interactive animation in one JSON document. Run it in a compact web player and verify it with the CLI.</p>
+          <div class="moods" role="group" aria-label="Baby moods">
+            <button type="button" data-fire="cry" aria-pressed="false">Cry</button>
+            <button type="button" data-fire="love" aria-pressed="false">Love</button>
+            <button type="button" data-fire="no" aria-pressed="false">No</button>
+            <button type="button" data-fire="flail" aria-pressed="false">Flail</button>
+            <button type="button" data-fire="laugh" aria-pressed="false">Laugh</button>
+            <button type="button" data-fire="surprise" aria-pressed="false">Surprise</button>
+            <button type="button" data-fire="calm" aria-pressed="false">Calm</button>
+          </div>
+          <p class="hero-hintline">She follows your cursor anywhere on this page. Tap her head, tummy or a hand — then try leaving for a few seconds.</p>
+          <div class="stats">
+            <div class="stat"><b id="stat-runtime">—</b><span>web player, Brotli</span></div>
+            <div class="stat"><b id="stat-conformance">—</b><span>conformance cases per engine</span></div>
+            <div class="stat"><b id="stat-parity">—</b><span>matching display-list frames</span></div>
+            <div class="stat"><b id="stat-baby">—</b><span>baby document</span></div>
+          </div>
+        </div>
+        <div class="hero-stage" id="hero-stage">
+          <canvas id="hero-canvas" aria-label="Interactive cartoon baby that follows your pointer"></canvas>
+        </div>
+      </header>
+
+      <section id="tour" hidden>
+        <h2>Watch the tours</h2>
+        <div class="tour-grid">
+          <figure class="tour-card" id="baby-tour-card" hidden>
+            <video class="tour" id="baby-tour" aria-label="Baby tour" controls preload="metadata" playsinline></video>
+            <figcaption>The baby · 42 seconds</figcaption>
+          </figure>
+          <figure class="tour-card" id="mochi-tour-card" hidden>
+            <video class="tour" id="mochi-tour" aria-label="Mochi tour" controls preload="metadata" playsinline></video>
+            <figcaption>Mochi and the yarn</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="how">
+        <h2>How it works</h2>
+        <p class="sub">Vector art, timeline clips, a layered state machine and pointer bindings live in one readable JSON document. Scripted inputs let you replay and compare the same scene frame by frame.</p>
+        <div class="panels">
+          <article class="panel">
+            <h3>The document</h3>
+            <p>A real excerpt of <code>ghost-wave.wisp.json</code> from the cookbook — nodes, a clip, and the transitions that drive it:</p>
+            <pre class="code" id="excerpt" aria-label="Excerpt of a Wisp document">loading…</pre>
+            <p><a id="excerpt-link" href="/examples/cookbook/ghost-wave.wisp.json">Full source JSON →</a></p>
+          </article>
+          <article class="panel">
+            <h3>The loop</h3>
+            <div class="loop-steps">
+              <span class="step">write</span><span class="arrow">→</span>
+              <span class="step">validate</span><span class="arrow">→</span>
+              <span class="step">lint</span><span class="arrow">→</span>
+              <span class="step">sim</span><span class="arrow">→</span>
+              <span class="step">sheet</span><span class="arrow">→</span>
+              <span class="step">look</span>
+            </div>
+            <p>An agent that cannot watch the animation simulates it with scripted expectations, then renders a labeled contact sheet and reads it. This is <code>wisp sheet baby.wisp.json --layer mood</code>:</p>
+            <img class="sheet" src="/site/assets/baby-sheet.png" alt="Contact sheet of the baby in every mood state, two frames each" loading="lazy" />
+          </article>
+          <article class="panel">
+            <h3>The runtime</h3>
+            <p>One spec, two engines — TypeScript (reference) and Rust (<code>wisp-core</code>) — held to the same conformance suite.</p>
+            <ul class="platforms">
+              <li><span>Web (this page, <code>&lt;wisp-player&gt;</code>)</span><span class="badge ok">shipping</span></li>
+              <li><span>CLI (validate · sim · sheet · render · diff)</span><span class="badge ok">shipping</span></li>
+              <li><span>iOS (WispKit / WispView)</span><span class="badge ok">simulator verified</span></li>
+              <li><span>Android (Kotlin WispView)</span><span class="badge ok">emulator verified</span></li>
+              <li><span>WASM build of the Rust core</span><span class="badge ok">conformance tested</span></li>
+            </ul>
+            <p>Hosts need four things: load a document, call <code>advance(dt)</code>, forward pointer/input calls, draw a display list.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="gallery">
+        <div class="gallery-head">
+          <div>
+            <h2>Gallery</h2>
+            <p class="sub" style="margin-bottom:0">Try the controls or move your cursor over an animation. Cards pause off-screen. Studio links need <code>pnpm studio</code> running.</p>
+          </div>
+          <div class="gallery-tools">
+            <span id="fps" title="Frames per second, this page, right now">— fps</span>
+            <button type="button" id="play-all" class="small">Play all</button>
+            <button type="button" id="pause-all" class="small">Pause all</button>
+          </div>
+        </div>
+        <div class="grid" id="gallery-grid" style="margin-top:1.2rem"></div>
+      </section>
+
+      <section id="ui-kit" aria-labelledby="ui-kit-title">
+        <div class="gallery-head">
+          <div>
+            <h2 id="ui-kit-title">UI kit</h2>
+            <p class="sub">Try each component on dark and light surfaces. The input controls drive both previews.</p>
+          </div>
+          <div class="kit-links">
+            <a id="kit-contracts">Host contracts</a>
+            <a id="kit-sheet">Contact sheet</a>
+          </div>
+        </div>
+        <div class="grid kit-grid" id="kit-grid"></div>
+      </section>
+
+      <section id="native">
+        <h2>Runs natively</h2>
+        <p class="sub">The Rust core renders the baby in native views. Playback was verified on the iOS Simulator and an Android emulator. Physical devices are untested.</p>
+        <div class="native-strip">
+          <figure class="native-card" style="margin:0">
+            <img id="ios-shot" alt="The Wisp baby in the love state running on iOS (WispKit)" loading="lazy" />
+            <figcaption class="cap">iOS Simulator · WispKit</figcaption>
+          </figure>
+          <figure class="native-card" style="margin:0">
+            <img id="android-shot" alt="The Wisp baby in the love state running in the Android emulator" loading="lazy" />
+            <figcaption class="cap">Android emulator · Kotlin WispView</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section id="agents">
+        <h2>For agents</h2>
+        <p class="sub">Wisp is built for the author who cannot watch. The rule from <code>AGENTS.md</code>: a change is not done until all five hold.</p>
+        <div class="agents">
+          <ol>
+            <li><code>pnpm wisp validate &lt;file&gt;</code> reports no errors;</li>
+            <li><code>pnpm wisp lint &lt;file&gt;</code> reports nothing you cannot justify in one sentence;</li>
+            <li><code>pnpm wisp sim &lt;file&gt; --script &lt;file&gt;.sim.json</code> prints <code>sim ok</code>, with at least two <code>expect</code> steps;</li>
+            <li><code>pnpm wisp sim … --check-continuity</code> reports no <code>L210</code>;</li>
+            <li>you rendered a sheet (<code>wisp sheet … --states</code>) and <strong>looked at it</strong> — joints attached, states visually distinct, nothing clipped.</li>
+          </ol>
+          <div class="cmds">
+            <span><code>wisp schema</code> — queryable authoring schema</span>
+            <span><code>wisp skill</code> — the authoring guide</span>
+            <span><code>wisp describe</code> — plain-language summary</span>
+            <span><code>wisp inspect --json</code> — resolved values + drivers</span>
+            <span><code>wisp render --compare</code> — pixel-diff a baseline</span>
+            <span><code>wisp diff a.json b.json</code> — semantic review diff</span>
+            <span><code>wisp typegen</code> — TypeScript host contract</span>
+            <span><code>wisp import-svg</code> — layered SVG → Wisp</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="page">
+        <span>Wisp 0.1 — one JSON document per animation.</span>
+        <a href="/examples/baby/index.html">Baby page</a>
+        <a href="/examples/hello/index.html">Hello examples</a>
+      </footer>
+    </div>
+    <script type="module" src="/site/main.ts"></script>
+  </body>
+</html>

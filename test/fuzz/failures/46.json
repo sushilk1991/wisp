@@ -1,0 +1,126 @@
+{
+  "seed": 46,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 41,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.25
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "event",
+        "name": "L1_s0_in_e0",
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-46",
+    "palette": {
+      "c0": "#cb3945",
+      "c1": "#01c4be",
+      "c2": "#32abf4bd"
+    },
+    "artboard": {
+      "width": 200,
+      "height": 400
+    },
+    "nodes": [
+      {
+        "id": "n3",
+        "type": "group",
+        "children": [
+          {
+            "id": "n7",
+            "type": "rect",
+            "cx": 97.87,
+            "cy": 301.45,
+            "width": 80.58,
+            "height": 87.77,
+            "radius": 5.26,
+            "fill": "$c1",
+            "stroke": {
+              "color": "rgba(31, 245, 115, 0.28)",
+              "width": 6.41,
+              "cap": "square",
+              "join": "miter"
+            },
+            "x": 2.92,
+            "y": 18.95,
+            "rotation": 10.5,
+            "scaleY": 0.91
+          }
+        ],
+        "origin": [
+          122.34,
+          216.94
+        ],
+        "opacity": 0.59,
+        "visible": false
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 0.6,
+        "loop": "once",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "layers": [
+        {
+          "name": "L1",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "clip": "c0",
+              "onEnter": [
+                {
+                  "emit": "L1_s0_in_e0"
+                }
+              ],
+              "onExit": [
+                {
+                  "toggle": "b0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 1433,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.25
+      }
+    ]
+  }
+}

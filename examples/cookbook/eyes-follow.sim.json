@@ -1,0 +1,49 @@
+{
+  "seed": 1,
+  "until": 2.0,
+  "steps": [
+    {
+      "at": 0.0,
+      "pointer": [
+        -220,
+        110
+      ]
+    },
+    {
+      "at": 0.7,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "lt": -7
+          },
+          "pupilR.x": {
+            "lt": -7
+          },
+          "pupilL.y": {
+            "gte": -1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.9,
+      "pointer": [
+        520,
+        40
+      ]
+    },
+    {
+      "at": 1.8,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "gt": 7
+          },
+          "pupilL.y": {
+            "lt": -1
+          }
+        }
+      }
+    }
+  ]
+}

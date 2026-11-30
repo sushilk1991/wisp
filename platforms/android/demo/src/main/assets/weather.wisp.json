@@ -1,0 +1,2794 @@
+{
+  "wisp": "0.1",
+  "name": "weather",
+  "description": "Animated 420x420 phone home-screen weather widget (v2 using Wisp 0.1.8 + 0.2 text preview). Host inputs: condition (number 0..4: 0=clear, 1=partly cloudy, 2=rain, 3=thunderstorm, 4=snow; smooth crossfade even mid-transition), night (bool: day sun vs night crescent moon & twinkling stars), temp (smoothed number -10..40: fills the 240-deg stroked arc gauge, shifts cold-to-hot color, and updates the ${temp:0}° text readout in lockstep with a pop on change), refresh (trigger: updating spinner flourish and gentle card bounce). Pointer moves drive 4-plane spring-damped parallax (near layers move more than far). Clicking the sun or moon triggers a repeatable 360-deg shortest-path spin-and-squash; clicking the top-right badge fires refresh.",
+  "artboard": {
+    "width": 420,
+    "height": 420,
+    "background": "#0b0f19"
+  },
+  "fonts": {
+    "ui": {
+      "data": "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ARQAAwABBAkAAgAOARwAAwABBAkAAwBUASoAAwABBAkABAAYAX4AAwABBAkABQBQAZYAAwABBAkABgAYAX4AQwBvAHAAeQByAGkAZwBoAHQAIAAoAGMAKQAgADIAMAAxADAALQAyADAAMQAzACAAYgB5ACAAdAB5AFAAbwBsAGEAbgBkACAATAB1AGsAYQBzAHoAIABEAHoAaQBlAGQAegBpAGMAIAB3AGkAdABoACAAUgBlAHMAZQByAHYAZQBkACAARgBvAG4AdAAgAE4AYQBtAGUAIAAiAEwAYQB0AG8AIgAuACAATABpAGMAZQBuAHMAZQBkACAAdQBuAGQAZQByACAAdABoAGUAIABTAEkATAAgAE8AcABlAG4AIABGAG8AbgB0ACAATABpAGMAZQBuAHMAZQAsACAAVgBlAHIAcwBpAG8AbgAgADEALgAxAC4ATABhAHQAbwBSAGUAZwB1AGwAYQByAHQAeQBQAG8AbABhAG4AZABMAHUAawBhAHMAegBEAHoAaQBlAGQAegBpAGMAOgAgAEwAYQB0AG8AIABSAGUAZwB1AGwAYQByADoAIAAyADAAMQAzAEwAYQB0AG8ALQBSAGUAZwB1AGwAYQByAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAwADUAOwAgAFcAZQBzAHQAZQByAG4AKwBQAG8AbABpAHMAaAAgAG8AcABlAG4AcwBvAHUAcgBjAGUAAwAAAAAAAP90AHgAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAH//wAP"
+    }
+  },
+  "palette": {
+    "cloudWhite": "#ffffff",
+    "cloudSoft": "#e2eefb",
+    "cloudRain": "#7c91ab",
+    "cloudRainDark": "#5f748f",
+    "cloudStorm": "#46516b",
+    "cloudStormDark": "#30394f",
+    "cloudSnow": "#e4eef9",
+    "cloudSnowSoft": "#cfdff0",
+    "tempCold": "#38bdf8",
+    "tempCool": "#2dd4bf",
+    "tempWarm": "#fbbf24",
+    "tempHot": "#f43f5e",
+    "hudDay": "#0f172a58",
+    "hudNight": "#060a1780"
+  },
+  "nodes": [
+    {
+      "id": "widgetCenter",
+      "type": "group",
+      "origin": [
+        210,
+        210
+      ],
+      "children": [
+        {
+          "id": "cardBounce",
+          "type": "group",
+          "origin": [
+            210,
+            210
+          ],
+          "children": [
+            {
+              "id": "sceneShake",
+              "type": "group",
+              "origin": [
+                210,
+                210
+              ],
+              "children": [
+                {
+                  "id": "cardBase",
+                  "type": "rect",
+                  "cx": 210,
+                  "cy": 210,
+                  "width": 392,
+                  "height": 392,
+                  "radius": 52,
+                  "fill": "#1d5fd6",
+                  "shadow": {
+                    "color": "#00000066",
+                    "blur": 22,
+                    "x": 0,
+                    "y": 10
+                  }
+                },
+                {
+                  "id": "skyInterior",
+                  "type": "group",
+                  "clip": "cardBase",
+                  "children": [
+                    {
+                      "id": "skyGrad",
+                      "type": "rect",
+                      "cx": 210,
+                      "cy": 210,
+                      "width": 400,
+                      "height": 400,
+                      "fill": {
+                        "type": "linear",
+                        "x1": 210,
+                        "y1": 14,
+                        "x2": 210,
+                        "y2": 406,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#1d5fd6"
+                          },
+                          {
+                            "offset": 0.54,
+                            "color": "#3ca2f5"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#a9dffb"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "skyLightningFlash",
+                      "type": "rect",
+                      "cx": 210,
+                      "cy": 210,
+                      "width": 400,
+                      "height": 400,
+                      "opacity": 0,
+                      "fill": {
+                        "type": "radial",
+                        "cx": 218,
+                        "cy": 135,
+                        "r": 250,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#ffffffe8"
+                          },
+                          {
+                            "offset": 0.45,
+                            "color": "#bfdbfe88"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#60a5fa00"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "parallaxFar",
+                      "type": "group",
+                      "origin": [
+                        210,
+                        210
+                      ],
+                      "children": [
+                        {
+                          "id": "starsGroup",
+                          "type": "group",
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "star1",
+                              "type": "path",
+                              "d": "M 72 56 L 74.2 61.8 L 80 64 L 74.2 66.2 L 72 72 L 69.8 66.2 L 64 64 L 69.8 61.8 Z",
+                              "fill": "#fef9c3",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star2",
+                              "type": "path",
+                              "d": "M 248 52 L 250 57 L 255 59 L 250 61 L 248 66 L 246 61 L 241 59 L 246 57 Z",
+                              "fill": "#e0f2fe",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star3",
+                              "type": "path",
+                              "d": "M 304 94 L 306.5 100.5 L 313 103 L 306.5 105.5 L 304 112 L 301.5 105.5 L 295 103 L 301.5 100.5 Z",
+                              "fill": "#fef08a",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star4",
+                              "type": "ellipse",
+                              "cx": 196,
+                              "cy": 72,
+                              "rx": 2.4,
+                              "ry": 2.4,
+                              "fill": "#ffffff",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star5",
+                              "type": "ellipse",
+                              "cx": 96,
+                              "cy": 106,
+                              "rx": 2,
+                              "ry": 2,
+                              "fill": "#bae6fd",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star6",
+                              "type": "ellipse",
+                              "cx": 274,
+                              "cy": 134,
+                              "rx": 2.2,
+                              "ry": 2.2,
+                              "fill": "#ffffff",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star7",
+                              "type": "path",
+                              "d": "M 64 156 L 65.8 160.2 L 70 162 L 65.8 163.8 L 64 168 L 62.2 163.8 L 58 162 L 62.2 160.2 Z",
+                              "fill": "#e0f2fe",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star8",
+                              "type": "ellipse",
+                              "cx": 356,
+                              "cy": 148,
+                              "rx": 2.3,
+                              "ry": 2.3,
+                              "fill": "#fef9c3",
+                              "opacity": 0.65
+                            },
+                            {
+                              "id": "star9",
+                              "type": "ellipse",
+                              "cx": 218,
+                              "cy": 116,
+                              "rx": 1.9,
+                              "ry": 1.9,
+                              "fill": "#e0f2fe",
+                              "opacity": 0.65
+                            }
+                          ]
+                        },
+                        {
+                          "id": "farClouds",
+                          "type": "group",
+                          "origin": [
+                            210,
+                            102
+                          ],
+                          "opacity": 0.14,
+                          "children": [
+                            {
+                              "id": "farCloudL",
+                              "type": "path",
+                              "d": "M 192 94 L 252 94 A 10 10 0 0 0 249 76 A 15 15 0 0 0 218 67 A 13 13 0 0 0 195 77 A 10 10 0 0 0 192 94 Z",
+                              "fill": "#ffffff4a"
+                            },
+                            {
+                              "id": "farCloudR",
+                              "type": "path",
+                              "d": "M 278 122 L 352 122 A 12 12 0 0 0 349 99 A 19 19 0 0 0 310 86 A 17 17 0 0 0 281 100 A 12 12 0 0 0 278 122 Z",
+                              "fill": "#ffffff48"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "horizonBack",
+                          "type": "path",
+                          "d": "M -20 420 L -20 274 C 65 242 155 248 232 266 C 310 284 365 256 440 264 L 440 420 Z",
+                          "fill": "#7cc4f8",
+                          "opacity": 0.34
+                        }
+                      ]
+                    },
+                    {
+                      "id": "parallaxCelestial",
+                      "type": "group",
+                      "origin": [
+                        142,
+                        132
+                      ],
+                      "children": [
+                        {
+                          "id": "celestialDim",
+                          "type": "group",
+                          "origin": [
+                            142,
+                            132
+                          ],
+                          "opacity": 1,
+                          "children": [
+                            {
+                              "id": "celestialReact",
+                              "type": "group",
+                              "origin": [
+                                142,
+                                132
+                              ],
+                              "children": [
+                                {
+                                  "id": "sunGroup",
+                                  "type": "group",
+                                  "origin": [
+                                    142,
+                                    132
+                                  ],
+                                  "opacity": 1,
+                                  "children": [
+                                    {
+                                      "id": "sunOuterGlow",
+                                      "type": "ellipse",
+                                      "cx": 142,
+                                      "cy": 132,
+                                      "rx": 78,
+                                      "ry": 78,
+                                      "origin": [
+                                        142,
+                                        132
+                                      ],
+                                      "fill": {
+                                        "type": "radial",
+                                        "cx": 142,
+                                        "cy": 132,
+                                        "r": 78,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#fef08aa8"
+                                          },
+                                          {
+                                            "offset": 0.55,
+                                            "color": "#fbbf2438"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#fb923c00"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "sunRaysInner",
+                                      "type": "path",
+                                      "origin": [
+                                        142,
+                                        132
+                                      ],
+                                      "d": "M 184.5 143.4 L 191.3 145.2 M 173.1 163.1 L 178.1 168.1 M 153.4 174.5 L 155.2 181.3 M 130.6 174.5 L 128.8 181.3 M 110.9 163.1 L 105.9 168.1 M 99.5 143.4 L 92.7 145.2 M 99.5 120.6 L 92.7 118.8 M 110.9 100.9 L 105.9 95.9 M 130.6 89.5 L 128.8 82.7 M 153.4 89.5 L 155.2 82.7 M 173.1 100.9 L 178.1 95.9 M 184.5 120.6 L 191.3 118.8",
+                                      "fill": null,
+                                      "stroke": {
+                                        "color": "#fef08aaa",
+                                        "width": 3.5,
+                                        "cap": "round"
+                                      }
+                                    },
+                                    {
+                                      "id": "sunRaysOuter",
+                                      "type": "path",
+                                      "origin": [
+                                        142,
+                                        132
+                                      ],
+                                      "d": "M 187 132 L 200 132 M 181 154.5 L 192.2 161 M 164.5 171 L 171 182.2 M 142 177 L 142 190 M 119.5 171 L 113 182.2 M 103 154.5 L 91.8 161 M 97 132 L 84 132 M 103 109.5 L 91.8 103 M 119.5 93 L 113 81.8 M 142 87 L 142 74 M 164.5 93 L 171 81.8 M 181 109.5 L 192.2 103",
+                                      "fill": null,
+                                      "stroke": {
+                                        "color": "#fde68a",
+                                        "width": 5.5,
+                                        "cap": "round"
+                                      }
+                                    },
+                                    {
+                                      "id": "sunCore",
+                                      "type": "ellipse",
+                                      "cx": 142,
+                                      "cy": 132,
+                                      "rx": 38,
+                                      "ry": 38,
+                                      "fill": {
+                                        "type": "radial",
+                                        "cx": 129,
+                                        "cy": 119,
+                                        "r": 46,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#fffbeb"
+                                          },
+                                          {
+                                            "offset": 0.45,
+                                            "color": "#fde047"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#f59e0b"
+                                          }
+                                        ]
+                                      },
+                                      "shadow": {
+                                        "color": "#f59e0b55",
+                                        "blur": 14,
+                                        "x": 0,
+                                        "y": 4
+                                      }
+                                    },
+                                    {
+                                      "id": "sunSheen",
+                                      "type": "ellipse",
+                                      "cx": 128,
+                                      "cy": 118,
+                                      "rx": 12,
+                                      "ry": 7.5,
+                                      "origin": [
+                                        128,
+                                        118
+                                      ],
+                                      "rotation": -32,
+                                      "fill": "#ffffff80"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "moonGroup",
+                                  "type": "group",
+                                  "origin": [
+                                    142,
+                                    132
+                                  ],
+                                  "y": 26,
+                                  "scaleX": 0.78,
+                                  "scaleY": 0.78,
+                                  "opacity": 0,
+                                  "children": [
+                                    {
+                                      "id": "moonGlow",
+                                      "type": "ellipse",
+                                      "cx": 142,
+                                      "cy": 132,
+                                      "rx": 66,
+                                      "ry": 66,
+                                      "fill": {
+                                        "type": "radial",
+                                        "cx": 142,
+                                        "cy": 132,
+                                        "r": 66,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#dbeafe66"
+                                          },
+                                          {
+                                            "offset": 0.58,
+                                            "color": "#93c5fd22"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#60a5fa00"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "moonCrescent",
+                                      "type": "path",
+                                      "d": "M 154 98 A 36 36 0 1 0 174 148 A 29 29 0 1 1 154 98 Z",
+                                      "fill": {
+                                        "type": "linear",
+                                        "x1": 108,
+                                        "y1": 96,
+                                        "x2": 170,
+                                        "y2": 168,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#ffffff"
+                                          },
+                                          {
+                                            "offset": 0.55,
+                                            "color": "#e0f2fe"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#93c5fd"
+                                          }
+                                        ]
+                                      },
+                                      "shadow": {
+                                        "color": "#93c5fd55",
+                                        "blur": 14,
+                                        "x": 0,
+                                        "y": 2
+                                      }
+                                    },
+                                    {
+                                      "id": "moonCrater1",
+                                      "type": "ellipse",
+                                      "cx": 122,
+                                      "cy": 128,
+                                      "rx": 5.5,
+                                      "ry": 5.5,
+                                      "fill": "#93c5fd58"
+                                    },
+                                    {
+                                      "id": "moonCrater2",
+                                      "type": "ellipse",
+                                      "cx": 132,
+                                      "cy": 149,
+                                      "rx": 4.2,
+                                      "ry": 3.8,
+                                      "fill": "#93c5fd50"
+                                    },
+                                    {
+                                      "id": "moonCrater3",
+                                      "type": "ellipse",
+                                      "cx": 116,
+                                      "cy": 144,
+                                      "rx": 2.8,
+                                      "ry": 2.8,
+                                      "fill": "#93c5fd48"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "parallaxMidClouds",
+                      "type": "group",
+                      "origin": [
+                        210,
+                        180
+                      ],
+                      "children": [
+                        {
+                          "id": "rainFar",
+                          "type": "emitter",
+                          "x": 210,
+                          "y": 202,
+                          "particle": {
+                            "type": "path",
+                            "d": "M 2.0 -8 C 2.8 -8 2.8 -6 -1.4 8 C -1.9 8.8 -2.8 8.6 -2.6 7.3 C 1.1 -6 1.2 -8 2.0 -8 Z",
+                            "fill": "#93c5fd"
+                          },
+                          "colors": [
+                            "#93c5fd",
+                            "#7dd3fc",
+                            "#bfdbfe"
+                          ],
+                          "rate": 0,
+                          "max": 48,
+                          "life": [
+                            0.48,
+                            0.76
+                          ],
+                          "speed": [
+                            230,
+                            310
+                          ],
+                          "angle": [
+                            102,
+                            106
+                          ],
+                          "spawnX": [
+                            -135,
+                            135
+                          ],
+                          "spawnY": [
+                            0,
+                            12
+                          ],
+                          "gravity": [
+                            0,
+                            110
+                          ],
+                          "opacityOverLife": [
+                            0.6,
+                            0
+                          ]
+                        },
+                        {
+                          "id": "snowFar",
+                          "type": "emitter",
+                          "x": 210,
+                          "y": 182,
+                          "particle": {
+                            "type": "ellipse",
+                            "cx": 0,
+                            "cy": 0,
+                            "rx": 3,
+                            "ry": 3,
+                            "fill": "#e0f2fe"
+                          },
+                          "colors": [
+                            "#ffffff",
+                            "#e0f2fe",
+                            "#dbeafe"
+                          ],
+                          "rate": 0,
+                          "max": 60,
+                          "life": [
+                            1.8,
+                            2.7
+                          ],
+                          "speed": [
+                            26,
+                            46
+                          ],
+                          "angle": [
+                            78,
+                            106
+                          ],
+                          "spawnX": [
+                            -150,
+                            150
+                          ],
+                          "spawnY": [
+                            -12,
+                            20
+                          ],
+                          "gravity": [
+                            4,
+                            8
+                          ],
+                          "spin": [
+                            -35,
+                            35
+                          ],
+                          "scaleOverLife": [
+                            0.85,
+                            0.55
+                          ],
+                          "opacityOverLife": [
+                            0.84,
+                            0
+                          ]
+                        },
+                        {
+                          "id": "lightningGroup",
+                          "type": "group",
+                          "origin": [
+                            216,
+                            215
+                          ],
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "lightningGlow",
+                              "type": "path",
+                              "d": "M 226 184 L 244 184 L 222 214 L 238 214 L 194 256 L 209 224 L 194 224 Z",
+                              "fill": "#93c5fd",
+                              "opacity": 0.45,
+                              "stroke": {
+                                "color": "#93c5fd",
+                                "width": 10,
+                                "join": "round"
+                              }
+                            },
+                            {
+                              "id": "lightningCore",
+                              "type": "path",
+                              "d": "M 226 184 L 244 184 L 222 214 L 238 214 L 194 256 L 209 224 L 194 224 Z",
+                              "fill": "#fef9c3",
+                              "shadow": {
+                                "color": "#fef08a",
+                                "blur": 14,
+                                "x": 0,
+                                "y": 0
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "midCloudLeft",
+                          "type": "group",
+                          "origin": [
+                            128,
+                            188
+                          ],
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "midCloudLeftBody",
+                              "type": "path",
+                              "d": "M 72 216 L 184 216 A 20 20 0 0 0 180 178 A 28 28 0 0 0 132 154 A 32 32 0 0 0 80 178 A 20 20 0 0 0 72 216 Z",
+                              "fill": "$cloudRainDark",
+                              "shadow": {
+                                "color": "#0f172a28",
+                                "blur": 12,
+                                "x": 0,
+                                "y": 6
+                              }
+                            },
+                            {
+                              "id": "cloudLeftNightTint",
+                              "type": "path",
+                              "d": "M 72 216 L 184 216 A 20 20 0 0 0 180 178 A 28 28 0 0 0 132 154 A 32 32 0 0 0 80 178 A 20 20 0 0 0 72 216 Z",
+                              "fill": "#0d1633",
+                              "opacity": 0
+                            }
+                          ]
+                        },
+                        {
+                          "id": "midCloudMain",
+                          "type": "group",
+                          "origin": [
+                            244,
+                            174
+                          ],
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "midCloudMainBody",
+                              "type": "path",
+                              "d": "M 176 206 L 312 206 A 24 24 0 0 0 308 159 A 34 34 0 0 0 250 132 A 40 40 0 0 0 184 160 A 24 24 0 0 0 176 206 Z",
+                              "fill": "$cloudWhite",
+                              "shadow": {
+                                "color": "#0f172a2e",
+                                "blur": 16,
+                                "x": 0,
+                                "y": 8
+                              }
+                            },
+                            {
+                              "id": "midCloudMainHighlight",
+                              "type": "path",
+                              "d": "M 192 162 A 34 34 0 0 1 248 139 A 28 28 0 0 1 297 161 C 284 150 264 144 244 147 C 222 145 204 152 192 162 Z",
+                              "fill": "#ffffff80",
+                              "opacity": 0
+                            },
+                            {
+                              "id": "cloudMainNightTint",
+                              "type": "path",
+                              "d": "M 176 206 L 312 206 A 24 24 0 0 0 308 159 A 34 34 0 0 0 250 132 A 40 40 0 0 0 184 160 A 24 24 0 0 0 176 206 Z",
+                              "fill": "#0e1736",
+                              "opacity": 0
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "parallaxNear",
+                      "type": "group",
+                      "origin": [
+                        210,
+                        210
+                      ],
+                      "children": [
+                        {
+                          "id": "rainNear",
+                          "type": "emitter",
+                          "x": 212,
+                          "y": 208,
+                          "particle": {
+                            "type": "path",
+                            "d": "M 2.8 -11 C 4.0 -11 4.0 -8.5 -1.8 11 C -2.4 12 -3.6 11.8 -3.3 10.2 C 1.5 -8.5 1.7 -11 2.8 -11 Z",
+                            "fill": "#bae6fd"
+                          },
+                          "colors": [
+                            "#e0f2fe",
+                            "#bae6fd",
+                            "#7dd3fc"
+                          ],
+                          "rate": 0,
+                          "max": 56,
+                          "life": [
+                            0.4,
+                            0.65
+                          ],
+                          "speed": [
+                            310,
+                            410
+                          ],
+                          "angle": [
+                            102,
+                            106
+                          ],
+                          "spawnX": [
+                            -130,
+                            130
+                          ],
+                          "spawnY": [
+                            0,
+                            10
+                          ],
+                          "gravity": [
+                            0,
+                            160
+                          ],
+                          "opacityOverLife": [
+                            0.92,
+                            0
+                          ]
+                        },
+                        {
+                          "id": "snowNear",
+                          "type": "emitter",
+                          "x": 210,
+                          "y": 190,
+                          "particle": {
+                            "type": "path",
+                            "d": "M 0 -5.5 L 1.4 -1.8 L 5.2 -2.6 L 2.2 0 L 5.2 2.6 L 1.4 1.8 L 0 5.5 L -1.4 1.8 L -5.2 2.6 L -2.2 0 L -5.2 -2.6 L -1.4 -1.8 Z",
+                            "fill": "#ffffff"
+                          },
+                          "colors": [
+                            "#ffffff",
+                            "#f0f9ff",
+                            "#e0f2fe"
+                          ],
+                          "rate": 0,
+                          "max": 66,
+                          "life": [
+                            2,
+                            2.9
+                          ],
+                          "speed": [
+                            34,
+                            58
+                          ],
+                          "angle": [
+                            78,
+                            106
+                          ],
+                          "spawnX": [
+                            -145,
+                            145
+                          ],
+                          "spawnY": [
+                            -8,
+                            22
+                          ],
+                          "gravity": [
+                            -4,
+                            10
+                          ],
+                          "spin": [
+                            -65,
+                            65
+                          ],
+                          "scaleOverLife": [
+                            1.05,
+                            0.65
+                          ],
+                          "opacityOverLife": [
+                            0.98,
+                            0
+                          ]
+                        },
+                        {
+                          "id": "nearCloudRight",
+                          "type": "group",
+                          "origin": [
+                            320,
+                            210
+                          ],
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "nearCloudRightBody",
+                              "type": "path",
+                              "d": "M 270 232 L 372 232 A 18 18 0 0 0 368 198 A 26 26 0 0 0 322 178 A 28 28 0 0 0 276 198 A 18 18 0 0 0 270 232 Z",
+                              "fill": "$cloudSoft",
+                              "shadow": {
+                                "color": "#0f172a28",
+                                "blur": 14,
+                                "x": 0,
+                                "y": 6
+                              }
+                            },
+                            {
+                              "id": "cloudNearNightTint",
+                              "type": "path",
+                              "d": "M 270 232 L 372 232 A 18 18 0 0 0 368 198 A 26 26 0 0 0 322 178 A 28 28 0 0 0 276 198 A 18 18 0 0 0 270 232 Z",
+                              "fill": "#0d1633",
+                              "opacity": 0
+                            }
+                          ]
+                        },
+                        {
+                          "id": "horizonFront",
+                          "type": "path",
+                          "d": "M -30 430 L -30 290 C 60 272 135 288 220 278 C 308 268 375 280 450 266 L 450 430 Z",
+                          "fill": "#4da6ec",
+                          "opacity": 0.42
+                        },
+                        {
+                          "id": "horizonNightTint",
+                          "type": "path",
+                          "d": "M -30 430 L -30 290 C 60 272 135 288 220 278 C 308 268 375 280 450 266 L 450 430 Z",
+                          "fill": "#060c1f",
+                          "opacity": 0
+                        }
+                      ]
+                    },
+                    {
+                      "id": "refreshBadge",
+                      "type": "group",
+                      "origin": [
+                        354,
+                        68
+                      ],
+                      "children": [
+                        {
+                          "id": "refreshPulse",
+                          "type": "ellipse",
+                          "cx": 354,
+                          "cy": 68,
+                          "rx": 22,
+                          "ry": 22,
+                          "origin": [
+                            354,
+                            68
+                          ],
+                          "fill": null,
+                          "opacity": 0,
+                          "stroke": {
+                            "color": "#ffffff",
+                            "width": 2.4
+                          }
+                        },
+                        {
+                          "id": "refreshBg",
+                          "type": "ellipse",
+                          "cx": 354,
+                          "cy": 68,
+                          "rx": 22,
+                          "ry": 22,
+                          "fill": "#0f172a4c",
+                          "stroke": {
+                            "color": "#ffffff3d",
+                            "width": 1.3
+                          }
+                        },
+                        {
+                          "id": "refreshIdleGroup",
+                          "type": "group",
+                          "origin": [
+                            354,
+                            68
+                          ],
+                          "opacity": 1,
+                          "children": [
+                            {
+                              "id": "refreshIdleRing",
+                              "type": "path",
+                              "d": "M 354 57.5 A 10.5 10.5 0 1 1 344.2 71.8",
+                              "fill": null,
+                              "stroke": {
+                                "color": "#ffffffd8",
+                                "width": 2.3,
+                                "cap": "round"
+                              }
+                            },
+                            {
+                              "id": "refreshIdleArrow",
+                              "type": "path",
+                              "d": "M 351 54.5 L 355.5 57.5 L 351.2 61",
+                              "fill": null,
+                              "stroke": {
+                                "color": "#ffffffd8",
+                                "width": 2.2,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "refreshSpinnerArc",
+                          "type": "path",
+                          "d": "M 354 55 A 13 13 0 1 1 353.99 55 Z",
+                          "fill": null,
+                          "opacity": 0,
+                          "stroke": {
+                            "color": "#fde68a",
+                            "width": 3.2,
+                            "cap": "round",
+                            "trimStart": 0,
+                            "trimEnd": 0,
+                            "trimOffset": 0
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "hudDock",
+                      "type": "group",
+                      "origin": [
+                        210,
+                        326
+                      ],
+                      "children": [
+                        {
+                          "id": "hudPanel",
+                          "type": "rect",
+                          "cx": 210,
+                          "cy": 326,
+                          "width": 356,
+                          "height": 114,
+                          "radius": 32,
+                          "fill": "$hudDay",
+                          "stroke": {
+                            "color": "#ffffff33",
+                            "width": 1.5
+                          }
+                        },
+                        {
+                          "id": "tempGaugeGroup",
+                          "type": "group",
+                          "origin": [
+                            106,
+                            330
+                          ],
+                          "children": [
+                            {
+                              "id": "tempArcTrack",
+                              "type": "path",
+                              "d": "M 72.23 349.5 A 39 39 0 1 1 139.77 349.5",
+                              "fill": null,
+                              "stroke": {
+                                "color": "#ffffff2b",
+                                "width": 9,
+                                "cap": "round"
+                              }
+                            },
+                            {
+                              "id": "tempArcGlow",
+                              "type": "path",
+                              "d": "M 72.23 349.5 A 39 39 0 1 1 139.77 349.5",
+                              "fill": null,
+                              "opacity": 0.34,
+                              "stroke": {
+                                "color": "$tempWarm",
+                                "width": 17,
+                                "cap": "round",
+                                "trimStart": 0,
+                                "trimEnd": 0.64
+                              }
+                            },
+                            {
+                              "id": "tempArcFill",
+                              "type": "path",
+                              "d": "M 72.23 349.5 A 39 39 0 1 1 139.77 349.5",
+                              "fill": null,
+                              "stroke": {
+                                "color": "$tempWarm",
+                                "width": 9,
+                                "cap": "round",
+                                "trimStart": 0,
+                                "trimEnd": 0.64
+                              }
+                            },
+                            {
+                              "id": "tempTipOrbit",
+                              "type": "group",
+                              "origin": [
+                                106,
+                                330
+                              ],
+                              "children": [
+                                {
+                                  "id": "tempTipDot",
+                                  "type": "ellipse",
+                                  "cx": 72.23,
+                                  "cy": 349.5,
+                                  "rx": 5,
+                                  "ry": 5,
+                                  "fill": "#ffffff",
+                                  "stroke": {
+                                    "color": "$tempWarm",
+                                    "width": 2.4
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "tempReadout",
+                              "type": "text",
+                              "text": "${temp:0}°",
+                              "font": "ui",
+                              "size": 22,
+                              "at": [
+                                106,
+                                338
+                              ],
+                              "origin": [
+                                106,
+                                330
+                              ],
+                              "align": "center",
+                              "fill": "#ffffff"
+                            },
+                            {
+                              "id": "tempTickCold",
+                              "type": "ellipse",
+                              "cx": 65,
+                              "cy": 363,
+                              "rx": 2.3,
+                              "ry": 2.3,
+                              "fill": "#38bdf8cc"
+                            },
+                            {
+                              "id": "tempTickHot",
+                              "type": "ellipse",
+                              "cx": 147,
+                              "cy": 363,
+                              "rx": 2.3,
+                              "ry": 2.3,
+                              "fill": "#f43f5ecc"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "hudRightGroup",
+                          "type": "group",
+                          "children": [
+                            {
+                              "id": "labelClear",
+                              "type": "text",
+                              "text": "Clear",
+                              "font": "ui",
+                              "size": 17,
+                              "at": [
+                                174,
+                                304
+                              ],
+                              "align": "left",
+                              "fill": "#ffffff",
+                              "opacity": 1
+                            },
+                            {
+                              "id": "labelCloudy",
+                              "type": "text",
+                              "text": "Partly Cloudy",
+                              "font": "ui",
+                              "size": 17,
+                              "at": [
+                                174,
+                                304
+                              ],
+                              "align": "left",
+                              "fill": "#ffffff",
+                              "opacity": 0
+                            },
+                            {
+                              "id": "labelRain",
+                              "type": "text",
+                              "text": "Rain",
+                              "font": "ui",
+                              "size": 17,
+                              "at": [
+                                174,
+                                304
+                              ],
+                              "align": "left",
+                              "fill": "#ffffff",
+                              "opacity": 0
+                            },
+                            {
+                              "id": "labelStorm",
+                              "type": "text",
+                              "text": "Thunderstorm",
+                              "font": "ui",
+                              "size": 17,
+                              "at": [
+                                174,
+                                304
+                              ],
+                              "align": "left",
+                              "fill": "#ffffff",
+                              "opacity": 0
+                            },
+                            {
+                              "id": "labelSnow",
+                              "type": "text",
+                              "text": "Snow",
+                              "font": "ui",
+                              "size": 17,
+                              "at": [
+                                174,
+                                304
+                              ],
+                              "align": "left",
+                              "fill": "#ffffff",
+                              "opacity": 0
+                            },
+                            {
+                              "id": "dayNightTrack",
+                              "type": "rect",
+                              "cx": 336,
+                              "cy": 298,
+                              "width": 52,
+                              "height": 22,
+                              "radius": 11,
+                              "fill": "#ffffff20"
+                            },
+                            {
+                              "id": "dayNightKnob",
+                              "type": "ellipse",
+                              "cx": 322,
+                              "cy": 298,
+                              "rx": 7.2,
+                              "ry": 7.2,
+                              "fill": "#fde047"
+                            },
+                            {
+                              "id": "tempBarTrack",
+                              "type": "rect",
+                              "cx": 268,
+                              "cy": 326,
+                              "width": 188,
+                              "height": 10,
+                              "radius": 5,
+                              "fill": "#ffffff20"
+                            },
+                            {
+                              "id": "tempBarFill",
+                              "type": "rect",
+                              "cx": 240,
+                              "cy": 326,
+                              "width": 120,
+                              "height": 10,
+                              "radius": 5,
+                              "fill": "$tempWarm"
+                            },
+                            {
+                              "id": "condTrack",
+                              "type": "rect",
+                              "cx": 244,
+                              "cy": 354,
+                              "width": 140,
+                              "height": 22,
+                              "radius": 11,
+                              "fill": "#ffffff1c"
+                            },
+                            {
+                              "id": "condActivePill",
+                              "type": "rect",
+                              "cx": 190,
+                              "cy": 354,
+                              "width": 24,
+                              "height": 16,
+                              "radius": 8,
+                              "fill": "#ffffff45"
+                            },
+                            {
+                              "id": "condDot0",
+                              "type": "ellipse",
+                              "cx": 190,
+                              "cy": 354,
+                              "rx": 3.8,
+                              "ry": 3.8,
+                              "fill": "#fde047",
+                              "opacity": 1
+                            },
+                            {
+                              "id": "condDot1",
+                              "type": "ellipse",
+                              "cx": 217,
+                              "cy": 354,
+                              "rx": 3.8,
+                              "ry": 3.8,
+                              "fill": "#f1f5f9",
+                              "opacity": 0.4
+                            },
+                            {
+                              "id": "condDot2",
+                              "type": "ellipse",
+                              "cx": 244,
+                              "cy": 354,
+                              "rx": 3.8,
+                              "ry": 3.8,
+                              "fill": "#7dd3fc",
+                              "opacity": 0.4
+                            },
+                            {
+                              "id": "condDot3",
+                              "type": "ellipse",
+                              "cx": 271,
+                              "cy": 354,
+                              "rx": 3.8,
+                              "ry": 3.8,
+                              "fill": "#fde68a",
+                              "opacity": 0.4
+                            },
+                            {
+                              "id": "condDot4",
+                              "type": "ellipse",
+                              "cx": 298,
+                              "cy": 354,
+                              "rx": 3.8,
+                              "ry": 3.8,
+                              "fill": "#e0f2fe",
+                              "opacity": 0.4
+                            },
+                            {
+                              "id": "labelDay",
+                              "type": "text",
+                              "text": "Day",
+                              "font": "ui",
+                              "size": 12,
+                              "at": [
+                                360,
+                                358
+                              ],
+                              "align": "right",
+                              "fill": "#ffffffcc",
+                              "opacity": 1
+                            },
+                            {
+                              "id": "labelNight",
+                              "type": "text",
+                              "text": "Night",
+                              "font": "ui",
+                              "size": 12,
+                              "at": [
+                                360,
+                                358
+                              ],
+                              "align": "right",
+                              "fill": "#bfdbfe",
+                              "opacity": 0
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "cardRim",
+                  "type": "rect",
+                  "cx": 210,
+                  "cy": 210,
+                  "width": 392,
+                  "height": 392,
+                  "radius": 52,
+                  "fill": null,
+                  "stroke": {
+                    "color": "#ffffff38",
+                    "width": 2
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "weatherClear": {
+      "duration": 4,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#1d5fd6",
+        "skyGrad.fill.stops.1.color": "#3ca2f5",
+        "skyGrad.fill.stops.2.color": "#a9dffb",
+        "celestialDim.opacity": 1,
+        "celestialDim.y": 0,
+        "farClouds.opacity": 0.14,
+        "midCloudMain.opacity": 0,
+        "midCloudMainBody.fill": "$cloudWhite",
+        "midCloudMainHighlight.opacity": 0,
+        "midCloudLeft.opacity": 0,
+        "midCloudLeftBody.fill": "$cloudSoft",
+        "nearCloudRight.opacity": 0,
+        "nearCloudRightBody.fill": "$cloudSoft",
+        "horizonBack.fill": "#7cc4f8",
+        "horizonFront.fill": "#4da6ec",
+        "rainFar.rate": 0,
+        "rainNear.rate": 0,
+        "snowFar.rate": 0,
+        "snowNear.rate": 0,
+        "labelClear.opacity": 1,
+        "labelClear.y": 0,
+        "labelCloudy.opacity": 0,
+        "labelCloudy.y": 5,
+        "labelRain.opacity": 0,
+        "labelRain.y": 5,
+        "labelStorm.opacity": 0,
+        "labelStorm.y": 5,
+        "labelSnow.opacity": 0,
+        "labelSnow.y": 5,
+        "condActivePill.x": 0,
+        "condDot0.opacity": 1,
+        "condDot1.opacity": 0.4,
+        "condDot2.opacity": 0.4,
+        "condDot3.opacity": 0.4,
+        "condDot4.opacity": 0.4
+      },
+      "osc": {
+        "sunOuterGlow.scaleX": {
+          "wave": "sine",
+          "amp": 0.055,
+          "freq": 0.35,
+          "phase": 0
+        },
+        "sunOuterGlow.scaleY": {
+          "wave": "sine",
+          "amp": 0.055,
+          "freq": 0.35,
+          "phase": 0
+        },
+        "farClouds.x": {
+          "wave": "sine",
+          "amp": 12,
+          "freq": 0.14,
+          "phase": 0
+        }
+      }
+    },
+    "weatherPartlyCloudy": {
+      "duration": 4,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#4574b0",
+        "skyGrad.fill.stops.1.color": "#7ba6d4",
+        "skyGrad.fill.stops.2.color": "#cde1f4",
+        "celestialDim.opacity": 0.98,
+        "celestialDim.y": -6,
+        "farClouds.opacity": 0.5,
+        "midCloudMain.opacity": 1,
+        "midCloudMainBody.fill": "$cloudWhite",
+        "midCloudMainHighlight.opacity": 0.65,
+        "midCloudLeft.opacity": 0,
+        "midCloudLeftBody.fill": "$cloudSoft",
+        "nearCloudRight.opacity": 1,
+        "nearCloudRightBody.fill": "$cloudSoft",
+        "horizonBack.fill": "#9fc2e6",
+        "horizonFront.fill": "#729ecc",
+        "rainFar.rate": 0,
+        "rainNear.rate": 0,
+        "snowFar.rate": 0,
+        "snowNear.rate": 0,
+        "labelClear.opacity": 0,
+        "labelClear.y": -5,
+        "labelCloudy.opacity": 1,
+        "labelCloudy.y": 0,
+        "labelRain.opacity": 0,
+        "labelRain.y": 5,
+        "labelStorm.opacity": 0,
+        "labelStorm.y": 5,
+        "labelSnow.opacity": 0,
+        "labelSnow.y": 5,
+        "condActivePill.x": 27,
+        "condDot0.opacity": 0.4,
+        "condDot1.opacity": 1,
+        "condDot2.opacity": 0.4,
+        "condDot3.opacity": 0.4,
+        "condDot4.opacity": 0.4
+      },
+      "osc": {
+        "sunOuterGlow.scaleX": {
+          "wave": "sine",
+          "amp": 0.04,
+          "freq": 0.32,
+          "phase": 0.1
+        },
+        "sunOuterGlow.scaleY": {
+          "wave": "sine",
+          "amp": 0.04,
+          "freq": 0.32,
+          "phase": 0.1
+        },
+        "farClouds.x": {
+          "wave": "sine",
+          "amp": 14,
+          "freq": 0.14,
+          "phase": 0
+        },
+        "midCloudMain.x": {
+          "wave": "sine",
+          "amp": 16,
+          "freq": 0.18,
+          "phase": 0.22
+        },
+        "midCloudMain.y": {
+          "wave": "sine",
+          "amp": 3.5,
+          "freq": 0.28,
+          "phase": 0.1
+        },
+        "nearCloudRight.x": {
+          "wave": "sine",
+          "amp": 22,
+          "freq": 0.21,
+          "phase": 0.55
+        }
+      }
+    },
+    "weatherRain": {
+      "duration": 4,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#26374f",
+        "skyGrad.fill.stops.1.color": "#425b7a",
+        "skyGrad.fill.stops.2.color": "#6f89a8",
+        "celestialDim.opacity": 0,
+        "celestialDim.y": -14,
+        "farClouds.opacity": 0.42,
+        "midCloudMain.opacity": 1,
+        "midCloudMainBody.fill": "$cloudRain",
+        "midCloudMainHighlight.opacity": 0.12,
+        "midCloudLeft.opacity": 1,
+        "midCloudLeftBody.fill": "$cloudRainDark",
+        "nearCloudRight.opacity": 1,
+        "nearCloudRightBody.fill": "$cloudRainDark",
+        "horizonBack.fill": "#516b8a",
+        "horizonFront.fill": "#3c5470",
+        "rainFar.rate": 24,
+        "rainNear.rate": 30,
+        "snowFar.rate": 0,
+        "snowNear.rate": 0,
+        "labelClear.opacity": 0,
+        "labelClear.y": -5,
+        "labelCloudy.opacity": 0,
+        "labelCloudy.y": -5,
+        "labelRain.opacity": 1,
+        "labelRain.y": 0,
+        "labelStorm.opacity": 0,
+        "labelStorm.y": 5,
+        "labelSnow.opacity": 0,
+        "labelSnow.y": 5,
+        "condActivePill.x": 54,
+        "condDot0.opacity": 0.4,
+        "condDot1.opacity": 0.4,
+        "condDot2.opacity": 1,
+        "condDot3.opacity": 0.4,
+        "condDot4.opacity": 0.4
+      },
+      "osc": {
+        "farClouds.x": {
+          "wave": "sine",
+          "amp": 12,
+          "freq": 0.16,
+          "phase": 0.1
+        },
+        "midCloudMain.x": {
+          "wave": "sine",
+          "amp": 15,
+          "freq": 0.2,
+          "phase": 0.3
+        },
+        "midCloudMain.y": {
+          "wave": "sine",
+          "amp": 3,
+          "freq": 0.34,
+          "phase": 0
+        },
+        "midCloudLeft.x": {
+          "wave": "sine",
+          "amp": 13,
+          "freq": 0.17,
+          "phase": 0.7
+        },
+        "nearCloudRight.x": {
+          "wave": "sine",
+          "amp": 20,
+          "freq": 0.23,
+          "phase": 0.45
+        }
+      }
+    },
+    "weatherStorm": {
+      "duration": 3.6,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#121828",
+        "skyGrad.fill.stops.1.color": "#242e47",
+        "skyGrad.fill.stops.2.color": "#3d4866",
+        "celestialDim.opacity": 0,
+        "celestialDim.y": -16,
+        "farClouds.opacity": 0.32,
+        "midCloudMain.opacity": 1,
+        "midCloudMainBody.fill": "$cloudStorm",
+        "midCloudMainHighlight.opacity": 0.06,
+        "midCloudLeft.opacity": 1,
+        "midCloudLeftBody.fill": "$cloudStormDark",
+        "nearCloudRight.opacity": 1,
+        "nearCloudRightBody.fill": "$cloudStormDark",
+        "horizonBack.fill": "#2d3752",
+        "horizonFront.fill": "#1f273d",
+        "rainFar.rate": 32,
+        "rainNear.rate": 42,
+        "snowFar.rate": 0,
+        "snowNear.rate": 0,
+        "labelClear.opacity": 0,
+        "labelClear.y": -5,
+        "labelCloudy.opacity": 0,
+        "labelCloudy.y": -5,
+        "labelRain.opacity": 0,
+        "labelRain.y": -5,
+        "labelStorm.opacity": 1,
+        "labelStorm.y": 0,
+        "labelSnow.opacity": 0,
+        "labelSnow.y": 5,
+        "condActivePill.x": 81,
+        "condDot0.opacity": 0.4,
+        "condDot1.opacity": 0.4,
+        "condDot2.opacity": 0.4,
+        "condDot3.opacity": 1,
+        "condDot4.opacity": 0.4,
+        "lightningGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.8,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.89,
+            "v": 1,
+            "ease": "linear"
+          },
+          {
+            "t": 0.97,
+            "v": 0.22,
+            "ease": "linear"
+          },
+          {
+            "t": 1.05,
+            "v": 0.96,
+            "ease": "linear"
+          },
+          {
+            "t": 1.24,
+            "v": 0,
+            "ease": "outQuad"
+          },
+          {
+            "t": 3.6,
+            "v": 0,
+            "ease": "linear"
+          }
+        ],
+        "skyLightningFlash.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.8,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.89,
+            "v": 0.65,
+            "ease": "linear"
+          },
+          {
+            "t": 0.97,
+            "v": 0.16,
+            "ease": "linear"
+          },
+          {
+            "t": 1.05,
+            "v": 0.56,
+            "ease": "linear"
+          },
+          {
+            "t": 1.32,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 3.6,
+            "v": 0,
+            "ease": "linear"
+          }
+        ],
+        "sceneShake.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.84,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.91,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.98,
+            "v": 6.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.06,
+            "v": -5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.25,
+            "v": -1.8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.38,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 3.6,
+            "v": 0,
+            "ease": "linear"
+          }
+        ],
+        "sceneShake.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.84,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.92,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.01,
+            "v": -3.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.1,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.22,
+            "v": -1.2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.38,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 3.6,
+            "v": 0,
+            "ease": "linear"
+          }
+        ],
+        "sceneShake.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.84,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.92,
+            "v": -1.2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.01,
+            "v": 1.1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.11,
+            "v": -0.7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.24,
+            "v": 0.3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.38,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 3.6,
+            "v": 0,
+            "ease": "linear"
+          }
+        ]
+      },
+      "osc": {
+        "farClouds.x": {
+          "wave": "sine",
+          "amp": 14,
+          "freq": 0.22,
+          "phase": 0.15
+        },
+        "midCloudMain.x": {
+          "wave": "sine",
+          "amp": 18,
+          "freq": 0.26,
+          "phase": 0.35
+        },
+        "midCloudMain.y": {
+          "wave": "sine",
+          "amp": 3.5,
+          "freq": 0.4,
+          "phase": 0.05
+        },
+        "midCloudLeft.x": {
+          "wave": "sine",
+          "amp": 16,
+          "freq": 0.24,
+          "phase": 0.72
+        },
+        "nearCloudRight.x": {
+          "wave": "sine",
+          "amp": 22,
+          "freq": 0.28,
+          "phase": 0.5
+        }
+      }
+    },
+    "weatherSnow": {
+      "duration": 4,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#5f85b0",
+        "skyGrad.fill.stops.1.color": "#94b4d6",
+        "skyGrad.fill.stops.2.color": "#d7e7f7",
+        "celestialDim.opacity": 0.18,
+        "celestialDim.y": -10,
+        "farClouds.opacity": 0.55,
+        "midCloudMain.opacity": 1,
+        "midCloudMainBody.fill": "$cloudSnow",
+        "midCloudMainHighlight.opacity": 0.45,
+        "midCloudLeft.opacity": 1,
+        "midCloudLeftBody.fill": "$cloudSnowSoft",
+        "nearCloudRight.opacity": 1,
+        "nearCloudRightBody.fill": "$cloudSnowSoft",
+        "horizonBack.fill": "#c8ddf2",
+        "horizonFront.fill": "#e6f0fa",
+        "rainFar.rate": 0,
+        "rainNear.rate": 0,
+        "snowFar.rate": 18,
+        "snowNear.rate": 20,
+        "labelClear.opacity": 0,
+        "labelClear.y": -5,
+        "labelCloudy.opacity": 0,
+        "labelCloudy.y": -5,
+        "labelRain.opacity": 0,
+        "labelRain.y": -5,
+        "labelStorm.opacity": 0,
+        "labelStorm.y": -5,
+        "labelSnow.opacity": 1,
+        "labelSnow.y": 0,
+        "condActivePill.x": 108,
+        "condDot0.opacity": 0.4,
+        "condDot1.opacity": 0.4,
+        "condDot2.opacity": 0.4,
+        "condDot3.opacity": 0.4,
+        "condDot4.opacity": 1
+      },
+      "osc": {
+        "farClouds.x": {
+          "wave": "sine",
+          "amp": 10,
+          "freq": 0.11,
+          "phase": 0.05
+        },
+        "midCloudMain.x": {
+          "wave": "sine",
+          "amp": 12,
+          "freq": 0.13,
+          "phase": 0.28
+        },
+        "midCloudMain.y": {
+          "wave": "sine",
+          "amp": 2.5,
+          "freq": 0.22,
+          "phase": 0.12
+        },
+        "midCloudLeft.x": {
+          "wave": "sine",
+          "amp": 10,
+          "freq": 0.12,
+          "phase": 0.68
+        },
+        "nearCloudRight.x": {
+          "wave": "sine",
+          "amp": 15,
+          "freq": 0.15,
+          "phase": 0.48
+        }
+      }
+    },
+    "nightSky": {
+      "duration": 4,
+      "loop": "loop",
+      "tracks": {
+        "skyGrad.fill.stops.0.color": "#060b1c",
+        "skyGrad.fill.stops.1.color": "#111d40",
+        "skyGrad.fill.stops.2.color": "#1e3363",
+        "sunGroup.opacity": 0,
+        "sunGroup.y": 26,
+        "sunGroup.scaleX": 0.78,
+        "sunGroup.scaleY": 0.78,
+        "moonGroup.opacity": 1,
+        "moonGroup.y": 0,
+        "moonGroup.scaleX": 1,
+        "moonGroup.scaleY": 1,
+        "starsGroup.opacity": 1,
+        "cloudMainNightTint.opacity": 0.5,
+        "cloudLeftNightTint.opacity": 0.52,
+        "cloudNearNightTint.opacity": 0.48,
+        "horizonNightTint.opacity": 0.56,
+        "dayNightKnob.x": 28,
+        "dayNightKnob.fill": "#93c5fd",
+        "labelDay.opacity": 0,
+        "labelNight.opacity": 1,
+        "hudPanel.fill": "$hudNight"
+      },
+      "osc": {
+        "star1.opacity": {
+          "wave": "sine",
+          "amp": 0.3,
+          "freq": 0.52,
+          "phase": 0
+        },
+        "star2.opacity": {
+          "wave": "sine",
+          "amp": 0.28,
+          "freq": 0.64,
+          "phase": 0.21
+        },
+        "star3.opacity": {
+          "wave": "sine",
+          "amp": 0.32,
+          "freq": 0.46,
+          "phase": 0.43
+        },
+        "star4.opacity": {
+          "wave": "sine",
+          "amp": 0.26,
+          "freq": 0.72,
+          "phase": 0.65
+        },
+        "star5.opacity": {
+          "wave": "sine",
+          "amp": 0.28,
+          "freq": 0.58,
+          "phase": 0.82
+        },
+        "star6.opacity": {
+          "wave": "sine",
+          "amp": 0.3,
+          "freq": 0.49,
+          "phase": 0.14
+        },
+        "star7.opacity": {
+          "wave": "sine",
+          "amp": 0.29,
+          "freq": 0.61,
+          "phase": 0.52
+        },
+        "star8.opacity": {
+          "wave": "sine",
+          "amp": 0.27,
+          "freq": 0.68,
+          "phase": 0.33
+        },
+        "star9.opacity": {
+          "wave": "sine",
+          "amp": 0.25,
+          "freq": 0.55,
+          "phase": 0.76
+        }
+      }
+    },
+    "tempFreezing": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "tempArcFill.stroke.color": "$tempCold",
+        "tempArcGlow.stroke.color": "$tempCold",
+        "tempBarFill.fill": "$tempCold",
+        "tempTipDot.stroke.color": "$tempCold"
+      }
+    },
+    "tempCool": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "tempArcFill.stroke.color": "$tempCool",
+        "tempArcGlow.stroke.color": "$tempCool",
+        "tempBarFill.fill": "$tempCool",
+        "tempTipDot.stroke.color": "$tempCool"
+      }
+    },
+    "tempWarm": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "tempArcFill.stroke.color": "$tempWarm",
+        "tempArcGlow.stroke.color": "$tempWarm",
+        "tempBarFill.fill": "$tempWarm",
+        "tempTipDot.stroke.color": "$tempWarm"
+      }
+    },
+    "tempHot": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "tempArcFill.stroke.color": "$tempHot",
+        "tempArcGlow.stroke.color": "$tempHot",
+        "tempBarFill.fill": "$tempHot",
+        "tempTipDot.stroke.color": "$tempHot"
+      }
+    },
+    "celestialHappy": {
+      "duration": 0.96,
+      "loop": "once",
+      "tracks": {
+        "celestialReact.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.11,
+            "v": 1.24,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 0.85,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.58,
+            "v": 1.1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.8,
+            "v": 0.97,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.96,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "celestialReact.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.11,
+            "v": 0.78,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1.18,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.58,
+            "v": 0.91,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.8,
+            "v": 1.03,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.96,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "celestialReact.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.11,
+            "v": 6,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.32,
+            "v": -14,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.62,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.96,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "celestialReact.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -12,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.82,
+            "v": 364,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.96,
+            "v": 360,
+            "ease": "outSine"
+          }
+        ]
+      }
+    },
+    "refreshFlourish": {
+      "duration": 1.15,
+      "loop": "once",
+      "tracks": {
+        "cardBounce.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.12,
+            "v": 1.025,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": 0.985,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.58,
+            "v": 1.01,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.85,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 1
+          }
+        ],
+        "cardBounce.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.12,
+            "v": 0.975,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": 1.018,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.58,
+            "v": 0.992,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.85,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 1
+          }
+        ],
+        "cardBounce.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": -6,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.58,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.85,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0
+          }
+        ],
+        "refreshBadge.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1.14,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "refreshBadge.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1.14,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 1.08,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.15,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "refreshIdleGroup.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.9,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 1.15,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "refreshSpinnerArc.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.88,
+            "v": 1,
+            "ease": "linear"
+          },
+          {
+            "t": 1.08,
+            "v": 0,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0
+          }
+        ],
+        "refreshSpinnerArc.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.25,
+            "v": 0.02,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.72,
+            "v": 0.28,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.02,
+            "v": 0.96,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.15,
+            "v": 0.96
+          }
+        ],
+        "refreshSpinnerArc.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0.26,
+            "v": 0.68,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.72,
+            "v": 0.92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.02,
+            "v": 1,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 1
+          }
+        ],
+        "refreshSpinnerArc.stroke.trimOffset": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.05,
+            "v": 1.25,
+            "ease": "inOutCubic"
+          },
+          {
+            "t": 1.15,
+            "v": 1.25
+          }
+        ],
+        "refreshPulse.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.74,
+            "v": 0,
+            "ease": "linear"
+          },
+          {
+            "t": 0.84,
+            "v": 0.72,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.15,
+            "v": 0,
+            "ease": "outQuad"
+          }
+        ],
+        "refreshPulse.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.74,
+            "v": 1,
+            "ease": "linear"
+          },
+          {
+            "t": 1.15,
+            "v": 1.55,
+            "ease": "outCubic"
+          }
+        ],
+        "refreshPulse.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.74,
+            "v": 1,
+            "ease": "linear"
+          },
+          {
+            "t": 1.15,
+            "v": 1.55,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "condition": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 4,
+        "note": "0=clear, 1=partly cloudy, 2=rain, 3=thunderstorm, 4=snow"
+      },
+      "night": {
+        "type": "bool",
+        "default": false,
+        "note": "false=day sky with sun, true=night sky with crescent moon and twinkling stars"
+      },
+      "temp": {
+        "type": "number",
+        "default": 22,
+        "min": -10,
+        "max": 40,
+        "smooth": 0.26,
+        "note": "temperature in Celsius (-10..40), smoothed so arc fill, color, and ${temp:0}° readout move in lockstep"
+      },
+      "refresh": {
+        "type": "trigger",
+        "note": "triggers updating spinner flourish and gentle card bounce"
+      },
+      "celestialClick": {
+        "type": "trigger",
+        "note": "internal: fired when clicking the sun or moon"
+      }
+    },
+    "layers": [
+      {
+        "name": "weather",
+        "mode": "override",
+        "initial": "clear",
+        "states": {
+          "clear": {
+            "clip": "weatherClear"
+          },
+          "partlyCloudy": {
+            "clip": "weatherPartlyCloudy"
+          },
+          "rain": {
+            "clip": "weatherRain"
+          },
+          "storm": {
+            "clip": "weatherStorm"
+          },
+          "snow": {
+            "clip": "weatherSnow"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "clear",
+            "when": "condition < 0.5",
+            "duration": 0.65,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "partlyCloudy",
+            "when": "condition >= 0.5 && condition < 1.5",
+            "duration": 0.65,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "rain",
+            "when": "condition >= 1.5 && condition < 2.5",
+            "duration": 0.65,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "storm",
+            "when": "condition >= 2.5 && condition < 3.5",
+            "duration": 0.65,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "snow",
+            "when": "condition >= 3.5",
+            "duration": 0.65,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      {
+        "name": "dayNight",
+        "mode": "override",
+        "initial": "day",
+        "states": {
+          "day": {},
+          "night": {
+            "clip": "nightSky"
+          }
+        },
+        "transitions": [
+          {
+            "from": "day",
+            "to": "night",
+            "when": "night",
+            "duration": 0.8,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "night",
+            "to": "day",
+            "when": "!night",
+            "duration": 0.8,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      {
+        "name": "tempColor",
+        "mode": "override",
+        "initial": "active",
+        "states": {
+          "active": {
+            "blend": {
+              "input": "temp",
+              "clips": [
+                {
+                  "clip": "tempFreezing",
+                  "at": -10
+                },
+                {
+                  "clip": "tempCool",
+                  "at": 6
+                },
+                {
+                  "clip": "tempWarm",
+                  "at": 22
+                },
+                {
+                  "clip": "tempHot",
+                  "at": 40
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "name": "celestialFx",
+        "mode": "override",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "happy": {
+            "clip": "celestialHappy",
+            "onEnter": [
+              {
+                "emit": "celestialHappy"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "happy",
+            "when": "celestialClick",
+            "duration": 0.06
+          },
+          {
+            "from": "happy",
+            "to": "idle",
+            "onDone": true,
+            "duration": 0.16
+          }
+        ]
+      },
+      {
+        "name": "refreshFx",
+        "mode": "override",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "updating": {
+            "clip": "refreshFlourish",
+            "onEnter": [
+              {
+                "emit": "refreshStart"
+              }
+            ],
+            "onExit": [
+              {
+                "emit": "refreshDone"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "updating",
+            "when": "refresh",
+            "duration": 0.08
+          },
+          {
+            "from": "updating",
+            "to": "idle",
+            "onDone": true,
+            "duration": 0.16
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "refreshBadge",
+        "do": [
+          {
+            "fire": "refresh"
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "celestialReact",
+        "do": [
+          {
+            "fire": "celestialClick"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "sunRaysOuter.rotation",
+      "expr": "time * 12",
+      "mode": "add",
+      "note": "continuous slow clockwise rotation of main sun rays"
+    },
+    {
+      "target": "sunRaysInner.rotation",
+      "expr": "time * -7",
+      "mode": "add",
+      "note": "subtle counter-rotating inner sun shimmer rays"
+    },
+    {
+      "target": "tempArcFill.stroke.trimEnd",
+      "expr": "clamp((temp + 10) / 50, 0.03, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "tempArcGlow.stroke.trimEnd",
+      "expr": "clamp((temp + 10) / 50, 0.03, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "tempTipOrbit.rotation",
+      "expr": "240 * clamp((temp + 10) / 50, 0.03, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "tempBarFill.width",
+      "expr": "16 + 172 * clamp((temp + 10) / 50, 0, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "tempBarFill.cx",
+      "expr": "182 + 86 * clamp((temp + 10) / 50, 0, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "tempReadout.y",
+      "expr": "temp",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.16
+      },
+      "output": "lag",
+      "gain": 0.22,
+      "note": "gentle vertical nudge proportional to temp rate of change"
+    },
+    {
+      "target": "tempReadout.scale",
+      "expr": "1 + min(0.18, abs(prop(\"tempReadout.y\")) * 0.06)",
+      "mode": "set",
+      "note": "subtle pop whenever temp changes in either direction"
+    },
+    {
+      "target": "parallaxFar.x",
+      "expr": "pointer.present ? lookX(\"widgetCenter\", 5, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.24
+      }
+    },
+    {
+      "target": "parallaxFar.y",
+      "expr": "pointer.present ? lookY(\"widgetCenter\", 3, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.24
+      }
+    },
+    {
+      "target": "parallaxCelestial.x",
+      "expr": "pointer.present ? lookX(\"widgetCenter\", 9, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.19
+      }
+    },
+    {
+      "target": "parallaxCelestial.y",
+      "expr": "pointer.present ? lookY(\"widgetCenter\", 6, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.19
+      }
+    },
+    {
+      "target": "parallaxMidClouds.x",
+      "expr": "pointer.present ? lookX(\"widgetCenter\", 15, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.15
+      }
+    },
+    {
+      "target": "parallaxMidClouds.y",
+      "expr": "pointer.present ? lookY(\"widgetCenter\", 9, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.15
+      }
+    },
+    {
+      "target": "parallaxNear.x",
+      "expr": "pointer.present ? lookX(\"widgetCenter\", 23, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.11
+      }
+    },
+    {
+      "target": "parallaxNear.y",
+      "expr": "pointer.present ? lookY(\"widgetCenter\", 13, 220) : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.11
+      }
+    }
+  ]
+}

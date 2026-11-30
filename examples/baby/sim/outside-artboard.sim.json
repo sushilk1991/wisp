@@ -1,0 +1,35 @@
+{
+  "seed": 5,
+  "fps": 60,
+  "until": 7.2,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [750, 300] },
+    {
+      "at": 1.0,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" },
+        "values": {
+          "irisL.x": { "gt": 5.5 },
+          "irisR.x": { "gt": 5.5 },
+          "head.rotation": { "gt": 7.0 }
+        }
+      }
+    },
+    {
+      "at": 5.5,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" }
+      }
+    },
+    {
+      "at": 7.0,
+      "expect": {
+        "states": { "mood": "idle", "presence": "present" }
+      }
+    }
+  ]
+}

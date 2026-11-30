@@ -1,0 +1,1 @@
+{"seed":1,"until":1,"steps":[{"at":0,"expect":{"drawn":["track","knob"],"notDrawn":["nope"],"bounds":{"knob":{"within":[0,0,300,180],"minWidth":40,"minHeight":40}}}},{"at":0.2,"set":{"on":true},"expect":{"states":{"main":"off"}}},{"at":0.8,"expect":{"states":{"main":"on"},"values":{"knob.x":{"gt":30}}}}]}

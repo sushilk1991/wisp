@@ -1,0 +1,92 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.4,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.15,
+      "expect": {
+        "states": {
+          "motion": "still",
+          "badge": "hidden"
+        }
+      }
+    },
+    {
+      "at": 0.25,
+      "set": {
+        "count": 3
+      },
+      "fire": "ring"
+    },
+    {
+      "at": 0.42,
+      "expect": {
+        "states": {
+          "motion": "ringing",
+          "badge": "shown"
+        },
+        "events": [
+          "ring"
+        ],
+        "drawn": [
+          "badgeOuter",
+          "badgeText",
+          "clapperBall"
+        ]
+      }
+    },
+    {
+      "at": 1.05,
+      "set": {
+        "count": 7
+      }
+    },
+    {
+      "at": 1.15,
+      "expect": {
+        "states": {
+          "motion": "still",
+          "badge": "shown"
+        },
+        "values": {
+          "badgeText.scaleX": {
+            "gt": 1.04
+          },
+          "badge.opacity": {
+            "gt": 0.95
+          }
+        },
+        "drawn": [
+          "badgeText"
+        ]
+      }
+    },
+    {
+      "at": 1.55,
+      "set": {
+        "count": 0
+      }
+    },
+    {
+      "at": 2,
+      "expect": {
+        "states": {
+          "badge": "hidden"
+        },
+        "values": {
+          "badge.opacity": {
+            "lt": 0.05
+          }
+        }
+      }
+    }
+  ]
+}

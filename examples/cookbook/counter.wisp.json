@@ -1,0 +1,136 @@
+{
+  "wisp": "0.1",
+  "name": "counter",
+  "description": "An embedded TrueType number counts up and pops on every increment. Click the number or fire increment to count early.",
+  "artboard": {
+    "width": 320,
+    "height": 220,
+    "background": "#e0ebe9"
+  },
+  "nodes": [
+    {
+      "type": "rect",
+      "id": "card",
+      "cx": 160,
+      "cy": 110,
+      "width": 260,
+      "height": 160,
+      "radius": 28,
+      "fill": "#184c47",
+      "stroke": {
+        "color": "#2f655f",
+        "width": 2
+      }
+    },
+    {
+      "type": "text",
+      "id": "readout",
+      "text": "${value:0}",
+      "font": "counter",
+      "size": 86,
+      "at": [
+        160,
+        140
+      ],
+      "align": "center",
+      "fill": "#fff8e4",
+      "origin": [
+        160,
+        140
+      ]
+    }
+  ],
+  "clips": {
+    "pop": {
+      "duration": 0.45,
+      "loop": "once",
+      "tracks": {
+        "readout.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.16,
+            "v": 1.18,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.45,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "value": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 999
+      },
+      "increment": {
+        "type": "trigger",
+        "note": "Counts up immediately when waiting."
+      }
+    },
+    "layers": [
+      {
+        "name": "counter",
+        "initial": "waiting",
+        "states": {
+          "waiting": {},
+          "popping": {
+            "clip": "pop",
+            "onEnter": [
+              {
+                "set": {
+                  "value": "(value + 1) % 1000"
+                }
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "waiting",
+            "to": "popping",
+            "when": "increment",
+            "duration": 0
+          },
+          {
+            "from": "waiting",
+            "to": "popping",
+            "after": 1,
+            "duration": 0
+          },
+          {
+            "from": "popping",
+            "to": "waiting",
+            "onDone": true,
+            "duration": 0
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "card",
+        "do": [
+          {
+            "fire": "increment"
+          }
+        ]
+      }
+    ]
+  },
+  "fonts": {
+    "counter": {
+      "data": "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"
+    }
+  }
+}

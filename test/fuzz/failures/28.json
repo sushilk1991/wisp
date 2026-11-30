@@ -1,0 +1,152 @@
+{
+  "seed": 28,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 30,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.12
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": true,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-28",
+    "palette": {
+      "c0": "#bf4648",
+      "c1": "#15f66f",
+      "c2": "#d6e310",
+      "c3": "#eae00bf8"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 400
+    },
+    "nodes": [
+      {
+        "id": "n4",
+        "type": "group",
+        "children": [
+          {
+            "id": "n5",
+            "type": "rect",
+            "cx": 208.06,
+            "cy": 184.68,
+            "width": 45.68,
+            "height": 54.72,
+            "radius": 11.63,
+            "fill": {
+              "type": "linear",
+              "x1": 178.06,
+              "y1": 154.68,
+              "x2": 238.06,
+              "y2": 214.68,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#3f6097"
+                },
+                {
+                  "offset": 1,
+                  "color": "$c3"
+                }
+              ]
+            },
+            "stroke": {
+              "color": "$c3",
+              "width": 2.52,
+              "cap": "round",
+              "join": "round",
+              "dash": [
+                4.98,
+                4.14
+              ],
+              "dashOffset": 1.64,
+              "trimStart": 0.24,
+              "trimEnd": 0.9,
+              "trimOffset": 0.08
+            },
+            "x": -17.9,
+            "rotation": -26.68,
+            "visible": false
+          }
+        ],
+        "x": 10.01,
+        "rotation": -19.29,
+        "origin": [
+          185.59,
+          129.94
+        ],
+        "opacity": 0.99
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c1": {
+        "duration": 0.5,
+        "loop": "loop",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "clip": "c1",
+              "onEnter": [
+                {
+                  "toggle": "b0"
+                }
+              ],
+              "onExit": [
+                {
+                  "toggle": "b0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 875,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.12
+      }
+    ]
+  }
+}

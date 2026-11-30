@@ -1,0 +1,143 @@
+{
+  "seed": 22,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 36,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.4
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "event",
+        "name": "L1_s0_in_e0",
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-22",
+    "palette": {
+      "c0": "#345de5",
+      "c1": "#acbe0445"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 200,
+      "background": "#b066fc"
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "ellipse",
+        "cx": 149.61,
+        "cy": 58.5,
+        "rx": 38.94,
+        "ry": 15.63,
+        "fill": {
+          "type": "linear",
+          "x1": 119.61,
+          "y1": 28.5,
+          "x2": 179.61,
+          "y2": 88.5,
+          "stops": [
+            {
+              "offset": 0,
+              "color": "$c1"
+            },
+            {
+              "offset": 1,
+              "color": "#0ca17660"
+            }
+          ]
+        },
+        "blend": "multiply",
+        "x": -18.61,
+        "y": -6.15,
+        "rotation": -44.75,
+        "scaleY": 1.3,
+        "opacity": 0.38
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 0.78,
+        "loop": "once",
+        "tracks": {}
+      },
+      "c1": {
+        "duration": 0.38,
+        "loop": "loop",
+        "tracks": {},
+        "oscEnvelope": {
+          "in": 0.06,
+          "out": 0.06
+        }
+      }
+    },
+    "machine": {
+      "inputs": {
+        "v0": {
+          "type": "number",
+          "default": 0.5,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "layers": [
+        {
+          "name": "L1",
+          "mode": "add",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "blend": {
+                "input": "v0",
+                "clips": [
+                  {
+                    "clip": "c0",
+                    "at": 0
+                  },
+                  {
+                    "clip": "c1",
+                    "at": 1
+                  }
+                ]
+              },
+              "onEnter": [
+                {
+                  "emit": "L1_s0_in_e0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 689,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.4
+      }
+    ]
+  }
+}

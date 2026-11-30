@@ -1,0 +1,121 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        124,
+        82
+      ]
+    },
+    {
+      "at": 0.25,
+      "expect": {
+        "states": {
+          "drag": "idle"
+        },
+        "values": {
+          "thumb.x": {
+            "near": 84,
+            "tol": 4
+          }
+        }
+      }
+    },
+    {
+      "at": 0.35,
+      "down": [
+        124,
+        82
+      ]
+    },
+    {
+      "at": 0.45,
+      "pointer": [
+        172,
+        82
+      ]
+    },
+    {
+      "at": 0.52,
+      "expect": {
+        "states": {
+          "drag": "dragging"
+        },
+        "values": {
+          "tipValue.scaleX": {
+            "gt": 1.03
+          }
+        }
+      }
+    },
+    {
+      "at": 0.55,
+      "pointer": [
+        220,
+        82
+      ]
+    },
+    {
+      "at": 0.65,
+      "pointer": [
+        256,
+        82
+      ]
+    },
+    {
+      "at": 0.85,
+      "expect": {
+        "states": {
+          "drag": "dragging"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "value": {
+            "near": 0.9,
+            "tol": 0.02
+          },
+          "thumb.x": {
+            "gt": 200
+          },
+          "tooltip.opacity": {
+            "gt": 0.9
+          }
+        },
+        "drawn": [
+          "tipBody",
+          "tipValue",
+          "thumbCore"
+        ]
+      }
+    },
+    {
+      "at": 1,
+      "up": [
+        256,
+        82
+      ]
+    },
+    {
+      "at": 1.45,
+      "expect": {
+        "states": {
+          "drag": "idle"
+        },
+        "values": {
+          "tooltip.opacity": {
+            "lt": 0.05
+          },
+          "thumb.x": {
+            "near": 216,
+            "tol": 4
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "wisp": "0.1",
+  "name": "hello-ball",
+  "description": "A bouncing ball with squash and stretch. Nothing to drive: it just bounces. Render frames with: wisp sheet --clip bounce",
+  "artboard": { "width": 400, "height": 320, "background": "#fff6e8" },
+  "nodes": [
+    { "type": "rect", "id": "ground", "cx": 200, "cy": 278, "width": 320, "height": 16, "radius": 8, "fill": "#e8c9a0" },
+    { "type": "ellipse", "id": "shadow", "cx": 200, "cy": 272, "rx": 28, "ry": 8, "opacity": 0.4, "fill": "#00000055" },
+    {
+      "type": "group", "id": "ball", "origin": [200, 156],
+      "children": [
+        { "type": "ellipse", "id": "ballBody", "cx": 200, "cy": 120, "rx": 36, "ry": 36, "fill": "#ff8a5c" },
+        { "type": "ellipse", "id": "ballShine", "cx": 186, "cy": 104, "rx": 11, "ry": 8, "fill": "#ffffffaa" }
+      ]
+    }
+  ],
+  "clips": {
+    "bounce": {
+      "duration": 1.0,
+      "loop": "loop",
+      "tracks": {
+        "ball.y": [
+          { "t": 0, "v": 0 },
+          { "t": 0.4, "v": 114, "ease": "inQuad" },
+          { "t": 0.5, "v": 114 },
+          { "t": 1.0, "v": 0, "ease": "outQuad" }
+        ],
+        "ball.scaleY": [
+          { "t": 0, "v": 1 },
+          { "t": 0.38, "v": 1.07 },
+          { "t": 0.45, "v": 0.7 },
+          { "t": 0.52, "v": 1.07 },
+          { "t": 1.0, "v": 1 }
+        ],
+        "ball.scaleX": [
+          { "t": 0, "v": 1 },
+          { "t": 0.38, "v": 0.95 },
+          { "t": 0.45, "v": 1.3 },
+          { "t": 0.52, "v": 0.95 },
+          { "t": 1.0, "v": 1 }
+        ],
+        "shadow.rx": [
+          { "t": 0, "v": 28 },
+          { "t": 0.45, "v": 54 },
+          { "t": 1.0, "v": 28 }
+        ],
+        "shadow.opacity": [
+          { "t": 0, "v": 0.4 },
+          { "t": 0.45, "v": 0.9 },
+          { "t": 1.0, "v": 0.4 }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "layers": [
+      { "name": "main", "initial": "bounce", "states": { "bounce": { "clip": "bounce" } } }
+    ]
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "seed": 4,
+  "fps": 60,
+  "until": 13,
+  "continuity": {
+    "ignore": [
+      "lidL.y",
+      "lidR.y",
+      "yarn.x",
+      "yarn.y"
+    ],
+    "reason": "Fast 0.07 s natural blink and spring-driven yarn cursor tracking brisk pointer sweeps across 720 px room"
+  },
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        550,
+        290
+      ]
+    },
+    {
+      "at": 5.5,
+      "expect": {
+        "states": {
+          "mood": "watch"
+        }
+      }
+    },
+    {
+      "at": 6.7,
+      "expect": {
+        "states": {
+          "mood": "bored"
+        },
+        "events": [
+          "mood"
+        ],
+        "drawn": [
+          "mouthShape",
+          "mouthInner"
+        ]
+      }
+    },
+    {
+      "at": 9.2,
+      "expect": {
+        "states": {
+          "mood": "sleep"
+        },
+        "events": [
+          "mood"
+        ],
+        "drawn": [
+          "sleepArcL",
+          "zzz#*"
+        ],
+        "notDrawn": [
+          "pupilL"
+        ],
+        "values": {
+          "whiskerL1.stroke.trimEnd": {
+            "lt": 0.7
+          }
+        }
+      }
+    },
+    {
+      "at": 9.662,
+      "pointer": [
+        548,
+        288
+      ]
+    },
+    {
+      "at": 9.725,
+      "pointer": [
+        541,
+        284
+      ]
+    },
+    {
+      "at": 9.787,
+      "pointer": [
+        531,
+        278
+      ]
+    },
+    {
+      "at": 9.85,
+      "pointer": [
+        520,
+        270
+      ]
+    },
+    {
+      "at": 9.912,
+      "pointer": [
+        509,
+        262
+      ]
+    },
+    {
+      "at": 9.975,
+      "pointer": [
+        499,
+        256
+      ]
+    },
+    {
+      "at": 10.037,
+      "pointer": [
+        492,
+        252
+      ]
+    },
+    {
+      "at": 10.1,
+      "pointer": [
+        490,
+        250
+      ]
+    },
+    {
+      "at": 10.2,
+      "expect": {
+        "states": {
+          "mood": "wake"
+        },
+        "events": [
+          "mood"
+        ]
+      }
+    },
+    {
+      "at": 11.4,
+      "expect": {
+        "states": {
+          "mood": "watch"
+        },
+        "events": [
+          "mood"
+        ],
+        "drawn": [
+          "pupilL",
+          "pupilR"
+        ],
+        "values": {
+          "whiskerL1.stroke.trimEnd": {
+            "gt": 0.95
+          }
+        }
+      }
+    },
+    {
+      "at": 11.7,
+      "fire": "yawn"
+    },
+    {
+      "at": 12.4,
+      "expect": {
+        "states": {
+          "mood": "bored"
+        },
+        "events": [
+          "mood"
+        ]
+      }
+    }
+  ]
+}

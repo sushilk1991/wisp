@@ -1,0 +1,555 @@
+{
+  "wisp": "0.1",
+  "name": "text-stagger",
+  "description": "The word \"hello!\" pops in one glyph at a time when the \"go\" trigger fires. The glyphs are static vector paths baked by `wisp text` (no text node in 0.1); each glyph scales from its baseline origin with an outBack overshoot. Glyph outlines were generated from Arial on the build machine — regenerate with a font you may ship.",
+  "artboard": {
+    "width": 420,
+    "height": 240,
+    "background": "#fdf3e3"
+  },
+  "nodes": [
+    {
+      "type": "rect",
+      "id": "ground",
+      "cx": 210,
+      "cy": 166,
+      "width": 300,
+      "height": 8,
+      "radius": 4,
+      "fill": "#e8c9a0"
+    },
+    {
+      "type": "group",
+      "id": "word",
+      "x": 123.94,
+      "y": 150,
+      "children": [
+        {
+          "type": "group",
+          "id": "bob",
+          "children": [
+            {
+              "type": "path",
+              "id": "word_0",
+              "d": "M11.07 0L4.75 0L4.75-51.54L11.07-51.54L11.07-33.05Q15.50-38.18 22.25-38.18Q26.40-38.18 29.46-36.54Q32.52-34.91 33.84-32.03Q35.16-29.14 35.16-23.66L35.16 0L28.83 0L28.83-23.66Q28.83-28.41 26.77-30.57Q24.71-32.73 20.95-32.73Q18.14-32.73 15.66-31.27Q13.18-29.81 12.13-27.32Q11.07-24.82 11.07-20.43",
+              "fill": "#2b2118",
+              "origin": [
+                19.95,
+                0
+              ]
+            },
+            {
+              "type": "path",
+              "id": "word_1",
+              "d": "M70.35-12.02L76.89-11.21Q75.34-5.48 71.16-2.32Q66.97 0.84 60.47 0.84Q52.28 0.84 47.48-4.20Q42.68-9.25 42.68-18.35Q42.68-27.77 47.53-32.98Q52.38-38.18 60.12-38.18Q67.61-38.18 72.35-33.08Q77.10-27.98 77.10-18.74Q77.10-18.18 77.06-17.05L49.22-17.05Q49.57-10.90 52.70-7.63Q55.83-4.36 60.50-4.36Q63.98-4.36 66.45-6.19Q68.91-8.02 70.35-12.02M49.57-22.25L70.42-22.25Q70-26.96 68.03-29.32Q65-32.98 60.19-32.98Q55.83-32.98 52.86-30.06Q49.89-27.14 49.57-22.25",
+              "fill": "#2b2118",
+              "origin": [
+                59.89,
+                0
+              ]
+            },
+            {
+              "type": "path",
+              "id": "word_2",
+              "d": "M91.02 0L84.69 0L84.69-51.54L91.02-51.54",
+              "fill": "#2b2118",
+              "origin": [
+                87.86,
+                0
+              ]
+            },
+            {
+              "type": "path",
+              "id": "word_3",
+              "d": "M107.02 0L100.69 0L100.69-51.54L107.02-51.54",
+              "fill": "#2b2118",
+              "origin": [
+                103.85,
+                0
+              ]
+            },
+            {
+              "type": "path",
+              "id": "word_4",
+              "d": "M114.47-18.67Q114.47-29.04 120.23-34.03Q125.05-38.18 131.98-38.18Q139.68-38.18 144.56-33.13Q149.45-28.09 149.45-19.20Q149.45-11.99 147.29-7.86Q145.13-3.73 140.99-1.44Q136.86 0.84 131.98 0.84Q124.14 0.84 119.30-4.18Q114.47-9.21 114.47-18.67M120.97-18.67Q120.97-11.50 124.10-7.93Q127.23-4.36 131.98-4.36Q136.69-4.36 139.82-7.95Q142.95-11.53 142.95-18.88Q142.95-25.80 139.80-29.37Q136.65-32.94 131.98-32.94Q127.23-32.94 124.10-29.39Q120.97-25.84 120.97-18.67",
+              "fill": "#2b2118",
+              "origin": [
+                131.96,
+                0
+              ]
+            },
+            {
+              "type": "path",
+              "id": "word_5",
+              "d": "M164.32-12.80L160.24-12.80L158.31-40.11L158.31-51.54L166.15-51.54L166.15-40.11L164.32-12.80M165.87 0L158.59 0L158.59-7.21L165.87-7.21",
+              "fill": "#2b2118",
+              "origin": [
+                162.23,
+                0
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "pop": {
+      "duration": 1.2,
+      "loop": "once",
+      "tracks": {
+        "word_0.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.38,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.55,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_0.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.38,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.55,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_0.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.38,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.55,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_1.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.09,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.47,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.64,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_1.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.09,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.47,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.64,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_1.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0.09,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.47,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.64,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_2.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.18,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.56,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.73,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_2.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.18,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.56,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.73,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_2.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0.18,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.56,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.73,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_3.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.27,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.65,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.82,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_3.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.27,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.65,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.82,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_3.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0.27,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.65,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.82,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_4.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.36,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.74,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.91,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_4.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.36,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.74,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.91,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_4.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0.36,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.74,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.91,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_5.scaleX": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.45,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.83,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_5.scaleY": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.45,
+            "v": 0.01,
+            "ease": "hold"
+          },
+          {
+            "t": 0.83,
+            "v": 1.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "word_5.y": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 0.45,
+            "v": 10,
+            "ease": "hold"
+          },
+          {
+            "t": 0.83,
+            "v": -4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "breathe": {
+      "duration": 2.2,
+      "loop": "loop",
+      "tracks": {
+        "bob.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.1,
+            "v": -2
+          },
+          {
+            "t": 2.2,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "go": {
+        "type": "trigger",
+        "note": "replay the staggered pop-in"
+      }
+    },
+    "layers": [
+      {
+        "name": "base",
+        "initial": "breathe",
+        "states": {
+          "breathe": {
+            "clip": "breathe"
+          }
+        }
+      },
+      {
+        "name": "main",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "pop": {
+            "clip": "pop"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "pop",
+            "when": "go",
+            "duration": 0.05
+          },
+          {
+            "from": "pop",
+            "to": "idle",
+            "onDone": true,
+            "duration": 0.05
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "go"
+          }
+        ]
+      }
+    ]
+  }
+}

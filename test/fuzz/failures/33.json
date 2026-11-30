@@ -1,0 +1,113 @@
+{
+  "seed": 33,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 21,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "setInput",
+      "name": "v0",
+      "value": -0.11
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0.02,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "1",
+        "rust": "2"
+      },
+      {
+        "path": "/0/value",
+        "reference": "0",
+        "rust": "0.02"
+      }
+    ],
+    "ts": [
+      {
+        "type": "input",
+        "name": "v0",
+        "value": 0,
+        "time": 0
+      }
+    ],
+    "rust": [
+      {
+        "type": "input",
+        "name": "v0",
+        "value": 0.02,
+        "time": 0
+      },
+      {
+        "type": "input",
+        "name": "v0",
+        "value": 0,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-33",
+    "palette": {
+      "c0": "#0472d1",
+      "c1": "#97caf6",
+      "c2": "#ce3ad1"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 400
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "group",
+        "children": [],
+        "x": -3.9
+      }
+    ],
+    "poses": {},
+    "clips": {},
+    "machine": {
+      "inputs": {
+        "v0": {
+          "type": "number",
+          "default": 0.76,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "onEnter": [
+                {
+                  "set": {
+                    "v0": 0.02
+                  }
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 1030,
+    "steps": [
+      {
+        "kind": "setInput",
+        "name": "v0",
+        "value": -0.11
+      }
+    ]
+  }
+}

@@ -1,0 +1,614 @@
+{
+  "wisp": "0.1",
+  "name": "download-button",
+  "description": "Interactive download button (160×160, 8px grid, uses 0.2-preview text node). Host contract — inputs: progress (number 0..1, smoothed), start (trigger), reset (trigger); events: \"start\" on click, \"done\" when progress reaches 1. Idle arrow transitions to a clockwise trimEnd ring with live ${progress*100:0}% readout that pops as progress updates, then morphs into an emerald check with success pulse.",
+  "artboard": {
+    "width": 160,
+    "height": 160,
+    "background": null
+  },
+  "palette": {
+    "surface": "#1C2230",
+    "surfaceHover": "#252E42",
+    "track": "#2B354A",
+    "border": "#3C4863",
+    "ink": "#F4F7FC",
+    "inkMuted": "#8F9DB8",
+    "accent": "#5B6CFF",
+    "accentBright": "#8290FF",
+    "accentDeep": "#3E4CE0",
+    "rose": "#F43F6E",
+    "roseBright": "#FF789C",
+    "emerald": "#22C58B",
+    "amber": "#F5B841"
+  },
+  "nodes": [
+    {
+      "id": "dlBtn",
+      "origin": [
+        80,
+        80
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "pulseRing",
+          "origin": [
+            80,
+            80
+          ],
+          "type": "ellipse",
+          "cx": 80,
+          "cy": 80,
+          "rx": 44,
+          "ry": 44,
+          "stroke": {
+            "color": "$emerald",
+            "width": 3
+          },
+          "opacity": 0
+        },
+        {
+          "id": "dlBase",
+          "origin": [
+            80,
+            80
+          ],
+          "type": "ellipse",
+          "cx": 80,
+          "cy": 80,
+          "rx": 44,
+          "ry": 44,
+          "fill": "$surface",
+          "stroke": {
+            "color": "$border",
+            "width": 2.5
+          }
+        },
+        {
+          "id": "progressRing",
+          "type": "path",
+          "d": "M80 36 C104.3 36 124 55.7 124 80 C124 104.3 104.3 124 80 124 C55.7 124 36 104.3 36 80 C36 55.7 55.7 36 80 36 Z",
+          "stroke": {
+            "color": "$accent",
+            "width": 4,
+            "cap": "round",
+            "trimEnd": 0
+          },
+          "opacity": 0
+        },
+        {
+          "id": "arrowStem",
+          "origin": [
+            80,
+            76
+          ],
+          "type": "path",
+          "d": "M80 62 L80 88",
+          "stroke": {
+            "color": "$ink",
+            "width": 3.5,
+            "cap": "round",
+            "trimEnd": 1
+          }
+        },
+        {
+          "id": "tray",
+          "type": "path",
+          "d": "M64 94 C64 98 67 100 71 100 L89 100 C93 100 96 98 96 94",
+          "stroke": {
+            "color": "$inkMuted",
+            "width": 3,
+            "cap": "round",
+            "join": "round"
+          }
+        },
+        {
+          "id": "iconMorph",
+          "origin": [
+            80,
+            80
+          ],
+          "type": "path",
+          "d": "M68 78 L80 90 L92 78",
+          "stroke": {
+            "color": "$ink",
+            "width": 3.5,
+            "cap": "round",
+            "join": "round",
+            "trimEnd": 1
+          }
+        },
+        {
+          "id": "pctText",
+          "type": "text",
+          "font": "ui",
+          "text": "${progress*100:0}%",
+          "size": 20,
+          "at": [
+            80,
+            87
+          ],
+          "origin": [
+            80,
+            80
+          ],
+          "align": "center",
+          "fill": "$ink",
+          "opacity": 0
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "idle": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "dlBase.fill": [
+          {
+            "t": 0,
+            "v": "$surface"
+          }
+        ],
+        "dlBase.stroke.color": [
+          {
+            "t": 0,
+            "v": "$border"
+          }
+        ],
+        "dlBtn.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "dlBtn.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "progressRing.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "progressRing.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accent"
+          }
+        ],
+        "arrowStem.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "arrowStem.y": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "tray.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconMorph.d": [
+          {
+            "t": 0,
+            "v": "M68 78 L80 90 L92 78"
+          }
+        ],
+        "iconMorph.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconMorph.y": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMorph.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          }
+        ],
+        "pctText.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "pulseRing.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "pulseRing.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "pulseRing.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ]
+      }
+    },
+    "downloading": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "dlBase.fill": [
+          {
+            "t": 0,
+            "v": "$surfaceHover"
+          }
+        ],
+        "dlBase.stroke.color": [
+          {
+            "t": 0,
+            "v": "$track"
+          }
+        ],
+        "progressRing.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "progressRing.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accent"
+          }
+        ],
+        "arrowStem.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "tray.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMorph.d": [
+          {
+            "t": 0,
+            "v": "M68 78 L80 90 L92 78"
+          }
+        ],
+        "iconMorph.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMorph.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accentBright"
+          }
+        ],
+        "pctText.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "pulseRing.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ]
+      }
+    },
+    "done": {
+      "duration": 0.42,
+      "loop": "once",
+      "tracks": {
+        "dlBase.fill": [
+          {
+            "t": 0,
+            "v": "$surface"
+          }
+        ],
+        "dlBase.stroke.color": [
+          {
+            "t": 0,
+            "v": "$emerald"
+          }
+        ],
+        "progressRing.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "progressRing.stroke.color": [
+          {
+            "t": 0,
+            "v": "$emerald"
+          }
+        ],
+        "arrowStem.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "tray.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMorph.d": [
+          {
+            "t": 0,
+            "v": "M64 81 L75 92 L97 68"
+          }
+        ],
+        "iconMorph.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "iconMorph.y": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "iconMorph.stroke.color": [
+          {
+            "t": 0,
+            "v": "$emerald"
+          }
+        ],
+        "pctText.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          }
+        ],
+        "dlBtn.scaleX": [
+          {
+            "t": 0,
+            "v": 0.94
+          },
+          {
+            "t": 0.16,
+            "v": 1.09,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "dlBtn.scaleY": [
+          {
+            "t": 0,
+            "v": 0.94
+          },
+          {
+            "t": 0.16,
+            "v": 1.09,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "pulseRing.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.36,
+            "v": 1.38,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.42,
+            "v": 1.38
+          }
+        ],
+        "pulseRing.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.36,
+            "v": 1.38,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.42,
+            "v": 1.38
+          }
+        ],
+        "pulseRing.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.08,
+            "v": 0.72,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "progress": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "smooth": 0.08,
+        "note": "Download progress 0..1 (smoothed)"
+      },
+      "start": {
+        "type": "trigger",
+        "note": "Start download (also fired on click)"
+      },
+      "reset": {
+        "type": "trigger",
+        "note": "Return button to idle"
+      }
+    },
+    "layers": [
+      {
+        "name": "state",
+        "mode": "override",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "idle"
+          },
+          "downloading": {
+            "clip": "downloading",
+            "onEnter": [
+              {
+                "emit": "start"
+              }
+            ]
+          },
+          "done": {
+            "clip": "done",
+            "onEnter": [
+              {
+                "emit": "done"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "downloading",
+            "when": "start",
+            "duration": 0.18,
+            "ease": "outCubic"
+          },
+          {
+            "from": "downloading",
+            "to": "done",
+            "when": "progress >= 0.995",
+            "duration": 0.22,
+            "ease": "outCubic"
+          },
+          {
+            "from": "*",
+            "to": "idle",
+            "when": "reset",
+            "duration": 0.22,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "target": "dlBtn",
+        "when": "is(\"state\", \"idle\")",
+        "do": [
+          {
+            "fire": "start"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "progressRing.stroke.trimEnd",
+      "expr": "is(\"state\", \"idle\") ? 0 : clamp(progress, 0, 1)",
+      "mode": "set",
+      "clamp": [
+        0,
+        1
+      ]
+    },
+    {
+      "target": "dlBase.rotation",
+      "expr": "clamp(progress, 0, 1) * 10",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.14
+      },
+      "clamp": [
+        0,
+        10
+      ]
+    },
+    {
+      "target": "pctText.scaleX",
+      "expr": "1 + clamp(abs(clamp(progress, 0, 1) * 10 - prop(\"dlBase.rotation\")) * 0.14, 0, 0.2)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.045
+      },
+      "clamp": [
+        1,
+        1.22
+      ]
+    },
+    {
+      "target": "pctText.scaleY",
+      "expr": "1 + clamp(abs(clamp(progress, 0, 1) * 10 - prop(\"dlBase.rotation\")) * 0.14, 0, 0.2)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.045
+      },
+      "clamp": [
+        1,
+        1.22
+      ]
+    }
+  ],
+  "fonts": {
+    "ui": {
+      "data": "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"
+    }
+  }
+}

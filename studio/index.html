@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wisp Studio</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%235b8cff' stroke-width='2'/%3E%3Ccircle cx='10.2' cy='6.2' r='2.2' fill='%235b8cff'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/studio/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="studio-shell">
+      <!-- Top Bar -->
+      <header class="topbar" role="banner">
+        <div class="topbar-left">
+          <div class="brand" aria-label="Wisp Studio">
+            <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <circle cx="10.2" cy="6.2" r="2.1" fill="currentColor" />
+            </svg>
+            <span class="brand-name">Wisp Studio</span>
+          </div>
+
+          <div class="divider-v" aria-hidden="true"></div>
+
+          <label class="sr-only" for="doc-picker">Document</label>
+          <select id="doc-picker" class="select doc-picker" title="Open example document"></select>
+
+          <button id="btn-open-file" class="btn btn-ghost" type="button" title="Open local .wisp.json file (or drag & drop anywhere)">
+            Open…
+          </button>
+          <input id="file-input" type="file" accept=".json,.wisp.json,application/json" hidden />
+
+          <span id="live-badge" class="status-pill status-live" title="Live reload active — edits on disk update automatically">
+            <span class="dot"></span>
+            <span id="live-text">Live</span>
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <span id="doc-meta" class="meta-text mono"></span>
+          <button id="btn-theme" class="btn btn-ghost" type="button" title="Toggle dark / light theme" aria-label="Toggle theme">
+            <span id="theme-label">Light</span>
+          </button>
+          <button id="btn-shortcuts" class="btn btn-ghost mono" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            ?
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Workbench Grid -->
+      <div class="workbench" id="workbench">
+        <!-- Left Pane: Node Tree -->
+        <aside class="pane pane-tree" id="pane-tree" aria-label="Node tree">
+          <div class="pane-header">
+            <span class="pane-title">Tree</span>
+            <span id="tree-count" class="badge mono">0</span>
+          </div>
+          <div class="search-wrap">
+            <input
+              id="tree-search"
+              class="search-input"
+              type="search"
+              placeholder="Filter nodes… (/)"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Filter nodes"
+            />
+          </div>
+          <div id="tree-list" class="tree-list" role="tree" aria-label="Document nodes"></div>
+        </aside>
+
+        <div class="splitter splitter-v" data-split="left" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize tree panel"></div>
+
+        <!-- Center Column: Stage + Timeline -->
+        <div class="center-col" id="center-col">
+          <main class="stage-section" aria-label="Animation stage">
+            <!-- Stage Toolbar -->
+            <div class="stage-toolbar" role="toolbar" aria-label="Playback and stage controls">
+              <div class="toolbar-group">
+                <button id="btn-play" class="btn btn-primary" type="button" title="Play / Pause (Space)">
+                  Pause
+                </button>
+                <button id="btn-step" class="btn" type="button" title="Step 1 frame (.)">
+                  Step
+                </button>
+                <button id="btn-restart" class="btn" type="button" title="Restart simulation">
+                  Restart
+                </button>
+                <label class="sr-only" for="speed-select">Speed</label>
+                <select id="speed-select" class="select mono" title="Playback speed">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="2">2×</option>
+                </select>
+              </div>
+
+              <div class="toolbar-group">
+                <div class="seg-control" role="group" aria-label="Zoom mode">
+                  <button id="btn-zoom-fit" class="seg-btn active" type="button">Fit</button>
+                  <button id="btn-zoom-100" class="seg-btn" type="button">100%</button>
+                </div>
+                <button id="btn-bg" class="btn" type="button" title="Toggle artboard background vs checkerboard" aria-pressed="false">
+                  Artboard
+                </button>
+                <div class="seg-control" role="group" aria-label="Pointer mode">
+                  <button id="btn-ptr-real" class="seg-btn active" type="button" title="Track live cursor (clicks drive the document)">Pointer</button>
+                  <button id="btn-ptr-pin" class="seg-btn" type="button" title="Drag pinned pointer handle">Pin</button>
+                  <button id="btn-ptr-select" class="seg-btn" type="button" title="Click artwork to select the node under the cursor (does not drive the document)">Select</button>
+                </div>
+                <button id="btn-overlay" class="btn active" type="button" title="Outline selected node bounds and origin" aria-pressed="true">
+                  Bounds
+                </button>
+              </div>
+
+              <div class="toolbar-group toolbar-stats mono" aria-live="off">
+                <span id="stat-time" title="Simulation time">0.00s</span>
+                <span class="stat-sep">·</span>
+                <span id="stat-fps" title="Frames per second">60 fps</span>
+                <span class="stat-sep">·</span>
+                <span id="stat-ms" title="Engine + draw milliseconds per frame">0.00 ms</span>
+              </div>
+            </div>
+
+            <!-- Stage Viewport -->
+            <div class="stage-viewport" id="stage-viewport">
+              <div class="stage-frame checkerboard" id="stage-frame">
+                <canvas id="stage-canvas" class="stage-canvas"></canvas>
+                <canvas id="overlay-canvas" class="overlay-canvas"></canvas>
+                <div id="pin-handle" class="pin-handle hidden" role="slider" tabindex="0" aria-label="Pinned pointer handle" title="Drag to move pinned pointer"></div>
+              </div>
+
+              <!-- Scenario Expectation Failure Overlay Pill -->
+              <div id="stage-fail-banner" class="stage-fail-banner hidden" role="alert"></div>
+
+              <!-- Empty / Loading / Error Overlay -->
+              <div id="stage-state" class="stage-state hidden" role="status">
+                <div class="stage-state-card">
+                  <div id="stage-state-title" class="stage-state-title">Loading…</div>
+                  <div id="stage-state-body" class="stage-state-body"></div>
+                  <div id="stage-state-actions" class="stage-state-actions"></div>
+                </div>
+              </div>
+            </div>
+          </main>
+
+          <div class="splitter splitter-h" data-split="bottom" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Resize timeline panel"></div>
+
+          <!-- Bottom Pane: Timeline & Scenario -->
+          <section class="pane pane-timeline" id="pane-timeline" aria-label="Timeline and Scenario">
+            <div class="pane-header timeline-header bottom-header">
+              <div class="bottom-tabs" role="tablist" aria-label="Bottom panel views">
+                <button id="tab-timeline" class="tab active" role="tab" aria-selected="true" aria-controls="panel-timeline" type="button">
+                  Timeline
+                </button>
+                <button id="tab-scenario" class="tab" role="tab" aria-selected="false" aria-controls="panel-scenario" type="button">
+                  Scenario <span id="scenario-tab-badge" class="badge mono">0</span>
+                </button>
+              </div>
+              <div id="timeline-header-controls" class="timeline-header-controls">
+                <div class="timeline-header-left">
+                  <label class="sr-only" for="clip-picker">Clip</label>
+                  <select id="clip-picker" class="select mono"></select>
+                  <span id="clip-meta" class="meta-text mono"></span>
+                </div>
+                <div class="timeline-header-right">
+                  <span id="scrub-banner" class="scrub-pill hidden">
+                    Scrubbing preview
+                    <button id="btn-exit-scrub" class="scrub-exit" type="button" title="Return to live state machine (Esc)">×</button>
+                  </span>
+                  <span id="timeline-readout" class="meta-text mono">Clip 0.00s</span>
+                </div>
+              </div>
+              <div id="scenario-header-meta" class="timeline-header-right hidden">
+                <span id="scenario-mode-pill" class="scenario-mode-pill mono">Deterministic · 60 fps</span>
+              </div>
+            </div>
+            <div id="panel-timeline" class="bottom-panel" role="tabpanel" aria-labelledby="tab-timeline">
+              <div id="timeline-body" class="timeline-body"></div>
+            </div>
+            <div id="panel-scenario" class="bottom-panel hidden" role="tabpanel" aria-labelledby="tab-scenario">
+              <div id="scenario-root"></div>
+              <input id="sim-file-input" type="file" accept=".json,.sim.json,application/json" hidden />
+            </div>
+          </section>
+        </div>
+
+        <div class="splitter splitter-v" data-split="right" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize inspector panel"></div>
+
+        <!-- Right Column: Inspector/Problems (Top) + Machine/Events (Bottom) -->
+        <aside class="right-col" id="right-col" aria-label="Inspector and state machine">
+          <!-- Right Top: Inspector / Problems -->
+          <section class="pane pane-right-top" id="pane-right-top">
+            <div class="tabbar" role="tablist" aria-label="Inspector tabs">
+              <button id="tab-inspector" class="tab active" role="tab" aria-selected="true" aria-controls="panel-inspector" type="button">
+                Inspector
+              </button>
+              <button id="tab-problems" class="tab" role="tab" aria-selected="false" aria-controls="panel-problems" type="button">
+                Problems <span id="problems-badge" class="badge mono">0</span>
+              </button>
+            </div>
+            <div id="panel-inspector" class="tab-panel" role="tabpanel" aria-labelledby="tab-inspector"></div>
+            <div id="panel-problems" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-problems"></div>
+          </section>
+
+          <div class="splitter splitter-h" data-split="rightSplit" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Resize inspector and machine split"></div>
+
+          <!-- Right Bottom: Machine / Events -->
+          <section class="pane pane-right-bottom" id="pane-right-bottom">
+            <div class="tabbar" role="tablist" aria-label="State machine tabs">
+              <button id="tab-machine" class="tab active" role="tab" aria-selected="true" aria-controls="panel-machine" type="button">
+                Machine
+              </button>
+              <button id="tab-events" class="tab" role="tab" aria-selected="false" aria-controls="panel-events" type="button">
+                Events <span id="events-badge" class="badge mono">0</span>
+              </button>
+              <div class="tabbar-spacer"></div>
+              <button id="btn-clear-events" class="btn btn-xs btn-ghost hidden" type="button">Clear</button>
+            </div>
+            <div id="panel-machine" class="tab-panel" role="tabpanel" aria-labelledby="tab-machine"></div>
+            <div id="panel-events" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-events"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+      <div class="drop-box">Drop a <code>.wisp.json</code> document or <code>.sim.json</code> scenario</div>
+    </div>
+
+    <!-- Shortcuts Modal -->
+    <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
+          <button id="btn-close-shortcuts" class="btn btn-ghost" type="button" aria-label="Close">×</button>
+        </div>
+        <div class="shortcuts-grid">
+          <div class="shortcut-row"><kbd>Space</kbd><span>Play / Pause</span></div>
+          <div class="shortcut-row"><kbd>.</kbd><span>Step forward one frame (1/60 s)</span></div>
+          <div class="shortcut-row"><kbd>1</kbd>–<kbd>9</kbd><span>Fire triggers 1–9</span></div>
+          <div class="shortcut-row"><kbd>/</kbd><span>Focus node search</span></div>
+          <div class="shortcut-row"><kbd>Esc</kbd><span>Close dialog / Exit clip scrub</span></div>
+          <div class="shortcut-row"><kbd>?</kbd><span>Toggle this shortcuts sheet</span></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/studio/main.ts"></script>
+  </body>
+</html>

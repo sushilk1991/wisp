@@ -1,0 +1,92 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        80,
+        48
+      ]
+    },
+    {
+      "at": 0.15,
+      "expect": {
+        "states": {
+          "state": "off"
+        },
+        "values": {
+          "knob.x": {
+            "near": 0,
+            "tol": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.25,
+      "click": [
+        80,
+        48
+      ]
+    },
+    {
+      "at": 0.34,
+      "expect": {
+        "states": {
+          "state": "on"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "knob.scaleX": {
+            "gt": 1.08
+          }
+        }
+      }
+    },
+    {
+      "at": 0.8,
+      "expect": {
+        "states": {
+          "state": "on"
+        },
+        "values": {
+          "knob.x": {
+            "near": 64,
+            "tol": 1.5
+          },
+          "iconSun.opacity": {
+            "gt": 0.9
+          }
+        }
+      }
+    },
+    {
+      "at": 1.1,
+      "click": [
+        80,
+        48
+      ]
+    },
+    {
+      "at": 1.75,
+      "expect": {
+        "states": {
+          "state": "off"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "knob.x": {
+            "near": 0,
+            "tol": 1.5
+          }
+        }
+      }
+    }
+  ]
+}

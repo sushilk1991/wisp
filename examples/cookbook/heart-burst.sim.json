@@ -1,0 +1,10 @@
+{
+  "seed": 1,
+  "until": 2.2,
+  "steps": [
+    { "at": 0.2, "expect": { "states": { "burst": "idle" }, "values": { "hearts.rate": { "lt": 0.01 } } } },
+    { "at": 0.3, "click": [150, 190] },
+    { "at": 0.5, "expect": { "states": { "burst": "burst" }, "values": { "hearts.rate": { "gt": 3 } } } },
+    { "at": 2.0, "expect": { "states": { "burst": "idle" }, "values": { "hearts.rate": { "lt": 0.01 } } } }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "seed": 3,
+  "until": 5.4,
+  "steps": [
+    {
+      "at": 0.0,
+      "pointer": [
+        240,
+        -160
+      ]
+    },
+    {
+      "at": 0.8,
+      "expect": {
+        "values": {
+          "pupilL.y": {
+            "lt": -5
+          },
+          "pupilL.x": {
+            "near": 0,
+            "tol": 2.5
+          }
+        }
+      }
+    },
+    {
+      "at": 1.0,
+      "pointer": [
+        240,
+        520
+      ]
+    },
+    {
+      "at": 1.8,
+      "expect": {
+        "values": {
+          "pupilL.y": {
+            "gt": 5
+          },
+          "head.y": {
+            "gt": 0.5
+          }
+        }
+      }
+    },
+    {
+      "at": 2.0,
+      "set": {
+        "typing": true,
+        "caret": 0.5
+      }
+    },
+    {
+      "at": 2.9,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "gt": 0.4
+          },
+          "pupilR.x": {
+            "lt": -0.4
+          },
+          "pupilL.y": {
+            "gt": 4
+          },
+          "caretBar.cx": {
+            "near": 240,
+            "tol": 10
+          }
+        }
+      }
+    },
+    {
+      "at": 3.1,
+      "set": {
+        "caret": 0.25
+      }
+    },
+    {
+      "at": 3.9,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "lt": -0.8
+          },
+          "head.rotation": {
+            "lt": -1
+          }
+        }
+      }
+    },
+    {
+      "at": 4.1,
+      "set": {
+        "typing": false
+      },
+      "pointer": [
+        30,
+        300
+      ]
+    },
+    {
+      "at": 5.0,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "lt": -4
+          },
+          "torso.rotation": {
+            "lt": -0.3
+          }
+        }
+      }
+    }
+  ]
+}

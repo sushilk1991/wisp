@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wisp — Three-Line Embed</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; display: grid; place-items: center; background: #faf8f5; }
+      wisp-player { width: min(90vmin, 560px); height: min(90vmin, 560px); }
+    </style>
+  </head>
+  <body>
+    <!-- Three-line embed: runtime script + <wisp-player> element -->
+    <script src="../../dist/wisp.player.iife.min.js"></script>
+    <wisp-player src="../baby/baby.wisp.json" pointer="window"></wisp-player>
+  </body>
+</html>

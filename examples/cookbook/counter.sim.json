@@ -1,0 +1,10 @@
+{
+  "until": 2,
+  "steps": [
+    { "at": 0, "expect": { "states": { "counter": "waiting" }, "values": { "value": { "eq": 0 } }, "drawn": ["readout"] } },
+    { "at": 1.12, "expect": { "states": { "counter": "popping" }, "values": { "value": { "eq": 1 }, "readout.scaleX": { "gt": 1.08 } }, "drawn": ["readout"] } },
+    { "at": 1.55, "expect": { "states": { "counter": "waiting" }, "values": { "readout.scaleX": { "eq": 1 } } } },
+    { "at": 1.65, "click": [160, 110] },
+    { "at": 1.8, "expect": { "states": { "counter": "popping" }, "values": { "value": { "eq": 2 }, "readout.scaleX": { "gt": 1.08 } }, "drawn": ["readout"] } }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "seed": 1,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0.2,
+      "expect": {
+        "states": { "ring": "active" },
+        "values": {
+          "arc.stroke.trimEnd": { "near": 0.35, "tol": 0.02 }
+        }
+      }
+    },
+    { "at": 0.3, "set": { "progress": 0.85 } },
+    {
+      "at": 1.2,
+      "expect": {
+        "values": {
+          "arc.stroke.trimEnd": { "near": 0.85, "tol": 0.02 },
+          "centerDot.scaleX": { "gt": 1.05 }
+        }
+      }
+    },
+    { "at": 1.3, "set": { "progress": 1 } },
+    {
+      "at": 2.2,
+      "expect": {
+        "values": {
+          "arc.stroke.trimEnd": { "near": 1, "tol": 0.02 }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[package]
+name = "wisp-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "wisp-native"
+path = "src/main.rs"
+
+[dependencies]
+tiny-skia = "=0.12.0"
+font8x8 = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+wisp-core.workspace = true
+wisp-raster.workspace = true

@@ -1,0 +1,77 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.35,
+      "expect": {
+        "states": {
+          "state": "closed"
+        },
+        "values": {
+          "lineMid.opacity": {
+            "gt": 0.9
+          }
+        }
+      }
+    },
+    {
+      "at": 0.45,
+      "click": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.9,
+      "expect": {
+        "states": {
+          "state": "opened"
+        },
+        "events": [
+          "change"
+        ],
+        "drawn": [
+          "lineTop",
+          "lineBot"
+        ],
+        "values": {
+          "lineMid.opacity": {
+            "lt": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "click": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 1.75,
+      "expect": {
+        "states": {
+          "state": "closed"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "lineMid.opacity": {
+            "gt": 0.9
+          }
+        }
+      }
+    }
+  ]
+}

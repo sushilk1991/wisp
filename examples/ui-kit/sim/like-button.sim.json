@@ -1,0 +1,83 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        8,
+        8
+      ]
+    },
+    {
+      "at": 0.1,
+      "expect": {
+        "states": {
+          "feel": "idle",
+          "state": "unliked"
+        }
+      }
+    },
+    {
+      "at": 0.2,
+      "pointer": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.42,
+      "expect": {
+        "states": {
+          "feel": "hover"
+        },
+        "values": {
+          "btn.y": {
+            "lt": -2.5
+          }
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "click": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.72,
+      "expect": {
+        "states": {
+          "state": "liked"
+        },
+        "events": [
+          "like"
+        ],
+        "drawn": [
+          "burst#*",
+          "heart"
+        ]
+      }
+    },
+    {
+      "at": 1.4,
+      "click": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 1.75,
+      "expect": {
+        "states": {
+          "state": "unliked"
+        },
+        "events": [
+          "unlike"
+        ]
+      }
+    }
+  ]
+}

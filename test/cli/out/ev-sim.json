@@ -1,0 +1,1 @@
+{"until":0.8,"steps":[{"at":0.6,"expect":{"events":["ping"],"drawn":["dot"]}}]}

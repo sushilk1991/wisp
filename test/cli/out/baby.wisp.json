@@ -1,0 +1,1352 @@
+{
+  "wisp": "0.1",
+  "name": "baby",
+  "artboard": {
+    "width": 600,
+    "height": 600,
+    "background": null
+  },
+  "nodes": [
+    {
+      "id": "background",
+      "type": "group",
+      "children": [
+        {
+          "id": "background_rect1",
+          "type": "rect",
+          "cx": 300,
+          "cy": 300,
+          "width": 600,
+          "height": 600,
+          "fill": {
+            "type": "linear",
+            "x1": 0,
+            "y1": 0,
+            "x2": 0,
+            "y2": 600,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "#fff6e8"
+              },
+              {
+                "offset": 1,
+                "color": "#ffe3c7"
+              }
+            ]
+          }
+        },
+        {
+          "id": "background_circle2",
+          "opacity": 0.35,
+          "type": "ellipse",
+          "cx": 300,
+          "cy": 255,
+          "rx": 215,
+          "ry": 215,
+          "fill": "#ffffff"
+        },
+        {
+          "id": "background_circle3",
+          "opacity": 0.55,
+          "type": "ellipse",
+          "cx": 88,
+          "cy": 108,
+          "rx": 14,
+          "ry": 14,
+          "fill": "#ffd9a8"
+        },
+        {
+          "id": "background_circle4",
+          "opacity": 0.5,
+          "type": "ellipse",
+          "cx": 512,
+          "cy": 132,
+          "rx": 10,
+          "ry": 10,
+          "fill": "#ffd9a8"
+        },
+        {
+          "id": "background_circle5",
+          "opacity": 0.6,
+          "type": "ellipse",
+          "cx": 498,
+          "cy": 88,
+          "rx": 5,
+          "ry": 5,
+          "fill": "#ffb8a5"
+        },
+        {
+          "id": "background_circle6",
+          "opacity": 0.5,
+          "type": "ellipse",
+          "cx": 102,
+          "cy": 170,
+          "rx": 6,
+          "ry": 6,
+          "fill": "#ffb8a5"
+        },
+        {
+          "id": "background_ellipse7",
+          "opacity": 0.45,
+          "type": "ellipse",
+          "cx": 300,
+          "cy": 502,
+          "rx": 185,
+          "ry": 30,
+          "fill": "#e8b98f"
+        },
+        {
+          "id": "background_ellipse8",
+          "type": "ellipse",
+          "cx": 300,
+          "cy": 496,
+          "rx": 150,
+          "ry": 20,
+          "fill": "#f5dcc0"
+        }
+      ]
+    },
+    {
+      "id": "baby",
+      "origin": [
+        300,
+        430
+      ],
+      "type": "group",
+      "children": [
+        {
+          "id": "legL",
+          "origin": [
+            245,
+            438
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "legL_path9",
+              "type": "path",
+              "d": "M245 410 C205 415 170 440 158 470 C148 495 168 512 196 508 C228 503 255 478 262 450 C267 426 262 408 245 410 Z",
+              "fill": {
+                "type": "radial",
+                "cx": 207.5,
+                "cy": 447.52,
+                "r": 80.46140938362936,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#ffe3c2"
+                  },
+                  {
+                    "offset": 0.65,
+                    "color": "#ffd8b0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f6be8f"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "footL",
+              "origin": [
+                178,
+                478
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "footL_ellipse10",
+                  "type": "ellipse",
+                  "cx": 172,
+                  "cy": 478,
+                  "rx": 37,
+                  "ry": 27,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footL_ellipse11",
+                  "type": "ellipse",
+                  "cx": 150,
+                  "cy": 462,
+                  "rx": 11,
+                  "ry": 10,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footL_ellipse12",
+                  "type": "ellipse",
+                  "cx": 168,
+                  "cy": 456,
+                  "rx": 10,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footL_ellipse13",
+                  "type": "ellipse",
+                  "cx": 186,
+                  "cy": 458,
+                  "rx": 9,
+                  "ry": 8,
+                  "fill": "#ffd8b0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "legR",
+          "origin": [
+            355,
+            438
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "legR_path14",
+              "type": "path",
+              "d": "M355 410 C395 415 430 440 442 470 C452 495 432 512 404 508 C372 503 345 478 338 450 C333 426 338 408 355 410 Z",
+              "fill": {
+                "type": "radial",
+                "cx": 392.5,
+                "cy": 447.52,
+                "r": 80.46140938362936,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#ffe3c2"
+                  },
+                  {
+                    "offset": 0.65,
+                    "color": "#ffd8b0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f6be8f"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "footR",
+              "origin": [
+                422,
+                478
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "footR_ellipse15",
+                  "type": "ellipse",
+                  "cx": 428,
+                  "cy": 478,
+                  "rx": 37,
+                  "ry": 27,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footR_ellipse16",
+                  "type": "ellipse",
+                  "cx": 450,
+                  "cy": 462,
+                  "rx": 11,
+                  "ry": 10,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footR_ellipse17",
+                  "type": "ellipse",
+                  "cx": 432,
+                  "cy": 456,
+                  "rx": 10,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "footR_ellipse18",
+                  "type": "ellipse",
+                  "cx": 414,
+                  "cy": 458,
+                  "rx": 9,
+                  "ry": 8,
+                  "fill": "#ffd8b0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "armL",
+          "origin": [
+            238,
+            332
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "armL_path19",
+              "type": "path",
+              "d": "M256 316 C216 312 176 336 162 366 C150 392 164 410 188 404 C216 397 244 366 253 338 C256 328 257 318 256 316 Z",
+              "fill": {
+                "type": "radial",
+                "cx": 203.5,
+                "cy": 349.24,
+                "r": 73.87108771366508,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#ffe3c2"
+                  },
+                  {
+                    "offset": 0.65,
+                    "color": "#ffd8b0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f6be8f"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "handL",
+              "origin": [
+                172,
+                386
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "handL_circle20",
+                  "type": "ellipse",
+                  "cx": 172,
+                  "cy": 386,
+                  "rx": 24,
+                  "ry": 24,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handL_circle21",
+                  "type": "ellipse",
+                  "cx": 154,
+                  "cy": 376,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handL_circle22",
+                  "type": "ellipse",
+                  "cx": 171,
+                  "cy": 369,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handL_circle23",
+                  "type": "ellipse",
+                  "cx": 188,
+                  "cy": 376,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "armR",
+          "origin": [
+            362,
+            332
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "armR_path24",
+              "type": "path",
+              "d": "M344 316 C384 312 424 336 438 366 C450 392 436 410 412 404 C384 397 356 366 347 338 C344 328 343 318 344 316 Z",
+              "fill": {
+                "type": "radial",
+                "cx": 396.5,
+                "cy": 349.24,
+                "r": 73.87108771366508,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#ffe3c2"
+                  },
+                  {
+                    "offset": 0.65,
+                    "color": "#ffd8b0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f6be8f"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "handR",
+              "origin": [
+                428,
+                386
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "handR_circle25",
+                  "type": "ellipse",
+                  "cx": 428,
+                  "cy": 386,
+                  "rx": 24,
+                  "ry": 24,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handR_circle26",
+                  "type": "ellipse",
+                  "cx": 412,
+                  "cy": 376,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handR_circle27",
+                  "type": "ellipse",
+                  "cx": 429,
+                  "cy": 369,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "handR_circle28",
+                  "type": "ellipse",
+                  "cx": 446,
+                  "cy": 376,
+                  "rx": 9,
+                  "ry": 9,
+                  "fill": "#ffd8b0"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "body",
+          "origin": [
+            300,
+            380
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "body_path29",
+              "type": "path",
+              "d": "M300 285 C240 285 208 325 206 385 C204 440 240 478 300 478 C360 478 396 440 394 385 C392 325 360 285 300 285 Z",
+              "fill": {
+                "type": "linear",
+                "x1": 204,
+                "y1": 285,
+                "x2": 204,
+                "y2": 478,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#6fd3c0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#43a99a"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "body_ellipse30",
+              "opacity": 0.12,
+              "type": "ellipse",
+              "cx": 300,
+              "cy": 390,
+              "rx": 58,
+              "ry": 48,
+              "fill": "#ffffff"
+            },
+            {
+              "id": "body_circle31",
+              "type": "ellipse",
+              "cx": 288,
+              "cy": 462,
+              "rx": 4,
+              "ry": 4,
+              "fill": "#ffe9a8"
+            },
+            {
+              "id": "body_circle32",
+              "type": "ellipse",
+              "cx": 300,
+              "cy": 465,
+              "rx": 4,
+              "ry": 4,
+              "fill": "#ffe9a8"
+            },
+            {
+              "id": "body_circle33",
+              "type": "ellipse",
+              "cx": 312,
+              "cy": 462,
+              "rx": 4,
+              "ry": 4,
+              "fill": "#ffe9a8"
+            },
+            {
+              "id": "body_circle34",
+              "type": "ellipse",
+              "cx": 300,
+              "cy": 350,
+              "rx": 17,
+              "ry": 17,
+              "fill": "#ffe9a8"
+            },
+            {
+              "id": "body_path35",
+              "type": "path",
+              "d": "M300 340 L303 347 L310 348 L305 352 L306 359 L300 356 L294 359 L295 352 L290 348 L297 347 Z",
+              "fill": "#ff9e7a"
+            },
+            {
+              "id": "body_path36",
+              "type": "path",
+              "d": "M262 288 C275 302 325 302 338 288 C330 308 270 308 262 288 Z",
+              "fill": "#ffe9a8"
+            },
+            {
+              "id": "body_ellipse37",
+              "type": "ellipse",
+              "cx": 300,
+              "cy": 295,
+              "rx": 30,
+              "ry": 12,
+              "fill": "#ffd8b0"
+            }
+          ]
+        },
+        {
+          "id": "head",
+          "origin": [
+            300,
+            298
+          ],
+          "type": "group",
+          "children": [
+            {
+              "id": "earL",
+              "origin": [
+                186,
+                212
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "earL_circle38",
+                  "type": "ellipse",
+                  "cx": 186,
+                  "cy": 212,
+                  "rx": 26,
+                  "ry": 26,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "earL_circle39",
+                  "type": "ellipse",
+                  "cx": 188,
+                  "cy": 214,
+                  "rx": 13,
+                  "ry": 13,
+                  "fill": "#f2b78a"
+                }
+              ]
+            },
+            {
+              "id": "earR",
+              "origin": [
+                414,
+                212
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "earR_circle40",
+                  "type": "ellipse",
+                  "cx": 414,
+                  "cy": 212,
+                  "rx": 26,
+                  "ry": 26,
+                  "fill": "#ffd8b0"
+                },
+                {
+                  "id": "earR_circle41",
+                  "type": "ellipse",
+                  "cx": 412,
+                  "cy": 214,
+                  "rx": 13,
+                  "ry": 13,
+                  "fill": "#f2b78a"
+                }
+              ]
+            },
+            {
+              "id": "head_ellipse42",
+              "type": "ellipse",
+              "cx": 300,
+              "cy": 200,
+              "rx": 120,
+              "ry": 110,
+              "fill": {
+                "type": "radial",
+                "cx": 300,
+                "cy": 173.6,
+                "r": 165.75644783838726,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "#ffe3c2"
+                  },
+                  {
+                    "offset": 0.65,
+                    "color": "#ffd8b0"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "#f6be8f"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "hair",
+              "origin": [
+                300,
+                92
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "hair_path43",
+                  "type": "path",
+                  "d": "M268 104 C274 82 300 72 320 82 C306 85 299 93 301 104 C292 93 280 94 268 104 Z",
+                  "fill": "#7a4a21"
+                },
+                {
+                  "id": "hair_path44",
+                  "type": "path",
+                  "d": "M300 84 C294 62 308 44 326 48 C340 51 342 68 331 75 C338 62 329 55 320 59 C308 64 306 74 300 84 Z",
+                  "fill": "#7a4a21"
+                }
+              ]
+            },
+            {
+              "id": "face",
+              "origin": [
+                300,
+                205
+              ],
+              "type": "group",
+              "children": [
+                {
+                  "id": "browL",
+                  "origin": [
+                    248,
+                    162
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "browL_path45",
+                      "type": "path",
+                      "d": "M222 166 C234 154 262 152 276 163",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#7a4a21",
+                        "width": 6,
+                        "cap": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "browR",
+                  "origin": [
+                    352,
+                    162
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "browR_path46",
+                      "type": "path",
+                      "d": "M324 163 C338 152 366 154 378 166",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#7a4a21",
+                        "width": 6,
+                        "cap": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "eyeL",
+                  "origin": [
+                    249,
+                    202
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "eyeWhiteL",
+                      "origin": [
+                        249,
+                        202
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "eyeWhiteL_ellipse47",
+                          "type": "ellipse",
+                          "cx": 249,
+                          "cy": 202,
+                          "rx": 29,
+                          "ry": 33,
+                          "fill": "#ffffff"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "pupilL",
+                      "origin": [
+                        249,
+                        205
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "pupilL_circle48",
+                          "type": "ellipse",
+                          "cx": 249,
+                          "cy": 205,
+                          "rx": 17,
+                          "ry": 17,
+                          "fill": "#2b2118"
+                        },
+                        {
+                          "id": "pupilL_circle49",
+                          "type": "ellipse",
+                          "cx": 249,
+                          "cy": 205,
+                          "rx": 9,
+                          "ry": 9,
+                          "fill": "#5a3a22"
+                        },
+                        {
+                          "id": "highlightL",
+                          "origin": [
+                            243,
+                            197
+                          ],
+                          "type": "group",
+                          "children": [
+                            {
+                              "id": "highlightL_circle50",
+                              "type": "ellipse",
+                              "cx": 243,
+                              "cy": 197,
+                              "rx": 6,
+                              "ry": 6,
+                              "fill": "#ffffff"
+                            },
+                            {
+                              "id": "highlightL_circle51",
+                              "opacity": 0.9,
+                              "type": "ellipse",
+                              "cx": 255,
+                              "cy": 211,
+                              "rx": 3,
+                              "ry": 3,
+                              "fill": "#ffffff"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "lidL",
+                      "origin": [
+                        249,
+                        174
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "lidL_path52",
+                          "type": "path",
+                          "d": "M220 198 C228 172 270 172 278 198 C270 184 228 184 220 198 Z",
+                          "fill": "#ffd8b0"
+                        },
+                        {
+                          "id": "lidL_path53",
+                          "type": "path",
+                          "d": "M221 196 C232 176 266 176 277 196",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#2b2118",
+                            "width": 4,
+                            "cap": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "eyeR",
+                  "origin": [
+                    351,
+                    202
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "eyeWhiteR",
+                      "origin": [
+                        351,
+                        202
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "eyeWhiteR_ellipse54",
+                          "type": "ellipse",
+                          "cx": 351,
+                          "cy": 202,
+                          "rx": 29,
+                          "ry": 33,
+                          "fill": "#ffffff"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "pupilR",
+                      "origin": [
+                        351,
+                        205
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "pupilR_circle55",
+                          "type": "ellipse",
+                          "cx": 351,
+                          "cy": 205,
+                          "rx": 17,
+                          "ry": 17,
+                          "fill": "#2b2118"
+                        },
+                        {
+                          "id": "pupilR_circle56",
+                          "type": "ellipse",
+                          "cx": 351,
+                          "cy": 205,
+                          "rx": 9,
+                          "ry": 9,
+                          "fill": "#5a3a22"
+                        },
+                        {
+                          "id": "highlightR",
+                          "origin": [
+                            345,
+                            197
+                          ],
+                          "type": "group",
+                          "children": [
+                            {
+                              "id": "highlightR_circle57",
+                              "type": "ellipse",
+                              "cx": 345,
+                              "cy": 197,
+                              "rx": 6,
+                              "ry": 6,
+                              "fill": "#ffffff"
+                            },
+                            {
+                              "id": "highlightR_circle58",
+                              "opacity": 0.9,
+                              "type": "ellipse",
+                              "cx": 357,
+                              "cy": 211,
+                              "rx": 3,
+                              "ry": 3,
+                              "fill": "#ffffff"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "id": "lidR",
+                      "origin": [
+                        351,
+                        174
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "lidR_path59",
+                          "type": "path",
+                          "d": "M322 198 C330 172 372 172 380 198 C372 184 330 184 322 198 Z",
+                          "fill": "#ffd8b0"
+                        },
+                        {
+                          "id": "lidR_path60",
+                          "type": "path",
+                          "d": "M323 196 C334 176 368 176 379 196",
+                          "fill": null,
+                          "stroke": {
+                            "color": "#2b2118",
+                            "width": 4,
+                            "cap": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "eyesClosedHappy",
+                  "origin": [
+                    300,
+                    202
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "eyesClosedHappy_path61",
+                      "type": "path",
+                      "d": "M220 206 C232 188 266 188 278 206",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#2b2118",
+                        "width": 7,
+                        "cap": "round"
+                      }
+                    },
+                    {
+                      "id": "eyesClosedHappy_path62",
+                      "type": "path",
+                      "d": "M322 206 C334 188 368 188 380 206",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#2b2118",
+                        "width": 7,
+                        "cap": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "eyesClosedCry",
+                  "origin": [
+                    300,
+                    210
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "eyesClosedCry_path63",
+                      "type": "path",
+                      "d": "M220 198 L244 210 L220 222 M278 198 L254 210 L278 222",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#2b2118",
+                        "width": 6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    },
+                    {
+                      "id": "eyesClosedCry_path64",
+                      "type": "path",
+                      "d": "M322 198 L346 210 L322 222 M380 198 L356 210 L380 222",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#2b2118",
+                        "width": 6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "eyesHeart",
+                  "origin": [
+                    300,
+                    202
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "eyesHeart_path65",
+                      "type": "path",
+                      "d": "M249 222 C232 208 220 196 224 184 C227 174 240 172 249 182 C258 172 271 174 274 184 C278 196 266 208 249 222 Z",
+                      "fill": "#ff5a76"
+                    },
+                    {
+                      "id": "eyesHeart_path66",
+                      "type": "path",
+                      "d": "M351 222 C334 208 322 196 326 184 C329 174 342 172 351 182 C360 172 373 174 376 184 C380 196 368 208 351 222 Z",
+                      "fill": "#ff5a76"
+                    }
+                  ]
+                },
+                {
+                  "id": "cheekL",
+                  "origin": [
+                    212,
+                    242
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "cheekL_ellipse67",
+                      "type": "ellipse",
+                      "cx": 212,
+                      "cy": 242,
+                      "rx": 27,
+                      "ry": 17,
+                      "fill": {
+                        "type": "radial",
+                        "cx": 212,
+                        "cy": 242,
+                        "r": 22.561028345356956,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#ff9e9ed9"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#ff9e9e00"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "cheekR",
+                  "origin": [
+                    388,
+                    242
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "cheekR_ellipse68",
+                      "type": "ellipse",
+                      "cx": 388,
+                      "cy": 242,
+                      "rx": 27,
+                      "ry": 17,
+                      "fill": {
+                        "type": "radial",
+                        "cx": 388,
+                        "cy": 242,
+                        "r": 22.561028345356956,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#ff9e9ed9"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#ff9e9e00"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "blush",
+                  "origin": [
+                    300,
+                    242
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "blush_ellipse69",
+                      "opacity": 0.55,
+                      "type": "ellipse",
+                      "cx": 212,
+                      "cy": 242,
+                      "rx": 30,
+                      "ry": 19,
+                      "fill": "#ff8a8a"
+                    },
+                    {
+                      "id": "blush_ellipse70",
+                      "opacity": 0.55,
+                      "type": "ellipse",
+                      "cx": 388,
+                      "cy": 242,
+                      "rx": 30,
+                      "ry": 19,
+                      "fill": "#ff8a8a"
+                    },
+                    {
+                      "id": "blush_path71",
+                      "type": "path",
+                      "d": "M198 238 L210 246 M206 234 L216 244 M372 244 L384 234 M380 246 L392 238",
+                      "fill": "#000000",
+                      "stroke": {
+                        "color": "#e86a6a",
+                        "width": 3,
+                        "cap": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "nose",
+                  "origin": [
+                    300,
+                    232
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "nose_path72",
+                      "type": "path",
+                      "d": "M295 226 C300 232 302 236 300 240 C298 243 293 243 291 240",
+                      "fill": null,
+                      "stroke": {
+                        "color": "#e89b6a",
+                        "width": 4,
+                        "cap": "round"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "mouth",
+                  "origin": [
+                    300,
+                    262
+                  ],
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "mouthSmile",
+                      "origin": [
+                        300,
+                        262
+                      ],
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "mouthSmile_path73",
+                          "type": "path",
+                          "d": "M272 256 C282 262 290 264 300 264 C310 264 318 262 328 256 C318 282 282 282 272 256 Z",
+                          "fill": "#8e3b2f"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mouthOpenHappy",
+                      "origin": [
+                        300,
+                        262
+                      ],
+                      "visible": false,
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "mouthOpenHappy_path74",
+                          "type": "path",
+                          "d": "M270 254 C282 260 290 262 300 262 C310 262 318 260 330 254 C324 290 276 290 270 254 Z",
+                          "fill": "#8e3b2f"
+                        },
+                        {
+                          "id": "mouthOpenHappy_path75",
+                          "type": "path",
+                          "d": "M284 281 C292 275 308 275 316 281 C311 287 289 287 284 281 Z",
+                          "fill": "#ff7a8a"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mouthCry",
+                      "origin": [
+                        300,
+                        262
+                      ],
+                      "visible": false,
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "mouthCry_path76",
+                          "type": "path",
+                          "d": "M262 252 C278 258 288 260 300 260 C312 260 322 258 338 252 C336 298 264 298 262 252 Z",
+                          "fill": "#7a2e24"
+                        },
+                        {
+                          "id": "mouthCry_path77",
+                          "type": "path",
+                          "d": "M280 287 C291 280 309 280 320 287 C315 294 285 294 280 287 Z",
+                          "fill": "#ff7a8a"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mouthO",
+                      "origin": [
+                        300,
+                        262
+                      ],
+                      "visible": false,
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "mouthO_path78",
+                          "type": "path",
+                          "d": "M286 256 C292 250 296 250 300 250 C304 250 308 250 314 256 C314 274 286 274 286 256 Z",
+                          "fill": "#8e3b2f"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "mouthFlat",
+                      "origin": [
+                        300,
+                        262
+                      ],
+                      "visible": false,
+                      "type": "group",
+                      "children": [
+                        {
+                          "id": "mouthFlat_path79",
+                          "type": "path",
+                          "d": "M276 262 C286 264 294 264 300 264 C306 264 314 264 324 262 C314 268 286 268 276 262 Z",
+                          "fill": "#8e3b2f"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "tearL",
+                  "origin": [
+                    216,
+                    230
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "tearL_path80",
+                      "type": "path",
+                      "d": "M216 224 C206 242 202 252 206 262 C210 272 224 272 228 262 C232 252 226 240 216 224 Z",
+                      "fill": "#6ec6ff"
+                    },
+                    {
+                      "id": "tearL_ellipse81",
+                      "opacity": 0.7,
+                      "type": "ellipse",
+                      "cx": 212,
+                      "cy": 254,
+                      "rx": 4,
+                      "ry": 7,
+                      "fill": "#ffffff"
+                    }
+                  ]
+                },
+                {
+                  "id": "tearR",
+                  "origin": [
+                    384,
+                    230
+                  ],
+                  "visible": false,
+                  "type": "group",
+                  "children": [
+                    {
+                      "id": "tearR_path82",
+                      "type": "path",
+                      "d": "M384 224 C394 242 398 252 394 262 C390 272 376 272 372 262 C368 252 374 240 384 224 Z",
+                      "fill": "#6ec6ff"
+                    },
+                    {
+                      "id": "tearR_ellipse83",
+                      "opacity": 0.7,
+                      "type": "ellipse",
+                      "cx": 380,
+                      "cy": 254,
+                      "rx": 4,
+                      "ry": 7,
+                      "fill": "#ffffff"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "heart",
+          "origin": [
+            455,
+            155
+          ],
+          "visible": false,
+          "type": "group",
+          "children": [
+            {
+              "id": "heart_path84",
+              "type": "path",
+              "d": "M455 142 C445 128 432 122 424 130 C416 138 418 152 428 162 L455 186 L482 162 C492 152 494 138 486 130 C478 122 465 128 455 142 Z",
+              "fill": "#ff5a76"
+            },
+            {
+              "id": "heart_ellipse85",
+              "rotation": -25,
+              "origin": [
+                438,
+                140
+              ],
+              "opacity": 0.55,
+              "type": "ellipse",
+              "cx": 438,
+              "cy": 140,
+              "rx": 7,
+              "ry": 4,
+              "fill": "#ffffff"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

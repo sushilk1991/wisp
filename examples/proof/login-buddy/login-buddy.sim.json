@@ -1,0 +1,30 @@
+{
+  "seed": 7,
+  "until": 13.2,
+  "steps": [
+    { "at": 0.0, "pointer": [30, 120] },
+    { "at": 0.8, "expect": { "states": { "base": "idle", "mood": "idle", "arms": "down" }, "values": { "pupilL.x": { "lt": -5 }, "pupilR.x": { "lt": -5 }, "head.rotation": { "lt": -2 } } } },
+    { "at": 1.0, "pointer": [450, 120] },
+    { "at": 1.8, "expect": { "values": { "pupilL.x": { "gt": 5 }, "head.x": { "gt": 2 } } } },
+    { "at": 2.0, "set": { "typing": true, "caret": 0 } },
+    { "at": 2.9, "expect": { "values": { "pupilL.x": { "lt": -3 }, "pupilL.y": { "gt": 4 }, "head.x": { "lt": -4 }, "caretBar.cx": { "near": 96, "tol": 10 }, "caretBar.opacity": { "gt": 0.8 } } } },
+    { "at": 3.1, "set": { "caret": 1 } },
+    { "at": 3.5, "expect": { "states": { "blink": "blink" }, "values": { "eyeL.scaleY": { "lt": 0.4 } } } },
+    { "at": 4.0, "expect": { "values": { "pupilL.x": { "gt": 6 }, "pupilR.x": { "gt": 3 }, "head.x": { "gt": 4 }, "caretBar.cx": { "near": 384, "tol": 10 } } } },
+    { "at": 4.2, "set": { "typing": false, "password": true } },
+    { "at": 5.0, "expect": { "states": { "arms": "covered" }, "values": { "armL.rotation": { "gt": 170 }, "armR.rotation": { "lt": -170 } } } },
+    { "at": 6.6, "expect": { "states": { "arms": "peek" }, "values": { "fingL3.x": { "gt": 5 }, "fingL1.x": { "lt": -5 } } } },
+    { "at": 6.8, "set": { "password": false } },
+    { "at": 7.6, "expect": { "states": { "arms": "down" }, "values": { "armL.rotation": { "near": 0, "tol": 8 }, "fingL3.x": { "near": 0, "tol": 2 } } } },
+    { "at": 7.8, "fire": "success" },
+    { "at": 8.3, "expect": { "states": { "mood": "celebrate" }, "values": { "buddy.y": { "lt": -10 }, "confetti.rate": { "gt": 4 } } }, "snapshot": "examples/proof/login-buddy/out/sim-celebrate.png" },
+    { "at": 9.6, "expect": { "states": { "mood": "idle" }, "values": { "buddy.y": { "near": 0, "tol": 2.5 }, "confetti.rate": { "near": 0, "tol": 0.5 } } } },
+    { "at": 9.8, "fire": "error" },
+    { "at": 10.05, "expect": { "states": { "mood": "shake" }, "values": { "head.rotation": { "gt": 4 } } }, "snapshot": "examples/proof/login-buddy/out/sim-shake.png" },
+    { "at": 10.22, "expect": { "values": { "head.rotation": { "lt": -2 } } } },
+    { "at": 11.4, "expect": { "states": { "mood": "idle" } } },
+    { "at": 11.6, "click": [240, 160] },
+    { "at": 11.95, "expect": { "states": { "mood": "wiggle" }, "values": { "buddy.rotation": { "gt": 2 } } } },
+    { "at": 12.8, "expect": { "states": { "mood": "idle", "arms": "down" }, "values": { "buddy.rotation": { "near": 0, "tol": 1.5 } } } }
+  ]
+}

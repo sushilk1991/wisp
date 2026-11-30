@@ -1,0 +1,111 @@
+{
+  "seed": 58,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 28,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "advance",
+      "dt": 0.05
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "0",
+        "rust": "1"
+      }
+    ],
+    "ts": [],
+    "rust": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": true,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-58",
+    "palette": {
+      "c0": "#01dc7e",
+      "c1": "#e7cb6e",
+      "c2": "#ab2c25",
+      "c3": "#5510d394"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 300,
+      "background": "#19c2c3"
+    },
+    "nodes": [
+      {
+        "id": "n2",
+        "type": "group",
+        "children": [],
+        "x": 15.69,
+        "opacity": 0.84
+      },
+      {
+        "id": "n6",
+        "type": "path",
+        "d": "M 133.12 190.91 L 167.91 192 L 161.4 234.28 L 123.6 233.43 Z",
+        "fill": "#7cc817c3",
+        "x": 12.24,
+        "y": -22.73,
+        "origin": [
+          152.8,
+          200.85
+        ]
+      }
+    ],
+    "poses": {
+      "p1": {
+        "n6.opacity": 1.35,
+        "n2.y": 4.09,
+        "n2.scaleX": -2.96
+      }
+    },
+    "clips": {},
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": false
+        }
+      },
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "pose": "p1",
+              "onEnter": [
+                {
+                  "toggle": "b0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 1805,
+    "steps": [
+      {
+        "kind": "advance",
+        "dt": 0.05
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "wisp": "0.1",
+  "name": "pulse-button",
+  "description": "A pill button that lifts and glows while the pointer is over it and squashes when clicked. Hover is automatic; the click also emits the \"pressed\" event to the host.",
+  "artboard": { "width": 320, "height": 200, "background": "#101318" },
+  "nodes": [
+    {
+      "id": "btn",
+      "type": "group",
+      "origin": [160, 100],
+      "children": [
+        { "id": "glow", "type": "rect", "cx": 160, "cy": 100, "width": 184, "height": 68, "radius": 34, "fill": "#4f7cff", "opacity": 0.16 },
+        { "id": "pill", "type": "rect", "cx": 160, "cy": 100, "width": 160, "height": 56, "radius": 28, "fill": "#2b3550", "stroke": { "color": "#4f7cff", "width": 2 } },
+        { "id": "label", "type": "rect", "cx": 160, "cy": 100, "width": 48, "height": 6, "radius": 3, "fill": "#9fb4ff" }
+      ]
+    }
+  ],
+  "poses": {
+    "rest": { "pill.fill": "#2b3550", "glow.opacity": 0.16, "btn.scaleX": 1, "btn.scaleY": 1, "label.fill": "#9fb4ff" },
+    "hover": { "pill.fill": "#34436b", "glow.opacity": 0.42, "btn.scaleX": 1.04, "btn.scaleY": 1.04, "label.fill": "#ccd8ff" }
+  },
+  "clips": {
+    "pressPulse": {
+      "duration": 0.18,
+      "loop": "once",
+      "tracks": {
+        "btn.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.06, "v": 0.93, "ease": "inQuad" }, { "t": 0.13, "v": 1.03, "ease": "outQuad" }, { "t": 0.18, "v": 1 } ],
+        "btn.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.06, "v": 0.93, "ease": "inQuad" }, { "t": 0.13, "v": 1.03, "ease": "outQuad" }, { "t": 0.18, "v": 1 } ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "over": { "type": "bool", "default": false, "note": "pointer is over the button" },
+      "tap": { "type": "trigger", "note": "fired by the click listener" }
+    },
+    "layers": [
+      {
+        "name": "btn",
+        "initial": "idle",
+        "states": {
+          "idle": { "pose": "rest" },
+          "hover": { "pose": "hover" },
+          "press": { "clip": "pressPulse" }
+        },
+        "transitions": [
+          { "from": "idle", "to": "hover", "when": "over", "duration": 0.18, "ease": "outBack" },
+          { "from": "hover", "to": "idle", "when": "!over", "duration": 0.18 },
+          { "from": "idle", "to": "press", "when": "tap", "duration": 0.06 },
+          { "from": "hover", "to": "press", "when": "tap", "duration": 0.06 },
+          { "from": "press", "to": "idle", "onDone": true, "duration": 0.12 }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "pointerenter", "target": "btn", "do": [{ "set": { "over": true } }] },
+      { "on": "pointerleave", "target": "btn", "do": [{ "set": { "over": false } }] },
+      { "on": "click", "target": "btn", "do": [{ "fire": "tap" }, { "emit": "pressed" }] }
+    ]
+  }
+}

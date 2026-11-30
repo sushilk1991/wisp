@@ -1,0 +1,11 @@
+{
+  "seed": 1,
+  "until": 1.6,
+  "steps": [
+    { "at": 0.1, "expect": { "states": { "tabs": "one" }, "values": { "indicator.x": { "near": 0, "tol": 0.5 } } } },
+    { "at": 0.3, "click": [204, 96] },
+    { "at": 0.7, "expect": { "states": { "tabs": "two" }, "values": { "indicator.x": { "near": 54, "tol": 1 } } } },
+    { "at": 0.9, "click": [96, 96] },
+    { "at": 1.4, "expect": { "states": { "tabs": "zero" }, "values": { "indicator.x": { "near": -54, "tol": 1 } } } }
+  ]
+}

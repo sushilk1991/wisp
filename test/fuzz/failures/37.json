@@ -1,0 +1,153 @@
+{
+  "seed": 37,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 27,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "setInput",
+      "name": "b0",
+      "value": true
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "1",
+        "rust": "2"
+      },
+      {
+        "path": "/0/type",
+        "reference": "input",
+        "rust": "event"
+      },
+      {
+        "path": "/0/name",
+        "reference": "b0",
+        "rust": "L1_s0_in_e0"
+      },
+      {
+        "path": "/0/value",
+        "reference": "true",
+        "rust": "(absent)"
+      }
+    ],
+    "ts": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": true,
+        "time": 0
+      }
+    ],
+    "rust": [
+      {
+        "type": "event",
+        "name": "L1_s0_in_e0",
+        "time": 0
+      },
+      {
+        "type": "input",
+        "name": "b0",
+        "value": true,
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-37",
+    "palette": {
+      "c0": "#bd3296f7",
+      "c1": "#a37f99"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 400
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "rect",
+        "cx": 194.05,
+        "cy": 302.28,
+        "width": 67.94,
+        "height": 55.28,
+        "fill": "#a84ec0",
+        "x": 1.19,
+        "y": 20.37,
+        "scaleX": 0.72
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 0.43,
+        "loop": "once",
+        "tracks": {}
+      },
+      "c1": {
+        "duration": 1.32,
+        "loop": "pingpong",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": true
+        },
+        "v0": {
+          "type": "number",
+          "default": 0.8,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "layers": [
+        {
+          "name": "L1",
+          "mode": "add",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "blend": {
+                "input": "v0",
+                "clips": [
+                  {
+                    "clip": "c0",
+                    "at": 0
+                  },
+                  {
+                    "clip": "c1",
+                    "at": 1
+                  }
+                ]
+              },
+              "onEnter": [
+                {
+                  "emit": "L1_s0_in_e0"
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 1154,
+    "steps": [
+      {
+        "kind": "setInput",
+        "name": "b0",
+        "value": true
+      }
+    ]
+  }
+}

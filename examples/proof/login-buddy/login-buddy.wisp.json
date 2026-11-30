@@ -1,0 +1,300 @@
+{
+  "wisp": "0.1",
+  "name": "login-buddy",
+  "description": "Pip, a chubby teal monster that sits above a login form. Host wiring: move the pointer anywhere and Pip's eyes follow with a soft lag (head and torso cascade behind). Set bool input 'typing' true while the email field is focused and number input 'caret' 0..1 to the caret position across the field: Pip stops watching the pointer and follows the caret along the bottom field instead. Set bool input 'password' true while the password field is focused: Pip covers its eyes with its hands, peeks between its fingers after a moment, and uncovers smoothly when 'password' goes false. Fire trigger 'success' on a good login for a hop with squash-and-stretch, a happy face and confetti; fire trigger 'error' on a failed login for a worried head-shake. Both return to idle by themselves. Clicking Pip itself makes it do a small happy wiggle (internal trigger 'boop', which the host may also fire). Idle Pip breathes and blinks on its own; no host timers needed.",
+  "artboard": { "width": 480, "height": 360, "background": "#fff6e8" },
+  "palette": {
+    "body": "#5ec8b8",
+    "bodyDark": "#45b3a0",
+    "cream": "#fff3d6",
+    "ink": "#23403a",
+    "accent": "#ffb25e",
+    "cheek": "#ff7f8f"
+  },
+  "nodes": [
+    { "id": "decoL", "type": "ellipse", "cx": 52, "cy": 46, "rx": 34, "ry": 34, "fill": "#ffe9c9" },
+    { "id": "decoR", "type": "ellipse", "cx": 436, "cy": 64, "rx": 22, "ry": 22, "fill": "#ffe9c9" },
+    { "id": "shadow", "type": "ellipse", "cx": 240, "cy": 290, "rx": 112, "ry": 13, "fill": "#ecdcc2" },
+    {
+      "id": "form", "type": "group", "origin": [240, 320],
+      "children": [
+        { "id": "field", "type": "rect", "cx": 240, "cy": 320, "width": 340, "height": 36, "radius": 18, "fill": "#ffffff", "stroke": { "color": "#d8cbb8", "width": 2 } },
+        { "id": "fieldText", "type": "rect", "cx": 145, "cy": 320, "width": 100, "height": 7, "radius": 3, "fill": "#e7dcc8" },
+        { "id": "caretBar", "type": "rect", "cx": 96, "cy": 320, "width": 3, "height": 20, "radius": 1, "fill": "#45b3a0", "opacity": 0.3 }
+      ]
+    },
+    {
+      "id": "buddy", "type": "group", "origin": [240, 288],
+      "children": [
+        { "id": "footL", "type": "ellipse", "cx": 192, "cy": 284, "rx": 24, "ry": 10, "fill": "$accent" },
+        { "id": "footR", "type": "ellipse", "cx": 288, "cy": 284, "rx": 24, "ry": 10, "fill": "$accent" },
+        {
+          "id": "torso", "type": "group", "origin": [240, 272],
+          "children": [
+            { "id": "torsoBody", "type": "ellipse", "cx": 240, "cy": 232, "rx": 80, "ry": 56, "fill": "$body" },
+            { "id": "belly", "type": "ellipse", "cx": 240, "cy": 242, "rx": 48, "ry": 38, "fill": "$cream" }
+          ]
+        },
+        {
+          "id": "head", "type": "group", "origin": [240, 190],
+          "children": [
+            {
+              "id": "earL", "type": "group", "origin": [176, 96],
+              "children": [
+                { "id": "earLShape", "type": "ellipse", "cx": 168, "cy": 76, "rx": 17, "ry": 24, "fill": "$bodyDark" },
+                { "id": "earLInner", "type": "ellipse", "cx": 168, "cy": 79, "rx": 8, "ry": 14, "fill": "$cheek" }
+              ]
+            },
+            {
+              "id": "earR", "type": "group", "origin": [304, 96],
+              "children": [
+                { "id": "earRShape", "type": "ellipse", "cx": 312, "cy": 76, "rx": 17, "ry": 24, "fill": "$bodyDark" },
+                { "id": "earRInner", "type": "ellipse", "cx": 312, "cy": 79, "rx": 8, "ry": 14, "fill": "$cheek" }
+              ]
+            },
+            { "id": "headBody", "type": "ellipse", "cx": 240, "cy": 148, "rx": 90, "ry": 74, "fill": "$body" },
+            {
+              "id": "tuft", "type": "group", "origin": [240, 80],
+              "children": [
+                { "id": "tuftShape", "type": "path", "d": "M240 82 C230 66 218 60 206 64 C218 50 236 50 240 64 C244 50 262 50 274 64 C262 60 250 66 240 82 Z", "fill": "$bodyDark" }
+              ]
+            },
+            { "id": "cheekL", "type": "ellipse", "cx": 190, "cy": 186, "rx": 12, "ry": 8, "fill": "#ff9e9e", "opacity": 0.85 },
+            { "id": "cheekR", "type": "ellipse", "cx": 290, "cy": 186, "rx": 12, "ry": 8, "fill": "#ff9e9e", "opacity": 0.85 },
+            {
+              "id": "eyeL", "type": "group", "origin": [205, 145],
+              "children": [
+                { "id": "eyeWhiteL", "type": "ellipse", "cx": 205, "cy": 145, "rx": 27, "ry": 29, "fill": "#ffffff" },
+                {
+                  "id": "pupilL", "type": "group", "clip": "eyeWhiteL", "origin": [205, 145],
+                  "children": [
+                    { "id": "irisL", "type": "ellipse", "cx": 205, "cy": 145, "rx": 12, "ry": 13, "fill": "#26324a" },
+                    { "id": "glintL", "type": "ellipse", "cx": 201, "cy": 139, "rx": 4, "ry": 4, "fill": "#ffffff" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "eyeR", "type": "group", "origin": [275, 145],
+              "children": [
+                { "id": "eyeWhiteR", "type": "ellipse", "cx": 275, "cy": 145, "rx": 27, "ry": 29, "fill": "#ffffff" },
+                {
+                  "id": "pupilR", "type": "group", "clip": "eyeWhiteR", "origin": [275, 145],
+                  "children": [
+                    { "id": "irisR", "type": "ellipse", "cx": 275, "cy": 145, "rx": 12, "ry": 13, "fill": "#26324a" },
+                    { "id": "glintR", "type": "ellipse", "cx": 271, "cy": 139, "rx": 4, "ry": 4, "fill": "#ffffff" }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "browL", "type": "group", "origin": [205, 107],
+              "children": [
+                { "id": "browLShape", "type": "path", "d": "M184 110 C194 102 216 102 226 109", "fill": null, "stroke": { "color": "#23403a", "width": 6, "cap": "round" } }
+              ]
+            },
+            {
+              "id": "browR", "type": "group", "origin": [275, 107],
+              "children": [
+                { "id": "browRShape", "type": "path", "d": "M254 109 C264 102 286 102 296 110", "fill": null, "stroke": { "color": "#23403a", "width": 6, "cap": "round" } }
+              ]
+            },
+            { "id": "nose", "type": "ellipse", "cx": 240, "cy": 168, "rx": 7, "ry": 5, "fill": "$accent" },
+            { "id": "mouth", "type": "path", "d": "M219 186 C230 197 250 197 261 186", "fill": null, "stroke": { "color": "#23403a", "width": 5, "cap": "round" } }
+          ]
+        },
+        {
+          "id": "armL", "type": "group", "origin": [175, 185],
+          "children": [
+            { "id": "armLShape", "type": "path", "d": "M175 185 C162 200 152 212 150 226", "fill": null, "stroke": { "color": "#45b3a0", "width": 17, "cap": "round" } },
+            { "id": "palmL", "type": "ellipse", "cx": 150, "cy": 230, "rx": 27, "ry": 16, "fill": "$accent" },
+            { "id": "fingL1", "type": "ellipse", "cx": 135, "cy": 248, "rx": 10.5, "ry": 26, "fill": "$accent" },
+            { "id": "fingL2", "type": "ellipse", "cx": 150, "cy": 250, "rx": 10.5, "ry": 27, "fill": "$accent" },
+            { "id": "fingL3", "type": "ellipse", "cx": 165, "cy": 248, "rx": 10.5, "ry": 26, "fill": "$accent" }
+          ]
+        },
+        {
+          "id": "armR", "type": "group", "origin": [305, 185],
+          "children": [
+            { "id": "armRShape", "type": "path", "d": "M305 185 C318 200 328 212 330 226", "fill": null, "stroke": { "color": "#45b3a0", "width": 17, "cap": "round" } },
+            { "id": "palmR", "type": "ellipse", "cx": 330, "cy": 230, "rx": 27, "ry": 16, "fill": "$accent" },
+            { "id": "fingR1", "type": "ellipse", "cx": 315, "cy": 248, "rx": 10.5, "ry": 26, "fill": "$accent" },
+            { "id": "fingR2", "type": "ellipse", "cx": 330, "cy": 250, "rx": 10.5, "ry": 27, "fill": "$accent" },
+            { "id": "fingR3", "type": "ellipse", "cx": 345, "cy": 248, "rx": 10.5, "ry": 26, "fill": "$accent" }
+          ]
+        },
+        { "id": "shoulderL", "type": "ellipse", "cx": 175, "cy": 185, "rx": 13, "ry": 13, "fill": "$bodyDark" },
+        { "id": "shoulderR", "type": "ellipse", "cx": 305, "cy": 185, "rx": 13, "ry": 13, "fill": "$bodyDark" }
+      ]
+    },
+    {
+      "id": "confetti", "type": "emitter", "x": 240, "y": 104,
+      "particle": { "type": "rect", "cx": 0, "cy": 0, "width": 7, "height": 11, "radius": 2, "fill": "#ff5f8f" }, "colors": ["#ff5f8f", "#ffc93c", "#5ec8b8", "#8f7bff"],
+      "rate": 0, "max": 40, "life": [0.9, 1.5], "speed": [120, 220], "angle": [250, 290],
+      "spawnX": [-90, 90], "gravity": [0, 380], "spin": [-240, 240], "scaleOverLife": [1, 0.8], "opacityOverLife": [1, 0]
+    },
+    {
+      "id": "sparkles", "type": "emitter", "x": 240, "y": 96,
+      "particle": { "type": "path", "d": "M0 -7 L2 0 L0 7 L-2 0 Z", "fill": "#ffc93c" }, "colors": ["#ffc93c", "#fff3d6", "#ff9e9e"],
+      "rate": 0, "max": 28, "life": [0.7, 1.1], "speed": [80, 160], "angle": [240, 300],
+      "spawnX": [-70, 70], "gravity": [0, 120], "spin": [-90, 90], "scaleOverLife": [0.7, 1.3], "opacityOverLife": [1, 0]
+    }
+  ],
+  "poses": {
+    "cover": {
+      "armL.rotation": 193, "armR.rotation": -193,
+      "fingL1.x": 0, "fingL2.x": 0, "fingL3.x": 0,
+      "fingR1.x": 0, "fingR2.x": 0, "fingR3.x": 0
+    },
+    "peek": {
+      "armL.rotation": 193, "armR.rotation": -193,
+      "fingL1.x": -10, "fingL2.x": 0, "fingL3.x": 10,
+      "fingR1.x": -10, "fingR2.x": 0, "fingR3.x": 10
+    }
+  },
+  "clips": {
+    "breathe": {
+      "duration": 2.0, "loop": "loop",
+      "tracks": {
+        "torso.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.84, "v": 1.045, "ease": "inOutSine" }, { "t": 2.0, "v": 1 } ],
+        "torso.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.84, "v": 0.985, "ease": "inOutSine" }, { "t": 2.0, "v": 1 } ],
+        "head.y": [ { "t": 0, "v": 0 }, { "t": 0.94, "v": -3, "ease": "inOutSine" }, { "t": 2.0, "v": 0 } ],
+        "head.rotation": [ { "t": 0, "v": 0 }, { "t": 0.94, "v": 1.5, "ease": "inOutSine" }, { "t": 2.0, "v": 0 } ],
+        "armL.rotation": [ { "t": 0, "v": 0 }, { "t": 1.0, "v": 3, "ease": "inOutSine" }, { "t": 2.0, "v": 0 } ],
+        "armR.rotation": [ { "t": 0, "v": 0 }, { "t": 1.0, "v": -3, "ease": "inOutSine" }, { "t": 2.0, "v": 0 } ]
+      }
+    },
+    "blink": {
+      "duration": 0.27, "loop": "once",
+      "tracks": {
+        "eyeL.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.13, "v": 0.1, "ease": "inQuad" }, { "t": 0.17, "v": 0.1 }, { "t": 0.27, "v": 1, "ease": "outSine" } ],
+        "eyeR.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.13, "v": 0.1, "ease": "inQuad" }, { "t": 0.17, "v": 0.1 }, { "t": 0.27, "v": 1, "ease": "outSine" } ],
+        "browL.y": [ { "t": 0, "v": 0 }, { "t": 0.17, "v": 2 }, { "t": 0.27, "v": 0 } ],
+        "browR.y": [ { "t": 0, "v": 0 }, { "t": 0.17, "v": 2 }, { "t": 0.27, "v": 0 } ]
+      }
+    },
+    "celebrate": {
+      "duration": 1.15, "loop": "once",
+      "tracks": {
+        "buddy.y": [ { "t": 0, "v": 0 }, { "t": 0.14, "v": 8, "ease": "inOutSine" }, { "t": 0.42, "v": -44, "ease": "outQuad" }, { "t": 0.66, "v": 0, "ease": "inQuad" }, { "t": 0.78, "v": 5, "ease": "outBack" }, { "t": 1.15, "v": 0 } ],
+        "buddy.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.14, "v": 0.84, "ease": "inQuad" }, { "t": 0.42, "v": 1.14, "ease": "outQuad" }, { "t": 0.66, "v": 0.9, "ease": "inQuad" }, { "t": 0.82, "v": 1.05, "ease": "outBack" }, { "t": 1.15, "v": 1 } ],
+        "buddy.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.14, "v": 1.18, "ease": "inQuad" }, { "t": 0.42, "v": 0.9, "ease": "outQuad" }, { "t": 0.66, "v": 1.1, "ease": "inQuad" }, { "t": 0.82, "v": 0.96, "ease": "outBack" }, { "t": 1.15, "v": 1 } ],
+        "buddy.rotation": [ { "t": 0, "v": 0 }, { "t": 0.14, "v": -3 }, { "t": 0.42, "v": 4, "ease": "outQuad" }, { "t": 0.7, "v": -2 }, { "t": 1.15, "v": 0 } ],
+        "head.rotation": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": -4 }, { "t": 0.5, "v": 5, "ease": "outQuad" }, { "t": 1.15, "v": 0 } ],
+        "armL.rotation": [ { "t": 0, "v": 0 }, { "t": 0.42, "v": 58, "ease": "outBack" }, { "t": 0.8, "v": 40 }, { "t": 1.15, "v": 0, "ease": "outSine" } ],
+        "armR.rotation": [ { "t": 0, "v": 0 }, { "t": 0.42, "v": -58, "ease": "outBack" }, { "t": 0.8, "v": -40 }, { "t": 1.15, "v": 0, "ease": "outSine" } ],
+        "browL.y": [ { "t": 0, "v": 0 }, { "t": 0.3, "v": -6, "ease": "outBack" }, { "t": 0.85, "v": -6 }, { "t": 1.15, "v": 0 } ],
+        "browR.y": [ { "t": 0, "v": 0 }, { "t": 0.3, "v": -6, "ease": "outBack" }, { "t": 0.85, "v": -6 }, { "t": 1.15, "v": 0 } ],
+        "mouth.d": [ { "t": 0, "v": "M219 186 C230 197 250 197 261 186" }, { "t": 0.3, "v": "M214 184 C228 208 252 208 266 184", "ease": "outBack" }, { "t": 0.85, "v": "M214 184 C228 208 252 208 266 184" }, { "t": 1.15, "v": "M219 186 C230 197 250 197 261 186" } ],
+        "cheekL.opacity": [ { "t": 0, "v": 0.85 }, { "t": 0.3, "v": 1 }, { "t": 1.15, "v": 0.85 } ],
+        "cheekR.opacity": [ { "t": 0, "v": 0.85 }, { "t": 0.3, "v": 1 }, { "t": 1.15, "v": 0.85 } ],
+        "eyeL.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.3, "v": 1.12, "ease": "outBack" }, { "t": 1.15, "v": 1 } ],
+        "eyeR.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.3, "v": 1.12, "ease": "outBack" }, { "t": 1.15, "v": 1 } ],
+        "confetti.rate": [ { "t": 0, "v": 0 }, { "t": 0.45, "v": 22, "ease": "outQuad" }, { "t": 1.0, "v": 0, "ease": "inOutSine" } ],
+        "sparkles.rate": [ { "t": 0, "v": 0 }, { "t": 0.5, "v": 14, "ease": "outQuad" }, { "t": 1.05, "v": 0, "ease": "inOutSine" } ]
+      }
+    },
+    "shake": {
+      "duration": 0.78, "loop": "once",
+      "tracks": {
+        "head.rotation": [ { "t": 0, "v": 0 }, { "t": 0.08, "v": -8, "ease": "inQuad" }, { "t": 0.25, "v": 16, "ease": [0.22, 1, 0.36, 1] }, { "t": 0.42, "v": -13, "ease": [0.22, 1, 0.36, 1] }, { "t": 0.57, "v": 8, "ease": [0.22, 1, 0.36, 1] }, { "t": 0.78, "v": 0, "ease": "outSine" } ],
+        "head.x": [ { "t": 0, "v": 0 }, { "t": 0.08, "v": -4 }, { "t": 0.25, "v": 6 }, { "t": 0.42, "v": -5 }, { "t": 0.57, "v": 3 }, { "t": 0.78, "v": 0 } ],
+        "buddy.y": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": 4 }, { "t": 0.6, "v": 4 }, { "t": 0.78, "v": 0 } ],
+        "browL.rotation": [ { "t": 0, "v": 0 }, { "t": 0.15, "v": -16, "ease": "outQuad" }, { "t": 0.6, "v": -16 }, { "t": 0.78, "v": 0 } ],
+        "browR.rotation": [ { "t": 0, "v": 0 }, { "t": 0.15, "v": 16, "ease": "outQuad" }, { "t": 0.6, "v": 16 }, { "t": 0.78, "v": 0 } ],
+        "browL.y": [ { "t": 0, "v": 0 }, { "t": 0.15, "v": -3 }, { "t": 0.78, "v": 0 } ],
+        "browR.y": [ { "t": 0, "v": 0 }, { "t": 0.15, "v": -3 }, { "t": 0.78, "v": 0 } ],
+        "mouth.d": [ { "t": 0, "v": "M219 186 C230 197 250 197 261 186" }, { "t": 0.15, "v": "M221 195 C232 186 248 186 259 195", "ease": "outQuad" }, { "t": 0.6, "v": "M221 195 C232 186 248 186 259 195" }, { "t": 0.78, "v": "M219 186 C230 197 250 197 261 186" } ],
+        "cheekL.opacity": [ { "t": 0, "v": 0.85 }, { "t": 0.2, "v": 0.35 }, { "t": 0.78, "v": 0.85 } ],
+        "cheekR.opacity": [ { "t": 0, "v": 0.85 }, { "t": 0.2, "v": 0.35 }, { "t": 0.78, "v": 0.85 } ]
+      }
+    },
+    "wiggle": {
+      "duration": 0.65, "loop": "once",
+      "tracks": {
+        "buddy.rotation": [ { "t": 0, "v": 0 }, { "t": 0.1, "v": -6, "ease": "outQuad" }, { "t": 0.28, "v": 6, "ease": "inOutSine" }, { "t": 0.45, "v": -4, "ease": "inOutSine" }, { "t": 0.65, "v": 0, "ease": "outSine" } ],
+        "buddy.y": [ { "t": 0, "v": 0 }, { "t": 0.12, "v": 3 }, { "t": 0.32, "v": -8, "ease": "outQuad" }, { "t": 0.65, "v": 0 } ],
+        "buddy.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.12, "v": 0.92, "ease": "inQuad" }, { "t": 0.32, "v": 1.05, "ease": "outBack" }, { "t": 0.65, "v": 1 } ],
+        "buddy.scaleX": [ { "t": 0, "v": 1 }, { "t": 0.12, "v": 1.08, "ease": "inQuad" }, { "t": 0.32, "v": 0.96, "ease": "outBack" }, { "t": 0.65, "v": 1 } ],
+        "head.rotation": [ { "t": 0, "v": 0 }, { "t": 0.12, "v": 5 }, { "t": 0.3, "v": -5 }, { "t": 0.65, "v": 0 } ],
+        "armL.rotation": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": 18, "ease": "outBack" }, { "t": 0.65, "v": 0 } ],
+        "armR.rotation": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": -18, "ease": "outBack" }, { "t": 0.65, "v": 0 } ],
+        "browL.y": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": -4 }, { "t": 0.65, "v": 0 } ],
+        "browR.y": [ { "t": 0, "v": 0 }, { "t": 0.2, "v": -4 }, { "t": 0.65, "v": 0 } ],
+        "mouth.d": [ { "t": 0, "v": "M219 186 C230 197 250 197 261 186" }, { "t": 0.2, "v": "M216 185 C229 202 251 202 264 185", "ease": "outBack" }, { "t": 0.65, "v": "M219 186 C230 197 250 197 261 186" } ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "typing": { "type": "bool", "default": false, "note": "true while the email field is being typed in" },
+      "caret": { "type": "number", "default": 0, "min": 0, "max": 1, "note": "caret position across the email field, 0=left 1=right" },
+      "password": { "type": "bool", "default": false, "note": "true while the password field is focused" },
+      "success": { "type": "trigger", "note": "fire on successful login" },
+      "error": { "type": "trigger", "note": "fire on failed login" },
+      "boop": { "type": "trigger", "note": "fired by clicking Pip; host may also fire it" }
+    },
+    "layers": [
+      { "name": "base", "initial": "idle", "states": { "idle": { "clip": "breathe" } } },
+      {
+        "name": "blink", "initial": "open",
+        "states": { "open": {}, "blink": { "clip": "blink" } },
+        "transitions": [
+          { "from": "open", "to": "blink", "after": [2.5, 5.5], "when": "!password", "duration": 0.06 },
+          { "from": "blink", "to": "open", "onDone": true, "duration": 0.06 }
+        ]
+      },
+      {
+        "name": "mood", "initial": "idle",
+        "states": {
+          "idle": {},
+          "celebrate": { "clip": "celebrate" },
+          "shake": { "clip": "shake" },
+          "wiggle": { "clip": "wiggle" }
+        },
+        "transitions": [
+          { "from": "*", "to": "celebrate", "when": "success", "duration": 0.12 },
+          { "from": "*", "to": "shake", "when": "error", "duration": 0.12 },
+          { "from": "idle", "to": "wiggle", "when": "boop", "duration": 0.1 },
+          { "from": "celebrate", "to": "idle", "onDone": true, "duration": 0.3 },
+          { "from": "shake", "to": "idle", "onDone": true, "duration": 0.3 },
+          { "from": "wiggle", "to": "idle", "onDone": true, "duration": 0.25 }
+        ]
+      },
+      {
+        "name": "arms", "initial": "down",
+        "states": {
+          "down": {},
+          "covered": { "pose": "cover" },
+          "peek": { "pose": "peek" }
+        },
+        "transitions": [
+          { "from": "covered", "to": "down", "when": "!password", "duration": 0.5 },
+          { "from": "peek", "to": "down", "when": "!password", "duration": 0.5 },
+          { "from": "down", "to": "covered", "when": "password", "duration": 0.55, "ease": "inOutSine" },
+          { "from": "covered", "to": "peek", "after": 1.8, "when": "password", "duration": 0.45 },
+          { "from": "peek", "to": "covered", "after": 2.2, "when": "password", "duration": 0.45 }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "click", "target": "buddy", "do": [ { "fire": "boop" } ] }
+    ]
+  },
+  "bindings": [
+    { "target": "pupilL.x", "expr": "password ? 0 : (typing ? aimX(\"pupilL\", 96 + 288 * caret, 320, 10, 260) : lookX(\"pupilL\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
+    { "target": "pupilL.y", "expr": "password ? 0 : (typing ? aimY(\"pupilL\", 96 + 288 * caret, 320, 10, 260) : lookY(\"pupilL\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
+    { "target": "pupilR.x", "expr": "password ? 0 : (typing ? aimX(\"pupilR\", 96 + 288 * caret, 320, 10, 260) : lookX(\"pupilR\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
+    { "target": "pupilR.y", "expr": "password ? 0 : (typing ? aimY(\"pupilR\", 96 + 288 * caret, 320, 10, 260) : lookY(\"pupilR\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
+    { "target": "head.rotation", "expr": "password ? 0 : (typing ? aimX(\"head\", 96 + 288 * caret, 320, 16, 320) * 0.7 : lookX(\"head\", 12, 320) * 0.7)", "mode": "add", "spring": { "smooth": 0.16 }, "clamp": [-14, 14] },
+    { "target": "head.x", "expr": "password ? 0 : (typing ? aimX(\"head\", 96 + 288 * caret, 320, 14, 320) : lookX(\"head\", 8, 320))", "mode": "add", "spring": { "smooth": 0.16 } },
+    { "target": "head.y", "expr": "password ? 0 : (typing ? aimY(\"head\", 96 + 288 * caret, 320, 12, 320) * 0.7 : lookY(\"head\", 6, 320) * 0.5)", "mode": "add", "spring": { "smooth": 0.18 }, "clamp": [-6, 8] },
+    { "target": "torso.rotation", "expr": "password ? 0 : (typing ? aimX(\"head\", 96 + 288 * caret, 320, 12, 320) * 0.18 : lookX(\"head\", 12, 320) * 0.18)", "mode": "add", "spring": { "smooth": 0.3 }, "clamp": [-5, 5] },
+    { "target": "earL.rotation", "expr": "prop(\"head.rotation\")", "spring": { "stiffness": 110, "damping": 8 }, "output": "lag", "gain": 0.9, "mode": "add" },
+    { "target": "earR.rotation", "expr": "prop(\"head.rotation\")", "spring": { "stiffness": 110, "damping": 8 }, "output": "lag", "gain": 0.9, "mode": "add" },
+    { "target": "tuft.rotation", "expr": "prop(\"head.rotation\")", "spring": { "stiffness": 75, "damping": 7 }, "output": "lag", "gain": 1.0, "mode": "add" },
+    { "target": "caretBar.cx", "expr": "96 + 288 * caret", "mode": "set", "spring": { "smooth": 0.28 } },
+    { "target": "caretBar.opacity", "expr": "typing ? 0.95 : 0.3", "mode": "set", "spring": { "smooth": 0.12 } }
+  ]
+}
+

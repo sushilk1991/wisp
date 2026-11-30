@@ -1,0 +1,42 @@
+{
+  "wisp": "0.1",
+  "name": "toggle-lamp",
+  "description": "A lamp driven by the bool input \"on\". Click the lamp to toggle it, or set \"on\" from the host. The bulb, glow and shade color all change state over 0.3 s.",
+  "artboard": { "width": 300, "height": 260, "background": "#0f1116" },
+  "palette": { "offBulb": "#3a3f4a", "onBulb": "#ffd76a", "metal": "#7d879b" },
+  "nodes": [
+    { "id": "base", "type": "rect", "cx": 150, "cy": 226, "width": 96, "height": 14, "radius": 7, "fill": "$metal" },
+    { "id": "stem", "type": "rect", "cx": 150, "cy": 190, "width": 10, "height": 66, "radius": 5, "fill": "$metal" },
+    {
+      "id": "lampG",
+      "type": "group",
+      "origin": [150, 120],
+      "children": [
+        { "id": "glow", "type": "ellipse", "cx": 150, "cy": 120, "rx": 96, "ry": 88, "fill": "#ffd76a", "opacity": 0 },
+        { "id": "shade", "type": "path", "d": "M104 78 L196 78 L176 132 L124 132 Z", "fill": "#2b3140" },
+        { "id": "bulb", "type": "ellipse", "cx": 150, "cy": 136, "rx": 22, "ry": 16, "fill": "$offBulb" }
+      ]
+    }
+  ],
+  "poses": {
+    "off": { "bulb.fill": "$offBulb", "glow.opacity": 0, "shade.fill": "#2b3140" },
+    "on": { "bulb.fill": "$onBulb", "glow.opacity": 0.5, "shade.fill": "#3d4a63" }
+  },
+  "machine": {
+    "inputs": { "on": { "type": "bool", "default": false, "note": "lamp power" } },
+    "layers": [
+      {
+        "name": "power",
+        "initial": "off",
+        "states": { "off": { "pose": "off" }, "on": { "pose": "on" } },
+        "transitions": [
+          { "from": "off", "to": "on", "when": "on", "duration": 0.3, "ease": "inOutSine" },
+          { "from": "on", "to": "off", "when": "!on", "duration": 0.3, "ease": "inOutSine" }
+        ]
+      }
+    ],
+    "listeners": [
+      { "on": "click", "target": "lampG", "do": [{ "toggle": "on" }, { "emit": "toggled" }] }
+    ]
+  }
+}

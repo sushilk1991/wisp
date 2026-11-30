@@ -1,0 +1,65 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 5.0,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [300, 232] },
+    {
+      "at": 0.4,
+      "expect": {
+        "states": { "mood": "idle", "breath": "breathing" },
+        "drawn": ["headShape_path68", "mouthShape", "irisL_circle77", "irisR_circle87"]
+      }
+    },
+    { "at": 0.5, "pointer": [10, 232] },
+    {
+      "at": 1.4,
+      "expect": {
+        "values": {
+          "irisL.x": { "lt": -5.5 },
+          "irisR.x": { "lt": -5.5 },
+          "head.rotation": { "lt": -7.0 },
+          "body.rotation": { "lt": -1.5 }
+        },
+        "drawn": ["irisL_circle77", "irisR_circle87"]
+      }
+    },
+    { "at": 1.5, "pointer": [590, 232] },
+    {
+      "at": 2.4,
+      "expect": {
+        "values": {
+          "irisL.x": { "gt": 5.5 },
+          "irisR.x": { "gt": 5.5 },
+          "head.rotation": { "gt": 7.0 },
+          "body.rotation": { "gt": 1.5 }
+        },
+        "drawn": ["irisL_circle77", "irisR_circle87"]
+      }
+    },
+    { "at": 2.5, "pointer": [300, 10] },
+    {
+      "at": 3.4,
+      "expect": {
+        "values": {
+          "irisL.y": { "lt": -5.0 },
+          "irisR.y": { "lt": -5.0 }
+        }
+      }
+    },
+    { "at": 3.5, "pointer": [300, 590] },
+    {
+      "at": 4.4,
+      "expect": {
+        "values": {
+          "irisL.y": { "gt": 5.0 },
+          "irisR.y": { "gt": 5.0 }
+        }
+      }
+    }
+  ]
+}

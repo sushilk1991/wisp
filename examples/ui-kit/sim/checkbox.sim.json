@@ -1,0 +1,88 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.15,
+      "expect": {
+        "states": {
+          "state": "unchecked"
+        }
+      }
+    },
+    {
+      "at": 0.25,
+      "click": [
+        64,
+        64
+      ]
+    },
+    {
+      "at": 0.65,
+      "expect": {
+        "states": {
+          "state": "checked"
+        },
+        "events": [
+          "change"
+        ],
+        "values": {
+          "mark.stroke.trimEnd": {
+            "gt": 0.95
+          }
+        },
+        "drawn": [
+          "mark"
+        ]
+      }
+    },
+    {
+      "at": 0.9,
+      "set": {
+        "indeterminate": true
+      }
+    },
+    {
+      "at": 1.3,
+      "expect": {
+        "states": {
+          "state": "indeterminate"
+        },
+        "drawn": [
+          "box"
+        ],
+        "values": {
+          "mark.opacity": {
+            "gt": 0.9
+          },
+          "mark.stroke.trimEnd": {
+            "gt": 0.95
+          }
+        }
+      }
+    },
+    {
+      "at": 1.5,
+      "set": {
+        "indeterminate": false,
+        "checked": false
+      }
+    },
+    {
+      "at": 1.9,
+      "expect": {
+        "states": {
+          "state": "unchecked"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "wisp": "0.1",
+  "name": "spinner",
+  "description": "A looping circular loading spinner using stroke.trimOffset (0 -> 1 wrap-around) with a softly breathing arc length.",
+  "artboard": { "width": 200, "height": 200, "background": "#0f1218" },
+  "nodes": [
+    {
+      "id": "track",
+      "type": "ellipse",
+      "cx": 100,
+      "cy": 100,
+      "rx": 54,
+      "ry": 54,
+      "fill": null,
+      "stroke": { "color": "#222938", "width": 10 }
+    },
+    {
+      "id": "glowArc",
+      "type": "path",
+      "d": "M 100 46 A 54 54 0 1 1 99.99 46 Z",
+      "fill": null,
+      "opacity": 0.3,
+      "stroke": {
+        "color": "#7aa6ff",
+        "width": 16,
+        "cap": "round",
+        "trimStart": 0,
+        "trimEnd": 0.28,
+        "trimOffset": 0
+      }
+    },
+    {
+      "id": "arc",
+      "type": "path",
+      "d": "M 100 46 A 54 54 0 1 1 99.99 46 Z",
+      "fill": null,
+      "stroke": {
+        "color": "#5b8cff",
+        "width": 10,
+        "cap": "round",
+        "trimStart": 0,
+        "trimEnd": 0.28,
+        "trimOffset": 0
+      }
+    }
+  ],
+  "clips": {
+    "spin": {
+      "duration": 1.2,
+      "loop": "loop",
+      "tracks": {
+        "arc.stroke.trimOffset": [
+          { "t": 0, "v": 0 },
+          { "t": 1.2, "v": 1, "ease": "linear" }
+        ],
+        "glowArc.stroke.trimOffset": [
+          { "t": 0, "v": 0 },
+          { "t": 1.2, "v": 1, "ease": "linear" }
+        ],
+        "arc.stroke.trimEnd": [
+          { "t": 0, "v": 0.24 },
+          { "t": 0.6, "v": 0.42, "ease": "inOutSine" },
+          { "t": 1.2, "v": 0.24, "ease": "inOutSine" }
+        ],
+        "glowArc.stroke.trimEnd": [
+          { "t": 0, "v": 0.24 },
+          { "t": 0.6, "v": 0.42, "ease": "inOutSine" },
+          { "t": 1.2, "v": 0.24, "ease": "inOutSine" }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "layers": [
+      {
+        "name": "main",
+        "initial": "spinning",
+        "states": {
+          "spinning": { "clip": "spin" }
+        }
+      }
+    ]
+  }
+}

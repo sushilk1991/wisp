@@ -1,0 +1,200 @@
+{
+  "seed": 25,
+  "spec": "0.1.7",
+  "tolerance": 1e-9,
+  "shrinkChecks": 35,
+  "mismatch": {
+    "stepIndex": 0,
+    "step": {
+      "kind": "forceState",
+      "layer": "L0",
+      "state": "s1"
+    },
+    "kind": "events",
+    "message": "events diverged at step 0",
+    "maxAbsDelta": 0,
+    "samples": [
+      {
+        "path": "/length",
+        "reference": "1",
+        "rust": "2"
+      },
+      {
+        "path": "/0/type",
+        "reference": "statechange",
+        "rust": "input"
+      },
+      {
+        "path": "/0/layer",
+        "reference": "L0",
+        "rust": "(absent)"
+      },
+      {
+        "path": "/0/from",
+        "reference": "s0",
+        "rust": "(absent)"
+      },
+      {
+        "path": "/0/to",
+        "reference": "s1",
+        "rust": "(absent)"
+      },
+      {
+        "path": "/0/name",
+        "reference": "(absent)",
+        "rust": "b0"
+      },
+      {
+        "path": "/0/value",
+        "reference": "(absent)",
+        "rust": "true"
+      }
+    ],
+    "ts": [
+      {
+        "type": "statechange",
+        "layer": "L0",
+        "from": "s0",
+        "to": "s1",
+        "time": 0
+      }
+    ],
+    "rust": [
+      {
+        "type": "input",
+        "name": "b0",
+        "value": true,
+        "time": 0
+      },
+      {
+        "type": "statechange",
+        "layer": "L0",
+        "from": "s0",
+        "to": "s1",
+        "time": 0
+      }
+    ]
+  },
+  "doc": {
+    "wisp": "0.1",
+    "name": "fuzz-25",
+    "palette": {
+      "c0": "#be461b",
+      "c1": "#73564032",
+      "c2": "#862cbf"
+    },
+    "artboard": {
+      "width": 300,
+      "height": 400
+    },
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "path",
+        "d": "M 97.38 164.69 L 171.16 157.82 L 154.93 212.11 L 116.03 223.68 Z",
+        "stroke": {
+          "color": "#274a8f53",
+          "width": 5.64,
+          "cap": "butt",
+          "join": "bevel"
+        },
+        "scaleX": 1.31,
+        "scaleY": 0.61,
+        "opacity": 0.36
+      }
+    ],
+    "poses": {},
+    "clips": {
+      "c0": {
+        "duration": 1,
+        "loop": "once",
+        "tracks": {},
+        "oscEnvelope": {
+          "in": 0.15,
+          "out": 0.15
+        }
+      },
+      "c1": {
+        "duration": 0.51,
+        "loop": "once",
+        "tracks": {}
+      }
+    },
+    "machine": {
+      "inputs": {
+        "b0": {
+          "type": "bool",
+          "default": false
+        },
+        "v0": {
+          "type": "number",
+          "default": 0.77,
+          "min": 0,
+          "max": 1
+        }
+      },
+      "layers": [
+        {
+          "name": "L0",
+          "mode": "override",
+          "initial": "s0",
+          "states": {
+            "s0": {
+              "blend": {
+                "input": "v0",
+                "clips": [
+                  {
+                    "clip": "c0",
+                    "at": 0
+                  },
+                  {
+                    "clip": "c1",
+                    "at": 1
+                  }
+                ]
+              },
+              "onEnter": [
+                {
+                  "toggle": "b0"
+                }
+              ]
+            },
+            "s1": {
+              "blend": {
+                "input": "v0",
+                "clips": [
+                  {
+                    "clip": "c0",
+                    "at": 0
+                  },
+                  {
+                    "clip": "c1",
+                    "at": 1
+                  }
+                ]
+              },
+              "onExit": [
+                {
+                  "set": {
+                    "v0": 0.76
+                  }
+                }
+              ]
+            }
+          },
+          "transitions": []
+        }
+      ]
+    }
+  },
+  "script": {
+    "seed": 782,
+    "steps": [
+      {
+        "kind": "forceState",
+        "layer": "L0",
+        "state": "s1"
+      }
+    ]
+  }
+}

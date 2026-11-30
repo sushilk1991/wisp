@@ -1,0 +1,11 @@
+{
+  "seed": 1,
+  "until": 1.6,
+  "steps": [
+    { "at": 0.2, "expect": { "values": { "knobG.rotation": { "near": 90, "tol": 3 } } } },
+    { "at": 0.4, "set": { "p": 0.75 } },
+    { "at": 1.2, "expect": { "values": { "knobG.rotation": { "near": 270, "tol": 4 }, "readout.width": { "gt": 40 } } } },
+    { "at": 1.4, "set": { "p": 0 } },
+    { "at": 1.6, "expect": { "values": { "readout.width": { "lt": 30 } } } }
+  ]
+}

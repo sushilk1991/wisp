@@ -1,0 +1,26 @@
+{
+  "seed": 4,
+  "fps": 60,
+  "until": 4.0,
+  "continuity": {
+    "ignore": ["lidL.y", "lidR.y"],
+    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
+  },
+  "steps": [
+    { "at": 0.0, "pointer": [300, 232] },
+    { "at": 0.20, "fire": "cry" },
+    { "at": 0.30, "expect": { "states": { "mood": "cry" } }, "fire": "love" },
+    { "at": 0.40, "expect": { "states": { "mood": "love" } }, "fire": "no" },
+    { "at": 0.48, "expect": { "states": { "mood": "no" } }, "fire": "flail" },
+    { "at": 0.58, "expect": { "states": { "mood": "flail" } }, "fire": "laugh" },
+    { "at": 0.68, "expect": { "states": { "mood": "laugh" } }, "fire": "surprise" },
+    { "at": 0.78, "expect": { "states": { "mood": "surprise" } }, "fire": "cry" },
+    { "at": 1.15, "expect": { "states": { "mood": "cry" } }, "fire": "calm" },
+    { "at": 1.60, "expect": { "states": { "mood": "idle" } } },
+    { "at": 1.80, "fire": "flail" },
+    { "at": 2.10, "fire": "love" },
+    { "at": 2.25, "expect": { "states": { "mood": "love" } }, "fire": "no" },
+    { "at": 2.40, "expect": { "states": { "mood": "no" } } },
+    { "at": 3.60, "expect": { "states": { "mood": "idle" } } }
+  ]
+}

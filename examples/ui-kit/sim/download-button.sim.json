@@ -1,0 +1,124 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 2.8,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        80,
+        80
+      ]
+    },
+    {
+      "at": 0.15,
+      "expect": {
+        "states": {
+          "state": "idle"
+        }
+      }
+    },
+    {
+      "at": 0.25,
+      "click": [
+        80,
+        80
+      ]
+    },
+    {
+      "at": 0.45,
+      "expect": {
+        "states": {
+          "state": "downloading"
+        },
+        "events": [
+          "start"
+        ],
+        "drawn": [
+          "pctText"
+        ]
+      }
+    },
+    {
+      "at": 0.55,
+      "set": {
+        "progress": 0.5
+      }
+    },
+    {
+      "at": 0.72,
+      "expect": {
+        "states": {
+          "state": "downloading"
+        },
+        "values": {
+          "pctText.scaleX": {
+            "gt": 1.03
+          }
+        }
+      }
+    },
+    {
+      "at": 1,
+      "expect": {
+        "states": {
+          "state": "downloading"
+        },
+        "values": {
+          "progressRing.stroke.trimEnd": {
+            "gt": 0.4,
+            "lt": 0.6
+          }
+        },
+        "drawn": [
+          "pctText"
+        ]
+      }
+    },
+    {
+      "at": 1.15,
+      "set": {
+        "progress": 1
+      }
+    },
+    {
+      "at": 1.65,
+      "expect": {
+        "states": {
+          "state": "done"
+        },
+        "events": [
+          "done"
+        ],
+        "values": {
+          "progressRing.stroke.trimEnd": {
+            "gt": 0.95
+          }
+        },
+        "drawn": [
+          "iconMorph"
+        ]
+      }
+    },
+    {
+      "at": 2,
+      "set": {
+        "progress": 0
+      },
+      "fire": "reset"
+    },
+    {
+      "at": 2.5,
+      "expect": {
+        "states": {
+          "state": "idle"
+        },
+        "values": {
+          "progressRing.stroke.trimEnd": {
+            "lt": 0.05
+          }
+        }
+      }
+    }
+  ]
+}

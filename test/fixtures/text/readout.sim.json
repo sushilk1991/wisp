@@ -1,0 +1,15 @@
+{
+  "seed": 137,
+  "until": 4,
+  "steps": [
+    { "at": 0, "expect": { "drawn": ["title", "readout", "ink"], "states": { "layout": "normal" } } },
+    { "at": 0.2, "set": { "temp": -11.125 } },
+    { "at": 0.5, "set": { "active": false } },
+    { "at": 0.9, "expect": { "states": { "layout": "small" }, "values": { "readout.size": { "gt": 29 } } } },
+    { "at": 1.2, "set": { "temp": 32.675 } },
+    { "at": 1.85, "set": { "temp": -0.0049, "active": true } },
+    { "at": 2.3, "expect": { "states": { "layout": "normal" }, "values": { "readout.letterSpacing": { "gte": -0.5 } } } },
+    { "at": 2.4, "set": { "temp": 0 } },
+    { "at": 3, "set": { "temp": 29.25 } }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "name": "wisp",
+  "version": "0.1.0",
+  "description": "Agent-first interactive animation: vector art, clips, state machines and pointer interactivity in one readable JSON document.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "wisp": "./bin/wisp.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core/index.ts",
+    "./canvas": "./src/canvas/index.ts",
+    "./player": "./src/player/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:core": "vitest run test/core",
+    "test:canvas": "vitest run test/canvas",
+    "test:cli": "vitest run test/cli",
+    "e2e": "playwright test",
+    "build": "vite build",
+    "build:runtime": "node build/build-runtime.mjs",
+    "build:npm": "node build/npm/build.mjs",
+    "dev": "vite",
+    "studio": "vite --config studio/vite.config.ts",
+    "wasm": "sh src/core-wasm/build.sh",
+    "fuzz": "tsx test/fuzz/cli.ts",
+    "wisp": "tsx src/cli/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@napi-rs/canvas": "^0.1.60",
+    "fast-xml-parser": "^4.5.0",
+    "opentype.js": "^2.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "@types/opentype.js": "^1.3.10",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@napi-rs/canvas"
+    ]
+  }
+}

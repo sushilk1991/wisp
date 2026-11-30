@@ -1,0 +1,95 @@
+{
+  "wisp": "0.1",
+  "name": "diffdoc",
+  "artboard": {
+    "width": 200,
+    "height": 200,
+    "background": "#fff"
+  },
+  "nodes": [
+    {
+      "type": "group",
+      "id": "face",
+      "children": [
+        {
+          "type": "ellipse",
+          "id": "lidL",
+          "cx": 60,
+          "cy": 80,
+          "rx": 12,
+          "ry": 6,
+          "fill": "#333"
+        },
+        {
+          "type": "ellipse",
+          "id": "tearL",
+          "cx": 60,
+          "cy": 100,
+          "rx": 4,
+          "ry": 7,
+          "fill": "#6ec6ff",
+          "visible": false
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "blink": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "lidL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.04,
+            "v": 3
+          },
+          {
+            "t": 0.1,
+            "v": 6
+          },
+          {
+            "t": 0.2,
+            "v": 0
+          }
+        ]
+      }
+    }
+  },
+  "poses": {
+    "wet": {
+      "tearL.visible": true
+    }
+  },
+  "machine": {
+    "inputs": {
+      "go": {
+        "type": "trigger"
+      }
+    },
+    "layers": [
+      {
+        "name": "mood",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "blink"
+          },
+          "cry": {
+            "clip": "blink"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "idle",
+            "when": "go"
+          }
+        ]
+      }
+    ]
+  }
+}
