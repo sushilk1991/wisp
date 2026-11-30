@@ -11,6 +11,9 @@ import { analyzeScenario } from "../../studio/scenario.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const ex = (p: string) => join(ROOT, "examples", p);
+/** The number on Studio's "Continuity (n)" button. */
+const continuityCount = (trace: ReturnType<typeof analyzeScenario>): number =>
+  trace.continuity.reduce((n, f) => n + f.violations.length, 0);
 const names = (doc: string) => findSimScripts(ex(doc)).map((p) => relative(ex(""), p)).sort();
 
 async function cli(argv: string[]) {
@@ -219,5 +222,59 @@ describe("Studio's scenario runner", () => {
     }
     expect(scripts).toBeGreaterThan(80);
     expect(failures).toEqual([]);
+  });
+
+  it("flags no continuity pop in any example script, like `wisp check` (SPEC §11 L210)", () => {
+    const manifest = buildStudioManifest(ROOT);
+    const counts: string[] = [];
+    let total = 0;
+    for (const docPath of manifest.docs) {
+      const { doc } = parse(readFileSync(join(ROOT, docPath), "utf8"));
+      for (const sim of manifest.sims[docPath]!) {
+        const trace = analyzeScenario(doc!, JSON.parse(readFileSync(join(ROOT, sim), "utf8")));
+        const n = continuityCount(trace);
+        if (n > 0) { counts.push(`${sim}: ${n}`); total += n; }
+      }
+    }
+    expect(counts, `${counts.length} scripts, ${total} flags`).toEqual([]);
+  });
+
+  // `strip.x` follows input `x` through an unsprung binding, so a script decides each frame's change.
+  const BOUND = {
+    wisp: "0.1", name: "bound", description: "strip.x follows input x.", artboard: { width: 1200, height: 100 },
+    nodes: [{ type: "rect", id: "strip", cx: 60, cy: 50, width: 80, height: 80, fill: "#123456" }],
+    machine: { inputs: { x: { type: "number", default: 0 } }, layers: [{ name: "m", initial: "s", states: { s: {} } }] },
+    bindings: [{ target: "strip.x", expr: "x", mode: "set" }],
+  };
+  /** A script that sets `x` once per frame, so the recorded per-frame changes are exactly `deltas`. */
+  const driven = (deltas: number[]) => {
+    let x = 0;
+    return { until: (deltas.length + 10) / 60, steps: deltas.map((d, i) => ({ at: i / 60, set: { x: (x += d) } })) };
+  };
+  const both = async (name: string, script: unknown) => {
+    const docPath = write(`${name}.wisp.json`, BOUND);
+    const scriptPath = write(`${name}-run.json`, script);
+    const r = await cli(["sim", docPath, "--script", scriptPath, "--check-continuity", "--json"]);
+    const l210 = (JSON.parse(r.text).diagnostics as { code: string; path: string; message: string }[]).filter((d) => d.code === "L210");
+    const { doc } = parse(JSON.stringify(BOUND));
+    return { l210, trace: analyzeScenario(doc!, script as Parameters<typeof analyzeScenario>[1]) };
+  };
+
+  it("a real pop: the CLI reports one L210 and Studio one pop, at the same frame", async () => {
+    // Still for 20 frames, 300 px in one frame, still again.
+    const { l210, trace } = await both("pop", driven([...Array(20).fill(0), 300, ...Array(20).fill(0)]));
+    expect(l210).toHaveLength(1);
+    expect(l210[0]!.path).toBe("strip.x");
+    expect(continuityCount(trace)).toBe(1);
+    // The 300 px step is set at t=20/60, after frame 20 was drawn, so it shows on frame 21.
+    const frame = trace.continuity[0]!.frame;
+    expect(frame).toBe(21);
+    expect(l210[0]!.message).toContain(`one frame at t=${(frame / 60).toFixed(2)}`);
+  });
+
+  it("fast but smooth motion: 30 px every frame for half a second is flagged by neither", async () => {
+    const { l210, trace } = await both("smooth", driven([0, ...Array(30).fill(30), 0]));
+    expect(l210).toEqual([]);
+    expect(continuityCount(trace)).toBe(0);
   });
 });

@@ -42,6 +42,16 @@ function stateColorIndex(stateName: string): number {
   return Math.abs(h) % BAND_HUES.length;
 }
 
+/** The number of L210 pops in a trace: what `wisp check` would report. */
+function popCount(trace: ScenarioTrace): number {
+  return trace.continuity.reduce((n, cf) => n + cf.violations.length, 0);
+}
+
+/** "in one frame" or "over 2 frames". */
+function popSpan(frames: number): string {
+  return frames === 1 ? "in one frame" : `over ${frames} frames`;
+}
+
 function escapeHtml(s: string): string {
   return s
     .replaceAll("&", "&amp;")
@@ -166,7 +176,7 @@ export function createScenarioPanel(
   btnContinuity.type = "button";
   btnContinuity.className = "btn btn-xs";
   btnContinuity.setAttribute("aria-pressed", "false");
-  btnContinuity.title = "Highlight frames where L210 continuity check flags jumps";
+  btnContinuity.title = "Highlight the pops `wisp check` reports (L210): a jump of one to three frames";
   btnContinuity.textContent = "Continuity";
   btnContinuity.addEventListener("click", () => {
     showContinuity = !showContinuity;
@@ -244,7 +254,7 @@ export function createScenarioPanel(
   function syncContinuityButton(): void {
     btnContinuity.classList.toggle("active", showContinuity);
     btnContinuity.setAttribute("aria-pressed", String(showContinuity));
-    const count = trace?.continuity.length ?? 0;
+    const count = trace ? popCount(trace) : 0;
     btnContinuity.classList.toggle("has-warn", count > 0);
     btnContinuity.textContent = trace ? `Continuity (${count})` : "Continuity";
   }
@@ -384,14 +394,14 @@ export function createScenarioPanel(
 
       const head = document.createElement("div");
       head.className = "scenario-detail-head mono";
-      head.innerHTML = `<span class="sev-pill sev-warning">L210</span><span class="scenario-detail-meta">Continuity jump at ${contAtFrame.time.toFixed(2)}s (frame ${contAtFrame.frame})</span>`;
+      head.innerHTML = `<span class="sev-pill sev-warning">L210</span><span class="scenario-detail-meta">Pop at ${contAtFrame.time.toFixed(2)}s (frame ${contAtFrame.frame})</span>`;
 
       const list = document.createElement("div");
       list.className = "scenario-checks-list mono";
       for (const v of contAtFrame.violations) {
         const row = document.createElement("div");
         row.className = "scenario-check-row warn";
-        row.innerHTML = `<span class="sc-mark">!</span><span class="sc-label">${escapeHtml(v.prop)}</span><span class="sc-exp">limit <b>${v.limit}</b></span><span class="sc-act">jumped <b>${v.delta.toFixed(2)}</b></span>`;
+        row.innerHTML = `<span class="sc-mark">!</span><span class="sc-label">${escapeHtml(v.prop)}</span><span class="sc-exp">limit <b>${v.limit}</b>, neighbours <b>${v.neighbour.toFixed(2)}</b></span><span class="sc-act">jumped <b>${v.delta.toFixed(2)}</b> ${popSpan(v.frames)}</span>`;
         list.appendChild(row);
       }
       detailBar.append(head, list);
@@ -545,10 +555,10 @@ export function createScenarioPanel(
 
     // 3. Continuity row (when toggled ON)
     if (showContinuity) {
-      const cCount = trace.continuity.length;
+      const cCount = popCount(trace);
       addLaneRow(
         "continuity",
-        cCount > 0 ? `${cCount} jump${cCount === 1 ? "" : "s"}` : "clean",
+        cCount > 0 ? `${cCount} pop${cCount === 1 ? "" : "s"}` : "clean",
         cCount > 0 ? "is-warn" : "is-pass",
         (lane) => {
           if (cCount === 0) {
@@ -565,9 +575,9 @@ export function createScenarioPanel(
             mk.className = "sc-cont-tick";
             mk.style.left = pctOf(cf.frame);
             mk.title =
-              `Continuity jump @ ${cf.time.toFixed(2)}s (f${cf.frame})\n` +
+              `Pop @ ${cf.time.toFixed(2)}s (f${cf.frame})\n` +
               cf.violations
-                .map((v) => `${v.prop}: jumped ${v.delta.toFixed(2)} (limit ${v.limit})`)
+                .map((v) => `${v.prop}: jumped ${v.delta.toFixed(2)} ${popSpan(v.frames)} (limit ${v.limit}, neighbours ${v.neighbour.toFixed(2)})`)
                 .join("\n");
             mk.addEventListener("mouseenter", () => {
               hoveredContinuity = cf;
@@ -672,12 +682,16 @@ export function createScenarioPanel(
     }
 
     // Full-height amber highlight columns when "Show continuity" is enabled
+    // (one column per frame of a burst, so a two- or three-frame pop reads as a short band).
     if (showContinuity) {
       for (const cf of trace.continuity) {
-        const col = document.createElement("div");
-        col.className = "sc-cont-guide";
-        col.style.left = pctOf(cf.frame);
-        overlayWrap.appendChild(col);
+        const longest = Math.max(...cf.violations.map((v) => v.frames));
+        for (let f = cf.frame; f < cf.frame + longest; f++) {
+          const col = document.createElement("div");
+          col.className = "sc-cont-guide";
+          col.style.left = pctOf(f);
+          overlayWrap.appendChild(col);
+        }
       }
     }
 

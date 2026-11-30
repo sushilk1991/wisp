@@ -11,6 +11,7 @@ import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../core/instance.
 import { checkInputDrive, checkTriggerFire } from "./inputs.ts";
 import type { RecordSimStep } from "./record.ts";
 import { CliError, diag, readText, type Write } from "./common.ts";
+import { ABRUPT, ContinuityRecorder, MAX_BURST, type ContinuityOverrides } from "./continuity.ts";
 
 export interface SimExpect {
   states?: Record<string, string>;
@@ -22,11 +23,7 @@ export interface SimExpect {
   settled?: boolean;
 }
 export interface SimStep extends RecordSimStep { expect?: SimExpect; snapshot?: string }
-export interface ContinuityOverrides {
-  ignore?: string[];
-  limits?: { position?: number; rotation?: number; scale?: number; opacity?: number };
-  reason?: string;
-}
+export type { ContinuityOverrides } from "./continuity.ts";
 export interface SimScript { seed?: number; fps?: number; until?: number; steps?: SimStep[]; continuity?: ContinuityOverrides }
 
 export interface SimOptions {
@@ -56,9 +53,6 @@ export function readSimScript(scriptPath: string): SimScript {
 }
 
 const MAX_SIM_SECONDS = 600;
-// SPEC §11 L210 burst rule, see checkContinuityAll.
-const ABRUPT = 2.5;
-const MAX_BURST = 3;
 
 /** Flatten instance subtrees into path → info (paths are `/`-separated, SPEC §21). */
 function instanceIndex(inst: WispInstance): Map<string, InstanceSubtreeInfo> {
@@ -128,101 +122,25 @@ export async function runSim(core: CoreApi, doc: WispDoc, script: SimScript, scr
     else trace.push(`t=${e.time.toFixed(2)} input ${e.name}=${String(e.value)}`);
   });
 
+  // SPEC §11 L210: the rule itself (sampling, the burst search, limits and overrides) is
+  // src/cli/continuity.ts, shared with Studio; this turns its pops into diagnostics.
   const checkContinuity = !!opts.checkContinuity;
-  const props = new Set<string>();
-  if (checkContinuity) {
-    for (const c of Object.values(doc.clips ?? {})) { Object.keys(c.tracks ?? {}).forEach((p) => props.add(p)); Object.keys(c.osc ?? {}).forEach((p) => props.add(p)); }
-    for (const p of Object.values(doc.poses ?? {})) Object.keys(p).filter((k) => k !== "$extends").forEach((k) => props.add(k));
-    for (const b of doc.bindings ?? []) props.add(b.target);
-  }
   const contOverrides = script.continuity ?? {};
   const contIgnored = new Set(contOverrides.ignore ?? []);
   const contLimits = contOverrides.limits ?? {};
-  const limitFor = (p: string): number | null => {
-    if (contIgnored.has(p)) return null;
-    const seg = p.split(".");
-    const name = seg[seg.length - 1]!;
-    if (name === "rotation") return contLimits.rotation ?? 14;
-    if (name === "opacity") return contLimits.opacity ?? 0.4;
-    if (name === "scale" || name === "scaleX" || name === "scaleY") return contLimits.scale ?? 0.25;
-    if (["x", "y", "cx", "cy", "rx", "ry", "width", "height", "radius"].includes(name)) return contLimits.position ?? 16;
-    return null;
-  };
-  // Only properties with a limit are sampled; one Float64Array per property, sized once.
-  const sampled = [...props].filter((p) => limitFor(p) !== null);
-  const samples = new Map<string, Float64Array>();
-  if (checkContinuity) for (const p of sampled) samples.set(p, new Float64Array(totalFrames + 1).fill(NaN));
-  let frameIndex = 0;
-  const recordContinuity = () => {
-    for (const [p, list] of samples) {
-      const v = inst.value(p);
-      list[frameIndex] = typeof v === "number" && Number.isFinite(v) ? v : NaN;
-    }
-    frameIndex++;
-  };
-  const frameDelta = (values: Float64Array, frame: number, rotation: boolean): number => {
-    if (frame <= 0 || frame >= frameIndex) return 0;
-    const a = values[frame]!;
-    const b = values[frame - 1]!;
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
-    const absolute = Math.abs(a - b);
-    if (!rotation) return absolute;
-    const turn = absolute % 360;
-    return Math.min(turn, 360 - turn);
-  };
-  // SPEC §11 L210: a pop is a *burst* of one, two or three consecutive frames,
-  // each changing the property by more than its limit, whose smallest change is
-  // more than 2.5× the larger of the changes on the frame just before the burst
-  // and the frame just after it (a frame outside the script counts as no
-  // change). Bursts matter because a teleport smeared over two frames
-  // (0, 200, 200, 0) is invisible to a single-frame rule. Fast smooth motion — a
-  // page slide, an eased arrival, a four-frame blink — has neighbours of a
-  // similar size and passes.
+  const recorder = checkContinuity ? new ContinuityRecorder(doc, contOverrides, totalFrames) : null;
+  const recordContinuity = () => recorder!.record(inst);
   const checkContinuityAll = () => {
-    let order = 0;
-    const pops: { at: number; seq: number; d: Diagnostic }[] = [];
-    for (const [p, values] of samples) {
-      const lim = limitFor(p)!;
-      if (frameIndex < 2) continue;
-      const rotation = p.endsWith(".rotation");
-      const frames = frameIndex - 1;
-      const delta = (i: number) => (i >= 1 && i <= frames ? frameDelta(values, i, rotation) : 0);
-      for (let i = 1; i <= frames; ) {
-        if (delta(i) <= lim) { i++; continue; }
-        const runStart = i;
-        while (i <= frames && delta(i) > lim) i++;
-        const runEnd = i - 1;
-        // Try every burst of one to three frames inside this run; keep the one
-        // that clears the neighbours by the widest margin (earliest wins ties).
-        let best: { start: number; width: number; smallest: number; neighbour: number; ratio: number } | null = null;
-        for (let width = 1; width <= MAX_BURST; width++) {
-          for (let start = runStart; start + width - 1 <= runEnd; start++) {
-            let smallest = Infinity;
-            for (let f = start; f < start + width; f++) smallest = Math.min(smallest, delta(f));
-            const neighbour = Math.max(delta(start - 1), delta(start + width));
-            const ratio = neighbour > 0 ? smallest / neighbour : Infinity;
-            if (smallest > ABRUPT * neighbour && (!best || ratio > best.ratio)) {
-              best = { start, width, smallest, neighbour, ratio };
-            }
-          }
-        }
-        if (!best) continue;
-        const at = best.start / fps;
-        const span = best.width === 1
-          ? `one frame at t=${at.toFixed(2)}`
-          : `${best.width} frames from t=${at.toFixed(2)} to t=${((best.start + best.width - 1) / fps).toFixed(2)}`;
-        pops.push({
-          at,
-          seq: order++,
-          d: diag("L210", p,
-            `${p} popped ${best.smallest.toFixed(2)} over ${span} (limit ${lim}, neighbouring frames changed ${best.neighbour.toFixed(2)}; a burst of up to ${MAX_BURST} frames whose smallest change is more than ${ABRUPT}× the neighbours is a jump)`,
-            "make the change continuous (lengthen the transition, ease the keys, or step the host input with a spring) or declare the jump in the script",
-            "warning"),
-        });
-      }
+    for (const pop of recorder!.pops()) {
+      const at = pop.start / fps;
+      const span = pop.width === 1
+        ? `one frame at t=${at.toFixed(2)}`
+        : `${pop.width} frames from t=${at.toFixed(2)} to t=${((pop.start + pop.width - 1) / fps).toFixed(2)}`;
+      failures.push(diag("L210", pop.prop,
+        `${pop.prop} popped ${pop.smallest.toFixed(2)} over ${span} (limit ${pop.limit}, neighbouring frames changed ${pop.neighbour.toFixed(2)}; a burst of up to ${MAX_BURST} frames whose smallest change is more than ${ABRUPT}× the neighbours is a jump)`,
+        "make the change continuous (lengthen the transition, ease the keys, or step the host input with a spring) or declare the jump in the script",
+        "warning"));
     }
-    pops.sort((a, b) => a.at - b.at || a.seq - b.seq);
-    for (const pop of pops) failures.push(pop.d);
   };
 
   // Script-supplied snapshot names are untrusted input: they are resolved

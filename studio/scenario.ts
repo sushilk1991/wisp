@@ -7,6 +7,7 @@
 import type { DisplayList, WispDoc, WispEvent, WispInstance } from "../src/core/types.ts";
 import { createInstance } from "../src/core/index.ts";
 import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../src/core/instance.ts";
+import { ContinuityRecorder, type ContinuityOverrides } from "../src/cli/continuity.ts";
 
 export interface SimExpect {
   states?: Record<string, string>;
@@ -39,11 +40,7 @@ export interface SimScript {
   fps?: number;
   until?: number;
   steps?: SimStep[];
-  continuity?: {
-    ignore?: string[];
-    limits?: { position?: number; rotation?: number; scale?: number; opacity?: number };
-    reason?: string;
-  };
+  continuity?: ContinuityOverrides;
 }
 
 export interface ScenarioCheckDetail {
@@ -93,12 +90,19 @@ export interface ScenarioStepMarker {
   hasInput: boolean;
 }
 
+/** One L210 pop (SPEC §11), as `wisp check` reports it: a burst of one to three frames. */
 export interface ScenarioContinuityViolation {
   prop: string;
+  /** The smallest per-frame change inside the burst. */
   delta: number;
   limit: number;
+  /** How many frames the burst lasts (1 to 3), starting at its record's `frame`. */
+  frames: number;
+  /** The larger change on the frame just before and the frame just after the burst. */
+  neighbour: number;
 }
 
+/** The pops that start on one frame. `continuityByFrame` also maps a burst's later frames to it. */
 export interface ScenarioContinuityFrame {
   frame: number;
   time: number;
@@ -400,63 +404,9 @@ export function analyzeScenario(doc: WispDoc, script: SimScript): ScenarioTrace 
     if (ev.type === "event") eventsSinceExpect.push(ev.name);
   });
 
-  // Continuity tracking (matches CLI `wisp sim --check-continuity` + 0.1.8 rotation mod 360°)
-  const contProps = new Set<string>();
-  for (const c of Object.values(doc.clips ?? {})) {
-    Object.keys(c.tracks ?? {}).forEach((p) => contProps.add(p));
-    Object.keys(c.osc ?? {}).forEach((p) => contProps.add(p));
-  }
-  for (const p of Object.values(doc.poses ?? {})) {
-    Object.keys(p)
-      .filter((k) => k !== "$extends")
-      .forEach((k) => contProps.add(k));
-  }
-  for (const b of doc.bindings ?? []) contProps.add(b.target);
-
-  const contIgnored = new Set(script.continuity?.ignore ?? []);
-  const contLimits = script.continuity?.limits ?? {};
-  const limitFor = (p: string): number | null => {
-    if (contIgnored.has(p)) return null;
-    const seg = p.split(".");
-    const name = seg[seg.length - 1]!;
-    if (name === "rotation") return contLimits.rotation ?? 14;
-    if (name === "opacity") return contLimits.opacity ?? 0.4;
-    if (name === "scale" || name === "scaleX" || name === "scaleY") return contLimits.scale ?? 0.25;
-    if (["x", "y", "cx", "cy", "rx", "ry", "width", "height", "radius"].includes(name)) {
-      return contLimits.position ?? 16;
-    }
-    return null;
-  };
-
-  let prevCont: Map<string, number> | null = null;
-  const continuity: ScenarioContinuityFrame[] = [];
-  const continuityByFrame = new Map<number, ScenarioContinuityFrame>();
-
-  const checkContinuityFrame = (f: number) => {
-    const now = new Map<string, number>();
-    for (const p of contProps) {
-      const v = inst.value(p);
-      if (typeof v === "number") now.set(p, v);
-    }
-    if (prevCont) {
-      const violations: ScenarioContinuityViolation[] = [];
-      for (const [p, v] of now) {
-        const pv = prevCont.get(p);
-        const lim = limitFor(p);
-        if (pv === undefined || lim === null) continue;
-        const abs = Math.abs(v - pv);
-        const turn = abs % 360;
-        const delta = p.endsWith(".rotation") ? Math.min(turn, 360 - turn) : abs;
-        if (delta > lim) violations.push({ prop: p, delta, limit: lim });
-      }
-      if (violations.length > 0) {
-        const rec: ScenarioContinuityFrame = { frame: f, time: f / FPS, violations };
-        continuity.push(rec);
-        continuityByFrame.set(f, rec);
-      }
-    }
-    prevCont = now;
-  };
+  // Continuity: the same recorder and rule as `wisp check` (src/cli/continuity.ts), sampled at the same
+  // point of each frame (frame 0 after its steps, later frames before theirs), so the counts agree.
+  const continuityRecorder = new ContinuityRecorder(doc, script.continuity ?? {}, totalFrames);
 
   // Layer state band tracking
   const layerNames = (doc.machine?.layers ?? []).map((l) => l.name);
@@ -550,7 +500,7 @@ export function analyzeScenario(doc: WispDoc, script: SimScript): ScenarioTrace 
   inst.advance(0);
   processStepsAtFrame(0, 0);
   recordLayerStates(0);
-  checkContinuityFrame(0);
+  continuityRecorder.record(inst);
   pointerByFrame[0] = curPointer ? [curPointer[0], curPointer[1]] : null;
 
   // Frames 1..totalFrames
@@ -558,15 +508,33 @@ export function analyzeScenario(doc: WispDoc, script: SimScript): ScenarioTrace 
     currentFrame = f;
     inst.advance(DT);
     const t = f / FPS;
+    continuityRecorder.record(inst);
     processStepsAtFrame(f, t);
     recordLayerStates(f);
-    checkContinuityFrame(f);
     pointerByFrame[f] = curPointer ? [curPointer[0], curPointer[1]] : null;
   }
 
   for (const ln of layerNames) {
     const open = openBands.get(ln);
     if (open) layerBands.get(ln)!.push(open);
+  }
+
+  // One record per frame on which pops start; a two- or three-frame burst also answers for its later
+  // frames in continuityByFrame, so the detail bar shows it wherever the playhead is inside it.
+  const continuity: ScenarioContinuityFrame[] = [];
+  const continuityByFrame = new Map<number, ScenarioContinuityFrame>();
+  for (const pop of continuityRecorder.pops()) {
+    let rec = continuityByFrame.get(pop.start);
+    if (!rec || rec.frame !== pop.start) {
+      rec = { frame: pop.start, time: pop.start / FPS, violations: [] };
+      continuity.push(rec);
+      continuityByFrame.set(pop.start, rec);
+    }
+    rec.violations.push({ prop: pop.prop, delta: pop.smallest, limit: pop.limit, frames: pop.width, neighbour: pop.neighbour });
+  }
+  for (const rec of continuity) {
+    const longest = Math.max(...rec.violations.map((v) => v.frames));
+    for (let f = rec.frame + 1; f < rec.frame + longest; f++) if (!continuityByFrame.has(f)) continuityByFrame.set(f, rec);
   }
 
   const passedCount = expects.filter((e) => e.passed).length;
