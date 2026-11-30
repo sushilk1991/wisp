@@ -1,69 +1,48 @@
 #!/usr/bin/env node
 /**
- * Build a publishable npm package into `dist/npm/`.
+ * Build the publishable npm package into `dist/npm/`.
+ *
+ *   node build/npm/build.mjs        (also: pnpm build:npm)
  *
  * Produces:
- *   index.js / core.js / canvas.js / player.js   ESM bundles (+ .d.ts)
- *   dist/wisp.player.min.js                      ESM, minified
- *   dist/wisp.player.iife.min.js                 IIFE, minified, global `Wisp`
+ *   index.js / core.js / canvas.js / player.js   ESM bundles (+ types/**.d.ts)
+ *   dist/wisp.player.min.js                      ESM, minified browser player
+ *   dist/wisp.player.iife.min.js                 IIFE, minified, global `Wisp`, registers <wisp-player>
  *   lib/cli/wisp.mjs (+ lazy chunks)             the CLI, plain Node ESM (no tsx)
- *   skills/wisp/SKILL.md, docs/SPEC.md, README.md, LICENSE
+ *   skills/wisp/SKILL.md, docs/*.md, examples/cookbook/, README.md, LICENSE
  *   package.json with exports/types/bin/files/engines
  *
- * Light by design: esbuild (already a vite dependency) and the TypeScript compiler
- * that the repo already uses. No new toolchain, no bundler config to trust.
- *
- *   node build/npm/build.mjs [--keep-temp]
+ * The published name lives in PACKAGE_NAME below and nowhere else in the build: the
+ * version comes from the root package.json, and the install proof and the workflows read
+ * both from the generated dist/npm/package.json.
  */
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { loadEsbuild } from "../load-esbuild.mjs";
 
-/**
- * esbuild ships as a transitive dependency (through vite) in a pnpm store, so a plain
- * `import "esbuild"` can fail from this directory. Resolve it, then fall back to
- * vite's own nested copy.
- */
-async function loadEsbuild() {
-  const require = createRequire(import.meta.url);
-  try {
-    return await import(pathToFileURL(require.resolve("esbuild")).href);
-  } catch {}
-  // pnpm layout: node_modules/vite -> .pnpm/vite@x/node_modules/vite, and esbuild is a
-  // sibling inside the same .pnpm/<pkg>/node_modules directory.
-  const viteEntry = realpathSync(require.resolve("vite"));
-  const storeModules = resolve(dirname(viteEntry), "..", "..", ".."); // .../node_modules
-  const nested = join(storeModules, "esbuild", "lib", "main.js");
-  return await import(pathToFileURL(nested).href);
-}
+/** The npm package name. `wisp` on npm is an unrelated project, so the CLI also answers to `wisp-anim`. */
+export const PACKAGE_NAME = "wisp-anim";
 
-const esbuild = await loadEsbuild();
-const { build } = esbuild;
+const REPOSITORY = "sushilk1991/wisp";
+const HOMEPAGE = "https://sushilk1991.github.io/wisp/";
+
+const { build } = await loadEsbuild();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(HERE, "..", "..");
 const OUT = join(PKG_ROOT, "dist", "npm");
 const TYPES_TMP = join(OUT, ".types-tmp");
 
-const VERSION = JSON.parse(readFileSync(join(PKG_ROOT, "package.json"), "utf8")).version ?? "0.1.0";
+const ROOT_PKG = JSON.parse(readFileSync(join(PKG_ROOT, "package.json"), "utf8"));
+const VERSION = ROOT_PKG.version;
 const SPEC_VERSION = (() => {
   const spec = readFileSync(join(PKG_ROOT, "docs", "SPEC.md"), "utf8");
-  return (spec.match(/revision (\d+\.\d+\.\d+)/i) ?? [])[1] ?? VERSION;
+  return (spec.match(/spec revision (\d+\.\d+\.\d+)/i) ?? spec.match(/revision (\d+\.\d+\.\d+)/i) ?? [])[1] ?? VERSION;
 })();
 
-/** Everything the platform bundles must not swallow: native, optional, or CLI-only. */
+/** Everything the bundles must not swallow: the native canvas binding and the MCP SDK. */
 const EXTERNAL = ["@napi-rs/canvas", "@modelcontextprotocol/sdk", "@modelcontextprotocol/sdk/*"];
 
 const log = (...a) => console.log("[build:npm]", ...a);
@@ -73,12 +52,23 @@ function clean() {
   mkdirSync(OUT, { recursive: true });
 }
 
-/** One library entry point as an ESM bundle plus its declarations. */
-async function libraryEntry(name, entry) {
+/**
+ * The four library entry points in one build, so the engine they share lands once in
+ * `lib/shared/` instead of being copied into each (index.js and core.js are otherwise the
+ * same 370 kB).
+ */
+async function libraryEntries() {
   await build({
-    entryPoints: [join(PKG_ROOT, entry)],
-    outfile: join(OUT, `${name}.js`),
+    entryPoints: {
+      index: join(PKG_ROOT, "src", "index.ts"),
+      core: join(PKG_ROOT, "src", "core", "index.ts"),
+      canvas: join(PKG_ROOT, "src", "canvas", "index.ts"),
+      player: join(PKG_ROOT, "src", "player", "index.ts"),
+    },
+    outdir: OUT,
     bundle: true,
+    splitting: true,
+    chunkNames: "lib/shared/[name]-[hash]",
     format: "esm",
     platform: "neutral",
     target: ["es2021"],
@@ -87,16 +77,14 @@ async function libraryEntry(name, entry) {
     sourcemap: false,
     logLevel: "warning",
   });
-  log(`${name}.js`);
+  log("index.js, core.js, canvas.js, player.js (+ lib/shared/)");
 }
 
 /**
- * Browser runtime bundles: ESM + IIFE, both minified, for `<script>` and `import`.
- * These are the slim runtime produced by `build/build-runtime.mjs` (validation kept,
- * authoring-only lint and long hint tables left out) — the same files `dist/SIZE.md`
- * measures, so the size the docs quote is the size the package ships.
+ * Browser runtime bundles: ESM + IIFE, both minified, for `<script>` and `import`. These are
+ * the slim runtime from `build/build-runtime.mjs`, the same files `dist/SIZE.md` measures.
  */
-async function browserRuntimes() {
+function browserRuntimes() {
   execFileSync(process.execPath, [join(PKG_ROOT, "build", "build-runtime.mjs")], {
     cwd: PKG_ROOT,
     stdio: ["ignore", "ignore", "inherit"],
@@ -109,9 +97,9 @@ async function browserRuntimes() {
 }
 
 /**
- * The CLI as a single Node bundle. It lands in `lib/cli/` because the CLI resolves
- * shared assets (skill, docs, the IIFE runtime) relative to `import.meta.url` with
- * `../..` — from `lib/cli/` that is the package root, which is where we put them.
+ * The CLI as a Node bundle with one lazy chunk per command module. It lands in `lib/cli/`
+ * because the CLI finds the skill, the docs and the IIFE player relative to
+ * `import.meta.url` with `../..`, which from `lib/cli/` is the package root.
  */
 async function cli() {
   await build({
@@ -119,16 +107,15 @@ async function cli() {
     outExtension: { ".js": ".mjs" },
     outdir: join(OUT, "lib", "cli"),
     bundle: true,
-    // One chunk per lazily imported command module: `validate`, `lint` and `sim` never
-    // load the canvas binding, the MCP SDK or the font and SVG parsers. Chunks stay flat
-    // in lib/cli/ so `../..` from any of them is still the package root.
     splitting: true,
     chunkNames: "[name]-[hash]",
     format: "esm",
     platform: "node",
-    target: ["node18"],
-    // Only the checkout's `wisp dev` loads Vite.
+    target: ["node20"],
+    // Only the checkout's `wisp dev` loads Vite (it serves the Studio sources).
     external: [...EXTERNAL, "vite"],
+    // `--version` and the MCP server's version (same define as build/build-cli.mjs).
+    define: { __WISP_VERSION__: JSON.stringify(VERSION) },
     legalComments: "none",
     banner: { js: "#!/usr/bin/env node" },
     logLevel: "warning",
@@ -167,33 +154,26 @@ function types() {
   const tsc = join(PKG_ROOT, "node_modules", ".bin", "tsc");
   try {
     execFileSync(existsSync(tsc) ? tsc : "tsc", ["-p", tsconfig], { stdio: "inherit", cwd: PKG_ROOT });
-  } catch (error) {
-    // tsc emits declarations even when a *type* error is reported, and the error may come
-    // from code that is still being written elsewhere in the repo. Ship what was emitted and
-    // say so loudly instead of failing the package for someone else's in-flight change.
-    const emitted = existsSync(TYPES_TMP) && [...walk(TYPES_TMP)].some((f) => f.endsWith(".d.ts"));
-    if (!emitted) throw error;
-    log("! tsc reported type errors (see above) but declarations were emitted; continuing.");
-    log("! report those errors to the code owner — they are not packaging defects.");
+  } finally {
+    rmSync(tsconfig, { force: true });
   }
 
-  // Publish `types/` with the same shape, but make the files importable by consumers:
-  // `.ts` specifiers are not resolvable from a published .d.ts.
+  // `.ts` specifiers do not resolve from a published .d.ts.
   const outTypes = join(OUT, "types");
-  rmSync(outTypes, { recursive: true, force: true });
   cpSync(TYPES_TMP, outTypes, { recursive: true });
+  rmSync(TYPES_TMP, { recursive: true, force: true });
   let rewritten = 0;
   for (const file of walk(outTypes)) {
     if (!file.endsWith(".d.ts")) continue;
     const before = readFileSync(file, "utf8");
-    const after = before.replace(/(from\s+["'][^"']+)\.ts(["'])/g, "$1.js$2").replace(/(import\(["'][^"']+)\.ts(["']\))/g, "$1.js$2");
+    const after = before
+      .replace(/(from\s+["'][^"']+)\.ts(["'])/g, "$1.js$2")
+      .replace(/(import\(["'][^"']+)\.ts(["']\))/g, "$1.js$2");
     if (after !== before) {
       writeFileSync(file, after);
       rewritten++;
     }
   }
-  rmSync(TYPES_TMP, { recursive: true, force: true });
-  rmSync(tsconfig, { force: true });
   log(`types/ (${rewritten} declaration files had .ts specifiers rewritten)`);
 }
 
@@ -205,7 +185,25 @@ function* walk(dir) {
   }
 }
 
-/** Assets the CLI and docs need at runtime. */
+/**
+ * Studio, prebuilt, for `wisp dev` from an installed package: the CLI serves `studio-dist/`
+ * with node:http when there is no Vite config beside it. Entry: studio-dist/studio/index.html,
+ * its assets beside it in the same layout as dist/studio-static/.
+ */
+function studio() {
+  execFileSync(process.execPath, [join(PKG_ROOT, "build", "build-studio.mjs")], {
+    cwd: PKG_ROOT,
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  const source = join(PKG_ROOT, "dist", "studio-static");
+  if (!existsSync(join(source, "studio", "index.html"))) throw new Error("build:studio wrote no studio/index.html");
+  cpSync(source, join(OUT, "studio-dist"), { recursive: true });
+  const files = [...walk(join(OUT, "studio-dist"))];
+  const bytes = files.reduce((n, f) => n + statSync(f).size, 0);
+  log(`studio-dist/ (${files.length} files, ${(bytes / 1024).toFixed(0)} KiB)`);
+}
+
+/** Assets the CLI and an agent need at run time. A missing one fails the build. */
 function assets() {
   const copies = [
     ["skills/wisp/SKILL.md", "skills/wisp/SKILL.md"],
@@ -213,54 +211,73 @@ function assets() {
     ["docs/FORMAT.md", "docs/FORMAT.md"],
     ["docs/AUTHORING.md", "docs/AUTHORING.md"],
     ["docs/COOKBOOK.md", "docs/COOKBOOK.md"],
-    ["README.md", "README.md"],
-    ["LICENSE", "LICENSE"],
     ["examples/cookbook", "examples/cookbook"],
+    ["LICENSE", "LICENSE"],
   ];
   for (const [from, to] of copies) {
     const source = join(PKG_ROOT, from);
-    if (!existsSync(source)) {
-      log(`! missing ${from} (skipped)`);
-      continue;
-    }
+    if (!existsSync(source)) throw new Error(`missing ${from}`);
     mkdirSync(dirname(join(OUT, to)), { recursive: true });
     cpSync(source, join(OUT, to), { recursive: true });
-    log(to);
   }
-  // The repo may not carry a LICENSE at the package root; fall back to the repository's.
-  if (!existsSync(join(OUT, "LICENSE"))) {
-    const repoLicense = resolve(PKG_ROOT, "..", "..", "LICENSE");
-    if (existsSync(repoLicense)) {
-      cpSync(repoLicense, join(OUT, "LICENSE"));
-      log("LICENSE (from the repo root)");
-    }
-  }
+  if (existsSync(join(PKG_ROOT, "CHANGELOG.md"))) cpSync(join(PKG_ROOT, "CHANGELOG.md"), join(OUT, "CHANGELOG.md"));
+  // The repository README is written for GitHub (relative links, GIFs); npmjs.com gets its own.
+  const readme = readFileSync(join(HERE, "README.md"), "utf8")
+    .replaceAll("{{name}}", PACKAGE_NAME)
+    .replaceAll("{{version}}", VERSION)
+    .replaceAll("{{spec}}", SPEC_VERSION)
+    .replaceAll("{{homepage}}", HOMEPAGE)
+    .replaceAll("{{repository}}", REPOSITORY);
+  writeFileSync(join(OUT, "README.md"), readme);
+  log("README.md, LICENSE, skills/, docs/, examples/cookbook/");
 }
 
-/** The published manifest: runtime deps only, explicit exports, no dev surface. */
+/** The published manifest: runtime dependencies only, explicit exports, no dev surface. */
 function manifest() {
   const pkg = {
-    name: "wisp-anim",
-    version: `${VERSION}`,
+    name: PACKAGE_NAME,
+    version: VERSION,
     description:
-      "Agent-first interactive animation: vector art, timeline clips, a layered state machine and pointer interactivity in one readable JSON document.",
+      "Interactive vector animation an AI agent can write: art, timeline clips, a state machine and pointer interactivity in one readable JSON file, with a CLI that checks it and a 34 kB web player.",
+    keywords: [
+      "animation",
+      "interactive",
+      "vector",
+      "state-machine",
+      "canvas",
+      "web-component",
+      "player",
+      "rive",
+      "lottie",
+      "ai-agent",
+      "mcp",
+      "cli",
+    ],
+    homepage: HOMEPAGE,
+    bugs: { url: `https://github.com/${REPOSITORY}/issues` },
+    repository: { type: "git", url: `git+https://github.com/${REPOSITORY}.git` },
     license: "MIT",
     type: "module",
-    // Browser bundles and the CLI are self-contained; only the native raster backend is optional.
     exports: {
       ".": { types: "./types/index.d.ts", default: "./index.js" },
       "./core": { types: "./types/core/index.d.ts", default: "./core.js" },
       "./canvas": { types: "./types/canvas/index.d.ts", default: "./canvas.js" },
       "./player": { types: "./types/player/index.d.ts", default: "./player.js" },
-      "./types": { types: "./types/core/types.d.ts", default: "./types/core/types.d.ts" },
+      "./types": { types: "./types/core/types.d.ts" },
+      "./dist/*": "./dist/*",
       "./skills/wisp/SKILL.md": "./skills/wisp/SKILL.md",
       "./docs/*": "./docs/*",
       "./package.json": "./package.json",
     },
     main: "./index.js",
     types: "./types/index.d.ts",
-    bin: { wisp: "./lib/cli/wisp.mjs" },
-    sideEffects: false,
+    // A bare CDN URL (unpkg.com/<name>, cdn.jsdelivr.net/npm/<name>) serves the <script> player.
+    unpkg: "./dist/wisp.player.iife.min.js",
+    jsdelivr: "./dist/wisp.player.iife.min.js",
+    // Both names run the same CLI: `wisp` inside a project, `wisp-anim` for `npx` without one.
+    bin: { [PACKAGE_NAME]: "./lib/cli/wisp.mjs", wisp: "./lib/cli/wisp.mjs" },
+    // player.js and the browser bundles register the <wisp-player> element when imported.
+    sideEffects: ["./player.js", "./dist/*"],
     files: [
       "index.js",
       "core.js",
@@ -272,29 +289,29 @@ function manifest() {
       "skills/",
       "docs/",
       "examples/",
-      "README.md",
-      "LICENSE",
+      "studio-dist/",
+      "CHANGELOG.md",
     ],
-    engines: { node: ">=18" },
+    engines: { node: ">=20" },
     dependencies: {
       // `wisp mcp` only; everything else is bundled.
-      "@modelcontextprotocol/sdk": "^1.32.2",
+      "@modelcontextprotocol/sdk": ROOT_PKG.dependencies["@modelcontextprotocol/sdk"],
     },
     optionalDependencies: {
-      // The CLI's raster commands (`render`, `sheet`, `sim` snapshots) need a canvas.
-      // The library and the browser bundles work without it.
-      "@napi-rs/canvas": "^0.1.60",
+      // The CLI's raster commands (`check --sheet`, `render`, `sheet`, `record`). npm, pnpm and
+      // yarn install it by default; optional so a platform without a prebuilt binary can still
+      // install the library and the browser bundles, which never load it.
+      "@napi-rs/canvas": ROOT_PKG.dependencies["@napi-rs/canvas"],
     },
-    keywords: ["animation", "vector", "state-machine", "interactive", "agent", "canvas", "json"],
-    repository: { type: "git", url: "https://github.com/wisp-anim/wisp.git" },
+    publishConfig: { access: "public" },
     wisp: { spec: SPEC_VERSION },
   };
   writeFileSync(join(OUT, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
-  log(`package.json (spec ${SPEC_VERSION})`);
+  log(`package.json (${PACKAGE_NAME}@${VERSION}, spec ${SPEC_VERSION})`);
 }
 
 function report() {
-  const files = [...walk(OUT)].filter((f) => !f.includes("/.types-tmp/"));
+  const files = [...walk(OUT)];
   const bytes = files.reduce((n, f) => n + statSync(f).size, 0);
   log(`package ready: ${files.length} files, ${(bytes / 1024).toFixed(0)} KiB unpacked`);
   for (const f of files.sort((a, b) => statSync(b).size - statSync(a).size).slice(0, 6)) {
@@ -303,13 +320,11 @@ function report() {
 }
 
 clean();
-await libraryEntry("index", "src/index.ts");
-await libraryEntry("core", "src/core/index.ts");
-await libraryEntry("canvas", "src/canvas/index.ts");
-await libraryEntry("player", "src/player/index.ts");
-await browserRuntimes();
+await libraryEntries();
+browserRuntimes();
 await cli();
 types();
+studio();
 assets();
 manifest();
 report();

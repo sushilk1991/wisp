@@ -22,6 +22,14 @@ import type { RecordSimScript } from "./record.ts";
 const raster = () => import("./raster.ts");
 const canvasLib = () => import("@napi-rs/canvas");
 
+declare const __WISP_VERSION__: string | undefined;
+
+function packageVersion(): string {
+  if (typeof __WISP_VERSION__ !== "undefined") return __WISP_VERSION__;
+  const manifest = readFileSync(new URL("../../package.json", import.meta.url), "utf8");
+  return (JSON.parse(manifest) as { version: string }).version;
+}
+
 const CORE: CoreApi = { parse, lint, createInstance };
 async function loadCore(): Promise<CoreApi> {
   return CORE;
@@ -29,9 +37,9 @@ async function loadCore(): Promise<CoreApi> {
 
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
 /** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
-export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "help"] as const;
+export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "version", "help"] as const;
 export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background"]);
-export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
+export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "version", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
 
 function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -177,6 +185,7 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   new <name> [-o out.wisp.json]
   dev <file> [--port n]               open Wisp Studio on a document with live reload
   mcp                                 start Model Context Protocol server (stdio)
+  version, --version                  print the Wisp package version
   install-skill [--dir path] [--dry-run] [--yes]   install the Wisp authoring skill (dry-run by default)
   skill                               print the agent authoring guide`;
 
@@ -198,7 +207,8 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
   let args: Args;
   try { args = parseArgs(argv); }
   catch (e) { return reportError(write, argv.includes("--json"), e); }
-  const [cmd, file] = args.positional;
+  const [command, file] = args.positional;
+  const cmd = args.flags.has("version") ? "version" : command;
   if (args.flags.has("help") || args.flags.has("h")) {
     const help = cmd === "font" ? FONT_HELP : HELP;
     if (args.json) write(JSON.stringify({ ok: true, command: "help", help })); else write(help);
@@ -236,7 +246,12 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case "text": return await textCmd(file, args, write);
       case "font": return await fontCmd(file, args, write);
       case "dev": needFile(cmd, file); return await (await import("./dev.ts")).runDevCommand(file!, { port: flagNum(args, "port", 5173) }, write, args.json);
-      case "mcp": await (await import("../mcp/server.ts")).startWispMcpStdio(process.cwd(), run); return 0;
+      case "mcp": await (await import("../mcp/server.ts")).startWispMcpStdio(process.cwd(), run, packageVersion()); return 0;
+      case "version": {
+        const version = packageVersion();
+        write(args.json ? JSON.stringify({ ok: true, command: "version", version }) : version);
+        return 0;
+      }
       case "install-skill": return await installSkillCmd(args, write);
       case "skill": return skillCmd(args, write);
       default:

@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # release.yml runs this whole workflow before it publishes anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The tests call ffmpeg directly; no job-queue wrapper on a CI runner.
+  WISP_ENCODE_WRAPPER: "off"
+
+jobs:
+  node:
+    name: Node ${{ matrix.node }} · typecheck, tests, npm package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - name: Install FFmpeg (record and export tests)
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - run: pnpm install --frozen-lockfile
+      # test/cli/export-record.test.ts opens the exported page in Chromium.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build:runtime
+      - run: pnpm typecheck
+      - run: pnpm exec vitest run
+      - run: pnpm build:npm
+      - name: Outside-install proof (npm, pnpm, yarn)
+        run: node build/npm/install-proof.mjs --managers npm,pnpm,yarn
+
+  rust-wasm:
+    name: Rust workspace, WebAssembly engine, conformance through wasm
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      WASM_BINDGEN_VERSION: 0.2.105
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99"
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Cache wasm-bindgen ${{ env.WASM_BINDGEN_VERSION }}
+        id: wasm-bindgen-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/wasm-bindgen
+          key: wasm-bindgen-${{ env.WASM_BINDGEN_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install wasm-bindgen ${{ env.WASM_BINDGEN_VERSION }}
+        if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --locked --root ~/.local/wasm-bindgen
+      - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: cargo test --workspace --locked
+      - run: pnpm wasm
+      - name: Conformance suite through the WebAssembly engine
+        run: pnpm exec vitest run test/conformance
+        env:
+          WISP_ENGINE: wasm
+      - name: Frame parity, TypeScript against WebAssembly
+        run: pnpm exec tsx src/core-wasm/parity.ts
+
+  browser:
+    name: Browser suite and the packaged player in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build:runtime
+      - run: pnpm e2e
+      - run: pnpm build:npm
+      - name: Packaged player from a CDN-shaped URL, <wisp-player>, ES module, exported HTML
+        run: node build/npm/install-proof.mjs --managers npm --browser

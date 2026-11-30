@@ -27,6 +27,11 @@ export const CLI_BUNDLE = join(CLI_OUT_DIR, "wisp.mjs");
 export const CLI_MANIFEST = join(CLI_OUT_DIR, "manifest.json");
 const KEEP_MS = 24 * 60 * 60 * 1000;
 
+/** The version in the root package.json, compiled into the CLI as `__WISP_VERSION__`. */
+function rootVersion() {
+  return JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+}
+
 /** Build the bundle; returns sizes and timing. Throws on a build error. */
 export async function buildCli({ quiet = false } = {}) {
   const started = Date.now();
@@ -51,13 +56,17 @@ export async function buildCli({ quiet = false } = {}) {
     platform: "node",
     target: ["node18"],
     packages: "external",
+    // The CLI and the MCP server report this; read with a package.json fallback when the
+    // TypeScript sources run unbundled (tests, WISP_CLI=tsx).
+    define: { __WISP_VERSION__: JSON.stringify(rootVersion()) },
     metafile: true,
     legalComments: "none",
     logLevel: quiet ? "silent" : "warning",
     outdir: CLI_OUT_DIR,
   });
   // The build script itself counts as a source: changing how the bundle is made remakes it.
-  const inputs = [...Object.keys(result.metafile.inputs).filter((p) => !p.includes("node_modules")), "build/build-cli.mjs"]
+  // So does package.json, whose version is compiled in.
+  const inputs = [...Object.keys(result.metafile.inputs).filter((p) => !p.includes("node_modules")), "build/build-cli.mjs", "package.json"]
     .map((p) => relative(ROOT, resolve(ROOT, p)))
     .sort()
     .map((path) => ({ path, size: statSync(join(ROOT, path)).size }));

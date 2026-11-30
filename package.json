@@ -1,6 +1,7 @@
 {
   "name": "wisp",
-  "version": "0.1.0",
+  "version": "0.2.5",
+  "private": true,
   "description": "Agent-first interactive animation: vector art, clips, state machines and pointer interactivity in one readable JSON document.",
   "type": "module",
   "license": "MIT",
@@ -27,6 +28,7 @@
     "build:runtime": "node build/build-runtime.mjs",
     "build:npm": "node build/npm/build.mjs",
     "build:cli": "node build/build-cli.mjs",
+    "build:studio": "node build/build-studio.mjs",
     "prepare": "node build/build-cli.mjs --if-possible",
     "dev": "vite",
     "studio": "vite --config studio/vite.config.ts",

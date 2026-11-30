@@ -3,11 +3,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { callWispTool, WISP_TOOLS, type CliRunner } from "./tools.ts";
 
-export function createWispMcpServer(rootDir: string, runCli: CliRunner): Server {
+export function createWispMcpServer(rootDir: string, runCli: CliRunner, version: string): Server {
   const server = new Server(
     {
       name: "wisp-mcp",
-      version: "0.1.0",
+      version,
     },
     {
       capabilities: {
@@ -38,8 +38,8 @@ export function createWispMcpServer(rootDir: string, runCli: CliRunner): Server 
   return server;
 }
 
-export async function startWispMcpStdio(rootDir: string, runCli: CliRunner): Promise<void> {
-  const server = createWispMcpServer(rootDir, runCli);
+export async function startWispMcpStdio(rootDir: string, runCli: CliRunner, version: string): Promise<void> {
+  const server = createWispMcpServer(rootDir, runCli, version);
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

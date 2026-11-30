@@ -1,0 +1,200 @@
+name: Release
+
+# Does nothing until someone pushes a `v*` tag or starts it by hand. See docs/RELEASING.md.
+#
+# Publishing uses npm trusted publishing (OIDC from this workflow, no stored token). If the
+# repository has an NPM_TOKEN secret, that token is used instead (the documented fallback).
+# Modes:
+#   dry-run  pack and run `npm publish --dry-run` (default for a manual run)
+#   stage    `npm stage publish`: the version waits on npmjs.com until a maintainer approves it
+#            with 2FA (default for a tag; matches npm's default for new trusted publishers)
+#   direct   `npm publish`: live at once (the trusted publisher must allow `npm publish`)
+# A tag uses the repository variable NPM_PUBLISH_MODE when set, else `stage`.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run, stage or direct (stage and direct need a v* tag selected above)"
+        type: choice
+        options: [dry-run, stage, direct]
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Pack and prove the tarball
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      name: ${{ steps.meta.outputs.name }}
+      version: ${{ steps.meta.outputs.version }}
+      tarball: ${{ steps.pack.outputs.tarball }}
+      mode: ${{ steps.meta.outputs.mode }}
+      published: ${{ steps.meta.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:npm
+      - name: Read the package name and version; check the tag and the mode
+        id: meta
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          VAR_MODE: ${{ vars.NPM_PUBLISH_MODE }}
+          NPM_OWNER: ${{ vars.NPM_OWNER }}
+        run: |
+          name=$(node -p "require('./dist/npm/package.json').name")
+          version=$(node -p "require('./dist/npm/package.json').version")
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then mode=${VAR_MODE:-stage}; else mode=${INPUT_MODE:-dry-run}; fi
+          case "$mode" in dry-run|stage|direct) ;; *) echo "::error::unknown mode '$mode'"; exit 1;; esac
+          if [ "$mode" != "dry-run" ]; then
+            if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+              echo "::error::mode '$mode' publishes; run it on a v* tag, not on ${GITHUB_REF_NAME}"; exit 1
+            fi
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} does not match the package version v$version (root package.json)"; exit 1
+            fi
+          fi
+          # Published already (for example by hand, for the first release): skip npm, still make the
+          # GitHub release. A version number can never be published twice.
+          # Only skip for our own package: whoever owns the name could have published this version.
+          published=false
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            published=true
+            if [ "$mode" != "dry-run" ]; then
+              maintainers=$(npm view "$name" maintainers --json)
+              if [ -z "$NPM_OWNER" ] || ! printf '%s' "$maintainers" | NPM_OWNER="$NPM_OWNER" node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const m=[].concat(JSON.parse(s)).map(x=>typeof x==='string'?x.split(' ')[0]:x.name);process.exit(m.includes(process.env.NPM_OWNER)?0:1)})"; then
+                echo "::error::$name@$version is already on npm, and the repository variable NPM_OWNER is unset or not one of its maintainers ($maintainers). Refusing to release someone else's package."
+                exit 1
+              fi
+            fi
+            echo "::notice::$name@$version is already on npm (maintainer $NPM_OWNER); the publish step will be skipped"
+          fi
+          { echo "name=$name"; echo "version=$version"; echo "mode=$mode"; echo "published=$published"; } >> "$GITHUB_OUTPUT"
+          echo "### $name@$version · mode: $mode · already on npm: $published" >> "$GITHUB_STEP_SUMMARY"
+      - name: Pack
+        id: pack
+        run: |
+          mkdir -p release
+          tarball=$(cd dist/npm && npm pack --pack-destination ../../release --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s)[0].filename))")
+          cp dist/npm/dist/wisp.player.min.js dist/npm/dist/wisp.player.iife.min.js release/
+          (cd release && sha256sum -- ./* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+      - name: Prove this exact tarball outside the repository
+        run: node build/npm/install-proof.mjs --tarball "release/${{ steps.pack.outputs.tarball }}" --managers npm,pnpm,yarn
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm (${{ needs.package.outputs.mode }})
+    needs: package
+    if: needs.package.outputs.published != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Optional protection: add required reviewers to the `npm` environment in the repository settings.
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    outputs:
+      staged: ${{ steps.publish.outputs.staged }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release
+      # No `registry-url` here on purpose: it writes a placeholder token into .npmrc that
+      # would be tried instead of the OIDC exchange.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: npm new enough for trusted and staged publishing (>= 11.15)
+        run: |
+          npm --version
+          node -e "const [a,b]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&b>=15)?0:1)" "$(npm --version)" || npm install -g npm@11
+          npm --version
+      - name: Publish
+        id: publish
+        env:
+          MODE: ${{ needs.package.outputs.mode }}
+          # The leading ./ matters: npm reads `release/x.tgz` as the GitHub repository release/x.tgz.
+          TARBALL: ./release/${{ needs.package.outputs.tarball }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$MODE" = "dry-run" ]; then
+            npm publish "$TARBALL" --dry-run --access public
+            exit 0
+          fi
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "Publishing with the NPM_TOKEN secret (fallback path)."
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$HOME/.npmrc"
+            npm publish "$TARBALL" --provenance --access public
+            exit 0
+          fi
+          echo "Publishing through npm trusted publishing (OIDC), mode: $MODE."
+          if [ "$MODE" = "stage" ]; then
+            npm stage publish "$TARBALL" --access public
+            echo "staged=true" >> "$GITHUB_OUTPUT"
+            echo "Staged. Approve it with 2FA on npmjs.com (package → Staged Packages) or with npm stage approve." >> "$GITHUB_STEP_SUMMARY"
+          else
+            npm publish "$TARBALL" --access public
+          fi
+
+  github-release:
+    name: GitHub release with the tarball and player bundles
+    needs: [package, publish]
+    # Runs after a publish, or when the version was already on npm and the publish was skipped.
+    if: >-
+      !cancelled() && github.ref_type == 'tag' && needs.package.result == 'success'
+      && needs.package.outputs.mode != 'dry-run'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-files
+          path: release
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+          NAME: ${{ needs.package.outputs.name }}
+          STAGED: ${{ needs.publish.outputs.staged }}
+        run: |
+          # This version's CHANGELOG section, from its heading to the next one.
+          awk -v v="$VERSION" '$0 ~ "^## \\[?"v"\\]?([^0-9.]|$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "npm: https://www.npmjs.com/package/$NAME/v/$VERSION"
+            if [ "$STAGED" = "true" ]; then echo "(staged on npm: live once a maintainer approves it)"; fi
+          } >> notes.md
+          # A rerun on the same tag refreshes the files instead of failing on the existing release.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "$NAME $VERSION" --notes-file notes.md
+          fi

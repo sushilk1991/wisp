@@ -10,10 +10,10 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 557 / 557 | `pnpm exec vitest run` |
+| Unit and integration tests | 569 / 569 | `pnpm exec vitest run` |
 | Conformance, TypeScript engine | 319 / 319 | `pnpm exec vitest run test/conformance` |
 | Conformance, Rust core through WebAssembly | 319 / 319 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
-| Same frames from both engines | 45,619 / 45,619 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
+| Same frames from both engines | 52,379 / 52,379 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
 | Random documents through both engines | 3,500 / 3,500 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.5` |
 
 Notes:
@@ -21,7 +21,7 @@ Notes:
 - The frame comparison replays simulation scripts at 60 fps and compares every draw operation and every
   number in it, plus whether each engine says the animation is at rest. Run with no arguments it replays a
   default set of 20 scripts (13,304 frames). The figure above is every simulation script in `examples/`,
-  85 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
+  89 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
 - That replay is how two real disagreements were found before this revision shipped. One was a stroke
   trimmed to almost nothing, which one engine drew as a dot and the other skipped; the spec now says where
   the line is (revision 0.2.4). Neither had been caught by the conformance suite or the fuzzer, and the

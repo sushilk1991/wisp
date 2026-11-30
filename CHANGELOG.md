@@ -1,0 +1,85 @@
+# Changelog
+
+Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
+`"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
+
+## 0.2.5 — 2026-11-30
+
+The first release on npm. Everything below is in it.
+
+### Make things
+
+- **Text that fits.** Give a text node a `maxWidth` and a long name or title from your app shrinks to
+  fit instead of overflowing; `value('<id>.fitSize')` reads the size it was laid out at.
+- **Components.** Build a piece once with its own state machine (a mascot, a star, a toggle) and place
+  it as many times as you like; inputs go down, events come up.
+- **Text and strings.** Text nodes draw with a font embedded in the document, show live values such as
+  `${temp:0}°`, and take strings your app sets at run time.
+- **Rest detection.** An instance tells the host when nothing can move until the next input, and the
+  web, iOS and Android players stop drawing until then: an idle animation costs no CPU.
+- Animated gradients, stroke trimming and dash offsets for draw-on effects, particles with colour
+  lists, `aimX/aimY` to look at any point, smoothed number inputs, springs and follow-through on
+  bindings, and `pointerCancel` for presses the system takes away.
+
+### Check things
+
+- `wisp check <file> --sheet out.png` runs the whole check in one call: validate, lint, every test
+  script beside the document with the pop detector on, and a contact sheet of every state.
+- `wisp new <name>` writes a working document and a passing test script.
+- Lint finds motion problems an agent cannot see: pops (abrupt jumps of one to three frames, not fast
+  smooth motion), things drawn off the artboard, clips that never play. Every error and finding has a
+  stable code, a location and a hint.
+- `sheet`, `render` and `inspect` hold a state, set inputs and place the pointer, so any combination can
+  be looked at; `diff` compares two documents and their pictures.
+- `wisp dev <file>` opens Studio on a document and picks up every save; the npm package carries a
+  prebuilt Studio, so it needs no clone. `wisp --version` prints the version.
+- `wisp mcp`: a Model Context Protocol server with 18 tools, for agents without a shell; it returns
+  frames and contact sheets as images.
+- `wisp install-skill` puts the authoring guide where your agent looks for skills; `wisp skill` prints it.
+- `export --html` writes one self-contained page; `record` writes MP4, GIF or WebM (needs FFmpeg).
+- `font embed` subsets a TrueType font into the document with no Python; `import-svg` turns artwork
+  into a starting document; `typegen` writes the TypeScript contract for a host.
+
+### Play things
+
+- Web player: about 34 kB with Brotli, as an ES module and as a `<script>` file that registers
+  `<wisp-player>`. It loads every document the CLI accepts, components included.
+- The CLI starts in about 40 ms and loads the renderer, fonts and the MCP server only for commands that
+  use them.
+- The engine step is about four times faster than in the first public build.
+- iOS (Swift package) and Android (Kotlin library) players sit on a Rust core that matches the
+  TypeScript engine frame for frame; build them from the repository (`docs/PLATFORMS.md`).
+
+### Changed
+
+- Lint `L207` no longer fires on clips played only by additive layers, where zero and negative values
+  are normal offsets.
+- A clip shape clips by its geometry whatever its own opacity or visibility (both engines already did
+  this; it is now written down and tested).
+- A trimmed stroke whose range is at most `1e-9` of the path draws nothing.
+- A mistyped `--set` or sim input is an error instead of a silently wrong render.
+
+## Earlier revisions
+
+These were never published as packages; they are listed so a document's history makes sense. The spec
+keeps the full notes.
+
+- **0.2.4** — near-empty trimmed strokes draw nothing (found by replaying every example through both engines).
+- **0.2.3** — the pop lint (`L210`) flags abrupt jumps, not sustained fast motion; `L209` ignores things
+  that move into view.
+- **0.2.2** — components.
+- **0.2.1** — rest detection and string inputs; C ABI revision 4 for the phone players.
+- **0.2.0-preview** — text nodes with embedded fonts and `${…}` templates.
+- **0.1.9** — `pointerCancel()`; exact half-ellipse arcs; text always fills nonzero.
+- **0.1.8** — animatable gradients, shortest-path rotation in crossfades, smoothed number inputs, sheets
+  that hold each state.
+- **0.1.7** — continuous crossfade weights through interruptions, stricter click and hover rules, engine
+  limits (`E170`), easing overshoot never clamped.
+- **0.1.6** — `aimX/aimY`, emitter colours, `after` and `when` combine with AND.
+- **0.1.5** — stroke trimming and dash offset, all animatable.
+- **0.1.4** — `pointer.present`, listener precedence, sim continuity overrides.
+- **0.1.3** — conformance fixes for transitions and hit testing.
+- **0.1.2** — `prop()` in expressions, lag bindings with gain, `wisp schema` and `wisp typegen`.
+- **0.1.1** — errata on sampling, transitions, triggers and pointer events.
+- **0.1.0** — the format: vector art, timeline clips, a layered state machine and pointer listeners in
+  one JSON document, a deterministic engine, and the validate, lint, sim and render loop.

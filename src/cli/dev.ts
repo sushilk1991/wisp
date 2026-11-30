@@ -1,12 +1,26 @@
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { readFile, realpath } from "node:fs/promises";
+import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import type { Plugin, ViteDevServer } from "vite";
+import { usage } from "./common.ts";
 
 const CLI_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(CLI_DIR, "..", "..");
 const STUDIO_CONFIG = join(REPO_ROOT, "studio", "vite.config.ts");
+const STATIC_STUDIO_DIRS = [join(REPO_ROOT, "studio-dist"), join(REPO_ROOT, "dist", "studio-static")];
+const STUDIO_TYPES = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".json", "application/json; charset=utf-8"],
+  [".svg", "image/svg+xml"],
+  [".png", "image/png"],
+  [".woff2", "font/woff2"],
+]);
 
 export interface DevServerOptions {
   port?: number;
@@ -91,9 +105,84 @@ function createDevDocPlugin(absFile: string, docParam: string, external: boolean
   };
 }
 
+async function startStaticDevServer(absFile: string, host: string, requestedPort: number): Promise<DevServerHandle> {
+  const staticDir = STATIC_STUDIO_DIRS.find((dir) => existsSync(join(dir, "studio", "index.html")));
+  if (!staticDir) {
+    throw usage(
+      "This installation is missing the prebuilt Wisp Studio.",
+      "Reinstall wisp-anim, or from a checkout run pnpm install and pnpm build:studio.",
+    );
+  }
+  const staticRoot = realpathSync(staticDir);
+  const docParam = `__wisp_dev__/${encodeURIComponent(basename(absFile))}`;
+  const studioUrl = `/studio/?doc=${encodeURIComponent(docParam)}`;
+  const manifest = JSON.stringify({ docs: [docParam], sims: { [docParam]: [] } });
+  const server = createHttpServer(async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    const head = req.method === "HEAD";
+    if (req.method !== "GET" && !head) {
+      res.writeHead(405, { Allow: "GET, HEAD" }).end();
+      return;
+    }
+    try {
+      const { pathname, search } = new URL(req.url ?? "/", "http://localhost");
+      if (pathname === "/" || pathname === "/studio") {
+        const location = pathname === "/studio" && search ? `/studio/${search}` : studioUrl;
+        res.writeHead(302, { Location: location }).end();
+        return;
+      }
+      if (pathname === "/studio/studio-manifest.json") {
+        res.writeHead(200, { "Content-Type": STUDIO_TYPES.get(".json")! }).end(head ? undefined : manifest);
+        return;
+      }
+      if (pathname === `/${docParam}`) {
+        const doc = await readFile(absFile);
+        res.writeHead(200, { "Content-Type": STUDIO_TYPES.get(".json")! }).end(head ? undefined : doc);
+        return;
+      }
+      const asset = pathname === "/studio/" ? "/studio/index.html" : decodeURIComponent(pathname);
+      const candidate = resolve(staticRoot, `.${asset}`);
+      if (!isInsideDir(staticRoot, candidate)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const file = await realpath(candidate);
+      if (!isInsideDir(staticRoot, file)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const content = await readFile(file);
+      const type = STUDIO_TYPES.get(extname(file)) ?? "application/octet-stream";
+      res.writeHead(200, { "Content-Type": type }).end(head ? undefined : content);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  try {
+    await once(server.listen(requestedPort, host), "listening");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
+    await once(server.listen(0, host), "listening");
+  }
+  const { port } = server.address() as AddressInfo;
+  const urlHost = host.includes(":") ? `[${host}]` : host;
+  const baseUrl = `http://${urlHost}:${port}`;
+  return {
+    url: baseUrl + studioUrl,
+    baseUrl,
+    port,
+    docParam,
+    file: absFile,
+    close: () => new Promise<void>((resolveClose, reject) => {
+      server.close((error) => error ? reject(error) : resolveClose());
+    }),
+  };
+}
+
 /**
- * Start Wisp Studio (reusing `studio/vite.config.ts`) focused on `filePath`
- * with live reload over Vite WebSocket.
+ * Start Wisp Studio focused on `filePath`. The checkout uses Vite's WebSocket
+ * and the installed build polls the document URL for updates.
  */
 export async function startDevServer(
   filePath: string,
@@ -104,20 +193,27 @@ export async function startDevServer(
     throw new Error(`Cannot start wisp dev: file "${filePath}" does not exist.`);
   }
   const absFile = realpathSync(absRaw);
+  const host = opts.host ?? "127.0.0.1";
+  const requestedPort = opts.port ?? 5173;
+  if (!existsSync(STUDIO_CONFIG)) {
+    return startStaticDevServer(absFile, host, requestedPort);
+  }
+
+  let vite: typeof import("vite");
+  try {
+    vite = await import("vite");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND" ||
+        !(error as Error).message.startsWith("Cannot find package 'vite'")) throw error;
+    return startStaticDevServer(absFile, host, requestedPort);
+  }
   const realRoot = realpathSync(REPO_ROOT);
   const insideRepo = isInsideDir(realRoot, absFile);
   const docParam = insideRepo
     ? relative(realRoot, absFile).split(sep).join("/")
     : `__wisp_dev__/${basename(absFile)}`;
 
-  const host = opts.host ?? "127.0.0.1";
-  const requestedPort = opts.port ?? 5173;
-
-  if (!existsSync(STUDIO_CONFIG)) {
-    throw new Error("Cannot start wisp dev: run it from the Wisp checkout with pnpm dependencies installed.");
-  }
-  const { createServer } = await import("vite");
-  const server: ViteDevServer = await createServer({
+  const server: ViteDevServer = await vite.createServer({
     configFile: STUDIO_CONFIG,
     logLevel: "silent",
     plugins: [createDevDocPlugin(absFile, docParam, !insideRepo)],
