@@ -19,7 +19,7 @@ function recording(siteDir: string, platform: "ios" | "android", name: string, c
   return `
               <figure class="phone phone-${platform}">
                 <div class="phone-screen">
-                  <video src="./${video}"${existsSync(path.join(siteDir, poster)) ? ` poster="./${poster}"` : ""} muted loop playsinline preload="none" width="393" height="852" aria-label="${esc(`The ${name === "recap" ? "year-in-review" : name} animation running full screen in an ${frame} ${caption}`)}"></video>
+                  <video src="./${video}"${existsSync(path.join(siteDir, poster)) ? ` poster="./${poster}"` : ""} muted loop playsinline preload="none" width="393" height="852" aria-label="${esc(`The ${name === "recap" ? "year-in-review" : name} animation in an ${frame}. ${caption}`)}"></video>
                 </div>
                 <figcaption>${esc(caption)}</figcaption>
               </figure>`;
@@ -40,8 +40,8 @@ export function fillEmbedHtml(html: string, repoRoot: string): string {
     "code-swiftui": () => keepTokens(esc(S.SWIFTUI)),
     "code-compose": () => keepTokens(esc(S.COMPOSE)),
     "phone-today": () => esc(S.PHONE_TODAY),
-    "ios-recording": () => recording(siteDir, "ios", "onboarding", "on the iOS simulator"),
-    "android-recording": () => recording(siteDir, "android", "recap", "on the Android emulator"),
+    "ios-recording": () => recording(siteDir, "ios", "onboarding", "Recorded on the iOS simulator, in the demo app"),
+    "android-recording": () => recording(siteDir, "android", "recap", "Recorded on an Android emulator, in the demo app"),
   };
   return html.replace(/<!--@([a-z-]+)-->/g, (_m, name: string) => {
     const fill = parts[name];

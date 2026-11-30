@@ -114,7 +114,7 @@ pre { margin: 0; }
 .ex-n.small { width: 30px; height: 30px; font-size: 0.9rem; margin-right: 0.4rem; vertical-align: middle; }
 .ex-head .eyebrow { margin-bottom: 0.4rem; }
 /* Code on the left, the same code running on the right; both boxes share the row's height. */
-.ex-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; }
+.ex-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start; }
 .ex-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .live { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .live-frame { flex: 1 1 auto; width: 100%; border: 1px solid var(--line-2); border-radius: 16px; background: var(--cream); overflow: hidden; display: block; box-shadow: var(--shadow-sm); }

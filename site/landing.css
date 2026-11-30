@@ -180,7 +180,6 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
 .tile-call .code { font-size: 0.8rem; padding: 12px 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
 .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-height: 44px; }
 .tile:not(.ready) .controls::before { content: "Loading…"; color: var(--ink-3); font-size: 0.9rem; }
-.tile-kit .controls { display: none; }
 .seg { display: inline-flex; border: 1.5px solid var(--line-2); border-radius: 999px; padding: 2px; background: var(--card); }
 .seg button { border: 0; min-height: 44px; padding: 0.45rem 0.9rem; }
 .controls label { display: inline-flex; align-items: center; gap: 0.55rem; font-size: 0.9rem; font-weight: 750; min-height: 44px; }
@@ -193,9 +192,10 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
 /* The hint, then the links on their own line, in every card, so a row's links share a line. */
 .tile-foot { margin: 0; padding-top: 0.6rem; border-top: 1px dashed var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; font-size: 0.86rem; }
 .tile-foot .hint { text-align: left; }
-.tile-links { display: inline-flex; gap: 0.25rem; font-weight: 700; }
-.tile-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
-.tile-links a:first-child { margin-left: -0.5rem; }
+/* The two links are visible 44 px buttons with room between them, not bare text. */
+.tile-links { display: inline-flex; flex-wrap: wrap; gap: 10px; font-weight: 700; margin-top: 0.4rem; }
+.tile-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line-2); background: var(--card); text-decoration: none; }
+.tile-links a:hover { border-color: var(--kibo); color: var(--kibo-deep); }
 .err { color: var(--kibo-deep); font-weight: 700; margin: 0; }
 .more { margin: 28px 0 0; color: var(--ink-2); text-align: center; }
 
@@ -321,6 +321,8 @@ thead th.us { color: #b83c1a; background: #ffe8dc; }
 .studio-copy .note { margin: 1rem 0 0; font-size: 0.78rem; white-space: pre-wrap; }
 .studio-shot { display: block; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); box-shadow: 0 30px 60px -30px rgba(60, 30, 20, 0.45), var(--shadow-sm); background: var(--card); transition: transform 160ms ease; }
 .studio-shot:hover { transform: translateY(-2px); }
+/* The box is reserved at the screenshot's ratio, with a Studio-grey fill, so a slow image never shows a blank card. */
+.studio-shot { aspect-ratio: 1200 / 647; background: #eef0f4; }
 .studio-shot img { width: 100%; height: auto; }
 @media (prefers-reduced-motion: reduce) { .studio-shot { transition: none; } .studio-shot:hover { transform: none; } }
 @media (max-width: 900px) { .studio-grid { grid-template-columns: 1fr; } }
@@ -452,17 +454,25 @@ canvas[role="button"]:focus-visible { outline: 3px solid var(--teal); outline-of
 /* An Android phone: squarer corners. */
 .device-android .device-screen { aspect-ratio: 1080 / 2400; border-radius: 26px; box-shadow: 0 0 0 8px #1d1416, 0 30px 50px -24px rgba(42, 26, 20, 0.6); }
 /* The web: a portrait browser window with its toolbar. */
+/* The page area's height is reserved (390:844 under a 30 px toolbar) in the story's own colour, so the
+   frame never shows as an empty title bar before the player arrives. */
 .device-web .device-screen { aspect-ratio: auto; border-radius: 14px; padding-top: 30px; background: #fff; box-shadow: 0 0 0 1px var(--line-2), 0 30px 50px -24px rgba(42, 26, 20, 0.45); }
 .device-web .device-screen::before { content: ""; position: absolute; top: 11px; left: 12px; width: 8px; height: 8px; border-radius: 50%; background: #f0643f; box-shadow: 13px 0 0 #ffc947, 26px 0 0 #7fd0a0; }
 /* The page area itself has the artboard's ratio, under a 30 px toolbar. */
-.device-web .device-screen wisp-player { position: relative; inset: auto; height: auto; aspect-ratio: 390 / 844; }
+.device-web .device-page { position: relative; aspect-ratio: 390 / 844; background: #241a5c; }
+.device-web .device-page wisp-player { position: absolute; inset: 0; width: 100%; height: 100%; }
 .device figcaption { font-size: 0.9rem; color: var(--ink-3); text-align: center; }
 .device figcaption b { color: var(--ink); }
 .platform-cards .snip { margin-top: 1rem; align-self: stretch; display: flex; flex-direction: column; }
-.platform-cards .snip .code { flex: 1 1 auto; font-size: 0.78rem; }
+.platform-cards .snip .code { flex: 1 1 auto; font-size: 0.74rem; padding: 10px 14px 14px; }
 .embed-more { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; }
 .embed-more p { margin: 0; flex: 1 1 26rem; color: var(--ink-2); font-size: 0.95rem; }
-@media (max-width: 640px) { .device { width: min(46%, 220px); } .devices { gap: 18px; } }
+/* Phones: the browser frame on top, the two phones side by side under it. */
+@media (max-width: 640px) {
+  .devices { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 18px; justify-items: center; align-items: end; }
+  .device { width: 100%; }
+  .device-web { grid-column: 1 / -1; width: min(62%, 230px); }
+}
 
 /* Phones: the prompt's Copy button moves under the text, at its natural size. */
 @media (max-width: 480px) {
@@ -470,3 +480,17 @@ canvas[role="button"]:focus-visible { outline: 3px solid var(--teal); outline-of
   .prompt-box .copy { top: auto; bottom: 10px; height: auto; }
 }
 .nw { white-space: nowrap; }
+
+/* Get started link cards: title and description sit at the top whatever the description's length. */
+.link-grid a { align-content: start; }
+/* The eyebrow on the coral band needs a deeper red (7:1 on the peach). */
+.band-coral .eyebrow { color: #9a3214; }
+/* Tablets: the landscape pieces go one to a row, so no card is stretched beside a taller neighbour. */
+@media (min-width: 641px) and (max-width: 900px) { .bento { grid-template-columns: minmax(0, 1fr); } }
+/* The two phone cards: headings take two lines in both, so their blurbs and code panels line up. */
+@media (min-width: 1101px) { .tile-phone h3 { min-height: calc(2 * 1.08em + 0.3rem + 0.72rem * 1.55); } }
+
+/* Phones: a smaller code face, so the snippets' lines fit their boxes (none is wider than 42 columns). */
+@media (max-width: 480px) {
+  .copyable .code, .platform-cards .snip .code { font-size: 0.68rem; padding-left: 12px; padding-right: 12px; }
+}

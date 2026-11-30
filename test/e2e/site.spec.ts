@@ -382,6 +382,8 @@ const CARD_ROWS: { name: string; cards: string; optional?: boolean; inner?: { se
   { name: "native sizes", cards: "#compare .native-sizes > *", optional: true, inner: [{ sel: ".native-fig", edge: "top" }, { sel: "ul", edge: "top" }] },
   { name: "stats", cards: "#compare .stats > .stat", inner: [{ sel: ".stat-fig b", edge: "top" }, { sel: ":scope > p:last-child", edge: "top" }] },
   { name: "examples", cards: "#bento > .tile", inner: [{ sel: "h3", edge: "top" }, { sel: ".tile-foot", edge: "bottom" }] },
+  { name: "phone code panels", cards: "#bento > .tile-phone", inner: [{ sel: ".tile-call", edge: "top" }] },
+  { name: "start links", cards: ".link-grid > a", inner: [{ sel: "span", edge: "top" }] },
 ];
 
 test("landing card rows: at 1280 and 1920 px every row of cards shares a top and a bottom, with no holes", async ({ page }) => {
@@ -529,6 +531,26 @@ test("where it runs: the same file live in a browser frame and recorded on iOS a
   await calm.waitForTimeout(800);
   expect(await calm.locator(".device video").evaluateAll((vs) => vs.map((v) => [(v as HTMLVideoElement).paused, (v as HTMLVideoElement).controls]))).toEqual([[true, true], [true, true]]);
   await context.close();
+});
+
+test("code blocks: every line fits its block on the landing page (390, 1280, 1920 px) and embed.html (1280, 1920 px), and embed blocks hug their lines", async ({ page }) => {
+  for (const [url, sel, widths] of [["embed.html", ".copyable pre", [1280, 1920]], ["./", ".copyable pre", [390, 1280, 1920]]] as const) for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(url);
+    const bad = await page.locator(sel).evaluateAll((pres, { url, width }) => pres.filter((p) => (p as HTMLElement).offsetParent).map((p) => {
+      const cs = getComputedStyle(p);
+      const lines = (p.textContent ?? "").replace(/\n$/, "").split("\n").length;
+      const inner = p.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const shown = Math.round(inner / parseFloat(cs.lineHeight));
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      const rows = new Set([...range.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
+      return { id: p.id, lines, rows, shown, scrolls: p.scrollWidth > p.clientWidth + 1 };
+    // Landing code panels may stretch to their row on purpose; the embed page's blocks must hug.
+    // On a phone, lines may wrap at spaces (tokens never split: see the 390/768 test); nothing may be cut off.
+    }).filter((r) => r.scrolls || (width > 700 && r.rows > r.lines && r.id !== "agent-prompt") || (url === "embed.html" && r.shown !== r.lines)), { url, width });
+    expect(bad, `${url} at ${width}px: code blocks that wrap, scroll or stretch`).toEqual([]);
+  }
 });
 
 test("phone sizes next to Rive: worded from the numbers either way, with the required notes", async ({ page }) => {
@@ -732,7 +754,7 @@ test.describe("embed page", () => {
 
     // 1. One tag: the iframe runs exactly the text shown, and the heart takes a click.
     const tagCode = (await page.locator("#code-tag").textContent())!;
-    expect(tagCode).toContain('<wisp-player src="./examples/ui-kit/like-button.wisp.json"');
+    expect(tagCode).toContain('<wisp-player\n  src="./examples/ui-kit/like-button.wisp.json"');
     const tag = await liveFrame(page, "live-tag");
     expect(await page.locator("#live-tag").evaluate((f: HTMLIFrameElement) => f.srcdoc)).toContain(tagCode);
     await tag.waitForFunction(() => !!(document.querySelector("wisp-player") as unknown as { instance: unknown } | null)?.instance, null, { timeout: 30_000 });
@@ -766,7 +788,7 @@ test.describe("embed page", () => {
 
     // 4. One HTML file: the command and the iframe shown are the ones used; the file runs and pokes.
     const job = JSON.parse(readFileSync(join(process.cwd(), "site/embed-export.json"), "utf8")) as { doc: string; html: string };
-    await expect(page.locator("#code-export-cmd")).toHaveText(`./bin/wisp.mjs export ${job.doc} --html ${job.html}`);
+    await expect(page.locator("#code-export-cmd")).toHaveText(`./bin/wisp.mjs export ${job.doc} \\\n  --html ${job.html}`);
     await expect(page.locator("#code-export-iframe")).toContainText(`<iframe src="${job.html}"`);
     expect(await page.locator("#live-export").getAttribute("src")).toBe(job.html);
     const exported = await liveFrame(page, "live-export");
@@ -781,7 +803,7 @@ test.describe("embed page", () => {
     await expect.poll(() => exported.evaluate(() => (window as unknown as { __events: string[] }).__events.length)).toBeGreaterThan(0);
 
     // 5 and 6. Phones: the snippets name the real APIs; a recording shows only where one exists.
-    await expect(page.locator("#code-swiftui")).toContainText('WispView(resource: "onboarding.wisp.json")');
+    await expect(page.locator("#code-swiftui")).toContainText('WispView(\n                resource: "onboarding.wisp.json")');
     await expect(page.locator("#code-compose")).toContainText('asset = "recap.wisp.json"');
     await expect(page.locator("#phone-today")).toContainText("prebuilt packages are not published yet");
     for (const v of await page.locator(".phone video").all()) {

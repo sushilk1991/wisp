@@ -11,8 +11,9 @@ import babySheet from "./assets/baby-sheet.png";
 
 import babyJson from "../examples/baby/baby.wisp.json?raw";
 import { GALLERY, PROOF, UI_KIT, type GalleryEntry } from "./manifest.ts";
-import iosShot from "../platforms/ios/out/final-baby-love.png";
-import androidShot from "../platforms/android/out/final-04-love.png";
+// Full-screen captures of the same year-in-review file on each platform (stills from the recordings).
+import iosShot from "./media/ios-recap.jpg";
+import androidShot from "./media/android-recap.jpg";
 import kitContracts from "../examples/ui-kit/README.md?url";
 import kitSheet from "../examples/ui-kit/out/kit.png?url";
 

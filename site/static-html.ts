@@ -141,8 +141,8 @@ export function devicesHtml(repoRoot: string): string {
   return `
           <div class="devices">
             <figure class="device device-web">
-              <div class="device-screen" data-slug="device-web"><template id="device-web">${WEB_ELEMENT}</template></div>
-              <figcaption><b>Web</b> live here: tap to go on</figcaption>
+              <div class="device-screen" data-slug="device-web"><div class="device-page"><template id="device-web">${WEB_ELEMENT}</template></div></div>
+              <figcaption><b>Web</b> live: tap&nbsp;it</figcaption>
             </figure>${phone("ios", "iOS", "recorded on the simulator")}${phone("android", "Android", "recorded on the emulator")}
           </div>`;
 }

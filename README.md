@@ -504,8 +504,9 @@ to build a character, the [cookbook](docs/COOKBOOK.md) has small complete exampl
 | Node | The command-line tool renders frames, sheets, GIFs and video | |
 
 There are two engines, one in TypeScript and one in Rust, held to one shared test suite and compared frame
-by frame so an animation behaves the same everywhere. What was measured, on what hardware, and what has
-not been tested yet is written down in [docs/VERIFICATION.md](docs/VERIFICATION.md).
+by frame, so both draw the same frames from the same file. What was measured, on what hardware, and what
+has not been tested yet (no physical phone so far) is written down in
+[docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Where it stands
 

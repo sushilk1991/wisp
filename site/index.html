@@ -193,11 +193,11 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
             </li>
             <li class="stat">
               <p class="stat-fig"><b>~1&nbsp;MB</b><span>added to a phone app</span></p>
-              <p>0.9 MB on iOS and 1.1 MB on Android. Rive adds 2.3 MB and 3.3 MB, measured the same way.</p>
+              <p>0.9 MB on iOS and 1.1 MB on Android. Rive adds 2.3 MB and 3.3 MB, measured the same way on unsigned builds. Rive's own page lists 1.67 MB and 2.40 MB.</p>
             </li>
             <li class="stat">
-              <p class="stat-fig"><b>Free</b><span>vs from $9 a seat</span></p>
-              <p>MIT licence, no editor, no seats. Rive has a free plan that adds a splash screen to exports; paid plans start at $9 per seat a month, billed yearly.</p>
+              <p class="stat-fig"><b>Free</b><span>Rive: free with a splash screen, or from $9 a seat</span></p>
+              <p>Wisp is MIT licensed: no editor, no seats, no splash screen. Rive's free plan adds its splash screen to exports; paid plans start at $9 per seat a month, billed yearly.</p>
             </li>
             <li class="stat">
               <p class="stat-fig"><b>Text</b><span>vs a binary</span></p>
@@ -260,8 +260,8 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Where it runs · Embed it</p>
-            <h2 id="platforms-title">One file, three platforms, a few lines each.</h2>
-            <p class="sub">Two engines, one in TypeScript and one in Rust, are held to one shared test suite and compared frame by frame, so an animation behaves the same everywhere.</p>
+            <h2 id="platforms-title">One file, three platforms, <span class="nw">a few lines each.</span></h2>
+            <p class="sub">Two engines, one in TypeScript and one in Rust, are held to one shared test suite and compared frame by frame, so both engines draw the same frames.</p>
           </div>
 <!--@devices-->
           <ul class="platform-cards">
@@ -305,7 +305,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Get started</p>
-            <h2 id="start-title">Start with one prompt, or <!--@start-count-->.</h2>
+            <h2 id="start-title">Start with <span class="nw">one prompt,</span> <span class="nw">or <!--@start-count-->.</span></h2>
           </div>
           <div class="start-grid">
             <div class="start-card">
@@ -313,7 +313,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
               <p>Paste this into any coding agent that can read files and run commands:</p>
               <div class="copyable">
                 <div class="copy-head"><span>Prompt</span><button type="button" class="copy" data-copy="agent-prompt">Copy</button></div>
-                <pre class="code wrap-text" id="agent-prompt">Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped.</pre>
+                <pre class="code wrap-text" id="agent-prompt">Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped. Show me the sheet once its checks pass.</pre>
               </div>
               <p class="aside">Swap the like button for whatever you want made. The agent finds the rest in <code>AGENTS.md</code>: the format, the commands, and when the work counts as done.</p>
             </div>
@@ -333,12 +333,19 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
                 <div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="embed-code">Copy</button></div>
                 <pre class="code wrap-text" id="embed-code">&lt;!doctype html&gt;
 &lt;meta charset="utf-8"&gt;
-&lt;canvas id="animation" style="width:300px;height:180px"&gt;&lt;/canvas&gt;
+&lt;canvas id="animation"
+  style="width:300px;height:180px"&gt;
+&lt;/canvas&gt;
 &lt;script type="module"&gt;
-  import { load } from "./dist/wisp.player.min.js";
-  const player = await load("./examples/hello/toggle.wisp.json",
-    document.querySelector("#animation"), { pointer: "canvas" });
-  player.on("input", (e) =&gt; console.log(e.name, e.value));
+  import { load } from
+    "./dist/wisp.player.min.js";
+  const canvas =
+    document.querySelector("#animation");
+  const player = await load(
+    "./examples/hello/toggle.wisp.json",
+    canvas, { pointer: "canvas" });
+  player.on("input", (e) =&gt;
+    console.log(e.name, e.value));
   // player.set("on", true);
 &lt;/script&gt;</pre>
               </div>

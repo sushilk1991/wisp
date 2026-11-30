@@ -26,27 +26,37 @@ export const GET_PLAYER = PACKAGE.published
 export const forPackage = (source: string): string => source.split(LOCAL_PLAYER).join(PLAYER_MODULE);
 
 // 1. One tag.
-export const TAG = `<script type="module" src="${PLAYER_URL}"></script>
+export const TAG = `<script type="module"
+  src="${PLAYER_URL}"></script>
 
-<wisp-player src="./examples/ui-kit/like-button.wisp.json"
-  pointer="canvas" style="width: 200px; height: 200px"></wisp-player>`;
+<wisp-player
+  src="./examples/ui-kit/like-button.wisp.json"
+  pointer="canvas"
+  style="width: 200px; height: 200px"></wisp-player>`;
 
 // 2. JavaScript: drive it from the page and listen to it.
-export const SCRIPT = `<canvas id="dash" style="width: 100%; aspect-ratio: 2 / 1"></canvas>
-<label>Speed <input id="speed" type="range" min="0" max="60" value="0"></label>
+export const SCRIPT = `<canvas id="dash"
+  style="width: 100%; aspect-ratio: 2 / 1"></canvas>
+<label>Speed
+  <input id="speed" type="range" min="0" max="60" value="0">
+</label>
 <button id="warn">Warning</button>
 <output id="log">Move the slider</output>
 
 <script type="module">
   import { load } from "${PLAYER_URL}";
 
-  const player = await load("./examples/cluster/cluster.wisp.json",
-    document.querySelector("#dash"), { pointer: "canvas" });
+  const dash = document.querySelector("#dash");
+  const player = await load(
+    "./examples/cluster/cluster.wisp.json",
+    dash, { pointer: "canvas" });
 
   // The page drives the animation…
-  document.querySelector("#speed").oninput = (e) =>
-    player.set("speed", e.target.valueAsNumber);
-  document.querySelector("#warn").onclick = () => player.fire("warn");
+  const speed = document.querySelector("#speed");
+  speed.oninput = () =>
+    player.set("speed", speed.valueAsNumber);
+  const warn = document.querySelector("#warn");
+  warn.onclick = () => player.fire("warn");
 
   // …and hears what it does.
   const log = document.querySelector("#log");
@@ -62,8 +72,8 @@ export const SCRIPT = `<canvas id="dash" style="width: 100%; aspect-ratio: 2 / 1
 export const EXPORT_DOC = exportJob.doc;
 export const EXPORT_HTML = exportJob.html;
 export const EXPORT_COMMAND = PACKAGE.published
-  ? `npx ${PACKAGE.name} export ${exportJob.doc} --html ${exportJob.html}`
-  : `./bin/wisp.mjs export ${exportJob.doc} --html ${exportJob.html}`;
+  ? `npx ${PACKAGE.name} export ${exportJob.doc} \\\n  --html ${exportJob.html}`
+  : `./bin/wisp.mjs export ${exportJob.doc} \\\n  --html ${exportJob.html}`;
 export const EXPORT_IFRAME = `<iframe src="${exportJob.html}" title="Kibo"
   style="width: 100%; height: 600px; border: 0"></iframe>`;
 
@@ -80,14 +90,17 @@ struct OnboardingScreen: View {
         VStack {
             if let player {
                 WispPlayerView(player: player)
-                Button("Next") { player.setNumber("page", 1) }
+                Button("Next") {
+                    player.setNumber("page", 1)
+                }
             } else {
                 ProgressView()
             }
         }
         .task {
             guard player == nil else { return }
-            player = try? WispView(resource: "onboarding.wisp.json")
+            player = try? WispView(
+                resource: "onboarding.wisp.json")
         }
     }
 }`;
@@ -109,15 +122,21 @@ export const PHONE_TODAY = "Today a phone app builds the library from a clone of
 
 // Short forms for the landing page's "Where it runs" cards. The web one is also the live player there:
 // site/static-html.ts writes WEB_ELEMENT into a <template> that site/landing.ts mounts unchanged.
-export const RECAP_SRC = "./examples/recap/recap.wisp.json";
-export const WEB_ELEMENT = `<wisp-player src="${RECAP_SRC}"
+export const RECAP_SRC = "examples/recap/recap.wisp.json";
+export const WEB_ELEMENT = `<wisp-player
+  src="${RECAP_SRC}"
   pointer="canvas"></wisp-player>`;
-export const WEB_SHORT = `<script type="module" src="${PLAYER_URL}"></script>
+export const WEB_SHORT = `<script type="module"
+  src="${PLAYER_URL}">
+</script>
 ${WEB_ELEMENT}`;
 // WispKit's calls as platforms/ios/README.md shows them.
-export const SWIFTUI_SHORT = `let player = try WispView(resource: "recap.wisp.json")
+export const SWIFTUI_SHORT = `let player = try WispView(
+  resource: "recap.wisp.json")
 // in your SwiftUI body:
 WispPlayerView(player: player)`;
 // The Compose call as platforms/android/README.md shows it.
-export const COMPOSE_SHORT = `Wisp(asset = "recap.wisp.json",
-     modifier = Modifier.fillMaxSize())`;
+export const COMPOSE_SHORT = `Wisp(
+  asset = "recap.wisp.json",
+  modifier = Modifier.fillMaxSize()
+)`;

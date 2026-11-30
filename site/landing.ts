@@ -121,6 +121,8 @@ interface Piece {
   /** What a finger does, where it differs from the mouse (checked with a touch-screen browser). */
   touchHint?: string;
   pointer: "window" | "canvas";
+  /** "cover" for a scene whose floor would otherwise stop short of the 16:9 box's edges. */
+  fit?: "contain" | "cover";
   controls: Control[];
 }
 
@@ -143,12 +145,13 @@ const PIECES: Piece[] = [
   },
   {
     slug: "onboarding", src: "examples/onboarding/onboarding.wisp.json", w: 390, h: 844, layout: "phone", bg: "#f3e6d8",
-    ask: "Onboarding for your app", calls: [`player.set("page", 2)`, `player.on("event", start)`],
-    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number to change the page, and hears \u201cstarted\u201d when the person taps Get started.",
+    ask: "Onboarding for your app, screen by screen", calls: [`player.set("page", 2)`, `player.on("event", start)`],
+    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number to change the page.",
     hint: "Tap Next in the phone, or pick a page.", pointer: "canvas",
     controls: [
       { kind: "choice", label: "Page", input: "page", options: [["1", 0], ["2", 1], ["3", 2]] },
       { kind: "action", label: "Next page", run: bump("page", 3) },
+      { kind: "toggle", label: "Hold the button", input: "pressing" },
     ],
   },
   {
@@ -189,7 +192,7 @@ const PIECES: Piece[] = [
   {
     slug: "mochi", src: "examples/mochi/mochi.wisp.json", w: 720, h: 480, layout: "wide", bg: "#DCE6EE",
     ask: "A character that reacts",
-    blurb: "Mochi watches the ball of yarn, which is your pointer. Bring it close and she bats at it. Leave her and she dozes off.",
+    blurb: "Mochi watches the ball of yarn, which is your pointer. Bring it close and she bats at it. Leave her and she dozes off.", fit: "cover",
     hint: "Move your pointer over the scene; click to pounce.", touchHint: "Tap the scene: the yarn jumps there and Mochi pounces.", pointer: "window",
     controls: [
       { kind: "action", label: "Pounce", run: (p) => p.fire("pounce") },
@@ -274,7 +277,6 @@ function kitCard(): HTMLElement {
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
   stage.classList.add("kit");
   stage.innerHTML = KIT.map((k) => `<div class="kit-cell"><canvas role="button" tabindex="0" aria-label="${esc(k.label)}"></canvas></div>`).join("");
-  card.querySelector(".controls")!.remove();
   return card;
 }
 
@@ -338,7 +340,7 @@ function renderControls(piece: Piece, player: WispPlayer, root: HTMLElement): vo
 
 async function mountPiece(piece: Piece, card: HTMLElement): Promise<void> {
   const canvas = card.querySelector("canvas")!;
-  const player = await load(await fetchDoc(piece.src), canvas, { pointer: piece.pointer, autoplay: false, maxPixelRatio: 2 });
+  const player = await load(await fetchDoc(piece.src), canvas, { pointer: piece.pointer, fit: piece.fit ?? "contain", autoplay: false, maxPixelRatio: 2 });
   register(piece.slug, player, card.querySelector<HTMLElement>(".tile-stage")!);
   renderControls(piece, player, card.querySelector<HTMLElement>(".controls")!);
   card.classList.add("ready");
@@ -354,13 +356,18 @@ function pressableByKeyboard(canvas: HTMLCanvasElement, current: () => WispPlaye
   canvas.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
-    const inst = current().instance;
-    const { width, height } = inst.displayList();
-    inst.pointerMove(width / 2, height / 2);
-    inst.pointerDown(width / 2, height / 2);
-    inst.pointerUp(width / 2, height / 2);
+    pressCentre(current());
     engage(slug);
   });
+}
+
+/** A press and release at the middle of the artboard, where each UI-kit control and the lamp sit. */
+function pressCentre(player: WispPlayer): void {
+  const inst = player.instance;
+  const { width, height } = inst.displayList();
+  inst.pointerMove(width / 2, height / 2);
+  inst.pointerDown(width / 2, height / 2);
+  inst.pointerUp(width / 2, height / 2);
 }
 
 async function mountKit(card: HTMLElement): Promise<void> {
@@ -371,6 +378,10 @@ async function mountKit(card: HTMLElement): Promise<void> {
     register(k.slug, player, cells[i]!);
     pressableByKeyboard(canvas, () => player, k.slug);
   }));
+  const all = document.createElement("button");
+  all.type = "button"; all.className = "chip"; all.textContent = "Press all four";
+  all.addEventListener("click", () => { for (const k of KIT) { pressCentre(players[k.slug]!); engage(k.slug); } });
+  card.querySelector(".controls")!.append(all);
   card.classList.add("ready");
 }
 
@@ -507,8 +518,14 @@ async function startWebDevice(): Promise<void> {
   // Resolve the snippet's site-relative src against wherever the site is hosted.
   el.setAttribute("src", siteUrl(el.getAttribute("src")!.replace(/^\.\//, "")));
   const ready = new Promise<WispPlayer>((resolve) => el.addEventListener("wisp-ready", (e) => resolve((e as CustomEvent).detail.player), { once: true }));
-  screen.append(el);
-  register("device-web", await ready, screen);
+  (screen.querySelector(".device-page") ?? screen).append(el);
+  const player = await ready;
+  // It mounts before it is in view. Show a drawn frame from the story (the year's count, as on the phone
+  // posters) rather than its first blank instant; playback carries on from here once it is on screen.
+  player.pause();
+  for (let i = 0; i < 48; i++) player.instance.advance(0.05);
+  player.resize();
+  register("device-web", player, screen);
   applyPlayback("device-web");
 }
 
