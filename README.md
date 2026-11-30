@@ -8,12 +8,12 @@
 [![GitHub stars](https://img.shields.io/github/stars/sushilk1991/wisp?style=social)](https://github.com/sushilk1991/wisp/stargazers)
 
 <p align="center">
-  <img src="docs/media/hero-baby.gif" width="520" alt="A cartoon baby follows the cursor, laughs when tapped, cries when the cursor leaves and shakes its head when the cursor is shaken">
+  <img src="docs/media/mascot.gif" width="440" alt="Kibo, Wisp's orange mascot, cycling through its moods: waving, thinking, cheering, sulking under a rain cloud, sleeping and surprised">
 </p>
 
-That baby follows your cursor. Tap its tummy and it laughs. Leave the window for five seconds and it cries.
-Shake the cursor at it and it shakes its head back. Nobody opened an animation editor to make it. An AI
-agent wrote one file, tested it from the command line and looked at the frames until it was right.
+That is Kibo, Wisp's mascot. It has seven moods, its eyes follow your pointer and it reacts when you poke
+it. Nobody opened an animation editor to make it. An AI agent wrote one file, tested it from the command
+line and looked at the frames until it was right.
 
 Wisp is the format, the tools and the players that let an agent do that. Tell your coding agent what you
 want to see move and it builds it: an onboarding flow for your app, a character that reacts, a like
@@ -39,21 +39,13 @@ its tests. Open any of them in [Studio](https://sushilk1991.github.io/wisp/studi
 
 <table>
 <tr>
-<td width="42%"><img src="docs/media/mascot.gif" width="320" alt="An orange mascot cycling through moods: waving, thinking, cheering, sulking under a rain cloud, sleeping and surprised"></td>
 <td width="58%"><img src="docs/media/mascot-everywhere.gif" width="440" alt="Four product cards, each with the same mascot in a different mood: welcome, syncing, complete and offline"></td>
-</tr>
-<tr>
 <td>
 
-**[Kibo](examples/mascot/)** has seven moods: idle, wave, think, cheer, sulk, sleep and surprise. Its eyes
-follow the pointer and it reacts when you poke it.
-
-</td>
-<td>
-
-It is one **component**, placed four times. It waves on the welcome card, thinks while files sync, cheers
-when the build ships and sulks when the connection drops. Ask your agent for a new mood and every screen
-can use it. There is a [three-screen onboarding](examples/mascot/mascot-onboarding.wisp.json) with it too.
+**[Kibo](examples/mascot/)** is one **component**, placed four times here. It waves on the welcome card,
+thinks while files sync, cheers when the build ships and sulks when the connection drops. Its moods are
+idle, wave, think, cheer, sulk, sleep and surprise. Ask your agent for a new one and every screen can use
+it. There is a [three-screen onboarding](examples/mascot/mascot-onboarding.wisp.json) with it too.
 
 </td>
 </tr>
@@ -91,6 +83,18 @@ repository. It shipped what you see here. [How it went](examples/onboarding/READ
 </table>
 
 ### Characters that react
+
+<table>
+<tr>
+<td width="300"><img src="docs/media/hero-baby.gif" width="280" alt="A cartoon baby follows the cursor, laughs when tapped, cries when the cursor leaves and shakes its head when the cursor is shaken"></td>
+<td>
+
+**[The baby](examples/baby/)** follows your cursor. Tap its tummy and it laughs. Leave the window for five
+seconds and it cries. Shake the cursor at it and it shakes its head back.
+
+</td>
+</tr>
+</table>
 
 <table>
 <tr>

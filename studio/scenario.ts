@@ -6,10 +6,11 @@
  */
 import type { DisplayList, WispDoc, WispEvent, WispInstance } from "../src/core/types.ts";
 import { createInstance } from "../src/core/index.ts";
+import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../src/core/instance.ts";
 
 export interface SimExpect {
   states?: Record<string, string>;
-  values?: Record<string, Record<string, number | boolean>>;
+  values?: Record<string, Record<string, number | boolean | string>>;
   events?: string[];
   drawn?: string[];
   notDrawn?: string[];
@@ -17,6 +18,7 @@ export interface SimExpect {
     string,
     { within?: [number, number, number, number]; minWidth?: number; minHeight?: number }
   >;
+  settled?: boolean;
 }
 
 export interface SimStep {
@@ -25,7 +27,8 @@ export interface SimStep {
   down?: [number, number];
   up?: [number, number];
   click?: [number, number];
-  set?: Record<string, number | boolean>;
+  cancel?: boolean;
+  set?: Record<string, number | boolean | string>;
   fire?: string;
   expect?: SimExpect;
   snapshot?: string;
@@ -202,12 +205,21 @@ function applyDrives(inst: WispInstance, s: SimStep): void {
   else if (s.pointer) inst.pointerMove(s.pointer[0], s.pointer[1]);
   if (s.down) inst.pointerDown(s.down[0], s.down[1]);
   if (s.up) inst.pointerUp(s.up[0], s.up[1]);
+  if (s.cancel === true) inst.pointerCancel();
   if (s.click) {
     inst.pointerDown(s.click[0], s.click[1]);
     inst.pointerUp(s.click[0], s.click[1]);
   }
   for (const [k, v] of Object.entries(s.set ?? {})) inst.setInput(k, v);
   if (s.fire) inst.fire(s.fire);
+}
+
+/** Component instances by path ("chip", "tabs/t2"), for `expect.states` keys such as "chip/look". */
+function instanceIndex(inst: WispInstance): Map<string, InstanceSubtreeInfo> {
+  const out = new Map<string, InstanceSubtreeInfo>();
+  const walk = (list: InstanceSubtreeInfo[]) => { for (const sub of list) { out.set(sub.path, sub); walk(sub.children); } };
+  walk(getInstanceSubtrees(inst));
+  return out;
 }
 
 function evaluateExpect(
@@ -219,8 +231,17 @@ function evaluateExpect(
 
   if (ex.states) {
     const curStates = inst.states();
+    let subtrees: Map<string, InstanceSubtreeInfo> | undefined;
     for (const [layer, want] of Object.entries(ex.states)) {
-      const got = curStates[layer];
+      let got: string | undefined;
+      if (Object.prototype.hasOwnProperty.call(curStates, layer)) got = curStates[layer];
+      else {
+        const slash = layer.lastIndexOf("/");
+        if (slash >= 0) {
+          subtrees ??= instanceIndex(inst);
+          got = subtrees.get(layer.slice(0, slash))?.states[layer.slice(slash + 1)];
+        }
+      }
       checks.push({
         label: `state ${layer}`,
         expected: want,
@@ -237,9 +258,11 @@ function evaluateExpect(
       for (const [op, want] of Object.entries(ops)) {
         if (op === "tol") continue;
         const num = typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : NaN;
-        const w = typeof want === "boolean" ? (want ? 1 : 0) : want;
+        const w = typeof want === "boolean" ? (want ? 1 : 0) : typeof want === "number" ? want : NaN;
         const ok =
-          op === "eq"
+          op === "eq" && typeof want === "string"
+            ? v === want
+            : op === "eq"
             ? num === w
             : op === "gt"
               ? num > w
@@ -331,6 +354,15 @@ function evaluateExpect(
         });
       }
     }
+  }
+
+  if (ex.settled !== undefined) {
+    checks.push({
+      label: "settled",
+      expected: String(ex.settled),
+      actual: inst.settled ? "true" : `false (${inst.awake().join("; ")})`,
+      passed: inst.settled === ex.settled,
+    });
   }
 
   if (ex.events) {

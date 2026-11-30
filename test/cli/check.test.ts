@@ -1,12 +1,13 @@
 /** `wisp check`: the whole rule in one call, and the script discovery it depends on. */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { run } from "../../src/cli/main.ts";
 import { findSimScripts, watchCheck } from "../../src/cli/check.ts";
 import { parse, lint, createInstance } from "../../src/core/index.ts";
 import { buildStudioManifest } from "../../studio/manifest-plugin.ts";
+import { analyzeScenario } from "../../studio/scenario.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const ex = (p: string) => join(ROOT, "examples", p);
@@ -195,5 +196,28 @@ describe("Studio's example index", () => {
     expect(manifest.sims["examples/ui-kit/menu-toggle.wisp.json"]).toEqual(["examples/ui-kit/sim/menu-toggle.sim.json"]);
     const offered = Object.values(manifest.sims).flat();
     expect(new Set(offered).size).toBe(offered.length);
+  });
+});
+
+describe("Studio's scenario runner", () => {
+  it("fails no expectation in any example script, like `wisp sim`", () => {
+    const manifest = buildStudioManifest(ROOT);
+    const failures: string[] = [];
+    let scripts = 0;
+    for (const docPath of manifest.docs) {
+      const { doc } = parse(readFileSync(join(ROOT, docPath), "utf8"));
+      expect(doc, docPath).toBeTruthy();
+      for (const sim of manifest.sims[docPath]!) {
+        scripts++;
+        const trace = analyzeScenario(doc!, JSON.parse(readFileSync(join(ROOT, sim), "utf8")));
+        for (const e of trace.expects) {
+          if (e.passed) continue;
+          const why = e.checks.filter((c) => !c.passed).map((c) => `${c.label}: expected ${c.expected}, got ${c.actual}`).join("; ");
+          failures.push(`${sim} t=${e.time.toFixed(2)}: ${why}`);
+        }
+      }
+    }
+    expect(scripts).toBeGreaterThan(80);
+    expect(failures).toEqual([]);
   });
 });
