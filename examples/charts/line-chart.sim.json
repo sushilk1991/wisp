@@ -1,0 +1,82 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 3.2,
+  "steps": [
+    {
+      "at": 0.4,
+      "expect": {
+        "states": {
+          "entrance": "entering"
+        },
+        "values": {
+          "segLine0.stroke.trimEnd": {
+            "gt": 0.9
+          }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "expect": {
+        "states": {
+          "entrance": "ready"
+        },
+        "drawn": [
+          "ptVal0",
+          "ptVal3",
+          "avgText"
+        ],
+        "values": {
+          "ptGroup3.y": {
+            "near": -122.1,
+            "tol": 3
+          }
+        }
+      }
+    },
+    {
+      "at": 1.4,
+      "set": {
+        "p0": 68,
+        "p1": 42,
+        "p2": 88,
+        "p3": 52,
+        "p4": 94
+      }
+    },
+    {
+      "at": 2.5,
+      "expect": {
+        "values": {
+          "ptGroup2.y": {
+            "near": -125,
+            "tol": 6
+          },
+          "ptGroup4.y": {
+            "near": -133.5,
+            "tol": 6
+          }
+        }
+      }
+    },
+    {
+      "at": 2.65,
+      "click": [
+        240,
+        150
+      ]
+    },
+    {
+      "at": 2.85,
+      "expect": {
+        "states": {
+          "entrance": "entering"
+        },
+        "events": [
+          "replayed"
+        ]
+      }
+    }
+  ]
+}

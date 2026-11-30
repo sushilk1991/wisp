@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define STUB_VERSION "0.1.3-stub"
+#define STUB_VERSION "0.2.1-stub"
 #define DEFAULT_W 600.0
 #define DEFAULT_H 600.0
 
@@ -50,6 +50,13 @@ static double find_number(const char *json, const char *key, double fallback) {
 }
 
 const char *wisp_version(void) { return STUB_VERSION; }
+uint32_t wisp_abi_revision(void) { return 4; }
+
+/* The sweeping bar always reads time. */
+int wisp_is_settled(const WispInstance *i) {
+  (void)i;
+  return 0;
+}
 
 const char *wisp_last_error(void) { return g_last_error; }
 
@@ -112,6 +119,10 @@ void wisp_pointer_leave(WispInstance *i) {
   i->down = 0;
 }
 
+void wisp_pointer_cancel(WispInstance *i) {
+  if (i) i->down = 0;
+}
+
 int wisp_set_number(WispInstance *i, const char *name, double value) {
   (void)value;
   if (i == NULL || name == NULL) return 0;
@@ -124,6 +135,13 @@ int wisp_set_bool(WispInstance *i, const char *name, int value) {
   if (i == NULL || name == NULL) return 0;
   snprintf(i->states, sizeof i->states, "{\"stub\":\"%s\"}", name);
   return 1;
+}
+
+int wisp_set_string(WispInstance *i, const char *name, const char *value) {
+  (void)i;
+  (void)name;
+  (void)value;
+  return 0; /* the pipeline stub has no text rendering */
 }
 
 int wisp_fire(WispInstance *i, const char *name) {
@@ -191,10 +209,11 @@ static void put(uint8_t *out, uint32_t width, uint32_t height, uint32_t stride, 
   p[3] = (uint8_t)(255.0 * a);
 }
 
-int wisp_render_rgba(WispInstance *i, uint8_t *out, uint32_t width, uint32_t height, uint32_t stride,
-                     int fit, uint32_t clear_rgba) {
-  if (i == NULL || out == NULL || width == 0 || height == 0) return 0;
-  if (stride < width * 4) return 0;
+int wisp_render_rgba(WispInstance *i, uint8_t *out, size_t out_len, uint32_t width, uint32_t height,
+                     uint32_t stride, int fit, uint32_t clear_rgba) {
+  if (i == NULL || out == NULL || width == 0 || height == 0 || width > 16384 || height > 16384 ||
+      stride < width * 4 || stride > SIZE_MAX / height || out_len < (size_t)stride * height ||
+      (fit != 0 && fit != 1)) return 0;
 
   /* outside the artboard */
   double cr = (double)((clear_rgba >> 24) & 0xFF) / 255.0;
@@ -260,16 +279,15 @@ int wisp_render_rgba(WispInstance *i, uint8_t *out, uint32_t width, uint32_t hei
   return 1;
 }
 
-void wisp_view_to_artboard(const WispInstance *i, uint32_t width, uint32_t height, int fit,
-                           double view_x, double view_y, double *out_x, double *out_y) {
-  double x = 0, y = 0;
-  if (i != NULL && i->aw > 0 && i->ah > 0 && width > 0 && height > 0) {
-    Fit f = fit_of(i, width, height, fit);
-    if (f.scale > 0) {
-      x = (view_x - f.ox) / f.scale;
-      y = (view_y - f.oy) / f.scale;
-    }
-  }
-  if (out_x) *out_x = x;
-  if (out_y) *out_y = y;
+int wisp_view_to_artboard(const WispInstance *i, uint32_t width, uint32_t height, int fit,
+                          double view_x, double view_y, double *out_x, double *out_y) {
+  if (!i || !out_x || !out_y || !width || !height || (fit != 0 && fit != 1) ||
+      !isfinite(view_x) || !isfinite(view_y)) return 0;
+  Fit f = fit_of(i, width, height, fit);
+  double x = (view_x - f.ox) / f.scale;
+  double y = (view_y - f.oy) / f.scale;
+  if (!isfinite(x) || !isfinite(y)) return 0;
+  *out_x = x;
+  *out_y = y;
+  return 1;
 }

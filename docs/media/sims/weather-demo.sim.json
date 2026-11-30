@@ -1,0 +1,268 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 10.4,
+  "steps": [
+    {
+      "at": 0,
+      "set": {
+        "condition": 0,
+        "night": false,
+        "temp": 24
+      },
+      "pointer": [
+        120,
+        120
+      ]
+    },
+    {
+      "at": 0.2,
+      "pointer": [
+        124.9,
+        119.8
+      ]
+    },
+    {
+      "at": 0.25,
+      "pointer": [
+        139.1,
+        119
+      ]
+    },
+    {
+      "at": 0.3,
+      "pointer": [
+        161.2,
+        117.9
+      ]
+    },
+    {
+      "at": 0.35,
+      "pointer": [
+        189.1,
+        116.5
+      ]
+    },
+    {
+      "at": 0.4,
+      "pointer": [
+        220,
+        115
+      ]
+    },
+    {
+      "at": 0.45,
+      "pointer": [
+        250.9,
+        113.5
+      ]
+    },
+    {
+      "at": 0.5,
+      "pointer": [
+        278.8,
+        112.1
+      ]
+    },
+    {
+      "at": 0.55,
+      "pointer": [
+        300.9,
+        111
+      ]
+    },
+    {
+      "at": 0.6,
+      "pointer": [
+        315.1,
+        110.2
+      ]
+    },
+    {
+      "at": 0.65,
+      "pointer": [
+        320,
+        110
+      ]
+    },
+    {
+      "at": 0.737,
+      "pointer": [
+        313.2,
+        110.8
+      ]
+    },
+    {
+      "at": 0.775,
+      "pointer": [
+        293.9,
+        113.2
+      ]
+    },
+    {
+      "at": 0.813,
+      "pointer": [
+        265.1,
+        116.8
+      ]
+    },
+    {
+      "at": 0.85,
+      "pointer": [
+        231,
+        121
+      ]
+    },
+    {
+      "at": 0.887,
+      "pointer": [
+        196.9,
+        125.2
+      ]
+    },
+    {
+      "at": 0.925,
+      "pointer": [
+        168.1,
+        128.8
+      ]
+    },
+    {
+      "at": 0.963,
+      "pointer": [
+        148.8,
+        131.2
+      ]
+    },
+    {
+      "at": 1,
+      "pointer": [
+        142,
+        132
+      ]
+    },
+    {
+      "at": 1.05,
+      "click": [
+        142,
+        132
+      ]
+    },
+    {
+      "at": 1.35,
+      "expect": {
+        "states": {
+          "weather": "clear",
+          "celestialFx": "happy"
+        }
+      }
+    },
+    {
+      "at": 1.6,
+      "pointer": null
+    },
+    {
+      "at": 2,
+      "set": {
+        "condition": 1,
+        "temp": 19
+      }
+    },
+    {
+      "at": 2.7,
+      "expect": {
+        "states": {
+          "weather": "partlyCloudy"
+        }
+      }
+    },
+    {
+      "at": 3.3,
+      "set": {
+        "condition": 2,
+        "temp": 14
+      }
+    },
+    {
+      "at": 4.1,
+      "expect": {
+        "states": {
+          "weather": "rain"
+        },
+        "drawn": [
+          "rainNear#*"
+        ]
+      }
+    },
+    {
+      "at": 4.8,
+      "set": {
+        "condition": 3,
+        "temp": 11
+      }
+    },
+    {
+      "at": 5.6,
+      "expect": {
+        "states": {
+          "weather": "storm"
+        }
+      }
+    },
+    {
+      "at": 6.4,
+      "set": {
+        "condition": 4,
+        "temp": -6
+      }
+    },
+    {
+      "at": 7.3,
+      "expect": {
+        "states": {
+          "weather": "snow"
+        },
+        "drawn": [
+          "snowNear#*"
+        ]
+      }
+    },
+    {
+      "at": 7.9,
+      "set": {
+        "condition": 0,
+        "night": true,
+        "temp": 8
+      }
+    },
+    {
+      "at": 8.8,
+      "expect": {
+        "states": {
+          "weather": "clear",
+          "dayNight": "night"
+        },
+        "drawn": [
+          "moonCrescent"
+        ]
+      }
+    },
+    {
+      "at": 9.5,
+      "set": {
+        "condition": 0,
+        "night": false,
+        "temp": 24
+      }
+    },
+    {
+      "at": 10.25,
+      "expect": {
+        "states": {
+          "weather": "clear",
+          "dayNight": "day"
+        }
+      }
+    }
+  ]
+}

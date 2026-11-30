@@ -1,0 +1,842 @@
+{
+  "wisp": "0.1",
+  "name": "charts-bar",
+  "description": "Interactive 5-column bar chart (480×300, Wisp 0.2-preview text). Host contract — inputs: v0..v4 (number 0..100, smooth: 0.18) drive bar heights and live ${vN:0} value labels in lockstep; trigger: replay (also fired on clicking the chart) replays the staggered entrance and emits replayed.",
+  "artboard": {
+    "width": 480,
+    "height": 300,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#0F1218",
+    "card": "#161C28",
+    "grid": "#252E42",
+    "axis": "#394662",
+    "ink": "#F4F7FC",
+    "muted": "#8F9DB8",
+    "indigo": "#5B6CFF",
+    "indigoBright": "#8290FF",
+    "cyan": "#38BDF8",
+    "emerald": "#22C58B",
+    "amber": "#F5B841",
+    "rose": "#F43F6E"
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "rect",
+      "cx": 240,
+      "cy": 150,
+      "width": 452,
+      "height": 272,
+      "radius": 18,
+      "fill": "$card",
+      "stroke": {
+        "color": "$grid",
+        "width": 1.5
+      }
+    },
+    {
+      "id": "titleText",
+      "type": "text",
+      "text": "WEEKLY ACTIVITY",
+      "font": "ui",
+      "size": 11,
+      "at": [
+        34,
+        42
+      ],
+      "align": "left",
+      "letterSpacing": 1.2,
+      "fill": "$muted"
+    },
+    {
+      "id": "totalBadge",
+      "type": "rect",
+      "cx": 404,
+      "cy": 38,
+      "width": 88,
+      "height": 24,
+      "radius": 12,
+      "fill": "#222A3E"
+    },
+    {
+      "id": "totalText",
+      "type": "text",
+      "text": "${v0 + v1 + v2 + v3 + v4:0}",
+      "font": "ui",
+      "size": 12,
+      "at": [
+        404,
+        42
+      ],
+      "align": "center",
+      "fill": "$indigoBright"
+    },
+    {
+      "id": "grid75",
+      "type": "path",
+      "d": "M46 127 L434 127",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "grid50",
+      "type": "path",
+      "d": "M46 164 L434 164",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "grid25",
+      "type": "path",
+      "d": "M46 201 L434 201",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "axisBase",
+      "type": "path",
+      "d": "M46 238 L434 238",
+      "stroke": {
+        "color": "$axis",
+        "width": 1.5,
+        "cap": "round"
+      }
+    },
+    {
+      "id": "barSlot0",
+      "type": "group",
+      "origin": [
+        86,
+        238
+      ],
+      "children": [
+        {
+          "id": "track0",
+          "type": "rect",
+          "cx": 86,
+          "cy": 164,
+          "width": 42,
+          "height": 148,
+          "radius": 10,
+          "fill": "#1D2436"
+        },
+        {
+          "id": "barEnter0",
+          "type": "group",
+          "origin": [
+            86,
+            238
+          ],
+          "children": [
+            {
+              "id": "barFill0",
+              "type": "rect",
+              "origin": [
+                86,
+                238
+              ],
+              "cx": 86,
+              "cy": 164,
+              "width": 42,
+              "height": 148,
+              "radius": 10,
+              "fill": "$indigo"
+            }
+          ]
+        },
+        {
+          "id": "barVal0",
+          "type": "text",
+          "text": "${v0:0}",
+          "font": "ui",
+          "size": 13,
+          "at": [
+            86,
+            226
+          ],
+          "align": "center",
+          "fill": "$ink"
+        },
+        {
+          "id": "barDay0",
+          "type": "text",
+          "text": "MON",
+          "font": "ui",
+          "size": 10,
+          "at": [
+            86,
+            260
+          ],
+          "align": "center",
+          "fill": "$muted"
+        }
+      ]
+    },
+    {
+      "id": "barSlot1",
+      "type": "group",
+      "origin": [
+        158,
+        238
+      ],
+      "children": [
+        {
+          "id": "track1",
+          "type": "rect",
+          "cx": 158,
+          "cy": 164,
+          "width": 42,
+          "height": 148,
+          "radius": 10,
+          "fill": "#1D2436"
+        },
+        {
+          "id": "barEnter1",
+          "type": "group",
+          "origin": [
+            158,
+            238
+          ],
+          "children": [
+            {
+              "id": "barFill1",
+              "type": "rect",
+              "origin": [
+                158,
+                238
+              ],
+              "cx": 158,
+              "cy": 164,
+              "width": 42,
+              "height": 148,
+              "radius": 10,
+              "fill": "$cyan"
+            }
+          ]
+        },
+        {
+          "id": "barVal1",
+          "type": "text",
+          "text": "${v1:0}",
+          "font": "ui",
+          "size": 13,
+          "at": [
+            158,
+            226
+          ],
+          "align": "center",
+          "fill": "$ink"
+        },
+        {
+          "id": "barDay1",
+          "type": "text",
+          "text": "TUE",
+          "font": "ui",
+          "size": 10,
+          "at": [
+            158,
+            260
+          ],
+          "align": "center",
+          "fill": "$muted"
+        }
+      ]
+    },
+    {
+      "id": "barSlot2",
+      "type": "group",
+      "origin": [
+        230,
+        238
+      ],
+      "children": [
+        {
+          "id": "track2",
+          "type": "rect",
+          "cx": 230,
+          "cy": 164,
+          "width": 42,
+          "height": 148,
+          "radius": 10,
+          "fill": "#1D2436"
+        },
+        {
+          "id": "barEnter2",
+          "type": "group",
+          "origin": [
+            230,
+            238
+          ],
+          "children": [
+            {
+              "id": "barFill2",
+              "type": "rect",
+              "origin": [
+                230,
+                238
+              ],
+              "cx": 230,
+              "cy": 164,
+              "width": 42,
+              "height": 148,
+              "radius": 10,
+              "fill": "$emerald"
+            }
+          ]
+        },
+        {
+          "id": "barVal2",
+          "type": "text",
+          "text": "${v2:0}",
+          "font": "ui",
+          "size": 13,
+          "at": [
+            230,
+            226
+          ],
+          "align": "center",
+          "fill": "$ink"
+        },
+        {
+          "id": "barDay2",
+          "type": "text",
+          "text": "WED",
+          "font": "ui",
+          "size": 10,
+          "at": [
+            230,
+            260
+          ],
+          "align": "center",
+          "fill": "$muted"
+        }
+      ]
+    },
+    {
+      "id": "barSlot3",
+      "type": "group",
+      "origin": [
+        302,
+        238
+      ],
+      "children": [
+        {
+          "id": "track3",
+          "type": "rect",
+          "cx": 302,
+          "cy": 164,
+          "width": 42,
+          "height": 148,
+          "radius": 10,
+          "fill": "#1D2436"
+        },
+        {
+          "id": "barEnter3",
+          "type": "group",
+          "origin": [
+            302,
+            238
+          ],
+          "children": [
+            {
+              "id": "barFill3",
+              "type": "rect",
+              "origin": [
+                302,
+                238
+              ],
+              "cx": 302,
+              "cy": 164,
+              "width": 42,
+              "height": 148,
+              "radius": 10,
+              "fill": "$amber"
+            }
+          ]
+        },
+        {
+          "id": "barVal3",
+          "type": "text",
+          "text": "${v3:0}",
+          "font": "ui",
+          "size": 13,
+          "at": [
+            302,
+            226
+          ],
+          "align": "center",
+          "fill": "$ink"
+        },
+        {
+          "id": "barDay3",
+          "type": "text",
+          "text": "THU",
+          "font": "ui",
+          "size": 10,
+          "at": [
+            302,
+            260
+          ],
+          "align": "center",
+          "fill": "$muted"
+        }
+      ]
+    },
+    {
+      "id": "barSlot4",
+      "type": "group",
+      "origin": [
+        374,
+        238
+      ],
+      "children": [
+        {
+          "id": "track4",
+          "type": "rect",
+          "cx": 374,
+          "cy": 164,
+          "width": 42,
+          "height": 148,
+          "radius": 10,
+          "fill": "#1D2436"
+        },
+        {
+          "id": "barEnter4",
+          "type": "group",
+          "origin": [
+            374,
+            238
+          ],
+          "children": [
+            {
+              "id": "barFill4",
+              "type": "rect",
+              "origin": [
+                374,
+                238
+              ],
+              "cx": 374,
+              "cy": 164,
+              "width": 42,
+              "height": 148,
+              "radius": 10,
+              "fill": "$rose"
+            }
+          ]
+        },
+        {
+          "id": "barVal4",
+          "type": "text",
+          "text": "${v4:0}",
+          "font": "ui",
+          "size": 13,
+          "at": [
+            374,
+            226
+          ],
+          "align": "center",
+          "fill": "$ink"
+        },
+        {
+          "id": "barDay4",
+          "type": "text",
+          "text": "FRI",
+          "font": "ui",
+          "size": 10,
+          "at": [
+            374,
+            260
+          ],
+          "align": "center",
+          "fill": "$muted"
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "staggerIn": {
+      "duration": 0.96,
+      "loop": "once",
+      "tracks": {
+        "barEnter0.scaleY": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0,
+            "v": 0.04,
+            "ease": "hold"
+          },
+          {
+            "t": 0.42,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.56,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "barVal0.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.56,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "barEnter1.scaleY": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0.08,
+            "v": 0.04,
+            "ease": "hold"
+          },
+          {
+            "t": 0.5,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.64,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "barVal1.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.64,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "barEnter2.scaleY": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0.16,
+            "v": 0.04,
+            "ease": "hold"
+          },
+          {
+            "t": 0.58,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.72,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "barVal2.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.72,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "barEnter3.scaleY": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0.24,
+            "v": 0.04,
+            "ease": "hold"
+          },
+          {
+            "t": 0.66,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.8,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "barVal3.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.38,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.8,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "barEnter4.scaleY": [
+          {
+            "t": 0,
+            "v": 0.04
+          },
+          {
+            "t": 0.32,
+            "v": 0.04,
+            "ease": "hold"
+          },
+          {
+            "t": 0.74,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.88,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "barVal4.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.46,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.88,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ]
+      }
+    },
+    "ambientPulse": {
+      "duration": 3.2,
+      "loop": "loop",
+      "tracks": {
+        "totalBadge.opacity": [
+          {
+            "t": 0,
+            "v": 0.88
+          },
+          {
+            "t": 1.6,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.2,
+            "v": 0.88,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "v0": {
+        "type": "number",
+        "default": 46,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.18,
+        "note": "Monday value (0..100)"
+      },
+      "v1": {
+        "type": "number",
+        "default": 78,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.18,
+        "note": "Tuesday value (0..100)"
+      },
+      "v2": {
+        "type": "number",
+        "default": 62,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.18,
+        "note": "Wednesday value (0..100)"
+      },
+      "v3": {
+        "type": "number",
+        "default": 92,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.18,
+        "note": "Thursday value (0..100)"
+      },
+      "v4": {
+        "type": "number",
+        "default": 58,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.18,
+        "note": "Friday value (0..100)"
+      },
+      "replay": {
+        "type": "trigger",
+        "note": "Replays the staggered bar entrance"
+      }
+    },
+    "layers": [
+      {
+        "name": "ambient",
+        "initial": "alive",
+        "states": {
+          "alive": {
+            "clip": "ambientPulse"
+          }
+        }
+      },
+      {
+        "name": "entrance",
+        "initial": "entering",
+        "states": {
+          "entering": {
+            "clip": "staggerIn",
+            "onEnter": [
+              {
+                "emit": "replayed"
+              }
+            ]
+          },
+          "ready": {}
+        },
+        "transitions": [
+          {
+            "from": "entering",
+            "to": "ready",
+            "onDone": true,
+            "duration": 0.1
+          },
+          {
+            "from": "ready",
+            "to": "entering",
+            "when": "replay",
+            "duration": 0.08
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "replay"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "barFill0.scaleY",
+      "expr": "clamp(v0 / 100, 0.04, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "barVal0.y",
+      "expr": "-clamp(v0 / 100, 0.04, 1) * 148",
+      "mode": "set"
+    },
+    {
+      "target": "barFill1.scaleY",
+      "expr": "clamp(v1 / 100, 0.04, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "barVal1.y",
+      "expr": "-clamp(v1 / 100, 0.04, 1) * 148",
+      "mode": "set"
+    },
+    {
+      "target": "barFill2.scaleY",
+      "expr": "clamp(v2 / 100, 0.04, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "barVal2.y",
+      "expr": "-clamp(v2 / 100, 0.04, 1) * 148",
+      "mode": "set"
+    },
+    {
+      "target": "barFill3.scaleY",
+      "expr": "clamp(v3 / 100, 0.04, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "barVal3.y",
+      "expr": "-clamp(v3 / 100, 0.04, 1) * 148",
+      "mode": "set"
+    },
+    {
+      "target": "barFill4.scaleY",
+      "expr": "clamp(v4 / 100, 0.04, 1)",
+      "mode": "set"
+    },
+    {
+      "target": "barVal4.y",
+      "expr": "-clamp(v4 / 100, 0.04, 1) * 148",
+      "mode": "set"
+    }
+  ],
+  "fonts": {"ui":{"data":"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ADEAMwAgAGIAeQAgAHQAeQBQAG8AbABhAG4AZAAgAEwAdQBrAGEAcwB6ACAARAB6AGkAZQBkAHoAaQBjACAAdwBpAHQAaAAgAFIAZQBzAGUAcgB2AGUAZAAgAEYAbwBuAHQAIABOAGEAbQBlACAAIgBMAGEAdABvACIALgAgAEwAaQBjAGUAbgBzAGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAUwBJAEwAIABPAHAAZQBuACAARgBvAG4AdAAgAEwAaQBjAGUAbgBzAGUALAAgAFYAZQByAHMAaQBvAG4AIAAxAC4AMQAuAEwAYQB0AG8AUgBlAGcAdQBsAGEAcgB0AHkAUABvAGwAYQBuAGQATAB1AGsAYQBzAHoARAB6AGkAZQBkAHoAaQBjADoAIABMAGEAdABvACAAUgBlAGcAdQBsAGEAcgA6ACAAMgAwADEAMwBMAGEAdABvAC0AUgBlAGcAdQBsAGEAcgBWAGUAcgBzAGkAbwBuACAAMQAuADEAMAA1ADsAIABXAGUAcwB0AGUAcgBuACsAUABvAGwAaQBzAGgAIABvAHAAZQBuAHMAbwB1AHIAYwBlAAMAAAAAAAD/dAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAB//8ADw=="}}
+}

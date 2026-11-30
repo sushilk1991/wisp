@@ -11,6 +11,9 @@ declare module "*dist/core-wasm/wisp_wasm.js" {
     free(): void;
     time(): number;
     advance(dt: number): void;
+    settled(): boolean;
+    awake(): string;
+    string(name: string, value: string): void;
     number(name: string, value: number): void;
     boolean(name: string, value: boolean): void;
     get_input(name: string): string;

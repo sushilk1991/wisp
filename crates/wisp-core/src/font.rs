@@ -7,14 +7,16 @@ use base64::engine::{general_purpose, DecodePaddingMode, GeneralPurpose};
 use base64::Engine as _;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 const MAX_FONT_BYTES: usize = 2 * 1024 * 1024;
 const MAX_COMPOSITE_DEPTH: usize = 16;
 
 type FontResult<T> = Result<T, &'static str>;
 
+#[derive(Clone)]
 pub(crate) struct Font {
-    bytes: Vec<u8>,
+    bytes: Arc<[u8]>,
     glyf: Range<usize>,
     locations: Vec<usize>,
     cmap: Cmap,
@@ -143,7 +145,7 @@ impl Font {
             .get(b"kern")
             .map_or_else(HashMap::new, |r| parse_kern(&bytes[r.clone()]));
         Ok(Self {
-            bytes,
+            bytes: bytes.into(),
             glyf,
             locations,
             cmap,
@@ -294,6 +296,7 @@ impl Font {
     }
 }
 
+#[derive(Clone, Copy)]
 enum Cmap {
     Bmp {
         start: usize,

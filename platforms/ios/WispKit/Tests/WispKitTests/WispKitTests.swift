@@ -33,6 +33,7 @@ final class WispKitTests: XCTestCase {
         "inputs": {
           "energy": {"type": "number", "default": 0, "min": 0, "max": 1},
           "enabled": {"type": "bool", "default": true},
+          "title": {"type": "string", "default": "", "maxLength": 4},
           "cry": {"type": "trigger"},
           "love": {"type": "trigger"}
         },
@@ -71,7 +72,7 @@ final class WispKitTests: XCTestCase {
 
     @MainActor
     func testValidationPreservesDiagnostics() async throws {
-        XCTAssertEqual(WispView.abiRevision, 3)
+        XCTAssertEqual(WispView.abiRevision, 4)
         do {
             _ = try WispView(json: #"{"wisp":"invalid"}"#)
             XCTFail("Expected a validation error.")
@@ -88,6 +89,100 @@ final class WispKitTests: XCTestCase {
                 return XCTFail("Unexpected error: \(error)")
             }
         }
+    }
+
+    @MainActor
+    func testABIRevisionMismatchReportsBothRevisions() throws {
+        for actual: UInt32 in [3, 5] {
+            XCTAssertThrowsError(try WispView.requireABIRevision(actual)) { error in
+                guard case let WispError.incompatibleNativeLibrary(expected, reported)? = error as? WispError else {
+                    return XCTFail("Unexpected error: \(error)")
+                }
+                XCTAssertEqual(expected, 4)
+                XCTAssertEqual(reported, actual)
+                XCTAssertTrue(error.localizedDescription.contains("revision \(actual)"))
+            }
+        }
+    }
+
+    @MainActor
+    func testStringInputRoundTripsThroughNativeEvents() async throws {
+        let player = try makePlayer()
+        var changes: [WispJSONValue] = []
+        player.onEvents = { events in
+            changes += events.filter { $0.type == "input" }.compactMap { $0.payload["value"] }
+        }
+        XCTAssertFalse(player.setString("energy", "text"))
+        XCTAssertFalse(player.setString("title\0suffix", "text"))
+        XCTAssertTrue(player.setString("title", "A\0😀\nBtail"))
+        player.advanceFrame(by: step, size: frameSize)
+        XCTAssertTrue(player.setString("title", "A😀\nB"))
+        player.advanceFrame(by: step, size: frameSize)
+        player.advanceFrame(by: step, size: frameSize)
+        if !isStub { XCTAssertEqual(changes, [.string("A😀\nB")]) }
+        XCTAssertTrue(player.isSettled)
+    }
+
+    @MainActor
+    func testDisplayLinkSleepsAndWakesWithoutOverridingPause() async throws {
+        let player = try makePlayer()
+        let window = hostInWindow(player)
+        defer { window.isHidden = true }
+        try await waitForRest(in: player)
+        XCTAssertTrue(player.isPlaying)
+        let callbacks = player.frameCallbacksReceived
+        let rendered = player.framesRendered
+        XCTAssertTrue(player.setNumber("energy", 0))
+        XCTAssertEqual(player.frameLink?.isPaused, true)
+        try await Task.sleep(nanoseconds: 80_000_000)
+        XCTAssertEqual(player.frameCallbacksReceived, callbacks)
+        XCTAssertEqual(player.framesRendered, rendered)
+
+        XCTAssertTrue(player.forwardTouch(.began, at: CGPoint(x: 32, y: 32)))
+        XCTAssertTrue(player.forwardTouch(.ended, at: CGPoint(x: 32, y: 32)))
+        XCTAssertFalse(player.isSettled)
+        XCTAssertEqual(player.frameLink?.isPaused, false)
+        try await waitForRest(in: player)
+        XCTAssertGreaterThan(player.frameCallbacksReceived, callbacks)
+        if !isStub { XCTAssertEqual(player.states["mood"], "cry") }
+
+        player.pause()
+        XCTAssertTrue(player.setBool("enabled", false))
+        XCTAssertNil(player.frameLink)
+        XCTAssertFalse(player.isPlaying)
+        player.play()
+        XCTAssertEqual(player.frameLink?.isPaused, false)
+        try await waitForRest(in: player)
+
+        // A resize while clipped cannot redraw until the view is visible again.
+        let scroll = try XCTUnwrap(player.superview as? UIScrollView)
+        let oldWidth = try imageWidth(in: player)
+        scroll.contentOffset = CGPoint(x: 0, y: 300)
+        player.frame.size.width *= 2
+        player.setNeedsLayout()
+        player.layoutIfNeeded()
+        try await waitForClock(in: player, running: false)
+        XCTAssertEqual(try imageWidth(in: player), oldWidth)
+        scroll.contentOffset = .zero
+        try await waitForRest(in: player)
+        XCTAssertEqual(try imageWidth(in: player), oldWidth * 2)
+    }
+
+    @MainActor
+    private func imageWidth(in player: WispView) throws -> Int {
+        let contents = try XCTUnwrap(player.layer.contents)
+        let image = try XCTUnwrap(CFGetTypeID(contents as CFTypeRef) == CGImage.typeID
+                                  ? (contents as! CGImage) : nil)
+        return image.width
+    }
+
+    @MainActor
+    private func waitForRest(in player: WispView) async throws {
+        for _ in 0..<120 {
+            if player.isSettled, player.frameLink?.isPaused == true { return }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTFail("Expected a settled engine and paused display link.")
     }
 
     @MainActor

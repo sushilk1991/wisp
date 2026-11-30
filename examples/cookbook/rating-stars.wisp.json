@@ -1,0 +1,243 @@
+{
+  "wisp": "0.1",
+  "name": "rating-stars",
+  "description": "Five instances of one reusable \"star\" component driven by a single \"rating\" input (0..5). Click any star to set the rating (events bubble up with a one-step delay, then input mappings light and pop the stars) or set \"rating\" directly from the host. Settles completely to rest when idle.",
+  "artboard": {
+    "width": 340,
+    "height": 140,
+    "background": "#0f1116"
+  },
+  "palette": {
+    "card": "#181d2a",
+    "cardStroke": "#262e42",
+    "off": "#353c4f",
+    "offStroke": "#4b556e",
+    "gold": "#ffc947",
+    "goldStroke": "#ffe494",
+    "shine": "#fff6d6"
+  },
+  "components": {
+    "star": {
+      "note": "One interactive star: fills gold when `on` is true, pops on rising-edge `pop`, lifts on hover, and emits \"pick\" when clicked.",
+      "nodes": [
+        {
+          "id": "halo",
+          "type": "ellipse",
+          "cx": 0,
+          "cy": 0,
+          "rx": 26,
+          "ry": 26,
+          "fill": {
+            "type": "radial",
+            "cx": 0,
+            "cy": 0,
+            "r": 26,
+            "stops": [
+              { "offset": 0, "color": "#ffc94766" },
+              { "offset": 0.55, "color": "#ffc94722" },
+              { "offset": 1, "color": "#ffc94700" }
+            ]
+          },
+          "opacity": 0,
+          "scaleX": 0.7,
+          "scaleY": 0.7
+        },
+        {
+          "id": "wrap",
+          "type": "group",
+          "origin": [0, 0],
+          "children": [
+            {
+              "id": "body",
+              "type": "path",
+              "d": "M 0 -20 L 5 -6.88 L 19.02 -6.18 L 8.08 2.63 L 11.76 16.18 L 0 8.5 L -11.76 16.18 L -8.08 2.63 L -19.02 -6.18 L -5 -6.88 Z",
+              "fill": "$off",
+              "stroke": {
+                "color": "$offStroke",
+                "width": 1.6,
+                "join": "round"
+              }
+            },
+            {
+              "id": "shine",
+              "type": "path",
+              "d": "M 0 -14.5 L 3.4 -5.5 L -2.2 -3.2 L -9.5 -4.2 Z",
+              "fill": "$shine",
+              "opacity": 0
+            }
+          ]
+        }
+      ],
+      "poses": {
+        "hoverLift": {
+          "wrap.y": -3
+        }
+      },
+      "clips": {
+        "lit": {
+          "duration": 0.2,
+          "loop": "once",
+          "tracks": {
+            "body.fill": "$gold",
+            "body.stroke.color": "$goldStroke",
+            "halo.opacity": 0.9,
+            "halo.scale": 1.12,
+            "shine.opacity": 0.45
+          }
+        },
+        "pop": {
+          "duration": 0.32,
+          "loop": "once",
+          "tracks": {
+            "wrap.scale": [
+              { "t": 0, "v": 1 },
+              { "t": 0.08, "v": 0.84, "ease": "inQuad" },
+              { "t": 0.19, "v": 1.2, "ease": "outBack" },
+              { "t": 0.32, "v": 1, "ease": "outSine" }
+            ],
+            "wrap.rotation": [
+              { "t": 0, "v": 0 },
+              { "t": 0.08, "v": -7, "ease": "inQuad" },
+              { "t": 0.2, "v": 5, "ease": "outQuad" },
+              { "t": 0.32, "v": 0, "ease": "outSine" }
+            ]
+          }
+        }
+      },
+      "machine": {
+        "inputs": {
+          "on": { "type": "bool", "default": false, "note": "whether this star is lit" },
+          "pop": { "type": "trigger", "note": "play the celebratory pop animation" },
+          "hovered": { "type": "bool", "default": false, "note": "pointer is over this star" }
+        },
+        "layers": [
+          {
+            "name": "fill",
+            "initial": "off",
+            "states": {
+              "off": {},
+              "on": { "clip": "lit" }
+            },
+            "transitions": [
+              { "from": "off", "to": "on", "when": "on", "duration": 0.16 },
+              { "from": "on", "to": "off", "when": "!on", "duration": 0.16 }
+            ]
+          },
+          {
+            "name": "fx",
+            "initial": "rest",
+            "states": {
+              "rest": {},
+              "popping": { "clip": "pop" }
+            },
+            "transitions": [
+              { "from": "rest", "to": "popping", "when": "pop", "duration": 0.04 },
+              { "from": "popping", "to": "rest", "onDone": true, "duration": 0.08 }
+            ]
+          },
+          {
+            "name": "hover",
+            "mode": "add",
+            "initial": "idle",
+            "states": {
+              "idle": {},
+              "over": { "pose": "hoverLift" }
+            },
+            "transitions": [
+              { "from": "idle", "to": "over", "when": "hovered", "duration": 0.12 },
+              { "from": "over", "to": "idle", "when": "!hovered", "duration": 0.12 }
+            ]
+          }
+        ],
+        "listeners": [
+          { "on": "pointerenter", "target": "body", "do": [{ "set": { "hovered": true } }] },
+          { "on": "pointerleave", "target": "body", "do": [{ "set": { "hovered": false } }] },
+          { "on": "click", "target": "body", "do": [{ "emit": "pick" }] }
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "rect",
+      "cx": 170,
+      "cy": 70,
+      "width": 304,
+      "height": 84,
+      "radius": 22,
+      "fill": "$card",
+      "stroke": {
+        "color": "$cardStroke",
+        "width": 1.5
+      }
+    },
+    {
+      "id": "s1",
+      "type": "instance",
+      "of": "star",
+      "x": 62,
+      "y": 70,
+      "inputs": { "on": "rating >= 1", "pop": "rating >= 1" }
+    },
+    {
+      "id": "s2",
+      "type": "instance",
+      "of": "star",
+      "x": 116,
+      "y": 70,
+      "inputs": { "on": "rating >= 2", "pop": "rating >= 2" }
+    },
+    {
+      "id": "s3",
+      "type": "instance",
+      "of": "star",
+      "x": 170,
+      "y": 70,
+      "inputs": { "on": "rating >= 3", "pop": "rating >= 3" }
+    },
+    {
+      "id": "s4",
+      "type": "instance",
+      "of": "star",
+      "x": 224,
+      "y": 70,
+      "inputs": { "on": "rating >= 4", "pop": "rating >= 4" }
+    },
+    {
+      "id": "s5",
+      "type": "instance",
+      "of": "star",
+      "x": 278,
+      "y": 70,
+      "inputs": { "on": "rating >= 5", "pop": "rating >= 5" }
+    }
+  ],
+  "machine": {
+    "inputs": {
+      "rating": {
+        "type": "number",
+        "default": 3,
+        "min": 0,
+        "max": 5,
+        "note": "number of filled stars (0..5)"
+      }
+    },
+    "layers": [
+      {
+        "name": "rating",
+        "initial": "ready",
+        "states": {
+          "ready": {}
+        }
+      }
+    ],
+    "listeners": [
+      { "on": "event", "from": "s1", "name": "pick", "do": [{ "set": { "rating": 1 } }, { "emit": "rated", "data": 1 }] },
+      { "on": "event", "from": "s2", "name": "pick", "do": [{ "set": { "rating": 2 } }, { "emit": "rated", "data": 2 }] },
+      { "on": "event", "from": "s3", "name": "pick", "do": [{ "set": { "rating": 3 } }, { "emit": "rated", "data": 3 }] },
+      { "on": "event", "from": "s4", "name": "pick", "do": [{ "set": { "rating": 4 } }, { "emit": "rated", "data": 4 }] },
+      { "on": "event", "from": "s5", "name": "pick", "do": [{ "set": { "rating": 5 } }, { "emit": "rated", "data": 5 }] }
+    ]
+  }
+}

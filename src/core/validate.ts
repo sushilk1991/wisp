@@ -3,11 +3,13 @@ import type {
   Binding,
   Clip,
   Color,
+  ComponentDef,
   Diagnostic,
   Ease,
   EmitterNode,
   GroupNode,
   InputDef,
+  InstanceNode,
   Keyframe,
   Layer,
   Listener,
@@ -35,7 +37,10 @@ import { arePathsMorphCompatible, parsePath, pathStructure } from "./path.ts";
 import { animatablePropsForNode, getPropKind, hasGradientFill, parseGradientProp, parsePropPath } from "./props.ts";
 import { closestMatch, closestMatches, ID_REGEX, isPlainObject, joinPointer } from "./util.ts";
 import {
+  DEFAULT_STRING_MAX_LENGTH,
   hasOwn,
+  MAX_COMPONENT_DEPTH,
+  MAX_COMPONENT_INSTANCES,
   MAX_DOC_BYTES,
   MAX_KEYFRAMES_PER_TRACK,
   MAX_LAYERS,
@@ -43,6 +48,8 @@ import {
   MAX_NUMBER_MAGNITUDE,
   MAX_PATH_SEGS_PER_SHAPE,
   MAX_STATES_PER_LAYER,
+  MAX_STRING_INPUTS,
+  MAX_STRING_LENGTH,
   MAX_TOTAL_PATH_SEGS,
   MAX_TRANSITIONS_PER_LAYER,
   MAX_TREE_DEPTH,
@@ -58,6 +65,7 @@ const ROOT_KEYS = [
   "description",
   "artboard",
   "palette",
+  "components",
   "fonts",
   "nodes",
   "poses",
@@ -65,6 +73,7 @@ const ROOT_KEYS = [
   "machine",
   "bindings",
 ];
+const COMPONENT_KEYS = ["nodes", "poses", "clips", "machine", "bindings", "note"];
 const FONT_KEYS = ["data"];
 const TEXT_ALIGNS = new Set(["left", "center", "right"]);
 const ARTBOARD_KEYS = ["width", "height", "background"];
@@ -87,6 +96,7 @@ const NODE_BASE_KEYS = [
 const SHAPE_STYLE_KEYS = ["fill", "stroke", "fillRule", "shadow"];
 const TEXT_STYLE_KEYS = ["fill", "stroke", "shadow"];
 const GROUP_KEYS = [...NODE_BASE_KEYS, "children"];
+const INSTANCE_KEYS = [...NODE_BASE_KEYS, "of", "inputs"];
 const PATH_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "d"];
 const ELLIPSE_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "cx", "cy", "rx", "ry"];
 const RECT_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "cx", "cy", "width", "height", "radius"];
@@ -139,12 +149,14 @@ const MACHINE_KEYS = ["inputs", "layers", "listeners"];
 const INPUT_BOOL_KEYS = ["type", "default", "note"];
 const INPUT_NUM_KEYS = ["type", "default", "min", "max", "smooth", "note"];
 const INPUT_TRIG_KEYS = ["type", "note"];
+const INPUT_STRING_KEYS = ["type", "default", "maxLength", "note"];
 const LAYER_KEYS = ["name", "mode", "initial", "states", "transitions"];
 const STATE_KEYS = ["clip", "pose", "blend", "speed", "onEnter", "onExit", "note"];
 const BLEND_KEYS = ["input", "clips"];
 const BLEND_CLIP_KEYS = ["clip", "at"];
 const TRANSITION_KEYS = ["from", "to", "when", "after", "onDone", "duration", "ease"];
-const LISTENER_KEYS = ["on", "target", "when", "do", "pass"];
+const POINTER_LISTENER_KEYS = ["on", "target", "when", "do", "pass"];
+const EVENT_LISTENER_KEYS = ["on", "from", "name", "when", "do"];
 const BINDING_KEYS = ["target", "expr", "mode", "weight", "spring", "clamp", "output", "gain", "note"];
 const SPRING_PHYS_KEYS = ["stiffness", "damping", "mass"];
 const SPRING_SMOOTH_KEYS = ["smooth"];
@@ -157,6 +169,7 @@ const POINTER_EVENTS = new Set([
   "pointerleave",
   "pointermove",
 ]);
+const LISTENER_EVENTS = new Set([...POINTER_EVENTS, "event"]);
 const OSC_WAVES = new Set(["sine", "triangle", "square", "saw", "noise"]);
 const LOOP_MODES = new Set(["loop", "once", "pingpong"]);
 const LAYER_MODES = new Set(["override", "add"]);
@@ -171,12 +184,18 @@ class Validator {
   readonly diagnostics: Diagnostic[] = [];
   palette: Record<string, string> | undefined;
   readonly fontNames = new Set<string>();
-  readonly deferredTemplateExprs: { expr: string; path: string }[] = [];
+  readonly componentNames = new Set<string>();
+  readonly compInputDefs = new Map<string, Map<string, InputDef>>();
+  readonly compStringInputs = new Map<string, Set<string>>();
+  readonly deferredTemplateExprs: { expr: string; path: string; bareIdent?: string }[] = [];
+  readonly deferredInstanceInputs: { of: string; rawInputs: Record<string, unknown>; path: string }[] = [];
+  readonly scopeInstances: { of: string; path: string; depthInScope: number }[] = [];
   readonly nodeMap = new Map<string, Node>();
   readonly pathBaseSegs = new Map<string, PathSeg[]>();
   readonly clipNames = new Set<string>();
   readonly poseNames = new Set<string>();
   readonly inputDefs = new Map<string, InputDef>();
+  readonly stringInputs = new Set<string>();
   readonly layerStates = new Map<string, Set<string>>();
   readonly resolvedPoses = new Map<string, Record<string, Value>>();
   readonly posePathStructs = new Map<string, Map<string, string>>(); // poseName -> (propPath -> struct)
@@ -187,8 +206,32 @@ class Validator {
   readonly clipLoops = new Map<string, "loop" | "once" | "pingpong">();
   nodeCount = 0;
   nodeLimitReported = false;
+  maxTreeDepthInScope = 0;
   totalPathSegs = 0;
   totalPathSegsLimitReported = false;
+
+  resetScope(): void {
+    this.deferredTemplateExprs.length = 0;
+    this.deferredInstanceInputs.length = 0;
+    this.scopeInstances.length = 0;
+    this.nodeMap.clear();
+    this.pathBaseSegs.clear();
+    this.clipNames.clear();
+    this.poseNames.clear();
+    this.inputDefs.clear();
+    this.stringInputs.clear();
+    this.layerStates.clear();
+    this.resolvedPoses.clear();
+    this.posePathStructs.clear();
+    this.poseFillIntents.clear();
+    this.clipDrivenProps.clear();
+    this.clipPathStructs.clear();
+    this.clipFillIntents.clear();
+    this.clipLoops.clear();
+    this.nodeCount = 0;
+    this.nodeLimitReported = false;
+    this.maxTreeDepthInScope = 0;
+  }
 
   recordPathSegs(segs: PathSeg[], pointer: string): void {
     if (segs.length > MAX_PATH_SEGS_PER_SHAPE) {
@@ -579,6 +622,7 @@ class Validator {
       );
       return;
     }
+    if (depth > this.maxTreeDepthInScope) this.maxTreeDepthInScope = depth;
     this.nodeCount++;
     if (this.nodeCount > MAX_NODES) {
       if (!this.nodeLimitReported) {
@@ -603,17 +647,18 @@ class Validator {
       type !== "ellipse" &&
       type !== "rect" &&
       type !== "emitter" &&
-      type !== "text"
+      type !== "text" &&
+      type !== "instance"
     ) {
       const close =
         typeof type === "string"
-          ? closestMatch(type, ["group", "path", "ellipse", "rect", "emitter", "text"])
+          ? closestMatch(type, ["group", "path", "ellipse", "rect", "emitter", "text", "instance"])
           : undefined;
       this.err(
         "E103",
         joinPointer(path, "type"),
         `Invalid node type ${JSON.stringify(type)}.`,
-        `${close ? `Did you mean "${close}"? ` : ""}Allowed node types: group, path, ellipse, rect, emitter, text.`,
+        `${close ? `Did you mean "${close}"? ` : ""}Allowed node types: group, path, ellipse, rect, emitter, text, instance.`,
       );
       return;
     }
@@ -621,15 +666,17 @@ class Validator {
     const allowed =
       type === "group"
         ? GROUP_KEYS
-        : type === "path"
-          ? PATH_KEYS
-          : type === "ellipse"
-            ? ELLIPSE_KEYS
-            : type === "rect"
-              ? RECT_KEYS
-              : type === "text"
-                ? TEXT_KEYS
-                : EMITTER_KEYS;
+        : type === "instance"
+          ? INSTANCE_KEYS
+          : type === "path"
+            ? PATH_KEYS
+            : type === "ellipse"
+              ? ELLIPSE_KEYS
+              : type === "rect"
+                ? RECT_KEYS
+                : type === "text"
+                  ? TEXT_KEYS
+                  : EMITTER_KEYS;
     this.checkUnknownKeys(raw, allowed, path);
     const id = this.checkNodeBaseFields(raw, path, true);
 
@@ -643,6 +690,36 @@ class Validator {
       } else {
         for (let i = 0; i < raw.children.length; i++) {
           this.validateNode(raw.children[i], joinPointer(path, "children", i), clipRefs, depth + 1);
+        }
+      }
+    } else if (type === "instance") {
+      let validComp = false;
+      if (typeof raw.of !== "string" || raw.of.length === 0) {
+        this.err("E103", joinPointer(path, "of"), 'Instance node requires component name string "of".', 'Set "of" to a key of top-level "components".');
+      } else if (!this.componentNames.has(raw.of)) {
+        const close = closestMatches(raw.of, this.componentNames, 3);
+        this.err(
+          "E190",
+          joinPointer(path, "of"),
+          `Unknown component "${raw.of}".`,
+          close.length > 0
+            ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+            : `Define component "${raw.of}" under top-level "components".`,
+        );
+      } else {
+        validComp = true;
+        this.scopeInstances.push({ of: raw.of, path, depthInScope: depth });
+      }
+      if (raw.inputs !== undefined) {
+        const ip = joinPointer(path, "inputs");
+        if (!isPlainObject(raw.inputs)) {
+          this.err("E103", ip, '"inputs" on an instance must be an object mapping component input names to values or expressions.', 'Use e.g. "inputs": { "on": "rating >= 1" }.');
+        } else if (validComp) {
+          this.deferredInstanceInputs.push({
+            of: raw.of as string,
+            rawInputs: raw.inputs,
+            path: ip,
+          });
         }
       }
     } else if (type === "path") {
@@ -724,7 +801,11 @@ class Validator {
         } else {
           for (const part of tp.parts) {
             if (part.kind === "expr") {
-              this.deferredTemplateExprs.push({ expr: part.source, path: joinPointer(path, "text") });
+              this.deferredTemplateExprs.push({
+                expr: part.source,
+                path: joinPointer(path, "text"),
+                bareIdent: part.bareIdent,
+              });
             }
           }
         }
@@ -803,6 +884,15 @@ class Validator {
     propPath: string,
     pointer: string,
   ): { node: Node; nodeId: string; prop: string; kind: "number" | "color" | "path" | "boolean" } | null {
+    if (propPath.includes("/")) {
+      this.err(
+        "E193",
+        pointer,
+        `Cannot target node inside an instance ("${propPath}").`,
+        "Clips, poses, and bindings cannot reach inside a component instance; drive it through its declared inputs.",
+      );
+      return null;
+    }
     const parsed = parsePropPath(propPath);
     if (!parsed) {
       this.err(
@@ -932,8 +1022,13 @@ class Validator {
       this.err(pr.error.code, pointer, pr.error.message, pr.error.hint);
       return null;
     }
+    const numericInputs: string[] = [];
+    for (const [k, def] of this.inputDefs) {
+      if (def.type !== "string") numericInputs.push(k);
+    }
     const errs = validateExprAst(pr.ast, {
-      inputs: this.inputDefs.keys(),
+      inputs: numericInputs,
+      stringInputs: this.stringInputs,
       allowStateVars: opts.allowStateVars,
       allowRand: opts.allowRand,
     });
@@ -980,36 +1075,132 @@ class Validator {
         node.name === "aimY"
       ) {
         const nodeArg = node.args[0];
-        if (nodeArg?.kind === "str" && !this.nodeMap.has(nodeArg.value)) {
-          const close = closestMatches(nodeArg.value, this.nodeMap.keys(), 3);
-          this.err(
-            "E112",
-            pointer,
-            `Unknown node id "${nodeArg.value}" in ${node.name}().`,
-            close.length > 0
-              ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-              : `Define a node with id "${nodeArg.value}" in "nodes".`,
-          );
+        if (nodeArg?.kind === "str") {
+          if (nodeArg.value.includes("/")) {
+            this.err(
+              "E193",
+              pointer,
+              `Cannot query node inside an instance ("${nodeArg.value}") in ${node.name}().`,
+              `Target a node in the current scope instead of reaching inside a component instance.`,
+            );
+          } else if (!this.nodeMap.has(nodeArg.value)) {
+            const close = closestMatches(nodeArg.value, this.nodeMap.keys(), 3);
+            this.err(
+              "E112",
+              pointer,
+              `Unknown node id "${nodeArg.value}" in ${node.name}().`,
+              close.length > 0
+                ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                : `Define a node with id "${nodeArg.value}" in "nodes".`,
+            );
+          }
         }
       } else if (node.name === "prop") {
         const pathArg = node.args[0];
         if (pathArg?.kind === "str") {
-          const parsed = parsePropPath(pathArg.value);
-          const targetNode = parsed ? this.nodeMap.get(parsed.nodeId) : undefined;
-          const kind = targetNode && parsed ? getPropKind(targetNode, parsed.prop) : undefined;
-          if (!parsed || !targetNode || kind !== "number") {
+          if (pathArg.value.includes("/")) {
             this.err(
-              "E152",
+              "E193",
               pointer,
-              `prop("${pathArg.value}") must reference a known numeric property path.`,
-              'Pass a numeric "<nodeId>.<prop>" path such as prop("head.rotation").',
+              `Cannot read property inside an instance ("${pathArg.value}") in prop().`,
+              "Drive components through their inputs rather than reading internal properties.",
             );
+          } else {
+            const parsed = parsePropPath(pathArg.value);
+            const targetNode = parsed ? this.nodeMap.get(parsed.nodeId) : undefined;
+            const kind = targetNode && parsed ? getPropKind(targetNode, parsed.prop) : undefined;
+            if (!parsed || !targetNode || kind !== "number") {
+              this.err(
+                "E152",
+                pointer,
+                `prop("${pathArg.value}") must reference a known numeric property path.`,
+                'Pass a numeric "<nodeId>.<prop>" path such as prop("head.rotation").',
+              );
+            }
           }
         }
       }
     });
 
     return pr.ast;
+  }
+
+  /** Resolve an action input target: either a local input or `instanceId.inputName` (SPEC §21). */
+  resolveActionInput(
+    targetName: string,
+    pointer: string,
+    actionKind: "fire" | "toggle" | "set",
+  ): InputDef | null {
+    if (targetName.includes("/")) {
+      this.err(
+        "E193",
+        pointer,
+        `Cannot address nested instance input "${targetName}" directly in ${actionKind} action.`,
+        'Only direct child instances may be driven via "<instanceId>.<inputName>".',
+      );
+      return null;
+    }
+    if (targetName.includes(".")) {
+      const parts = targetName.split(".");
+      if (parts.length !== 2 || !parts[0] || !parts[1]) {
+        this.err(
+          "E193",
+          pointer,
+          `Invalid instance input target "${targetName}" in ${actionKind} action.`,
+          'Use "<instanceId>.<inputName>", e.g. "s1.on".',
+        );
+        return null;
+      }
+      const [instId, childInName] = parts;
+      const instNode = this.nodeMap.get(instId);
+      if (!instNode || instNode.type !== "instance") {
+        this.err(
+          "E193",
+          pointer,
+          `Unknown instance "${instId}" in ${actionKind} action target "${targetName}".`,
+          'Target an "instance" node in the current scope using "<instanceId>.<inputName>".',
+        );
+        return null;
+      }
+      const compInputs = this.compInputDefs.get(instNode.of);
+      if (!compInputs) {
+        // Component itself was already flagged with E190
+        return null;
+      }
+      const def = compInputs.get(childInName);
+      if (!def) {
+        const close = closestMatches(childInName, compInputs.keys(), 3);
+        this.err(
+          "E193",
+          pointer,
+          `Unknown input "${childInName}" on instance "${instId}" (component "${instNode.of}").`,
+          close.length > 0
+            ? `Did you mean ${close.map((c) => `"${instId}.${c}"`).join(", ")}?`
+            : `Define "${childInName}" in component "${instNode.of}"'s machine.inputs.`,
+        );
+        return null;
+      }
+      return def;
+    }
+
+    const def = this.inputDefs.get(targetName);
+    if (!def) {
+      const close = closestMatches(targetName, this.inputDefs.keys(), 3);
+      this.err(
+        "E143",
+        pointer,
+        `Unknown input "${targetName}" in ${actionKind} action.`,
+        close.length > 0
+          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+          : actionKind === "fire"
+            ? `Define "${targetName}" with { "type": "trigger" } in machine.inputs.`
+            : actionKind === "toggle"
+              ? `Define "${targetName}" with { "type": "bool" } in machine.inputs.`
+              : `Define "${targetName}" in machine.inputs.`,
+      );
+      return null;
+    }
+    return def;
   }
 
   validateActions(raw: unknown, path: string): void {
@@ -1030,25 +1221,17 @@ class Validator {
         if (typeof act.fire !== "string") {
           this.err("E103", joinPointer(ap, "fire"), "fire target must be a trigger name string.", 'Set "fire" to a trigger input name.');
         } else {
-          const def = this.inputDefs.get(act.fire);
-          if (!def) {
-            const close = closestMatches(act.fire, this.inputDefs.keys(), 3);
-            this.err(
-              "E143",
-              joinPointer(ap, "fire"),
-              `Unknown input "${act.fire}" in fire action.`,
-              close.length > 0
-                ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                : `Define "${act.fire}" with { "type": "trigger" } in machine.inputs.`,
-            );
-          } else if (def.type !== "trigger") {
+          const def = this.resolveActionInput(act.fire, joinPointer(ap, "fire"), "fire");
+          if (def && def.type !== "trigger") {
             this.err(
               "E144",
               joinPointer(ap, "fire"),
               `Action "fire" requires a trigger input, but "${act.fire}" has type "${def.type}".`,
               def.type === "bool"
                 ? `Use { "set": { "${act.fire}": true } } or { "toggle": "${act.fire}" } instead.`
-                : `Use { "set": { "${act.fire}": 1 } } instead.`,
+                : def.type === "string"
+                  ? `Use { "set": { "${act.fire}": "..." } } instead.`
+                  : `Use { "set": { "${act.fire}": 1 } } instead.`,
             );
           }
         }
@@ -1057,25 +1240,15 @@ class Validator {
         if (typeof act.toggle !== "string") {
           this.err("E103", joinPointer(ap, "toggle"), "toggle target must be a bool input name.", 'Set "toggle" to a bool input name.');
         } else {
-          const def = this.inputDefs.get(act.toggle);
-          if (!def) {
-            const close = closestMatches(act.toggle, this.inputDefs.keys(), 3);
-            this.err(
-              "E143",
-              joinPointer(ap, "toggle"),
-              `Unknown input "${act.toggle}" in toggle action.`,
-              close.length > 0
-                ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                : `Define "${act.toggle}" with { "type": "bool" } in machine.inputs.`,
-            );
-          } else if (def.type !== "bool") {
+          const def = this.resolveActionInput(act.toggle, joinPointer(ap, "toggle"), "toggle");
+          if (def && def.type !== "bool") {
             this.err(
               "E144",
               joinPointer(ap, "toggle"),
               `Action "toggle" requires a bool input, but "${act.toggle}" has type "${def.type}".`,
               def.type === "trigger"
                 ? `Use { "fire": "${act.toggle}" } for trigger inputs.`
-                : `Use { "set": { "${act.toggle}": ... } } for number inputs.`,
+                : `Use { "set": { "${act.toggle}": ... } } for ${def.type} inputs.`,
             );
           }
         }
@@ -1086,19 +1259,8 @@ class Validator {
         } else {
           for (const [inName, val] of Object.entries(act.set)) {
             const vp = joinPointer(ap, "set", inName);
-            const def = this.inputDefs.get(inName);
-            if (!def) {
-              const close = closestMatches(inName, this.inputDefs.keys(), 3);
-              this.err(
-                "E143",
-                vp,
-                `Unknown input "${inName}" in set action.`,
-                close.length > 0
-                  ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                  : `Define "${inName}" in machine.inputs.`,
-              );
-              continue;
-            }
+            const def = this.resolveActionInput(inName, vp, "set");
+            if (!def) continue;
             if (def.type === "trigger") {
               this.err(
                 "E144",
@@ -1108,7 +1270,16 @@ class Validator {
               );
               continue;
             }
-            if (typeof val === "string") {
+            if (def.type === "string") {
+              if (typeof val !== "string") {
+                this.err(
+                  "E144",
+                  vp,
+                  `String input "${inName}" cannot be set to ${typeof val}.`,
+                  `Use a literal string value like "Saved".`,
+                );
+              }
+            } else if (typeof val === "string") {
               this.validateExpression(val, vp, { allowRand: true });
             } else if (def.type === "bool") {
               if (typeof val !== "boolean") {
@@ -1243,6 +1414,20 @@ function normalizeNode(n: Node): Node {
       children: (n as GroupNode).children.map(normalizeNode),
     } as GroupNode;
   }
+  if (n.type === "instance") {
+    const inst = n as InstanceNode;
+    let normInputs: Record<string, number | boolean | string> | undefined;
+    if (inst.inputs !== undefined) {
+      normInputs = nullDict<number | boolean | string>();
+      for (const [k, val] of Object.entries(inst.inputs)) normInputs[k] = val;
+    }
+    return {
+      ...base,
+      type: "instance",
+      of: inst.of,
+      ...(normInputs !== undefined ? { inputs: normInputs } : {}),
+    } as InstanceNode;
+  }
   if (n.type === "path") {
     return {
       ...base,
@@ -1347,29 +1532,14 @@ function normalizeAction(a: Action): Action {
   return { ...a };
 }
 
-function normalizeDoc(raw: WispDoc): WispDoc {
-  let normPalette: Record<string, Color> | undefined;
-  if (raw.palette !== undefined) {
-    normPalette = nullDict<Color>();
-    for (const [k, val] of Object.entries(raw.palette)) normPalette[k] = val;
-  }
-  let normFonts: Record<string, { data: string }> | undefined;
-  if (raw.fonts !== undefined) {
-    normFonts = nullDict<{ data: string }>();
-    for (const [k, val] of Object.entries(raw.fonts)) normFonts[k] = { data: val.data };
-  }
-
-  const doc: WispDoc = {
-    wisp: "0.1",
-    name: raw.name,
-    ...(raw.description !== undefined ? { description: raw.description } : {}),
-    artboard: {
-      width: raw.artboard.width,
-      height: raw.artboard.height,
-      background: raw.artboard.background ?? null,
-    },
-    ...(normPalette !== undefined ? { palette: normPalette } : {}),
-    ...(normFonts !== undefined ? { fonts: normFonts } : {}),
+function normalizeSceneBody(raw: {
+  nodes: Node[];
+  poses?: Record<string, Pose>;
+  clips?: Record<string, Clip>;
+  machine?: Machine;
+  bindings?: Binding[];
+}): Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings"> {
+  const out: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings"> = {
     nodes: raw.nodes.map(normalizeNode),
   };
 
@@ -1380,7 +1550,7 @@ function normalizeDoc(raw: WispDoc): WispDoc {
       for (const [pk, pv] of Object.entries(p)) np[pk] = pv;
       poses[k] = np as Pose;
     }
-    doc.poses = poses;
+    out.poses = poses;
   }
 
   if (raw.clips !== undefined) {
@@ -1425,7 +1595,7 @@ function normalizeDoc(raw: WispDoc): WispDoc {
       if (c.note !== undefined) nc.note = c.note;
       clips[k] = nc;
     }
-    doc.clips = clips;
+    out.clips = clips;
   }
 
   if (raw.machine !== undefined) {
@@ -1435,7 +1605,13 @@ function normalizeDoc(raw: WispDoc): WispDoc {
       for (const [k, def] of Object.entries(raw.machine.inputs)) {
         if (def.type === "bool") normInputs[k] = { ...def, default: def.default ?? false };
         else if (def.type === "number") normInputs[k] = { ...def, default: def.default ?? 0 };
-        else normInputs[k] = { ...def };
+        else if (def.type === "string") {
+          normInputs[k] = {
+            ...def,
+            default: def.default ?? "",
+            maxLength: def.maxLength ?? DEFAULT_STRING_MAX_LENGTH,
+          };
+        } else normInputs[k] = { ...def };
       }
     }
     const m: Machine = {
@@ -1476,11 +1652,11 @@ function normalizeDoc(raw: WispDoc): WispDoc {
           }
         : {}),
     };
-    doc.machine = m;
+    out.machine = m;
   }
 
   if (raw.bindings !== undefined) {
-    doc.bindings = raw.bindings.map((b): Binding => ({
+    out.bindings = raw.bindings.map((b): Binding => ({
       ...b,
       mode: b.mode ?? "add",
       ...(b.spring
@@ -1495,7 +1671,45 @@ function normalizeDoc(raw: WispDoc): WispDoc {
     }));
   }
 
-  return doc;
+  return out;
+}
+
+function normalizeDoc(raw: WispDoc): WispDoc {
+  let normPalette: Record<string, Color> | undefined;
+  if (raw.palette !== undefined) {
+    normPalette = nullDict<Color>();
+    for (const [k, val] of Object.entries(raw.palette)) normPalette[k] = val;
+  }
+  let normFonts: Record<string, { data: string }> | undefined;
+  if (raw.fonts !== undefined) {
+    normFonts = nullDict<{ data: string }>();
+    for (const [k, val] of Object.entries(raw.fonts)) normFonts[k] = { data: val.data };
+  }
+  let normComponents: Record<string, ComponentDef> | undefined;
+  if (raw.components !== undefined) {
+    normComponents = nullDict<ComponentDef>();
+    for (const [k, comp] of Object.entries(raw.components)) {
+      normComponents[k] = {
+        ...normalizeSceneBody(comp),
+        ...(comp.note !== undefined ? { note: comp.note } : {}),
+      };
+    }
+  }
+
+  return {
+    wisp: "0.1",
+    name: raw.name,
+    ...(raw.description !== undefined ? { description: raw.description } : {}),
+    artboard: {
+      width: raw.artboard.width,
+      height: raw.artboard.height,
+      background: raw.artboard.background ?? null,
+    },
+    ...(normPalette !== undefined ? { palette: normPalette } : {}),
+    ...(normComponents !== undefined ? { components: normComponents } : {}),
+    ...(normFonts !== undefined ? { fonts: normFonts } : {}),
+    ...normalizeSceneBody(raw),
+  };
 }
 
 // ─────────────────────────── Public parse() ───────────────────────────
@@ -1609,193 +1823,269 @@ export function parse(input: string | unknown): ParseResult {
     }
   }
 
-  // nodes
-  const clipRefs: { clipId: string; path: string }[] = [];
-  if (!Array.isArray(raw.nodes)) {
-    v.err("E103", "/nodes", 'Required field "nodes" must be an array.', 'Add "nodes": [...] with at least one node.');
-  } else {
-    for (let i = 0; i < raw.nodes.length; i++) {
-      v.validateNode(raw.nodes[i], joinPointer("/nodes", i), clipRefs);
+  // Helper: validate a machine.inputs object and return its indexed defs
+  const validateInputsBlock = (
+    rawInputs: unknown,
+    inputsPath: string,
+  ): { inputDefs: Map<string, InputDef>; stringInputs: Set<string> } => {
+    const inputDefs = new Map<string, InputDef>();
+    const stringInputs = new Set<string>();
+    if (!isPlainObject(rawInputs)) {
+      v.err("E103", inputsPath, '"machine.inputs" must be an object.', 'Map input names to { "type": "bool" | "number" | "trigger" | "string" }.');
+      return { inputDefs, stringInputs };
     }
-  }
-
-  // Resolve clip references now that all nodes are indexed
-  for (const ref of clipRefs) {
-    const target = v.nodeMap.get(ref.clipId);
-    if (!target) {
-      const close = closestMatches(ref.clipId, v.nodeMap.keys(), 3);
-      v.err(
-        "E112",
-        ref.path,
-        `Unknown clip node id "${ref.clipId}".`,
-        close.length > 0
-          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-          : `Reference an existing shape node (path, ellipse, or rect) id.`,
-      );
-    } else if (target.type !== "path" && target.type !== "ellipse" && target.type !== "rect" && target.type !== "text") {
-      v.err(
-        "E103",
-        ref.path,
-        `Clip target "${ref.clipId}" is a "${target.type}", but clip must reference a shape or text node.`,
-        `Reference a "path", "ellipse", "rect", or "text" node id for "clip".`,
-      );
-    }
-  }
-
-  // poses
-  if (raw.poses !== undefined) {
-    if (!isPlainObject(raw.poses)) {
-      v.err("E103", "/poses", '"poses" must be an object mapping pose names to property maps.', 'Use "poses": { "smile": { "mouth.d": "..." } }.');
-    } else {
-      for (const name of Object.keys(raw.poses)) v.poseNames.add(name);
-      for (const [poseName, poseRaw] of Object.entries(raw.poses)) {
-        const pp = joinPointer("/poses", poseName);
-        if (!isPlainObject(poseRaw)) {
-          v.err("E103", pp, `Pose "${poseName}" must be an object.`, 'Map property paths like "head.rotation" to values.');
-          continue;
-        }
-        for (const [key, val] of Object.entries(poseRaw)) {
-          const kp = joinPointer(pp, key);
-          if (key === "$extends") {
-            if (typeof val !== "string") {
-              v.err("E103", kp, '"$extends" must be a pose name string.', 'Set "$extends" to the name of another pose.');
-            } else if (!v.poseNames.has(val)) {
-              const close = closestMatches(val, v.poseNames, 3);
-              v.err(
-                "E133",
-                kp,
-                `Unknown pose "${val}" in "$extends".`,
-                close.length > 0
-                  ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                  : `Define pose "${val}" under "poses".`,
-              );
-            }
-            continue;
-          }
-          const target = v.validatePropTarget(key, kp);
-          if (target) {
-            v.validatePropValue(key, target, val, kp);
-          }
-        }
+    let stringInputCount = 0;
+    let stringLimitReported = false;
+    for (const [inName, inRaw] of Object.entries(rawInputs)) {
+      const ip = joinPointer(inputsPath, inName);
+      if (!ID_REGEX.test(inName)) {
+        v.err("E111", ip, `Invalid input name "${inName}".`, "Input names must match /^[A-Za-z_][A-Za-z0-9_]*$/.");
       }
-
-      // Resolve pose inheritance (detect cycles and flatten for clip/layer validation)
-      const resolvePose = (name: string, stack: Set<string>): Record<string, Value> => {
-        const cached = v.resolvedPoses.get(name);
-        if (cached) return cached;
-        const pObj = raw.poses && isPlainObject(raw.poses) && hasOwn(raw.poses, name) ? raw.poses[name] : undefined;
-        if (!isPlainObject(pObj)) return nullDict<Value>();
-        if (stack.has(name)) {
+      if (!isPlainObject(inRaw)) {
+        v.err("E103", ip, `Input "${inName}" must be an object.`, 'Use { "type": "bool" | "number" | "trigger" | "string" }.');
+        continue;
+      }
+      if (inRaw.type === "bool") {
+        v.checkUnknownKeys(inRaw, INPUT_BOOL_KEYS, ip);
+        if (inRaw.default !== undefined && typeof inRaw.default !== "boolean") {
+          v.err("E103", joinPointer(ip, "default"), "Bool input default must be a boolean.", "Use true or false.");
+        }
+        if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
+          v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
+        }
+        inputDefs.set(inName, inRaw as unknown as InputDef);
+      } else if (inRaw.type === "number") {
+        v.checkUnknownKeys(inRaw, INPUT_NUM_KEYS, ip);
+        if (inRaw.default !== undefined) v.checkNum(inRaw.default, joinPointer(ip, "default"), "default");
+        if (inRaw.min !== undefined) v.checkNum(inRaw.min, joinPointer(ip, "min"), "min");
+        if (inRaw.max !== undefined) v.checkNum(inRaw.max, joinPointer(ip, "max"), "max");
+        if (inRaw.smooth !== undefined) {
+          if (v.checkNum(inRaw.smooth, joinPointer(ip, "smooth"), "smooth") && (inRaw.smooth as number) <= 0) {
+            v.err("E103", joinPointer(ip, "smooth"), "Input smooth time constant must be > 0.", "Use a positive number of seconds such as 0.12.");
+          }
+        }
+        if (v.isFiniteNum(inRaw.min) && v.isFiniteNum(inRaw.max) && inRaw.min > inRaw.max) {
+          v.err("E103", ip, `Input "${inName}" min (${inRaw.min}) > max (${inRaw.max}).`, "Ensure min <= max.");
+        }
+        if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
+          v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
+        }
+        inputDefs.set(inName, inRaw as unknown as InputDef);
+      } else if (inRaw.type === "trigger") {
+        v.checkUnknownKeys(inRaw, INPUT_TRIG_KEYS, ip);
+        if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
+          v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
+        }
+        inputDefs.set(inName, inRaw as unknown as InputDef);
+      } else if (inRaw.type === "string") {
+        v.checkUnknownKeys(inRaw, INPUT_STRING_KEYS, ip);
+        stringInputCount++;
+        if (stringInputCount > MAX_STRING_INPUTS && !stringLimitReported) {
+          stringLimitReported = true;
           v.err(
-            "E133",
-            joinPointer("/poses", name, "$extends"),
-            `Circular "$extends" reference involving pose "${name}".`,
-            `Break the "$extends" cycle between poses.`,
+            "E170",
+            inputsPath,
+            `String input count (${stringInputCount}) exceeds limit (${MAX_STRING_INPUTS}).`,
+            `Keep string inputs at or below ${MAX_STRING_INPUTS}.`,
           );
-          return nullDict<Value>();
         }
-        stack.add(name);
-        const merged = nullDict<Value>();
-        if (typeof pObj.$extends === "string" && v.poseNames.has(pObj.$extends)) {
-          const parent = resolvePose(pObj.$extends, stack);
-          for (const [pk, pv] of Object.entries(parent)) merged[pk] = pv;
+        if (inRaw.default !== undefined && typeof inRaw.default !== "string") {
+          v.err("E103", joinPointer(ip, "default"), "String input default must be a string.", 'Use a string such as "".');
         }
-        for (const [k, val] of Object.entries(pObj)) {
-          if (k !== "$extends") merged[k] = val as Value;
-        }
-        stack.delete(name);
-        v.resolvedPoses.set(name, merged);
-        return merged;
-      };
-      const recordFillIntent = (
-        map: Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>,
-        propPath: string,
-      ): void => {
-        const parsed = parsePropPath(propPath);
-        if (!parsed) return;
-        const { nodeId, prop } = parsed;
-        let kind: "solid" | "linear" | "radial" | "gradient" | null = null;
-        let minStops = 0;
-        if (prop === "fill") {
-          kind = "solid";
-        } else {
-          const gp = parseGradientProp(prop);
-          if (!gp) return;
-          if (gp.kind === "linearCoord") kind = "linear";
-          else if (gp.kind === "radialCoord") kind = "radial";
-          else {
-            kind = "gradient";
-            minStops = gp.index + 1;
+        if (inRaw.maxLength !== undefined) {
+          const mp = joinPointer(ip, "maxLength");
+          if (!v.isFiniteNum(inRaw.maxLength) || !Number.isInteger(inRaw.maxLength) || inRaw.maxLength < 1) {
+            v.err("E103", mp, `String input maxLength must be an integer >= 1, got ${JSON.stringify(inRaw.maxLength)}.`, `Use an integer from 1 to ${MAX_STRING_LENGTH}.`);
+          } else if (inRaw.maxLength > MAX_STRING_LENGTH) {
+            v.err(
+              "E170",
+              mp,
+              `String input "${inName}" maxLength (${inRaw.maxLength}) exceeds limit (${MAX_STRING_LENGTH}).`,
+              `Keep string input maxLength at or below ${MAX_STRING_LENGTH} code points.`,
+            );
           }
         }
-        const prev = map.get(nodeId);
-        if (!prev) {
-          map.set(nodeId, { kind, minStops });
-        } else {
-          const mergedKind = prev.kind === "gradient" ? kind : prev.kind;
-          map.set(nodeId, { kind: mergedKind, minStops: Math.max(prev.minStops, minStops) });
+        if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
+          v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
         }
-      };
-
-      for (const name of v.poseNames) {
-        const merged = resolvePose(name, new Set());
-        const pStructs = new Map<string, string>();
-        const pFills = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
-        for (const [propPath, val] of Object.entries(merged)) {
-          recordFillIntent(pFills, propPath);
-          const parsed = parsePropPath(propPath);
-          if (!parsed || parsed.prop !== "d" || typeof val !== "string") continue;
-          const pr = parsePath(val);
-          if (pr.ok) pStructs.set(propPath, pathStructure(pr.segs));
-        }
-        v.posePathStructs.set(name, pStructs);
-        v.poseFillIntents.set(name, pFills);
+        inputDefs.set(inName, inRaw as unknown as InputDef);
+        stringInputs.add(inName);
+      } else {
+        v.err("E103", joinPointer(ip, "type"), `Invalid input type ${JSON.stringify(inRaw.type)}.`, 'Use "bool", "number", "trigger", or "string".');
       }
     }
-  }
+    return { inputDefs, stringInputs };
+  };
 
-  // clips
-  if (raw.clips !== undefined) {
-    if (!isPlainObject(raw.clips)) {
-      v.err("E103", "/clips", '"clips" must be an object mapping clip names to clip definitions.', 'Use "clips": { "idle": { "duration": 2, ... } }.');
+  // Pass 1 for components: index component names & pre-validate their machine.inputs so instances and parent actions can check them
+  const rawComponentsObj: Record<string, Record<string, unknown>> = nullDict();
+  if (raw.components !== undefined) {
+    if (!isPlainObject(raw.components)) {
+      v.err("E103", "/components", '"components" must be an object mapping component names to component definitions.', 'Use "components": { "star": { "nodes": [...] } }.');
     } else {
-      for (const name of Object.keys(raw.clips)) v.clipNames.add(name);
-      for (const [clipName, clipRaw] of Object.entries(raw.clips)) {
-        const cp = joinPointer("/clips", clipName);
-        if (!isPlainObject(clipRaw)) {
-          v.err("E103", cp, `Clip "${clipName}" must be an object.`, 'Provide { "duration": 1, "tracks": { ... } }.');
+      for (const [compName, compRaw] of Object.entries(raw.components)) {
+        const cp = joinPointer("/components", compName);
+        if (compName.length === 0) {
+          v.err("E111", cp, "Component name must be a non-empty string.", 'Give each component a name like "star".');
           continue;
         }
-        v.checkUnknownKeys(clipRaw, CLIP_KEYS, cp);
-        const durOk = v.checkNum(clipRaw.duration, joinPointer(cp, "duration"), "clip.duration", { gt: 0 });
-        const duration = durOk ? (clipRaw.duration as number) : Infinity;
-
-        if (clipRaw.loop !== undefined && (typeof clipRaw.loop !== "string" || !LOOP_MODES.has(clipRaw.loop))) {
-          v.err("E103", joinPointer(cp, "loop"), `Invalid loop mode ${JSON.stringify(clipRaw.loop)}.`, 'Use "loop", "once", or "pingpong".');
+        v.componentNames.add(compName);
+        if (!isPlainObject(compRaw)) {
+          v.err("E103", cp, `Component "${compName}" must be an object.`, 'Provide { "nodes": [...], "clips"?: ..., "machine"?: ... }.');
+          continue;
         }
-        v.clipLoops.set(
-          clipName,
-          clipRaw.loop === "once" || clipRaw.loop === "pingpong" ? clipRaw.loop : "loop",
-        );
-        if (clipRaw.note !== undefined && typeof clipRaw.note !== "string") {
+        v.checkUnknownKeys(compRaw, COMPONENT_KEYS, cp);
+        if (compRaw.note !== undefined && typeof compRaw.note !== "string") {
           v.err("E103", joinPointer(cp, "note"), "note must be a string.", "Use a string for notes.");
         }
+        rawComponentsObj[compName] = compRaw;
+        if (isPlainObject(compRaw.machine) && compRaw.machine.inputs !== undefined) {
+          const res = validateInputsBlock(compRaw.machine.inputs, joinPointer(cp, "machine", "inputs"));
+          v.compInputDefs.set(compName, res.inputDefs);
+          v.compStringInputs.set(compName, res.stringInputs);
+        } else {
+          v.compInputDefs.set(compName, new Map());
+          v.compStringInputs.set(compName, new Set());
+        }
+      }
+    }
+  }
 
-        const driven = new Map<string, string>();
-        v.clipDrivenProps.set(clipName, driven);
-        const clipStructs = new Map<string, string>();
-        v.clipPathStructs.set(clipName, clipStructs);
-        const clipFills = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
-        v.clipFillIntents.set(clipName, clipFills);
+  interface ScopeSummary {
+    nodeCount: number;
+    nodeLimitReported: boolean;
+    maxTreeDepth: number;
+    instances: { of: string; path: string; depthInScope: number }[];
+  }
 
-        const recordClipFill = (propPath: string): void => {
+  // Helper: validate a scene scope (either a component definition or the root document)
+  const validateScope = (
+    scopeRaw: Record<string, unknown>,
+    basePath: string,
+    prevalidatedInputs?: { inputDefs: Map<string, InputDef>; stringInputs: Set<string> },
+  ): ScopeSummary => {
+    v.resetScope();
+    const sp = (...segs: (string | number)[]) => joinPointer(basePath, ...segs);
+
+    // nodes
+    const clipRefs: { clipId: string; path: string }[] = [];
+    if (!Array.isArray(scopeRaw.nodes)) {
+      v.err("E103", sp("nodes"), 'Required field "nodes" must be an array.', 'Add "nodes": [...] with at least one node.');
+    } else {
+      for (let i = 0; i < scopeRaw.nodes.length; i++) {
+        v.validateNode(scopeRaw.nodes[i], sp("nodes", i), clipRefs);
+      }
+    }
+
+    // Resolve clip references now that all nodes in this scope are indexed
+    for (const ref of clipRefs) {
+      if (ref.clipId.includes("/")) {
+        v.err(
+          "E193",
+          ref.path,
+          `Cannot clip with node inside an instance ("${ref.clipId}").`,
+          `Reference a shape or text node in the same scope for "clip".`,
+        );
+        continue;
+      }
+      const target = v.nodeMap.get(ref.clipId);
+      if (!target) {
+        const close = closestMatches(ref.clipId, v.nodeMap.keys(), 3);
+        v.err(
+          "E112",
+          ref.path,
+          `Unknown clip node id "${ref.clipId}".`,
+          close.length > 0
+            ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+            : `Reference an existing shape node (path, ellipse, or rect) id.`,
+        );
+      } else if (target.type !== "path" && target.type !== "ellipse" && target.type !== "rect" && target.type !== "text") {
+        v.err(
+          "E103",
+          ref.path,
+          `Clip target "${ref.clipId}" is a "${target.type}", but clip must reference a shape or text node.`,
+          `Reference a "path", "ellipse", "rect", or "text" node id for "clip".`,
+        );
+      }
+    }
+
+    // poses
+    if (scopeRaw.poses !== undefined) {
+      if (!isPlainObject(scopeRaw.poses)) {
+        v.err("E103", sp("poses"), '"poses" must be an object mapping pose names to property maps.', 'Use "poses": { "smile": { "mouth.d": "..." } }.');
+      } else {
+        for (const name of Object.keys(scopeRaw.poses)) v.poseNames.add(name);
+        for (const [poseName, poseRaw] of Object.entries(scopeRaw.poses)) {
+          const pp = sp("poses", poseName);
+          if (!isPlainObject(poseRaw)) {
+            v.err("E103", pp, `Pose "${poseName}" must be an object.`, 'Map property paths like "head.rotation" to values.');
+            continue;
+          }
+          for (const [key, val] of Object.entries(poseRaw)) {
+            const kp = joinPointer(pp, key);
+            if (key === "$extends") {
+              if (typeof val !== "string") {
+                v.err("E103", kp, '"$extends" must be a pose name string.', 'Set "$extends" to the name of another pose.');
+              } else if (!v.poseNames.has(val)) {
+                const close = closestMatches(val, v.poseNames, 3);
+                v.err(
+                  "E133",
+                  kp,
+                  `Unknown pose "${val}" in "$extends".`,
+                  close.length > 0
+                    ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                    : `Define pose "${val}" under "poses".`,
+                );
+              }
+              continue;
+            }
+            const target = v.validatePropTarget(key, kp);
+            if (target) {
+              v.validatePropValue(key, target, val, kp);
+            }
+          }
+        }
+
+        // Resolve pose inheritance (detect cycles and flatten for clip/layer validation)
+        const resolvePose = (name: string, stack: Set<string>): Record<string, Value> => {
+          const cached = v.resolvedPoses.get(name);
+          if (cached) return cached;
+          const pObj = scopeRaw.poses && isPlainObject(scopeRaw.poses) && hasOwn(scopeRaw.poses, name) ? scopeRaw.poses[name] : undefined;
+          if (!isPlainObject(pObj)) return nullDict<Value>();
+          if (stack.has(name)) {
+            v.err(
+              "E133",
+              sp("poses", name, "$extends"),
+              `Circular "$extends" reference involving pose "${name}".`,
+              `Break the "$extends" cycle between poses.`,
+            );
+            return nullDict<Value>();
+          }
+          stack.add(name);
+          const merged = nullDict<Value>();
+          if (typeof pObj.$extends === "string" && v.poseNames.has(pObj.$extends)) {
+            const parent = resolvePose(pObj.$extends, stack);
+            for (const [pk, pv] of Object.entries(parent)) merged[pk] = pv;
+          }
+          for (const [k, val] of Object.entries(pObj)) {
+            if (k !== "$extends") merged[k] = val as Value;
+          }
+          stack.delete(name);
+          v.resolvedPoses.set(name, merged);
+          return merged;
+        };
+        const recordFillIntent = (
+          map: Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>,
+          propPath: string,
+        ): void => {
           const parsed = parsePropPath(propPath);
           if (!parsed) return;
           const { nodeId, prop } = parsed;
           let kind: "solid" | "linear" | "radial" | "gradient" | null = null;
           let minStops = 0;
-          if (prop === "fill") kind = "solid";
-          else {
+          if (prop === "fill") {
+            kind = "solid";
+          } else {
             const gp = parseGradientProp(prop);
             if (!gp) return;
             if (gp.kind === "linearCoord") kind = "linear";
@@ -1805,827 +2095,851 @@ export function parse(input: string | unknown): ParseResult {
               minStops = gp.index + 1;
             }
           }
-          const prev = clipFills.get(nodeId);
-          if (!prev) clipFills.set(nodeId, { kind, minStops });
-          else {
+          const prev = map.get(nodeId);
+          if (!prev) {
+            map.set(nodeId, { kind, minStops });
+          } else {
             const mergedKind = prev.kind === "gradient" ? kind : prev.kind;
-            clipFills.set(nodeId, { kind: mergedKind, minStops: Math.max(prev.minStops, minStops) });
+            map.set(nodeId, { kind: mergedKind, minStops: Math.max(prev.minStops, minStops) });
           }
         };
 
-        // tracks
-        if (clipRaw.tracks !== undefined) {
-          if (!isPlainObject(clipRaw.tracks)) {
-            v.err("E103", joinPointer(cp, "tracks"), '"tracks" must be an object.', 'Map property paths to keyframe arrays or constant values.');
-          } else {
-            for (const [propPath, trackVal] of Object.entries(clipRaw.tracks)) {
-              const tp = joinPointer(cp, "tracks", propPath);
-              driven.set(propPath, tp);
-              recordClipFill(propPath);
-              const target = v.validatePropTarget(propPath, tp);
-              if (Array.isArray(trackVal)) {
-                if (trackVal.length === 0) {
-                  v.err("E103", tp, `Track "${propPath}" must have at least one keyframe.`, 'Provide keyframes [{ "t": 0, "v": ... }] or a constant value.');
-                  continue;
-                }
-                if (trackVal.length > MAX_KEYFRAMES_PER_TRACK) {
-                  v.err(
-                    "E170",
-                    tp,
-                    `Track "${propPath}" has ${trackVal.length} keyframes, exceeding limit (${MAX_KEYFRAMES_PER_TRACK}).`,
-                    `Reduce keyframes on "${propPath}" to at most ${MAX_KEYFRAMES_PER_TRACK}.`,
-                  );
-                  continue;
-                }
-                let prevT = -Infinity;
-                let firstPathSegs: PathSeg[] | null = null;
-                let firstPathStruct = "";
-                for (let i = 0; i < trackVal.length; i++) {
-                  const kp = joinPointer(tp, i);
-                  const kf = trackVal[i];
-                  if (!isPlainObject(kf)) {
-                    v.err("E103", kp, "Keyframe must be an object with t and v.", 'Use { "t": 0, "v": 10, "ease": "inOutSine" }.');
+        for (const name of v.poseNames) {
+          const merged = resolvePose(name, new Set());
+          const pStructs = new Map<string, string>();
+          const pFills = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
+          for (const [propPath, val] of Object.entries(merged)) {
+            recordFillIntent(pFills, propPath);
+            const parsed = parsePropPath(propPath);
+            if (!parsed || parsed.prop !== "d" || typeof val !== "string") continue;
+            const pr = parsePath(val);
+            if (pr.ok) pStructs.set(propPath, pathStructure(pr.segs));
+          }
+          v.posePathStructs.set(name, pStructs);
+          v.poseFillIntents.set(name, pFills);
+        }
+      }
+    }
+
+    // clips
+    if (scopeRaw.clips !== undefined) {
+      if (!isPlainObject(scopeRaw.clips)) {
+        v.err("E103", sp("clips"), '"clips" must be an object mapping clip names to clip definitions.', 'Use "clips": { "idle": { "duration": 2, ... } }.');
+      } else {
+        for (const name of Object.keys(scopeRaw.clips)) v.clipNames.add(name);
+        for (const [clipName, clipRaw] of Object.entries(scopeRaw.clips)) {
+          const cp = sp("clips", clipName);
+          if (!isPlainObject(clipRaw)) {
+            v.err("E103", cp, `Clip "${clipName}" must be an object.`, 'Provide { "duration": 1, "tracks": { ... } }.');
+            continue;
+          }
+          v.checkUnknownKeys(clipRaw, CLIP_KEYS, cp);
+          const durOk = v.checkNum(clipRaw.duration, joinPointer(cp, "duration"), "clip.duration", { gt: 0 });
+          const duration = durOk ? (clipRaw.duration as number) : Infinity;
+
+          if (clipRaw.loop !== undefined && (typeof clipRaw.loop !== "string" || !LOOP_MODES.has(clipRaw.loop))) {
+            v.err("E103", joinPointer(cp, "loop"), `Invalid loop mode ${JSON.stringify(clipRaw.loop)}.`, 'Use "loop", "once", or "pingpong".');
+          }
+          v.clipLoops.set(
+            clipName,
+            clipRaw.loop === "once" || clipRaw.loop === "pingpong" ? clipRaw.loop : "loop",
+          );
+          if (clipRaw.note !== undefined && typeof clipRaw.note !== "string") {
+            v.err("E103", joinPointer(cp, "note"), "note must be a string.", "Use a string for notes.");
+          }
+
+          const driven = new Map<string, string>();
+          v.clipDrivenProps.set(clipName, driven);
+          const clipStructs = new Map<string, string>();
+          v.clipPathStructs.set(clipName, clipStructs);
+          const clipFills = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
+          v.clipFillIntents.set(clipName, clipFills);
+
+          const recordClipFill = (propPath: string): void => {
+            const parsed = parsePropPath(propPath);
+            if (!parsed) return;
+            const { nodeId, prop } = parsed;
+            let kind: "solid" | "linear" | "radial" | "gradient" | null = null;
+            let minStops = 0;
+            if (prop === "fill") kind = "solid";
+            else {
+              const gp = parseGradientProp(prop);
+              if (!gp) return;
+              if (gp.kind === "linearCoord") kind = "linear";
+              else if (gp.kind === "radialCoord") kind = "radial";
+              else {
+                kind = "gradient";
+                minStops = gp.index + 1;
+              }
+            }
+            const prev = clipFills.get(nodeId);
+            if (!prev) clipFills.set(nodeId, { kind, minStops });
+            else {
+              const mergedKind = prev.kind === "gradient" ? kind : prev.kind;
+              clipFills.set(nodeId, { kind: mergedKind, minStops: Math.max(prev.minStops, minStops) });
+            }
+          };
+
+          // tracks
+          if (clipRaw.tracks !== undefined) {
+            if (!isPlainObject(clipRaw.tracks)) {
+              v.err("E103", joinPointer(cp, "tracks"), '"tracks" must be an object.', 'Map property paths to keyframe arrays or constant values.');
+            } else {
+              for (const [propPath, trackVal] of Object.entries(clipRaw.tracks)) {
+                const tp = joinPointer(cp, "tracks", propPath);
+                driven.set(propPath, tp);
+                recordClipFill(propPath);
+                const target = v.validatePropTarget(propPath, tp);
+                if (Array.isArray(trackVal)) {
+                  if (trackVal.length === 0) {
+                    v.err("E103", tp, `Track "${propPath}" must have at least one keyframe.`, 'Provide keyframes [{ "t": 0, "v": ... }] or a constant value.');
                     continue;
                   }
-                  v.checkUnknownKeys(kf, KEYFRAME_KEYS, kp);
-                  if (v.checkNum(kf.t, joinPointer(kp, "t"), "keyframe.t")) {
-                    const t = kf.t as number;
-                    if (t < 0 || t > duration) {
-                      v.err(
-                        "E131",
-                        kp,
-                        `Keyframe time ${t} is outside 0..${duration}.`,
-                        `Keep keyframe "t" within [0, ${duration}].`,
-                      );
-                    } else if (t < prevT) {
-                      v.err(
-                        "E131",
-                        kp,
-                        `Keyframe time ${t} is out of order (follows ${prevT}).`,
-                        `Sort keyframes by ascending "t".`,
-                      );
-                    }
-                    prevT = t;
+                  if (trackVal.length > MAX_KEYFRAMES_PER_TRACK) {
+                    v.err(
+                      "E170",
+                      tp,
+                      `Track "${propPath}" has ${trackVal.length} keyframes, exceeding limit (${MAX_KEYFRAMES_PER_TRACK}).`,
+                      `Reduce keyframes on "${propPath}" to at most ${MAX_KEYFRAMES_PER_TRACK}.`,
+                    );
+                    continue;
                   }
-                  if (!("v" in kf)) {
-                    v.err("E103", joinPointer(kp, "v"), 'Keyframe is missing required field "v".', 'Add "v" with the property value.');
-                  } else if (target) {
-                    const segs = v.validatePropValue(propPath, target, kf.v, joinPointer(kp, "v"));
-                    if (segs) {
-                      const st = pathStructure(segs);
-                      if (!firstPathSegs) {
-                        firstPathSegs = segs;
-                        firstPathStruct = st;
-                        clipStructs.set(propPath, st);
-                      } else if (!arePathsMorphCompatible(firstPathSegs, segs)) {
+                  let prevT = -Infinity;
+                  let firstPathSegs: PathSeg[] | null = null;
+                  let firstPathStruct = "";
+                  for (let i = 0; i < trackVal.length; i++) {
+                    const kp = joinPointer(tp, i);
+                    const kf = trackVal[i];
+                    if (!isPlainObject(kf)) {
+                      v.err("E103", kp, "Keyframe must be an object with t and v.", 'Use { "t": 0, "v": 10, "ease": "inOutSine" }.');
+                      continue;
+                    }
+                    v.checkUnknownKeys(kf, KEYFRAME_KEYS, kp);
+                    if (v.checkNum(kf.t, joinPointer(kp, "t"), "keyframe.t")) {
+                      const t = kf.t as number;
+                      if (t < 0 || t > duration) {
+                        v.err(
+                          "E131",
+                          kp,
+                          `Keyframe time ${t} is outside 0..${duration}.`,
+                          `Keep keyframe "t" within [0, ${duration}].`,
+                        );
+                      } else if (t < prevT) {
+                        v.err(
+                          "E131",
+                          kp,
+                          `Keyframe time ${t} is out of order (follows ${prevT}).`,
+                          `Sort keyframes by ascending "t".`,
+                        );
+                      }
+                      prevT = t;
+                    }
+                    if (!("v" in kf)) {
+                      v.err("E103", joinPointer(kp, "v"), 'Keyframe is missing required field "v".', 'Add "v" with the property value.');
+                    } else if (target) {
+                      const segs = v.validatePropValue(propPath, target, kf.v, joinPointer(kp, "v"));
+                      if (segs) {
+                        const st = pathStructure(segs);
+                        if (!firstPathSegs) {
+                          firstPathSegs = segs;
+                          firstPathStruct = st;
+                          clipStructs.set(propPath, st);
+                        } else if (!arePathsMorphCompatible(firstPathSegs, segs)) {
+                          v.err(
+                            "E130",
+                            joinPointer(kp, "v"),
+                            `Path morph structure mismatch inside clip "${clipName}" on "${propPath}": key 0 "${firstPathStruct}" vs key ${i} "${st}".`,
+                            `Make all keyframes on "${propPath}" normalize to the same M/L/C/Z sequence ("${firstPathStruct}").`,
+                          );
+                        }
+                      }
+                    }
+                    if (kf.ease !== undefined) {
+                      v.checkEase(kf.ease, joinPointer(kp, "ease"));
+                    }
+                  }
+                } else if (target) {
+                  const segs = v.validatePropValue(propPath, target, trackVal, tp);
+                  if (segs) clipStructs.set(propPath, pathStructure(segs));
+                }
+              }
+            }
+          }
+
+          // poses keys
+          if (clipRaw.poses !== undefined) {
+            if (!Array.isArray(clipRaw.poses)) {
+              v.err("E103", joinPointer(cp, "poses"), '"poses" on a clip must be an array of pose keys.', 'Use [{ "t": 0, "pose": "poseName" }].');
+            } else {
+              let prevT = -Infinity;
+              const poseKeyPathStructs = new Map<string, string>();
+              for (let i = 0; i < clipRaw.poses.length; i++) {
+                const pkp = joinPointer(cp, "poses", i);
+                const pk = clipRaw.poses[i];
+                if (!isPlainObject(pk)) {
+                  v.err("E103", pkp, "Pose key must be an object.", 'Use { "t": 0, "pose": "poseName" }.');
+                  continue;
+                }
+                v.checkUnknownKeys(pk, POSE_KEY_KEYS, pkp);
+                if (v.checkNum(pk.t, joinPointer(pkp, "t"), "poseKey.t")) {
+                  const t = pk.t as number;
+                  if (t < 0 || t > duration) {
+                    v.err("E131", pkp, `Pose key time ${t} is outside 0..${duration}.`, `Keep "t" within [0, ${duration}].`);
+                  } else if (t < prevT) {
+                    v.err("E131", pkp, `Pose key time ${t} is out of order (follows ${prevT}).`, 'Sort pose keys by ascending "t".');
+                  }
+                  prevT = t;
+                }
+                if (typeof pk.pose !== "string") {
+                  v.err("E103", joinPointer(pkp, "pose"), 'Pose key requires string "pose".', 'Set "pose" to a defined pose name.');
+                } else if (!v.poseNames.has(pk.pose)) {
+                  const close = closestMatches(pk.pose, v.poseNames, 3);
+                  v.err(
+                    "E133",
+                    joinPointer(pkp, "pose"),
+                    `Unknown pose "${pk.pose}".`,
+                    close.length > 0
+                      ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                      : `Define "${pk.pose}" under "poses".`,
+                  );
+                } else {
+                  const resolved = v.resolvedPoses.get(pk.pose);
+                  if (resolved) {
+                    for (const propPath of Object.keys(resolved)) {
+                      if (!driven.has(propPath)) driven.set(propPath, pkp);
+                    }
+                  }
+                  const pStructs = v.posePathStructs.get(pk.pose);
+                  if (pStructs) {
+                    for (const [propPath, st] of pStructs) {
+                      if (clipRaw.tracks && isPlainObject(clipRaw.tracks) && hasOwn(clipRaw.tracks, propPath)) {
+                        continue; // explicit track wins
+                      }
+                      const prevSt = poseKeyPathStructs.get(propPath);
+                      if (prevSt === undefined) {
+                        poseKeyPathStructs.set(propPath, st);
+                        if (!clipStructs.has(propPath)) clipStructs.set(propPath, st);
+                      } else if (prevSt !== st) {
                         v.err(
                           "E130",
-                          joinPointer(kp, "v"),
-                          `Path morph structure mismatch inside clip "${clipName}" on "${propPath}": key 0 "${firstPathStruct}" vs key ${i} "${st}".`,
-                          `Make all keyframes on "${propPath}" normalize to the same M/L/C/Z sequence ("${firstPathStruct}").`,
+                          pkp,
+                          `Path morph structure mismatch inside clip "${clipName}" pose keys on "${propPath}": "${prevSt}" vs "${st}".`,
+                          `Make poses in clip "${clipName}" share the same M/L/C/Z segment sequence on "${propPath}".`,
                         );
                       }
                     }
                   }
-                  if (kf.ease !== undefined) {
-                    v.checkEase(kf.ease, joinPointer(kp, "ease"));
-                  }
                 }
-              } else if (target) {
-                const segs = v.validatePropValue(propPath, target, trackVal, tp);
-                if (segs) clipStructs.set(propPath, pathStructure(segs));
+                if (pk.ease !== undefined) {
+                  v.checkEase(pk.ease, joinPointer(pkp, "ease"));
+                }
               }
             }
           }
-        }
 
-        // poses keys
-        if (clipRaw.poses !== undefined) {
-          if (!Array.isArray(clipRaw.poses)) {
-            v.err("E103", joinPointer(cp, "poses"), '"poses" on a clip must be an array of pose keys.', 'Use [{ "t": 0, "pose": "poseName" }].');
-          } else {
-            let prevT = -Infinity;
-            const poseKeyPathStructs = new Map<string, string>();
-            for (let i = 0; i < clipRaw.poses.length; i++) {
-              const pkp = joinPointer(cp, "poses", i);
-              const pk = clipRaw.poses[i];
-              if (!isPlainObject(pk)) {
-                v.err("E103", pkp, "Pose key must be an object.", 'Use { "t": 0, "pose": "poseName" }.');
-                continue;
-              }
-              v.checkUnknownKeys(pk, POSE_KEY_KEYS, pkp);
-              if (v.checkNum(pk.t, joinPointer(pkp, "t"), "poseKey.t")) {
-                const t = pk.t as number;
-                if (t < 0 || t > duration) {
-                  v.err("E131", pkp, `Pose key time ${t} is outside 0..${duration}.`, `Keep "t" within [0, ${duration}].`);
-                } else if (t < prevT) {
-                  v.err("E131", pkp, `Pose key time ${t} is out of order (follows ${prevT}).`, 'Sort pose keys by ascending "t".');
+          // osc
+          if (clipRaw.osc !== undefined) {
+            if (!isPlainObject(clipRaw.osc)) {
+              v.err("E103", joinPointer(cp, "osc"), '"osc" must be an object mapping property paths to oscillators.', 'Use { "head.y": { "amp": 4, "freq": 0.5 } }.');
+            } else {
+              for (const [propPath, oscRaw] of Object.entries(clipRaw.osc)) {
+                const op = joinPointer(cp, "osc", propPath);
+                driven.set(propPath, op);
+                const target = v.validatePropTarget(propPath, op);
+                if (target && target.kind !== "number") {
+                  v.err(
+                    "E146",
+                    op,
+                    `Oscillator cannot target non-numeric property "${propPath}" (type ${target.kind}).`,
+                    "Oscillators only support numeric properties (x, y, rotation, scaleX, scaleY, scale, skewX, opacity, stroke.width, shape dimensions, rate).",
+                  );
                 }
-                prevT = t;
-              }
-              if (typeof pk.pose !== "string") {
-                v.err("E103", joinPointer(pkp, "pose"), 'Pose key requires string "pose".', 'Set "pose" to a defined pose name.');
-              } else if (!v.poseNames.has(pk.pose)) {
-                const close = closestMatches(pk.pose, v.poseNames, 3);
-                v.err(
-                  "E133",
-                  joinPointer(pkp, "pose"),
-                  `Unknown pose "${pk.pose}".`,
-                  close.length > 0
-                    ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                    : `Define "${pk.pose}" under top-level "poses".`,
-                );
-              } else {
-                const resolved = v.resolvedPoses.get(pk.pose);
-                if (resolved) {
-                  for (const propPath of Object.keys(resolved)) {
-                    if (!driven.has(propPath)) driven.set(propPath, pkp);
+                const list = Array.isArray(oscRaw) ? oscRaw : [oscRaw];
+                for (let i = 0; i < list.length; i++) {
+                  const itemPath = Array.isArray(oscRaw) ? joinPointer(op, i) : op;
+                  const o = list[i];
+                  if (!isPlainObject(o)) {
+                    v.err("E103", itemPath, "Oscillator must be an object.", 'Use { "amp": 5, "freq": 1, "wave": "sine" }.');
+                    continue;
                   }
-                }
-                const pStructs = v.posePathStructs.get(pk.pose);
-                if (pStructs) {
-                  for (const [propPath, st] of pStructs) {
-                    if (clipRaw.tracks && isPlainObject(clipRaw.tracks) && hasOwn(clipRaw.tracks, propPath)) {
-                      continue; // explicit track wins
-                    }
-                    const prevSt = poseKeyPathStructs.get(propPath);
-                    if (prevSt === undefined) {
-                      poseKeyPathStructs.set(propPath, st);
-                      if (!clipStructs.has(propPath)) clipStructs.set(propPath, st);
-                    } else if (prevSt !== st) {
-                      v.err(
-                        "E130",
-                        pkp,
-                        `Path morph structure mismatch inside clip "${clipName}" pose keys on "${propPath}": "${prevSt}" vs "${st}".`,
-                        `Make poses in clip "${clipName}" share the same M/L/C/Z segment sequence on "${propPath}".`,
-                      );
-                    }
+                  v.checkUnknownKeys(o, OSC_KEYS, itemPath);
+                  if (o.wave !== undefined && (typeof o.wave !== "string" || !OSC_WAVES.has(o.wave))) {
+                    v.err("E103", joinPointer(itemPath, "wave"), `Invalid oscillator wave ${JSON.stringify(o.wave)}.`, 'Use "sine", "triangle", "square", "saw", or "noise".');
                   }
+                  v.checkNum(o.amp, joinPointer(itemPath, "amp"), "osc.amp");
+                  v.checkNum(o.freq, joinPointer(itemPath, "freq"), "osc.freq");
+                  if (o.phase !== undefined) v.checkNum(o.phase, joinPointer(itemPath, "phase"), "osc.phase");
+                  if (o.bias !== undefined) v.checkNum(o.bias, joinPointer(itemPath, "bias"), "osc.bias");
                 }
-              }
-              if (pk.ease !== undefined) {
-                v.checkEase(pk.ease, joinPointer(pkp, "ease"));
               }
             }
           }
-        }
 
-        // osc
-        if (clipRaw.osc !== undefined) {
-          if (!isPlainObject(clipRaw.osc)) {
-            v.err("E103", joinPointer(cp, "osc"), '"osc" must be an object mapping property paths to oscillators.', 'Use { "head.y": { "amp": 4, "freq": 0.5 } }.');
-          } else {
-            for (const [propPath, oscRaw] of Object.entries(clipRaw.osc)) {
-              const op = joinPointer(cp, "osc", propPath);
-              driven.set(propPath, op);
-              const target = v.validatePropTarget(propPath, op);
-              if (target && target.kind !== "number") {
-                v.err(
-                  "E146",
-                  op,
-                  `Oscillator cannot target non-numeric property "${propPath}" (type ${target.kind}).`,
-                  "Oscillators only support numeric properties (x, y, rotation, scaleX, scaleY, scale, skewX, opacity, stroke.width, shape dimensions, rate).",
-                );
+          // oscEnvelope
+          if (clipRaw.oscEnvelope !== undefined) {
+            const ep = joinPointer(cp, "oscEnvelope");
+            if (!isPlainObject(clipRaw.oscEnvelope)) {
+              v.err("E103", ep, '"oscEnvelope" must be an object.', 'Use { "in": 0.2, "out": 0.2 }.');
+            } else {
+              v.checkUnknownKeys(clipRaw.oscEnvelope, OSC_ENV_KEYS, ep);
+              if (clipRaw.oscEnvelope.in !== undefined) {
+                v.checkNum(clipRaw.oscEnvelope.in, joinPointer(ep, "in"), "oscEnvelope.in", { min: 0 });
               }
-              const list = Array.isArray(oscRaw) ? oscRaw : [oscRaw];
-              for (let i = 0; i < list.length; i++) {
-                const itemPath = Array.isArray(oscRaw) ? joinPointer(op, i) : op;
-                const o = list[i];
-                if (!isPlainObject(o)) {
-                  v.err("E103", itemPath, "Oscillator must be an object.", 'Use { "amp": 5, "freq": 1, "wave": "sine" }.');
+              if (clipRaw.oscEnvelope.out !== undefined) {
+                v.checkNum(clipRaw.oscEnvelope.out, joinPointer(ep, "out"), "oscEnvelope.out", { min: 0 });
+              }
+            }
+          }
+
+          // events
+          if (clipRaw.events !== undefined) {
+            if (!Array.isArray(clipRaw.events)) {
+              v.err("E103", joinPointer(cp, "events"), '"events" must be an array.', 'Use [{ "t": 0.5, "name": "step" }].');
+            } else {
+              for (let i = 0; i < clipRaw.events.length; i++) {
+                const evp = joinPointer(cp, "events", i);
+                const ev = clipRaw.events[i];
+                if (!isPlainObject(ev)) {
+                  v.err("E103", evp, "Clip event must be an object.", 'Use { "t": 0.5, "name": "eventName" }.');
                   continue;
                 }
-                v.checkUnknownKeys(o, OSC_KEYS, itemPath);
-                if (o.wave !== undefined && (typeof o.wave !== "string" || !OSC_WAVES.has(o.wave))) {
-                  v.err("E103", joinPointer(itemPath, "wave"), `Invalid oscillator wave ${JSON.stringify(o.wave)}.`, 'Use "sine", "triangle", "square", "saw", or "noise".');
+                v.checkUnknownKeys(ev, CLIP_EVENT_KEYS, evp);
+                if (v.checkNum(ev.t, joinPointer(evp, "t"), "event.t")) {
+                  if ((ev.t as number) < 0 || (ev.t as number) > duration) {
+                    v.err("E131", evp, `Clip event time ${ev.t} is outside 0..${duration}.`, `Keep event "t" within [0, ${duration}].`);
+                  }
                 }
-                v.checkNum(o.amp, joinPointer(itemPath, "amp"), "osc.amp");
-                v.checkNum(o.freq, joinPointer(itemPath, "freq"), "osc.freq");
-                if (o.phase !== undefined) v.checkNum(o.phase, joinPointer(itemPath, "phase"), "osc.phase");
-                if (o.bias !== undefined) v.checkNum(o.bias, joinPointer(itemPath, "bias"), "osc.bias");
-              }
-            }
-          }
-        }
-
-        // oscEnvelope
-        if (clipRaw.oscEnvelope !== undefined) {
-          const ep = joinPointer(cp, "oscEnvelope");
-          if (!isPlainObject(clipRaw.oscEnvelope)) {
-            v.err("E103", ep, '"oscEnvelope" must be an object.', 'Use { "in": 0.2, "out": 0.2 }.');
-          } else {
-            v.checkUnknownKeys(clipRaw.oscEnvelope, OSC_ENV_KEYS, ep);
-            if (clipRaw.oscEnvelope.in !== undefined) {
-              v.checkNum(clipRaw.oscEnvelope.in, joinPointer(ep, "in"), "oscEnvelope.in", { min: 0 });
-            }
-            if (clipRaw.oscEnvelope.out !== undefined) {
-              v.checkNum(clipRaw.oscEnvelope.out, joinPointer(ep, "out"), "oscEnvelope.out", { min: 0 });
-            }
-          }
-        }
-
-        // events
-        if (clipRaw.events !== undefined) {
-          if (!Array.isArray(clipRaw.events)) {
-            v.err("E103", joinPointer(cp, "events"), '"events" must be an array.', 'Use [{ "t": 0.5, "name": "step" }].');
-          } else {
-            for (let i = 0; i < clipRaw.events.length; i++) {
-              const evp = joinPointer(cp, "events", i);
-              const ev = clipRaw.events[i];
-              if (!isPlainObject(ev)) {
-                v.err("E103", evp, "Clip event must be an object.", 'Use { "t": 0.5, "name": "eventName" }.');
-                continue;
-              }
-              v.checkUnknownKeys(ev, CLIP_EVENT_KEYS, evp);
-              if (v.checkNum(ev.t, joinPointer(evp, "t"), "event.t")) {
-                if ((ev.t as number) < 0 || (ev.t as number) > duration) {
-                  v.err("E131", evp, `Clip event time ${ev.t} is outside 0..${duration}.`, `Keep event "t" within [0, ${duration}].`);
+                if (typeof ev.name !== "string" || ev.name.length === 0) {
+                  v.err("E103", joinPointer(evp, "name"), 'Clip event requires non-empty string "name".', 'Provide "name": "myEvent".');
                 }
-              }
-              if (typeof ev.name !== "string" || ev.name.length === 0) {
-                v.err("E103", joinPointer(evp, "name"), 'Clip event requires non-empty string "name".', 'Provide "name": "myEvent".');
               }
             }
           }
         }
       }
     }
-  }
 
-  // machine: pass 1 — index inputs and layer/state names so expressions can reference any layer/state/input
-  if (raw.machine !== undefined) {
-    if (!isPlainObject(raw.machine)) {
-      v.err("E103", "/machine", '"machine" must be an object.', 'Provide { "layers": [...], "inputs": { ... } }.');
-    } else {
-      v.checkUnknownKeys(raw.machine, MACHINE_KEYS, "/machine");
-
-      // inputs
-      if (raw.machine.inputs !== undefined) {
-        if (!isPlainObject(raw.machine.inputs)) {
-          v.err("E103", "/machine/inputs", '"machine.inputs" must be an object.', 'Map input names to { "type": "bool" | "number" | "trigger" }.');
-        } else {
-          for (const [inName, inRaw] of Object.entries(raw.machine.inputs)) {
-            const ip = joinPointer("/machine/inputs", inName);
-            if (!ID_REGEX.test(inName)) {
-              v.err("E111", ip, `Invalid input name "${inName}".`, "Input names must match /^[A-Za-z_][A-Za-z0-9_]*$/.");
-            }
-            if (!isPlainObject(inRaw)) {
-              v.err("E103", ip, `Input "${inName}" must be an object.`, 'Use { "type": "bool" | "number" | "trigger" }.');
-              continue;
-            }
-            if (inRaw.type === "bool") {
-              v.checkUnknownKeys(inRaw, INPUT_BOOL_KEYS, ip);
-              if (inRaw.default !== undefined && typeof inRaw.default !== "boolean") {
-                v.err("E103", joinPointer(ip, "default"), "Bool input default must be a boolean.", "Use true or false.");
-              }
-              if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
-                v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
-              }
-              v.inputDefs.set(inName, inRaw as unknown as InputDef);
-            } else if (inRaw.type === "number") {
-              v.checkUnknownKeys(inRaw, INPUT_NUM_KEYS, ip);
-              if (inRaw.default !== undefined) v.checkNum(inRaw.default, joinPointer(ip, "default"), "default");
-              if (inRaw.min !== undefined) v.checkNum(inRaw.min, joinPointer(ip, "min"), "min");
-              if (inRaw.max !== undefined) v.checkNum(inRaw.max, joinPointer(ip, "max"), "max");
-              if (inRaw.smooth !== undefined) {
-                if (v.checkNum(inRaw.smooth, joinPointer(ip, "smooth"), "smooth") && (inRaw.smooth as number) <= 0) {
-                  v.err("E103", joinPointer(ip, "smooth"), "Input smooth time constant must be > 0.", "Use a positive number of seconds such as 0.12.");
-                }
-              }
-              if (
-                v.isFiniteNum(inRaw.min) &&
-                v.isFiniteNum(inRaw.max) &&
-                inRaw.min > inRaw.max
-              ) {
-                v.err("E103", ip, `Input "${inName}" min (${inRaw.min}) > max (${inRaw.max}).`, "Ensure min <= max.");
-              }
-              if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
-                v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
-              }
-              v.inputDefs.set(inName, inRaw as unknown as InputDef);
-            } else if (inRaw.type === "trigger") {
-              v.checkUnknownKeys(inRaw, INPUT_TRIG_KEYS, ip);
-              if (inRaw.note !== undefined && typeof inRaw.note !== "string") {
-                v.err("E103", joinPointer(ip, "note"), "note must be a string.", "Use a string.");
-              }
-              v.inputDefs.set(inName, inRaw as unknown as InputDef);
-            } else {
-              v.err("E103", joinPointer(ip, "type"), `Invalid input type ${JSON.stringify(inRaw.type)}.`, 'Use "bool", "number", or "trigger".');
-            }
-          }
-        }
-      }
-
-      // index layers and states
-      if (!Array.isArray(raw.machine.layers)) {
-        v.err("E103", "/machine/layers", '"machine.layers" must be an array.', 'Provide at least one layer in "machine.layers".');
+    // machine
+    if (scopeRaw.machine !== undefined) {
+      const mp = sp("machine");
+      if (!isPlainObject(scopeRaw.machine)) {
+        v.err("E103", mp, '"machine" must be an object.', 'Provide { "layers": [...], "inputs": { ... } }.');
       } else {
-        if (raw.machine.layers.length > MAX_LAYERS) {
-          v.err(
-            "E170",
-            "/machine/layers",
-            `Layer count (${raw.machine.layers.length}) exceeds limit (${MAX_LAYERS}).`,
-            `Keep state-machine layers at or below ${MAX_LAYERS}.`,
-          );
-        }
-        const layerLimit = Math.min(raw.machine.layers.length, MAX_LAYERS);
-        for (let i = 0; i < layerLimit; i++) {
-          const l = raw.machine.layers[i];
-          if (!isPlainObject(l)) continue;
-          if (typeof l.name === "string" && l.name.length > 0) {
-            if (v.layerStates.has(l.name)) {
-              v.err(
-                "E110",
-                joinPointer("/machine/layers", i, "name"),
-                `Duplicate layer name "${l.name}".`,
-                "Give each state-machine layer a unique name.",
-              );
-            } else {
-              const stSet = new Set<string>();
-              if (isPlainObject(l.states)) {
-                for (const stName of Object.keys(l.states)) stSet.add(stName);
-              }
-              v.layerStates.set(l.name, stSet);
-            }
-          }
+        v.checkUnknownKeys(scopeRaw.machine, MACHINE_KEYS, mp);
+
+        // inputs
+        if (prevalidatedInputs) {
+          for (const [k, def] of prevalidatedInputs.inputDefs) v.inputDefs.set(k, def);
+          for (const k of prevalidatedInputs.stringInputs) v.stringInputs.add(k);
+        } else if (scopeRaw.machine.inputs !== undefined) {
+          const res = validateInputsBlock(scopeRaw.machine.inputs, joinPointer(mp, "inputs"));
+          for (const [k, def] of res.inputDefs) v.inputDefs.set(k, def);
+          for (const k of res.stringInputs) v.stringInputs.add(k);
         }
 
-        // pass 2 — validate layers thoroughly
-        for (let i = 0; i < layerLimit; i++) {
-          const lp = joinPointer("/machine/layers", i);
-          const l = raw.machine.layers[i];
-          if (!isPlainObject(l)) {
-            v.err("E103", lp, "Layer must be an object.", 'Provide { "name", "initial", "states" }.');
-            continue;
-          }
-          v.checkUnknownKeys(l, LAYER_KEYS, lp);
-          if (typeof l.name !== "string" || l.name.length === 0) {
-            v.err("E103", joinPointer(lp, "name"), 'Layer requires non-empty string "name".', 'Add "name": "base".');
-          }
-          const isAddLayer = l.mode === "add";
-          if (l.mode !== undefined && (typeof l.mode !== "string" || !LAYER_MODES.has(l.mode))) {
-            v.err("E103", joinPointer(lp, "mode"), `Invalid layer mode ${JSON.stringify(l.mode)}.`, 'Use "override" or "add".');
-          }
-
-          const stateNames = new Set<string>();
-          if (!isPlainObject(l.states)) {
-            v.err("E103", joinPointer(lp, "states"), 'Layer requires a "states" object.', 'Add "states": { "idle": {} }.');
-          } else {
-            for (const s of Object.keys(l.states)) stateNames.add(s);
-          }
-
-          if (typeof l.initial !== "string") {
-            v.err("E103", joinPointer(lp, "initial"), 'Layer requires string "initial".', 'Set "initial" to one of the state names in "states".');
-          } else if (!stateNames.has(l.initial)) {
-            const close = closestMatches(l.initial, stateNames, 3);
+        // index layers and states
+        const layersPath = joinPointer(mp, "layers");
+        if (!Array.isArray(scopeRaw.machine.layers)) {
+          v.err("E103", layersPath, '"machine.layers" must be an array.', 'Provide at least one layer in "machine.layers".');
+        } else {
+          if (scopeRaw.machine.layers.length > MAX_LAYERS) {
             v.err(
-              "E141",
-              joinPointer(lp, "initial"),
-              `Unknown initial state "${l.initial}" in layer "${String(l.name ?? i)}".`,
-              close.length > 0
-                ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                : `Defined states: ${[...stateNames].join(", ") || "(none)"}.`,
+              "E170",
+              layersPath,
+              `Layer count (${scopeRaw.machine.layers.length}) exceeds limit (${MAX_LAYERS}).`,
+              `Keep state-machine layers at or below ${MAX_LAYERS}.`,
             );
           }
-
-          // Helper to check E146 for add layers
-          const checkAddProp = (propPath: string, pointer: string): void => {
-            if (!isAddLayer) return;
-            const parsed = parsePropPath(propPath);
-            if (!parsed) return;
-            const node = v.nodeMap.get(parsed.nodeId);
-            if (!node) return;
-            const kind = getPropKind(node, parsed.prop);
-            if (kind && kind !== "number") {
-              v.err(
-                "E146",
-                pointer,
-                `Add layer "${String(l.name ?? i)}" drives non-numeric property "${propPath}" (type ${kind}).`,
-                'An "add" layer can only drive numeric properties. Move non-numeric tracks (d, fill, stroke.color, visible) to an "override" layer.',
-              );
-            }
-          };
-
-          // Validate each state
-          if (isPlainObject(l.states)) {
-            const stateEntries = Object.entries(l.states);
-            if (stateEntries.length > MAX_STATES_PER_LAYER) {
-              v.err(
-                "E170",
-                joinPointer(lp, "states"),
-                `Layer "${String(l.name ?? i)}" has ${stateEntries.length} states, exceeding limit (${MAX_STATES_PER_LAYER}).`,
-                `Keep states per layer at or below ${MAX_STATES_PER_LAYER}.`,
-              );
-            }
-            for (let si = 0; si < Math.min(stateEntries.length, MAX_STATES_PER_LAYER); si++) {
-              const [stName, stRaw] = stateEntries[si]!;
-              const sp = joinPointer(lp, "states", stName);
-              if (!isPlainObject(stRaw)) {
-                v.err("E103", sp, `State "${stName}" must be an object.`, 'Use {} for a rest state, or { "clip": "..." } / { "pose": "..." }.');
-                continue;
-              }
-              v.checkUnknownKeys(stRaw, STATE_KEYS, sp);
-              if (stRaw.note !== undefined && typeof stRaw.note !== "string") {
-                v.err("E103", joinPointer(sp, "note"), "note must be a string.", "Use a string.");
-              }
-
-              const sources = [stRaw.clip !== undefined, stRaw.pose !== undefined, stRaw.blend !== undefined].filter(Boolean).length;
-              if (sources > 1) {
+          const layerLimit = Math.min(scopeRaw.machine.layers.length, MAX_LAYERS);
+          for (let i = 0; i < layerLimit; i++) {
+            const l = scopeRaw.machine.layers[i];
+            if (!isPlainObject(l)) continue;
+            if (typeof l.name === "string" && l.name.length > 0) {
+              if (v.layerStates.has(l.name)) {
                 v.err(
-                  "E103",
-                  sp,
-                  `State "${stName}" specifies multiple motion sources (clip/pose/blend).`,
-                  'Use at most one of "clip", "pose", or "blend" on a state.',
+                  "E110",
+                  joinPointer(layersPath, i, "name"),
+                  `Duplicate layer name "${l.name}".`,
+                  "Give each state-machine layer a unique name.",
+                );
+              } else {
+                const stSet = new Set<string>();
+                if (isPlainObject(l.states)) {
+                  for (const stName of Object.keys(l.states)) stSet.add(stName);
+                }
+                v.layerStates.set(l.name, stSet);
+              }
+            }
+          }
+
+          // pass 2 — validate layers thoroughly
+          for (let i = 0; i < layerLimit; i++) {
+            const lp = joinPointer(layersPath, i);
+            const l = scopeRaw.machine.layers[i];
+            if (!isPlainObject(l)) {
+              v.err("E103", lp, "Layer must be an object.", 'Provide { "name", "initial", "states" }.');
+              continue;
+            }
+            v.checkUnknownKeys(l, LAYER_KEYS, lp);
+            if (typeof l.name !== "string" || l.name.length === 0) {
+              v.err("E103", joinPointer(lp, "name"), 'Layer requires non-empty string "name".', 'Add "name": "base".');
+            }
+            const isAddLayer = l.mode === "add";
+            if (l.mode !== undefined && (typeof l.mode !== "string" || !LAYER_MODES.has(l.mode))) {
+              v.err("E103", joinPointer(lp, "mode"), `Invalid layer mode ${JSON.stringify(l.mode)}.`, 'Use "override" or "add".');
+            }
+
+            const stateNames = new Set<string>();
+            if (!isPlainObject(l.states)) {
+              v.err("E103", joinPointer(lp, "states"), 'Layer requires a "states" object.', 'Add "states": { "idle": {} }.');
+            } else {
+              for (const s of Object.keys(l.states)) stateNames.add(s);
+            }
+
+            if (typeof l.initial !== "string") {
+              v.err("E103", joinPointer(lp, "initial"), 'Layer requires string "initial".', 'Set "initial" to one of the state names in "states".');
+            } else if (!stateNames.has(l.initial)) {
+              const close = closestMatches(l.initial, stateNames, 3);
+              v.err(
+                "E141",
+                joinPointer(lp, "initial"),
+                `Unknown initial state "${l.initial}" in layer "${String(l.name ?? i)}".`,
+                close.length > 0
+                  ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                  : `Defined states: ${[...stateNames].join(", ") || "(none)"}.`,
+              );
+            }
+
+            const checkAddProp = (propPath: string, pointer: string): void => {
+              if (!isAddLayer) return;
+              const parsed = parsePropPath(propPath);
+              if (!parsed) return;
+              const node = v.nodeMap.get(parsed.nodeId);
+              if (!node) return;
+              const kind = getPropKind(node, parsed.prop);
+              if (kind && kind !== "number") {
+                v.err(
+                  "E146",
+                  pointer,
+                  `Add layer "${String(l.name ?? i)}" drives non-numeric property "${propPath}" (type ${kind}).`,
+                  'An "add" layer can only drive numeric properties. Move non-numeric tracks (d, fill, stroke.color, visible) to an "override" layer.',
                 );
               }
+            };
 
-              if (stRaw.clip !== undefined) {
-                const cp = joinPointer(sp, "clip");
-                if (typeof stRaw.clip !== "string") {
-                  v.err("E103", cp, "state.clip must be a clip name string.", 'Reference a clip defined in top-level "clips".');
-                } else if (!v.clipNames.has(stRaw.clip)) {
-                  const close = closestMatches(stRaw.clip, v.clipNames, 3);
-                  v.err(
-                    "E140",
-                    cp,
-                    `Unknown clip "${stRaw.clip}" in state "${stName}".`,
-                    close.length > 0
-                      ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                      : `Define clip "${stRaw.clip}" under top-level "clips".`,
-                  );
-                } else if (isAddLayer) {
-                  const driven = v.clipDrivenProps.get(stRaw.clip);
-                  if (driven) {
-                    for (const propPath of driven.keys()) checkAddProp(propPath, cp);
-                  }
-                }
+            // Validate each state
+            if (isPlainObject(l.states)) {
+              const stateEntries = Object.entries(l.states);
+              if (stateEntries.length > MAX_STATES_PER_LAYER) {
+                v.err(
+                  "E170",
+                  joinPointer(lp, "states"),
+                  `Layer "${String(l.name ?? i)}" has ${stateEntries.length} states, exceeding limit (${MAX_STATES_PER_LAYER}).`,
+                  `Keep states per layer at or below ${MAX_STATES_PER_LAYER}.`,
+                );
               }
-
-              if (stRaw.pose !== undefined) {
-                const pp = joinPointer(sp, "pose");
-                if (typeof stRaw.pose !== "string") {
-                  v.err("E103", pp, "state.pose must be a pose name string.", 'Reference a pose defined in top-level "poses".');
-                } else if (!v.poseNames.has(stRaw.pose)) {
-                  const close = closestMatches(stRaw.pose, v.poseNames, 3);
-                  v.err(
-                    "E133",
-                    pp,
-                    `Unknown pose "${stRaw.pose}" in state "${stName}".`,
-                    close.length > 0
-                      ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                      : `Define pose "${stRaw.pose}" under top-level "poses".`,
-                  );
-                } else if (isAddLayer) {
-                  const resolved = v.resolvedPoses.get(stRaw.pose);
-                  if (resolved) {
-                    for (const propPath of Object.keys(resolved)) checkAddProp(propPath, pp);
-                  }
+              for (let si = 0; si < Math.min(stateEntries.length, MAX_STATES_PER_LAYER); si++) {
+                const [stName, stRaw] = stateEntries[si]!;
+                const stp = joinPointer(lp, "states", stName);
+                if (!isPlainObject(stRaw)) {
+                  v.err("E103", stp, `State "${stName}" must be an object.`, 'Use {} for a rest state, or { "clip": "..." } / { "pose": "..." }.');
+                  continue;
                 }
-              }
+                v.checkUnknownKeys(stRaw, STATE_KEYS, stp);
+                if (stRaw.note !== undefined && typeof stRaw.note !== "string") {
+                  v.err("E103", joinPointer(stp, "note"), "note must be a string.", "Use a string.");
+                }
 
-              if (stRaw.blend !== undefined) {
-                const bp = joinPointer(sp, "blend");
-                if (!isPlainObject(stRaw.blend)) {
-                  v.err("E103", bp, "state.blend must be an object.", 'Use { "input": "numInput", "clips": [{ "clip": "a", "at": 0 }, ...] }.');
-                } else {
-                  v.checkUnknownKeys(stRaw.blend, BLEND_KEYS, bp);
-                  if (typeof stRaw.blend.input !== "string") {
-                    v.err("E103", joinPointer(bp, "input"), "blend.input must be a number input name.", "Reference a number input from machine.inputs.");
-                  } else {
-                    const def = v.inputDefs.get(stRaw.blend.input);
-                    if (!def) {
-                      const close = closestMatches(stRaw.blend.input, v.inputDefs.keys(), 3);
-                      v.err(
-                        "E143",
-                        joinPointer(bp, "input"),
-                        `Unknown input "${stRaw.blend.input}" in state blend.`,
-                        close.length > 0
-                          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                          : `Define "${stRaw.blend.input}" with type "number" in machine.inputs.`,
-                      );
-                    } else if (def.type !== "number") {
-                      v.err(
-                        "E144",
-                        joinPointer(bp, "input"),
-                        `Blend input "${stRaw.blend.input}" must have type "number", got "${def.type}".`,
-                        'Use a "number" input to drive a 1D blend.',
-                      );
+                const sources = [stRaw.clip !== undefined, stRaw.pose !== undefined, stRaw.blend !== undefined].filter(Boolean).length;
+                if (sources > 1) {
+                  v.err(
+                    "E103",
+                    stp,
+                    `State "${stName}" specifies multiple motion sources (clip/pose/blend).`,
+                    'Use at most one of "clip", "pose", or "blend" on a state.',
+                  );
+                }
+
+                if (stRaw.clip !== undefined) {
+                  const cp = joinPointer(stp, "clip");
+                  if (typeof stRaw.clip !== "string") {
+                    v.err("E103", cp, "state.clip must be a clip name string.", 'Reference a clip defined in "clips".');
+                  } else if (!v.clipNames.has(stRaw.clip)) {
+                    const close = closestMatches(stRaw.clip, v.clipNames, 3);
+                    v.err(
+                      "E140",
+                      cp,
+                      `Unknown clip "${stRaw.clip}" in state "${stName}".`,
+                      close.length > 0
+                        ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                        : `Define clip "${stRaw.clip}" under "clips".`,
+                    );
+                  } else if (isAddLayer) {
+                    const driven = v.clipDrivenProps.get(stRaw.clip);
+                    if (driven) {
+                      for (const propPath of driven.keys()) checkAddProp(propPath, cp);
                     }
                   }
-                  if (!Array.isArray(stRaw.blend.clips) || stRaw.blend.clips.length === 0) {
-                    v.err("E103", joinPointer(bp, "clips"), "blend.clips must be a non-empty array.", 'Provide at least one { "clip": "name", "at": 0 } entry.');
+                }
+
+                if (stRaw.pose !== undefined) {
+                  const pp = joinPointer(stp, "pose");
+                  if (typeof stRaw.pose !== "string") {
+                    v.err("E103", pp, "state.pose must be a pose name string.", 'Reference a pose defined in "poses".');
+                  } else if (!v.poseNames.has(stRaw.pose)) {
+                    const close = closestMatches(stRaw.pose, v.poseNames, 3);
+                    v.err(
+                      "E133",
+                      pp,
+                      `Unknown pose "${stRaw.pose}" in state "${stName}".`,
+                      close.length > 0
+                        ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                        : `Define pose "${stRaw.pose}" under "poses".`,
+                    );
+                  } else if (isAddLayer) {
+                    const resolved = v.resolvedPoses.get(stRaw.pose);
+                    if (resolved) {
+                      for (const propPath of Object.keys(resolved)) checkAddProp(propPath, pp);
+                    }
+                  }
+                }
+
+                if (stRaw.blend !== undefined) {
+                  const bp = joinPointer(stp, "blend");
+                  if (!isPlainObject(stRaw.blend)) {
+                    v.err("E103", bp, "state.blend must be an object.", 'Use { "input": "numInput", "clips": [{ "clip": "a", "at": 0 }, ...] }.');
                   } else {
-                    const validBlendClips: string[] = [];
-                    for (let j = 0; j < stRaw.blend.clips.length; j++) {
-                      const bcp = joinPointer(bp, "clips", j);
-                      const bc = stRaw.blend.clips[j];
-                      if (!isPlainObject(bc)) {
-                        v.err("E103", bcp, "Blend clip entry must be an object.", 'Use { "clip": "clipName", "at": 0 }.');
-                        continue;
-                      }
-                      v.checkUnknownKeys(bc, BLEND_CLIP_KEYS, bcp);
-                      v.checkNum(bc.at, joinPointer(bcp, "at"), "blend.clips[].at");
-                      if (typeof bc.clip !== "string") {
-                        v.err("E103", joinPointer(bcp, "clip"), "blend clip must be a clip name string.", "Reference a defined clip.");
-                      } else if (!v.clipNames.has(bc.clip)) {
-                        const close = closestMatches(bc.clip, v.clipNames, 3);
+                    v.checkUnknownKeys(stRaw.blend, BLEND_KEYS, bp);
+                    if (typeof stRaw.blend.input !== "string") {
+                      v.err("E103", joinPointer(bp, "input"), "blend.input must be a number input name.", "Reference a number input from machine.inputs.");
+                    } else {
+                      const def = v.inputDefs.get(stRaw.blend.input);
+                      if (!def) {
+                        const close = closestMatches(stRaw.blend.input, v.inputDefs.keys(), 3);
                         v.err(
-                          "E140",
-                          joinPointer(bcp, "clip"),
-                          `Unknown clip "${bc.clip}" in state blend.`,
+                          "E143",
+                          joinPointer(bp, "input"),
+                          `Unknown input "${stRaw.blend.input}" in state blend.`,
                           close.length > 0
                             ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                            : `Define clip "${bc.clip}" under top-level "clips".`,
+                            : `Define "${stRaw.blend.input}" with type "number" in machine.inputs.`,
                         );
-                      } else {
-                        validBlendClips.push(bc.clip);
-                        if (isAddLayer) {
-                          const driven = v.clipDrivenProps.get(bc.clip);
-                          if (driven) {
-                            for (const propPath of driven.keys()) checkAddProp(propPath, joinPointer(bcp, "clip"));
-                          }
-                        }
+                      } else if (def.type !== "number") {
+                        v.err(
+                          "E144",
+                          joinPointer(bp, "input"),
+                          `Blend input "${stRaw.blend.input}" must have type "number", got "${def.type}".`,
+                          'Use a "number" input to drive a 1D blend.',
+                        );
                       }
                     }
-
-                    // E135 (path morph mismatch across blend clips) & E136 (warning: different driven property sets)
-                    if (validBlendClips.length >= 2) {
-                      const baseSet = new Set(v.clipDrivenProps.get(validBlendClips[0])?.keys() ?? []);
-                      let diffProps = false;
-                      const seenPathStructs = new Map<string, { clip: string; struct: string }>();
-
-                      for (const cName of validBlendClips) {
-                        const cSet = new Set(v.clipDrivenProps.get(cName)?.keys() ?? []);
-                        if (cSet.size !== baseSet.size || [...cSet].some((k) => !baseSet.has(k))) {
-                          diffProps = true;
+                    if (!Array.isArray(stRaw.blend.clips) || stRaw.blend.clips.length === 0) {
+                      v.err("E103", joinPointer(bp, "clips"), "blend.clips must be a non-empty array.", 'Provide at least one { "clip": "name", "at": 0 } entry.');
+                    } else {
+                      const validBlendClips: string[] = [];
+                      for (let j = 0; j < stRaw.blend.clips.length; j++) {
+                        const bcp = joinPointer(bp, "clips", j);
+                        const bc = stRaw.blend.clips[j];
+                        if (!isPlainObject(bc)) {
+                          v.err("E103", bcp, "Blend clip entry must be an object.", 'Use { "clip": "clipName", "at": 0 }.');
+                          continue;
                         }
-                        const structs = v.clipPathStructs.get(cName);
-                        if (structs) {
-                          for (const [propPath, st] of structs) {
-                            const prev = seenPathStructs.get(propPath);
-                            if (!prev) {
-                              seenPathStructs.set(propPath, { clip: cName, struct: st });
-                            } else if (prev.struct !== st) {
-                              v.err(
-                                "E135",
-                                bp,
-                                `Path morph structure mismatch in blend "${stName}" on "${propPath}": clip "${prev.clip}" ("${prev.struct}") vs clip "${cName}" ("${st}").`,
-                                `Make all blended clips normalize "${propPath}" to the same M/L/C/Z segment sequence.`,
-                              );
+                        v.checkUnknownKeys(bc, BLEND_CLIP_KEYS, bcp);
+                        v.checkNum(bc.at, joinPointer(bcp, "at"), "blend.clips[].at");
+                        if (typeof bc.clip !== "string") {
+                          v.err("E103", joinPointer(bcp, "clip"), "blend clip must be a clip name string.", "Reference a defined clip.");
+                        } else if (!v.clipNames.has(bc.clip)) {
+                          const close = closestMatches(bc.clip, v.clipNames, 3);
+                          v.err(
+                            "E140",
+                            joinPointer(bcp, "clip"),
+                            `Unknown clip "${bc.clip}" in state blend.`,
+                            close.length > 0
+                              ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                              : `Define clip "${bc.clip}" under "clips".`,
+                          );
+                        } else {
+                          validBlendClips.push(bc.clip);
+                          if (isAddLayer) {
+                            const driven = v.clipDrivenProps.get(bc.clip);
+                            if (driven) {
+                              for (const propPath of driven.keys()) checkAddProp(propPath, joinPointer(bcp, "clip"));
                             }
                           }
                         }
                       }
 
-                      if (diffProps) {
-                        v.warn(
-                          "E136",
-                          bp,
-                          `Clips in blend state "${stName}" drive different property sets.`,
-                          "Drive the same set of properties in every clip of a 1D blend so blending stays predictable.",
-                        );
+                      if (validBlendClips.length >= 2) {
+                        const baseSet = new Set(v.clipDrivenProps.get(validBlendClips[0])?.keys() ?? []);
+                        let diffProps = false;
+                        const seenPathStructs = new Map<string, { clip: string; struct: string }>();
+
+                        for (const cName of validBlendClips) {
+                          const cSet = new Set(v.clipDrivenProps.get(cName)?.keys() ?? []);
+                          if (cSet.size !== baseSet.size || [...cSet].some((k) => !baseSet.has(k))) {
+                            diffProps = true;
+                          }
+                          const structs = v.clipPathStructs.get(cName);
+                          if (structs) {
+                            for (const [propPath, st] of structs) {
+                              const prev = seenPathStructs.get(propPath);
+                              if (!prev) {
+                                seenPathStructs.set(propPath, { clip: cName, struct: st });
+                              } else if (prev.struct !== st) {
+                                v.err(
+                                  "E135",
+                                  bp,
+                                  `Path morph structure mismatch in blend "${stName}" on "${propPath}": clip "${prev.clip}" ("${prev.struct}") vs clip "${cName}" ("${st}").`,
+                                  `Make all blended clips normalize "${propPath}" to the same M/L/C/Z segment sequence.`,
+                                );
+                              }
+                            }
+                          }
+                        }
+
+                        if (diffProps) {
+                          v.warn(
+                            "E136",
+                            bp,
+                            `Clips in blend state "${stName}" drive different property sets.`,
+                            "Drive the same set of properties in every clip of a 1D blend so blending stays predictable.",
+                          );
+                        }
                       }
                     }
                   }
                 }
-              }
 
-              if (stRaw.speed !== undefined) {
-                const spdPath = joinPointer(sp, "speed");
-                if (typeof stRaw.speed === "string") {
-                  v.validateExpression(stRaw.speed, spdPath, {});
-                } else {
-                  v.checkNum(stRaw.speed, spdPath, "state.speed");
-                }
-              }
-              if (stRaw.onEnter !== undefined) v.validateActions(stRaw.onEnter, joinPointer(sp, "onEnter"));
-              if (stRaw.onExit !== undefined) v.validateActions(stRaw.onExit, joinPointer(sp, "onExit"));
-            }
-          }
-
-          // Validate transitions
-          if (l.transitions !== undefined) {
-            if (!Array.isArray(l.transitions)) {
-              v.err("E103", joinPointer(lp, "transitions"), '"transitions" must be an array.', "Provide an array of transition objects.");
-            } else {
-              if (l.transitions.length > MAX_TRANSITIONS_PER_LAYER) {
-                v.err(
-                  "E170",
-                  joinPointer(lp, "transitions"),
-                  `Layer "${String(l.name ?? i)}" has ${l.transitions.length} transitions, exceeding limit (${MAX_TRANSITIONS_PER_LAYER}).`,
-                  `Keep transitions per layer at or below ${MAX_TRANSITIONS_PER_LAYER}.`,
-                );
-              }
-              const trLimit = Math.min(l.transitions.length, MAX_TRANSITIONS_PER_LAYER);
-              for (let j = 0; j < trLimit; j++) {
-                const trp = joinPointer(lp, "transitions", j);
-                const tr = l.transitions[j];
-                if (!isPlainObject(tr)) {
-                  v.err("E103", trp, "Transition must be an object.", 'Provide { "from", "to", and at least one of "when", "after", "onDone" }.');
-                  continue;
-                }
-                v.checkUnknownKeys(tr, TRANSITION_KEYS, trp);
-
-                // from
-                const fromPath = joinPointer(trp, "from");
-                if (typeof tr.from === "string") {
-                  if (tr.from !== "*" && !stateNames.has(tr.from)) {
-                    const close = closestMatches(tr.from, stateNames, 3);
-                    v.err(
-                      "E141",
-                      fromPath,
-                      `Unknown state "${tr.from}" in transition "from".`,
-                      close.length > 0
-                        ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                        : `Use "*" or one of: ${[...stateNames].join(", ")}.`,
-                    );
+                if (stRaw.speed !== undefined) {
+                  const spdPath = joinPointer(stp, "speed");
+                  if (typeof stRaw.speed === "string") {
+                    v.validateExpression(stRaw.speed, spdPath, {});
+                  } else {
+                    v.checkNum(stRaw.speed, spdPath, "state.speed");
                   }
-                } else if (Array.isArray(tr.from) && tr.from.length > 0) {
-                  for (let k = 0; k < tr.from.length; k++) {
-                    const f = tr.from[k];
-                    const fp = joinPointer(fromPath, k);
-                    if (typeof f !== "string") {
-                      v.err("E103", fp, 'Transition "from" entry must be a state name string.', "Use a state name.");
-                    } else if (f !== "*" && !stateNames.has(f)) {
-                      const close = closestMatches(f, stateNames, 3);
+                }
+                if (stRaw.onEnter !== undefined) v.validateActions(stRaw.onEnter, joinPointer(stp, "onEnter"));
+                if (stRaw.onExit !== undefined) v.validateActions(stRaw.onExit, joinPointer(stp, "onExit"));
+              }
+            }
+
+            // Validate transitions
+            if (l.transitions !== undefined) {
+              if (!Array.isArray(l.transitions)) {
+                v.err("E103", joinPointer(lp, "transitions"), '"transitions" must be an array.', "Provide an array of transition objects.");
+              } else {
+                if (l.transitions.length > MAX_TRANSITIONS_PER_LAYER) {
+                  v.err(
+                    "E170",
+                    joinPointer(lp, "transitions"),
+                    `Layer "${String(l.name ?? i)}" has ${l.transitions.length} transitions, exceeding limit (${MAX_TRANSITIONS_PER_LAYER}).`,
+                    `Keep transitions per layer at or below ${MAX_TRANSITIONS_PER_LAYER}.`,
+                  );
+                }
+                const trLimit = Math.min(l.transitions.length, MAX_TRANSITIONS_PER_LAYER);
+                for (let j = 0; j < trLimit; j++) {
+                  const trp = joinPointer(lp, "transitions", j);
+                  const tr = l.transitions[j];
+                  if (!isPlainObject(tr)) {
+                    v.err("E103", trp, "Transition must be an object.", 'Provide { "from", "to", and at least one of "when", "after", "onDone" }.');
+                    continue;
+                  }
+                  v.checkUnknownKeys(tr, TRANSITION_KEYS, trp);
+
+                  const fromPath = joinPointer(trp, "from");
+                  if (typeof tr.from === "string") {
+                    if (tr.from !== "*" && !stateNames.has(tr.from)) {
+                      const close = closestMatches(tr.from, stateNames, 3);
                       v.err(
                         "E141",
-                        fp,
-                        `Unknown state "${f}" in transition "from".`,
+                        fromPath,
+                        `Unknown state "${tr.from}" in transition "from".`,
                         close.length > 0
                           ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                          : `Defined states: ${[...stateNames].join(", ")}.`,
+                          : `Use "*" or one of: ${[...stateNames].join(", ")}.`,
                       );
                     }
-                  }
-                } else {
-                  v.err("E103", fromPath, 'Transition "from" must be a state name, "*", or non-empty array of state names.', 'Set "from" to a state name or "*".');
-                }
-
-                // to
-                const toPath = joinPointer(trp, "to");
-                if (typeof tr.to !== "string") {
-                  v.err("E103", toPath, 'Transition "to" must be a state name string.', "Set \"to\" to a destination state.");
-                } else if (!stateNames.has(tr.to)) {
-                  const close = closestMatches(tr.to, stateNames, 3);
-                  v.err(
-                    "E141",
-                    toPath,
-                    `Unknown state "${tr.to}" in transition "to".`,
-                    close.length > 0
-                      ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                      : `Defined states: ${[...stateNames].join(", ")}.`,
-                  );
-                }
-
-                // conditions (E145)
-                const hasWhen = tr.when !== undefined;
-                const hasAfter = tr.after !== undefined;
-                const hasOnDone = tr.onDone === true;
-                if (tr.onDone !== undefined && typeof tr.onDone !== "boolean") {
-                  v.err("E103", joinPointer(trp, "onDone"), "transition.onDone must be a boolean.", "Use true or omit onDone.");
-                }
-                if (!hasWhen && !hasAfter && !hasOnDone) {
-                  v.err(
-                    "E145",
-                    trp,
-                    `Transition to "${String(tr.to ?? "")}" has no condition.`,
-                    'Add at least one of "when" (expression), "after" (seconds or [min, max]), or "onDone": true.',
-                  );
-                }
-                if (hasWhen) {
-                  v.validateExpression(tr.when, joinPointer(trp, "when"), { allowStateVars: true });
-                }
-                if (hasAfter) {
-                  v.checkNumOrRange(tr.after, joinPointer(trp, "after"), "transition.after");
-                  if (v.isFiniteNum(tr.after) && tr.after < 0) {
-                    v.err("E103", joinPointer(trp, "after"), "transition.after must be >= 0.", "Use a non-negative delay in seconds.");
-                  } else if (Array.isArray(tr.after) && v.isFiniteNum(tr.after[0]) && tr.after[0] < 0) {
-                    v.err("E103", joinPointer(trp, "after"), "transition.after range must be >= 0.", "Use non-negative delays [min, max].");
-                  }
-                }
-                if (tr.duration !== undefined) {
-                  v.checkNum(tr.duration, joinPointer(trp, "duration"), "transition.duration", { min: 0 });
-                }
-                if (tr.ease !== undefined) {
-                  v.checkEase(tr.ease, joinPointer(trp, "ease"));
-                }
-
-                // Resolve from-state names for E147 and E135 checks
-                if (isPlainObject(l.states) && typeof tr.to === "string" && stateNames.has(tr.to)) {
-                  const fromRawList = Array.isArray(tr.from) ? tr.from : typeof tr.from === "string" ? [tr.from] : [];
-                  const expandedFrom = fromRawList.includes("*")
-                    ? [...stateNames].filter((s) => s !== tr.to)
-                    : fromRawList.filter((s): s is string => typeof s === "string" && stateNames.has(s));
-
-                  const statePlaysOnceClip = (sName: string): boolean => {
-                    const stObj = (l.states as Record<string, unknown>)[sName];
-                    if (!isPlainObject(stObj)) return false;
-                    if (typeof stObj.clip === "string") return v.clipLoops.get(stObj.clip) === "once";
-                    if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
-                      return stObj.blend.clips.some(
-                        (bc) => isPlainObject(bc) && typeof bc.clip === "string" && v.clipLoops.get(bc.clip) === "once",
-                      );
+                  } else if (Array.isArray(tr.from) && tr.from.length > 0) {
+                    for (let k = 0; k < tr.from.length; k++) {
+                      const f = tr.from[k];
+                      const fp = joinPointer(fromPath, k);
+                      if (typeof f !== "string") {
+                        v.err("E103", fp, 'Transition "from" entry must be a state name string.', "Use a state name.");
+                      } else if (f !== "*" && !stateNames.has(f)) {
+                        const close = closestMatches(f, stateNames, 3);
+                        v.err(
+                          "E141",
+                          fp,
+                          `Unknown state "${f}" in transition "from".`,
+                          close.length > 0
+                            ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                            : `Defined states: ${[...stateNames].join(", ")}.`,
+                        );
+                      }
                     }
-                    return false;
-                  };
+                  } else {
+                    v.err("E103", fromPath, 'Transition "from" must be a state name, "*", or non-empty array of state names.', 'Set "from" to a state name or "*".');
+                  }
 
-                  // E147: onDone where no from-state plays a once clip
-                  if (hasOnDone && expandedFrom.length > 0 && !expandedFrom.some(statePlaysOnceClip)) {
+                  const toPath = joinPointer(trp, "to");
+                  if (typeof tr.to !== "string") {
+                    v.err("E103", toPath, 'Transition "to" must be a state name string.', 'Set "to" to a destination state.');
+                  } else if (!stateNames.has(tr.to)) {
+                    const close = closestMatches(tr.to, stateNames, 3);
                     v.err(
-                      "E147",
-                      joinPointer(trp, "onDone"),
-                      `Transition to "${tr.to}" uses "onDone": true, but none of its from-states (${expandedFrom.join(", ")}) plays a "once" clip.`,
-                      'Set "loop": "once" on the from-state clip, or use "after" / "when" instead of "onDone".',
+                      "E141",
+                      toPath,
+                      `Unknown state "${tr.to}" in transition "to".`,
+                      close.length > 0
+                        ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                        : `Defined states: ${[...stateNames].join(", ")}.`,
                     );
                   }
 
-                  // E135: cross-state path morph structure mismatch
-                  const getStatePathStructs = (sName: string): Map<string, string> => {
-                    const stObj = (l.states as Record<string, unknown>)[sName];
-                    if (!isPlainObject(stObj)) return new Map();
-                    if (typeof stObj.clip === "string") return v.clipPathStructs.get(stObj.clip) ?? new Map();
-                    if (typeof stObj.pose === "string") return v.posePathStructs.get(stObj.pose) ?? new Map();
-                    if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
-                      const m = new Map<string, string>();
-                      for (const bc of stObj.blend.clips) {
-                        if (isPlainObject(bc) && typeof bc.clip === "string") {
-                          const cs = v.clipPathStructs.get(bc.clip);
-                          if (cs) for (const [k, val] of cs) if (!m.has(k)) m.set(k, val);
-                        }
-                      }
-                      return m;
-                    }
-                    return new Map();
-                  };
-
-                  const toStructs = getStatePathStructs(tr.to);
-                  for (const fromName of expandedFrom) {
-                    const fromStructs = getStatePathStructs(fromName);
-                    const allD = new Set<string>([...fromStructs.keys(), ...toStructs.keys()]);
-                    for (const propPath of allD) {
-                      const parsed = parsePropPath(propPath);
-                      const baseSegs = parsed ? v.pathBaseSegs.get(parsed.nodeId) : undefined;
-                      const baseStruct = baseSegs ? pathStructure(baseSegs) : undefined;
-                      const fs = fromStructs.get(propPath) ?? baseStruct;
-                      const ts = toStructs.get(propPath) ?? baseStruct;
-                      if (fs && ts && fs !== ts) {
-                        v.err(
-                          "E135",
-                          trp,
-                          `Path morph structure mismatch across transition "${fromName}" -> "${tr.to}" on "${propPath}": "${fs}" vs "${ts}".`,
-                          `Make both states (and rest "${propPath}") normalize to the same M/L/C/Z segment sequence.`,
-                        );
-                      }
+                  const hasWhen = tr.when !== undefined;
+                  const hasAfter = tr.after !== undefined;
+                  const hasOnDone = tr.onDone === true;
+                  if (tr.onDone !== undefined && typeof tr.onDone !== "boolean") {
+                    v.err("E103", joinPointer(trp, "onDone"), "transition.onDone must be a boolean.", "Use true or omit onDone.");
+                  }
+                  if (!hasWhen && !hasAfter && !hasOnDone) {
+                    v.err(
+                      "E145",
+                      trp,
+                      `Transition to "${String(tr.to ?? "")}" has no condition.`,
+                      'Add at least one of "when" (expression), "after" (seconds or [min, max]), or "onDone": true.',
+                    );
+                  }
+                  if (hasWhen) {
+                    v.validateExpression(tr.when, joinPointer(trp, "when"), { allowStateVars: true });
+                  }
+                  if (hasAfter) {
+                    v.checkNumOrRange(tr.after, joinPointer(trp, "after"), "transition.after");
+                    if (v.isFiniteNum(tr.after) && tr.after < 0) {
+                      v.err("E103", joinPointer(trp, "after"), "transition.after must be >= 0.", "Use a non-negative delay in seconds.");
+                    } else if (Array.isArray(tr.after) && v.isFiniteNum(tr.after[0]) && tr.after[0] < 0) {
+                      v.err("E103", joinPointer(trp, "after"), "transition.after range must be >= 0.", "Use non-negative delays [min, max].");
                     }
                   }
+                  if (tr.duration !== undefined) {
+                    v.checkNum(tr.duration, joinPointer(trp, "duration"), "transition.duration", { min: 0 });
+                  }
+                  if (tr.ease !== undefined) {
+                    v.checkEase(tr.ease, joinPointer(trp, "ease"));
+                  }
 
-                  // E137: cross-state paint kind or gradient stop count mismatch
-                  const getStateFillIntents = (sName: string) => {
-                    const stObj = (l.states as Record<string, unknown>)[sName];
-                    if (!isPlainObject(stObj)) return new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
-                    if (typeof stObj.clip === "string") return v.clipFillIntents.get(stObj.clip) ?? new Map();
-                    if (typeof stObj.pose === "string") return v.poseFillIntents.get(stObj.pose) ?? new Map();
-                    if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
-                      const m = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
-                      for (const bc of stObj.blend.clips) {
-                        if (isPlainObject(bc) && typeof bc.clip === "string") {
-                          const cf = v.clipFillIntents.get(bc.clip);
-                          if (cf) for (const [k, val] of cf) if (!m.has(k)) m.set(k, val);
+                  if (isPlainObject(l.states) && typeof tr.to === "string" && stateNames.has(tr.to)) {
+                    const fromRawList = Array.isArray(tr.from) ? tr.from : typeof tr.from === "string" ? [tr.from] : [];
+                    const expandedFrom = fromRawList.includes("*")
+                      ? [...stateNames].filter((s) => s !== tr.to)
+                      : fromRawList.filter((s): s is string => typeof s === "string" && stateNames.has(s));
+
+                    const statePlaysOnceClip = (sName: string): boolean => {
+                      const stObj = (l.states as Record<string, unknown>)[sName];
+                      if (!isPlainObject(stObj)) return false;
+                      if (typeof stObj.clip === "string") return v.clipLoops.get(stObj.clip) === "once";
+                      if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
+                        return stObj.blend.clips.some(
+                          (bc) => isPlainObject(bc) && typeof bc.clip === "string" && v.clipLoops.get(bc.clip) === "once",
+                        );
+                      }
+                      return false;
+                    };
+
+                    if (hasOnDone && expandedFrom.length > 0 && !expandedFrom.some(statePlaysOnceClip)) {
+                      v.err(
+                        "E147",
+                        joinPointer(trp, "onDone"),
+                        `Transition to "${tr.to}" uses "onDone": true, but none of its from-states (${expandedFrom.join(", ")}) plays a "once" clip.`,
+                        'Set "loop": "once" on the from-state clip, or use "after" / "when" instead of "onDone".',
+                      );
+                    }
+
+                    const getStatePathStructs = (sName: string): Map<string, string> => {
+                      const stObj = (l.states as Record<string, unknown>)[sName];
+                      if (!isPlainObject(stObj)) return new Map();
+                      if (typeof stObj.clip === "string") return v.clipPathStructs.get(stObj.clip) ?? new Map();
+                      if (typeof stObj.pose === "string") return v.posePathStructs.get(stObj.pose) ?? new Map();
+                      if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
+                        const m = new Map<string, string>();
+                        for (const bc of stObj.blend.clips) {
+                          if (isPlainObject(bc) && typeof bc.clip === "string") {
+                            const cs = v.clipPathStructs.get(bc.clip);
+                            if (cs) for (const [k, val] of cs) if (!m.has(k)) m.set(k, val);
+                          }
+                        }
+                        return m;
+                      }
+                      return new Map();
+                    };
+
+                    const toStructs = getStatePathStructs(tr.to);
+                    for (const fromName of expandedFrom) {
+                      const fromStructs = getStatePathStructs(fromName);
+                      const allD = new Set<string>([...fromStructs.keys(), ...toStructs.keys()]);
+                      for (const propPath of allD) {
+                        const parsed = parsePropPath(propPath);
+                        const baseSegs = parsed ? v.pathBaseSegs.get(parsed.nodeId) : undefined;
+                        const baseStruct = baseSegs ? pathStructure(baseSegs) : undefined;
+                        const fs = fromStructs.get(propPath) ?? baseStruct;
+                        const ts = toStructs.get(propPath) ?? baseStruct;
+                        if (fs && ts && fs !== ts) {
+                          v.err(
+                            "E135",
+                            trp,
+                            `Path morph structure mismatch across transition "${fromName}" -> "${tr.to}" on "${propPath}": "${fs}" vs "${ts}".`,
+                            `Make both states (and rest "${propPath}") normalize to the same M/L/C/Z segment sequence.`,
+                          );
                         }
                       }
-                      return m;
                     }
-                    return new Map();
-                  };
-                  const toFills = getStateFillIntents(tr.to);
-                  for (const fromName of expandedFrom) {
-                    const fromFills = getStateFillIntents(fromName);
-                    const allNodes = new Set<string>([...fromFills.keys(), ...toFills.keys()]);
-                    for (const nodeId of allNodes) {
-                      const fi = fromFills.get(nodeId);
-                      const ti2 = toFills.get(nodeId);
-                      if (!fi || !ti2) continue;
-                      const kindMismatch =
-                        (fi.kind === "solid") !== (ti2.kind === "solid") ||
-                        (fi.kind === "linear" && ti2.kind === "radial") ||
-                        (fi.kind === "radial" && ti2.kind === "linear");
-                      const node = v.nodeMap.get(nodeId);
-                      const restStops =
-                        node && (node.type === "path" || node.type === "ellipse" || node.type === "rect" || node.type === "text") &&
-                        node.fill && typeof node.fill === "object" && Array.isArray(node.fill.stops)
-                          ? node.fill.stops.length
-                          : 0;
-                      const stopMismatch =
-                        (fi.minStops > 0 && restStops > 0 && fi.minStops > restStops) ||
-                        (ti2.minStops > 0 && restStops > 0 && ti2.minStops > restStops);
-                      if (kindMismatch || stopMismatch) {
-                        v.err(
-                          "E137",
-                          trp,
-                          `Paint kind or gradient stop count mismatch across transition "${fromName}" -> "${tr.to}" on node "${nodeId}".`,
-                          `Keep the same paint kind (solid, linear, or radial) and stop count across states.`,
-                        );
+
+                    const getStateFillIntents = (sName: string) => {
+                      const stObj = (l.states as Record<string, unknown>)[sName];
+                      if (!isPlainObject(stObj)) return new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
+                      if (typeof stObj.clip === "string") return v.clipFillIntents.get(stObj.clip) ?? new Map();
+                      if (typeof stObj.pose === "string") return v.poseFillIntents.get(stObj.pose) ?? new Map();
+                      if (isPlainObject(stObj.blend) && Array.isArray(stObj.blend.clips)) {
+                        const m = new Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>();
+                        for (const bc of stObj.blend.clips) {
+                          if (isPlainObject(bc) && typeof bc.clip === "string") {
+                            const cf = v.clipFillIntents.get(bc.clip);
+                            if (cf) for (const [k, val] of cf) if (!m.has(k)) m.set(k, val);
+                          }
+                        }
+                        return m;
+                      }
+                      return new Map();
+                    };
+                    const toFills = getStateFillIntents(tr.to);
+                    for (const fromName of expandedFrom) {
+                      const fromFills = getStateFillIntents(fromName);
+                      const allNodes = new Set<string>([...fromFills.keys(), ...toFills.keys()]);
+                      for (const nodeId of allNodes) {
+                        const fi = fromFills.get(nodeId);
+                        const ti2 = toFills.get(nodeId);
+                        if (!fi || !ti2) continue;
+                        const kindMismatch =
+                          (fi.kind === "solid") !== (ti2.kind === "solid") ||
+                          (fi.kind === "linear" && ti2.kind === "radial") ||
+                          (fi.kind === "radial" && ti2.kind === "linear");
+                        const node = v.nodeMap.get(nodeId);
+                        const restStops =
+                          node && (node.type === "path" || node.type === "ellipse" || node.type === "rect" || node.type === "text") &&
+                          node.fill && typeof node.fill === "object" && Array.isArray(node.fill.stops)
+                            ? node.fill.stops.length
+                            : 0;
+                        const stopMismatch =
+                          (fi.minStops > 0 && restStops > 0 && fi.minStops > restStops) ||
+                          (ti2.minStops > 0 && restStops > 0 && ti2.minStops > restStops);
+                        if (kindMismatch || stopMismatch) {
+                          v.err(
+                            "E137",
+                            trp,
+                            `Paint kind or gradient stop count mismatch across transition "${fromName}" -> "${tr.to}" on node "${nodeId}".`,
+                            `Keep the same paint kind (solid, linear, or radial) and stop count across states.`,
+                          );
+                        }
                       }
                     }
                   }
@@ -2634,145 +2948,431 @@ export function parse(input: string | unknown): ParseResult {
             }
           }
         }
-      }
 
-      // listeners
-      if (raw.machine.listeners !== undefined) {
-        if (!Array.isArray(raw.machine.listeners)) {
-          v.err("E103", "/machine/listeners", '"machine.listeners" must be an array.', "Provide an array of listener objects.");
-        } else {
-          for (let i = 0; i < raw.machine.listeners.length; i++) {
-            const lsp = joinPointer("/machine/listeners", i);
-            const ls = raw.machine.listeners[i];
-            if (!isPlainObject(ls)) {
-              v.err("E103", lsp, "Listener must be an object.", 'Use { "on": "click", "target": "nodeId", "do": [...] }.');
-              continue;
-            }
-            v.checkUnknownKeys(ls, LISTENER_KEYS, lsp);
-            if (typeof ls.on !== "string" || !POINTER_EVENTS.has(ls.on)) {
-              const close = typeof ls.on === "string" ? closestMatch(ls.on, POINTER_EVENTS) : undefined;
-              v.err(
-                "E103",
-                joinPointer(lsp, "on"),
-                `Invalid pointer event ${JSON.stringify(ls.on)}.`,
-                `${close ? `Did you mean "${close}"? ` : ""}Allowed events: ${[...POINTER_EVENTS].join(", ")}.`,
-              );
-            }
-            if (ls.target !== undefined) {
-              if (typeof ls.target !== "string") {
-                v.err("E103", joinPointer(lsp, "target"), "listener.target must be a node id string.", "Set target to a node id or omit it for the whole artboard.");
+        // listeners
+        if (scopeRaw.machine.listeners !== undefined) {
+          const listenersPath = joinPointer(mp, "listeners");
+          if (!Array.isArray(scopeRaw.machine.listeners)) {
+            v.err("E103", listenersPath, '"machine.listeners" must be an array.', "Provide an array of listener objects.");
+          } else {
+            for (let i = 0; i < scopeRaw.machine.listeners.length; i++) {
+              const lsp = joinPointer(listenersPath, i);
+              const ls = scopeRaw.machine.listeners[i];
+              if (!isPlainObject(ls)) {
+                v.err("E103", lsp, "Listener must be an object.", 'Use { "on": "click", "target": "nodeId", "do": [...] }.');
+                continue;
+              }
+              if (ls.on === "event") {
+                v.checkUnknownKeys(ls, EVENT_LISTENER_KEYS, lsp);
+                if (typeof ls.name !== "string" || ls.name.length === 0) {
+                  v.err("E103", joinPointer(lsp, "name"), 'Event listener requires non-empty string "name".', 'Set "name" to the child event name to listen for.');
+                }
+                if (ls.from !== undefined) {
+                  if (typeof ls.from !== "string") {
+                    v.err("E103", joinPointer(lsp, "from"), 'Event listener "from" must be a child instance node id string.', 'Set "from" to a direct child instance id or omit it to match any direct child.');
+                  } else if (ls.from.includes("/")) {
+                    v.err(
+                      "E193",
+                      joinPointer(lsp, "from"),
+                      `Cannot listen directly to nested instance "${ls.from}".`,
+                      'Only direct child instances may be named in "from" (omit "from" to hear any direct child).',
+                    );
+                  } else {
+                    const fromNode = v.nodeMap.get(ls.from);
+                    if (!fromNode) {
+                      const close = closestMatches(ls.from, v.nodeMap.keys(), 3);
+                      v.err(
+                        "E112",
+                        joinPointer(lsp, "from"),
+                        `Unknown instance id "${ls.from}" in event listener "from".`,
+                        close.length > 0
+                          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                          : `Reference a direct child "instance" node id or omit "from".`,
+                      );
+                    } else if (fromNode.type !== "instance") {
+                      v.err(
+                        "E103",
+                        joinPointer(lsp, "from"),
+                        `Event listener "from" target "${ls.from}" is a "${fromNode.type}", expected an "instance" node.`,
+                        `Reference an "instance" node id or omit "from" to hear any direct child.`,
+                      );
+                    }
+                  }
+                }
+                if (ls.when !== undefined) {
+                  v.validateExpression(ls.when, joinPointer(lsp, "when"), {});
+                }
+                v.validateActions(ls.do, joinPointer(lsp, "do"));
               } else {
-                const targetNode = v.nodeMap.get(ls.target);
-                if (!targetNode) {
-                  const close = closestMatches(ls.target, v.nodeMap.keys(), 3);
+                v.checkUnknownKeys(ls, POINTER_LISTENER_KEYS, lsp);
+                if (typeof ls.on !== "string" || !POINTER_EVENTS.has(ls.on)) {
+                  const close = typeof ls.on === "string" ? closestMatch(ls.on, LISTENER_EVENTS) : undefined;
                   v.err(
-                    "E112",
-                    joinPointer(lsp, "target"),
-                    `Unknown node id "${ls.target}" in listener target.`,
-                    close.length > 0
-                      ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
-                      : `Reference an existing node id from "nodes", or omit "target" to listen on the whole artboard.`,
-                  );
-                } else if (targetNode.type === "emitter") {
-                  v.err(
-                    "E148",
-                    joinPointer(lsp, "target"),
-                    `Listener target "${ls.target}" is an emitter, which cannot be hit-tested.`,
-                    'Target a group or shape node (path, ellipse, rect) instead, or omit "target" for the artboard.',
+                    "E103",
+                    joinPointer(lsp, "on"),
+                    `Invalid listener event ${JSON.stringify(ls.on)}.`,
+                    `${close ? `Did you mean "${close}"? ` : ""}Allowed events: ${[...LISTENER_EVENTS].join(", ")}.`,
                   );
                 }
+                if (ls.target !== undefined) {
+                  if (typeof ls.target !== "string") {
+                    v.err("E103", joinPointer(lsp, "target"), "listener.target must be a node id string.", "Set target to a node id or omit it for the whole artboard.");
+                  } else if (ls.target.includes("/")) {
+                    v.err(
+                      "E193",
+                      joinPointer(lsp, "target"),
+                      `Cannot target node inside an instance ("${ls.target}") from a parent listener.`,
+                      'Target the instance id (e.g. "s1") or attach the listener inside the component.',
+                    );
+                  } else {
+                    const targetNode = v.nodeMap.get(ls.target);
+                    if (!targetNode) {
+                      const close = closestMatches(ls.target, v.nodeMap.keys(), 3);
+                      v.err(
+                        "E112",
+                        joinPointer(lsp, "target"),
+                        `Unknown node id "${ls.target}" in listener target.`,
+                        close.length > 0
+                          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+                          : `Reference an existing node id from "nodes", or omit "target" to listen on the whole artboard.`,
+                      );
+                    } else if (targetNode.type === "emitter") {
+                      v.err(
+                        "E148",
+                        joinPointer(lsp, "target"),
+                        `Listener target "${ls.target}" is an emitter, which cannot be hit-tested.`,
+                        'Target a group, instance, or shape node (path, ellipse, rect) instead, or omit "target" for the artboard.',
+                      );
+                    }
+                  }
+                }
+                if (ls.pass !== undefined && typeof ls.pass !== "boolean") {
+                  v.err("E103", joinPointer(lsp, "pass"), "listener.pass must be a boolean.", "Use true or false.");
+                }
+                if (ls.when !== undefined) {
+                  v.validateExpression(ls.when, joinPointer(lsp, "when"), {});
+                }
+                v.validateActions(ls.do, joinPointer(lsp, "do"));
               }
             }
-            if (ls.pass !== undefined && typeof ls.pass !== "boolean") {
-              v.err("E103", joinPointer(lsp, "pass"), "listener.pass must be a boolean.", "Use true or false.");
-            }
-            if (ls.when !== undefined) {
-              v.validateExpression(ls.when, joinPointer(lsp, "when"), {});
-            }
-            v.validateActions(ls.do, joinPointer(lsp, "do"));
           }
         }
       }
     }
-  }
 
-  // bindings
-  if (raw.bindings !== undefined) {
-    if (!Array.isArray(raw.bindings)) {
-      v.err("E103", "/bindings", '"bindings" must be an array.', 'Provide an array of { "target", "expr", ... } bindings.');
-    } else {
-      for (let i = 0; i < raw.bindings.length; i++) {
-        const bp = joinPointer("/bindings", i);
-        const b = raw.bindings[i];
-        if (!isPlainObject(b)) {
-          v.err("E103", bp, "Binding must be an object.", 'Use { "target": "head.rotation", "expr": "..." }.');
+    // bindings
+    if (scopeRaw.bindings !== undefined) {
+      const bindingsPath = sp("bindings");
+      if (!Array.isArray(scopeRaw.bindings)) {
+        v.err("E103", bindingsPath, '"bindings" must be an array.', 'Provide an array of { "target", "expr", ... } bindings.');
+      } else {
+        for (let i = 0; i < scopeRaw.bindings.length; i++) {
+          const bp = joinPointer(bindingsPath, i);
+          const b = scopeRaw.bindings[i];
+          if (!isPlainObject(b)) {
+            v.err("E103", bp, "Binding must be an object.", 'Use { "target": "head.rotation", "expr": "..." }.');
+            continue;
+          }
+          v.checkUnknownKeys(b, BINDING_KEYS, bp);
+          if (typeof b.target !== "string") {
+            v.err("E103", joinPointer(bp, "target"), 'Binding requires string "target".', 'Set "target" to a numeric property path like "head.rotation".');
+          } else {
+            const target = v.validatePropTarget(b.target, joinPointer(bp, "target"));
+            if (target && target.kind !== "number") {
+              v.err(
+                "E160",
+                joinPointer(bp, "target"),
+                `Binding target "${b.target}" is not numeric (type ${target.kind}).`,
+                "Bindings can only target numeric properties (x, y, rotation, scaleX, scaleY, scale, skewX, opacity, stroke.width, shape dimensions, rate).",
+              );
+            }
+          }
+          v.validateExpression(b.expr, joinPointer(bp, "expr"), {});
+          if (b.mode !== undefined && (typeof b.mode !== "string" || !BINDING_MODES.has(b.mode))) {
+            v.err("E103", joinPointer(bp, "mode"), `Invalid binding mode ${JSON.stringify(b.mode)}.`, 'Use "add", "set", or "mul".');
+          }
+          if (b.weight !== undefined) {
+            v.validateExpression(b.weight, joinPointer(bp, "weight"), {});
+          }
+          if (b.spring !== undefined) {
+            const spPath = joinPointer(bp, "spring");
+            if (!isPlainObject(b.spring)) {
+              v.err("E103", spPath, "binding.spring must be an object.", 'Use { "smooth": 0.12 } or { "stiffness": 180, "damping": 20 }.');
+            } else if ("smooth" in b.spring) {
+              v.checkUnknownKeys(b.spring, SPRING_SMOOTH_KEYS, spPath);
+              v.checkNum(b.spring.smooth, joinPointer(spPath, "smooth"), "spring.smooth", { gt: 0 });
+            } else {
+              v.checkUnknownKeys(b.spring, SPRING_PHYS_KEYS, spPath);
+              v.checkNum(b.spring.stiffness, joinPointer(spPath, "stiffness"), "spring.stiffness", { gt: 0 });
+              v.checkNum(b.spring.damping, joinPointer(spPath, "damping"), "spring.damping", { min: 0 });
+              if (b.spring.mass !== undefined) {
+                v.checkNum(b.spring.mass, joinPointer(spPath, "mass"), "spring.mass", { gt: 0 });
+              }
+            }
+          }
+          if (b.clamp !== undefined) {
+            if (v.checkTuple2(b.clamp, joinPointer(bp, "clamp"), "binding.clamp")) {
+              const [lo, hi] = b.clamp as [number, number];
+              if (lo > hi) {
+                v.err("E103", joinPointer(bp, "clamp"), `binding.clamp min (${lo}) > max (${hi}).`, "Order clamp as [min, max] with min <= max.");
+              }
+            }
+          }
+          if (b.output !== undefined) {
+            if (b.output !== "value" && b.output !== "lag") {
+              v.err("E103", joinPointer(bp, "output"), `Invalid binding output ${JSON.stringify(b.output)}.`, 'Use "value" or "lag".');
+            } else if (b.output === "lag" && b.spring === undefined) {
+              v.err("E103", joinPointer(bp, "output"), 'Binding with output "lag" requires a "spring".', 'Add a "spring" (e.g. { "stiffness": 90, "damping": 7 }) when using output: "lag".');
+            }
+          }
+          if (b.gain !== undefined) {
+            v.checkNum(b.gain, joinPointer(bp, "gain"), "binding.gain");
+          }
+          if (b.note !== undefined && typeof b.note !== "string") {
+            v.err("E103", joinPointer(bp, "note"), "note must be a string.", "Use a string.");
+          }
+        }
+      }
+    }
+
+    // Deferred semantic validation of text node template expressions
+    for (const item of v.deferredTemplateExprs) {
+      if (item.bareIdent !== undefined && v.stringInputs.has(item.bareIdent)) {
+        continue;
+      }
+      v.validateExpression(item.expr, item.path, {});
+    }
+
+    // Deferred semantic validation of instance.inputs mappings in parent scope (SPEC §21)
+    for (const item of v.deferredInstanceInputs) {
+      const childDefs = v.compInputDefs.get(item.of);
+      for (const [inName, val] of Object.entries(item.rawInputs)) {
+        const vp = joinPointer(item.path, inName);
+        const def = childDefs?.get(inName);
+        if (!def) {
+          const close = childDefs ? closestMatches(inName, childDefs.keys(), 3) : [];
+          v.err(
+            "E192",
+            vp,
+            `Unknown input "${inName}" on component "${item.of}".`,
+            close.length > 0
+              ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}?`
+              : `Declare "${inName}" in component "${item.of}"'s machine.inputs.`,
+          );
           continue;
         }
-        v.checkUnknownKeys(b, BINDING_KEYS, bp);
-        if (typeof b.target !== "string") {
-          v.err("E103", joinPointer(bp, "target"), 'Binding requires string "target".', 'Set "target" to a numeric property path like "head.rotation".');
-        } else {
-          const target = v.validatePropTarget(b.target, joinPointer(bp, "target"));
-          if (target && target.kind !== "number") {
+        if (def.type === "number") {
+          if (typeof val === "number") {
+            if (!Number.isFinite(val)) {
+              v.err("E192", vp, `Component input "${inName}" on "${item.of}" expects a finite number or expression.`, "Use a finite number or expression string.");
+            } else {
+              v.checkNum(val, vp, `inputs.${inName}`);
+            }
+          } else if (typeof val === "string") {
+            v.validateExpression(val, vp, {});
+          } else {
             v.err(
-              "E160",
-              joinPointer(bp, "target"),
-              `Binding target "${b.target}" is not numeric (type ${target.kind}).`,
-              "Bindings can only target numeric properties (x, y, rotation, scaleX, scaleY, scale, skewX, opacity, stroke.width, shape dimensions, rate).",
+              "E192",
+              vp,
+              `Component input "${inName}" on "${item.of}" has type "number", got ${typeof val}.`,
+              "Provide a finite number constant or a numeric expression string in the parent scope.",
+            );
+          }
+        } else if (def.type === "bool") {
+          if (typeof val === "boolean") {
+            // ok
+          } else if (typeof val === "string") {
+            v.validateExpression(val, vp, {});
+          } else {
+            v.err(
+              "E192",
+              vp,
+              `Component input "${inName}" on "${item.of}" has type "bool", got ${typeof val}.`,
+              "Provide a boolean constant or a boolean expression string in the parent scope.",
+            );
+          }
+        } else if (def.type === "trigger") {
+          if (typeof val === "string") {
+            v.validateExpression(val, vp, {});
+          } else {
+            v.err(
+              "E192",
+              vp,
+              `Trigger input "${inName}" on "${item.of}" must be a condition expression string, got ${typeof val}.`,
+              'Provide a condition expression string in the parent scope (fires on rising edge false -> true).',
+            );
+          }
+        } else if (def.type === "string") {
+          if (typeof val !== "string") {
+            v.err(
+              "E192",
+              vp,
+              `String input "${inName}" on "${item.of}" must be a string template, got ${typeof val}.`,
+              'Provide a string or template like "Hello ${name}" evaluated in the parent scope.',
+            );
+          } else {
+            const tp = parseTextTemplate(val);
+            if (!tp.ok) {
+              v.err(
+                "E150",
+                vp,
+                tp.message,
+                'Fix the "${expr}" or "${expr:N}" template syntax (use "$${" for a literal "${").',
+              );
+            } else {
+              for (const part of tp.parts) {
+                if (part.kind !== "expr") continue;
+                if (part.bareIdent !== undefined && v.stringInputs.has(part.bareIdent)) continue;
+                v.validateExpression(part.source, vp, {});
+              }
+            }
+          }
+        }
+      }
+    }
+
+    return {
+      nodeCount: v.nodeCount,
+      nodeLimitReported: v.nodeLimitReported,
+      maxTreeDepth: v.maxTreeDepthInScope,
+      instances: [...v.scopeInstances],
+    };
+  };
+
+  // Pass 2: validate each component scope, then root scope
+  const compSummaries = new Map<string, ScopeSummary>();
+  for (const [compName, compRaw] of Object.entries(rawComponentsObj)) {
+    const prevalidated = {
+      inputDefs: v.compInputDefs.get(compName) ?? new Map<string, InputDef>(),
+      stringInputs: v.compStringInputs.get(compName) ?? new Set<string>(),
+    };
+    const summary = validateScope(compRaw, joinPointer("/components", compName), prevalidated);
+    compSummaries.set(compName, summary);
+  }
+  const rootSummary = validateScope(raw, "");
+
+  // Pass 3: component cycle detection, nesting depth limit (E191), and expansion limits (E170)
+  if (compSummaries.size > 0) {
+    const color = new Map<string, 0 | 1 | 2>(); // 0 unvisited, 1 visiting, 2 done
+    const maxSubDepth = new Map<string, number>();
+    let hasCycle = false;
+
+    const dfsComp = (compName: string): number => {
+      const c = color.get(compName) ?? 0;
+      if (c === 2) return maxSubDepth.get(compName) ?? 1;
+      color.set(compName, 1);
+      let best = 1;
+      const summary = compSummaries.get(compName);
+      if (summary) {
+        for (const inst of summary.instances) {
+          if (!compSummaries.has(inst.of)) continue;
+          const childColor = color.get(inst.of) ?? 0;
+          if (childColor === 1) {
+            hasCycle = true;
+            v.err(
+              "E191",
+              inst.path,
+              `Circular component nesting: "${compName}" references "${inst.of}" in a cycle.`,
+              "Break the circular component dependency so components form a DAG.",
+            );
+          } else {
+            const sub = dfsComp(inst.of);
+            if (1 + sub > best) best = 1 + sub;
+          }
+        }
+      }
+      color.set(compName, 2);
+      maxSubDepth.set(compName, best);
+      return best;
+    };
+
+    for (const compName of compSummaries.keys()) {
+      if ((color.get(compName) ?? 0) === 0) dfsComp(compName);
+    }
+
+    if (!hasCycle) {
+      let depthErrorReported = false;
+      for (const inst of rootSummary.instances) {
+        const depth = maxSubDepth.get(inst.of) ?? 1;
+        if (depth > MAX_COMPONENT_DEPTH) {
+          depthErrorReported = true;
+          v.err(
+            "E191",
+            inst.path,
+            `Component nesting depth (${depth}) starting at "${inst.of}" exceeds limit (${MAX_COMPONENT_DEPTH}).`,
+            `Flatten nested components to at most ${MAX_COMPONENT_DEPTH} levels deep.`,
+          );
+        }
+      }
+      if (!depthErrorReported) {
+        for (const [compName, depth] of maxSubDepth) {
+          if (depth > MAX_COMPONENT_DEPTH) {
+            v.err(
+              "E191",
+              joinPointer("/components", compName),
+              `Component "${compName}" nests ${depth} levels deep, exceeding limit (${MAX_COMPONENT_DEPTH}).`,
+              `Flatten nested components to at most ${MAX_COMPONENT_DEPTH} levels deep.`,
             );
           }
         }
-        v.validateExpression(b.expr, joinPointer(bp, "expr"), {});
-        if (b.mode !== undefined && (typeof b.mode !== "string" || !BINDING_MODES.has(b.mode))) {
-          v.err("E103", joinPointer(bp, "mode"), `Invalid binding mode ${JSON.stringify(b.mode)}.`, 'Use "add", "set", or "mul".');
+      }
+
+      // Memoized expansion counts from root (O(#components) even for exponential DAGs)
+      const expandedCache = new Map<string, { instances: number; nodes: number; maxTreeDepth: number }>();
+      const getExpanded = (compName: string): { instances: number; nodes: number; maxTreeDepth: number } => {
+        const cached = expandedCache.get(compName);
+        if (cached) return cached;
+        const summary = compSummaries.get(compName);
+        if (!summary) return { instances: 1, nodes: 0, maxTreeDepth: 0 };
+        let instances = 1;
+        let nodes = summary.nodeCount;
+        let maxTreeDepth = summary.maxTreeDepth;
+        for (const inst of summary.instances) {
+          const child = getExpanded(inst.of);
+          instances = Math.min(MAX_COMPONENT_INSTANCES + 1, instances + child.instances);
+          nodes = Math.min(MAX_NODES + 1, nodes + child.nodes);
+          maxTreeDepth = Math.min(MAX_TREE_DEPTH + 1, Math.max(maxTreeDepth, inst.depthInScope + child.maxTreeDepth));
         }
-        if (b.weight !== undefined) {
-          v.validateExpression(b.weight, joinPointer(bp, "weight"), {});
-        }
-        if (b.spring !== undefined) {
-          const spPath = joinPointer(bp, "spring");
-          if (!isPlainObject(b.spring)) {
-            v.err("E103", spPath, "binding.spring must be an object.", 'Use { "smooth": 0.12 } or { "stiffness": 180, "damping": 20 }.');
-          } else if ("smooth" in b.spring) {
-            v.checkUnknownKeys(b.spring, SPRING_SMOOTH_KEYS, spPath);
-            v.checkNum(b.spring.smooth, joinPointer(spPath, "smooth"), "spring.smooth", { gt: 0 });
-          } else {
-            v.checkUnknownKeys(b.spring, SPRING_PHYS_KEYS, spPath);
-            v.checkNum(b.spring.stiffness, joinPointer(spPath, "stiffness"), "spring.stiffness", { gt: 0 });
-            v.checkNum(b.spring.damping, joinPointer(spPath, "damping"), "spring.damping", { min: 0 });
-            if (b.spring.mass !== undefined) {
-              v.checkNum(b.spring.mass, joinPointer(spPath, "mass"), "spring.mass", { gt: 0 });
-            }
-          }
-        }
-        if (b.clamp !== undefined) {
-          if (v.checkTuple2(b.clamp, joinPointer(bp, "clamp"), "binding.clamp")) {
-            const [lo, hi] = b.clamp as [number, number];
-            if (lo > hi) {
-              v.err("E103", joinPointer(bp, "clamp"), `binding.clamp min (${lo}) > max (${hi}).`, "Order clamp as [min, max] with min <= max.");
-            }
-          }
-        }
-        if (b.output !== undefined) {
-          if (b.output !== "value" && b.output !== "lag") {
-            v.err("E103", joinPointer(bp, "output"), `Invalid binding output ${JSON.stringify(b.output)}.`, 'Use "value" or "lag".');
-          } else if (b.output === "lag" && b.spring === undefined) {
-            v.err("E103", joinPointer(bp, "output"), 'Binding with output "lag" requires a "spring".', 'Add a "spring" (e.g. { "stiffness": 90, "damping": 7 }) when using output: "lag".');
-          }
-        }
-        if (b.gain !== undefined) {
-          v.checkNum(b.gain, joinPointer(bp, "gain"), "binding.gain");
-        }
-        if (b.note !== undefined && typeof b.note !== "string") {
-          v.err("E103", joinPointer(bp, "note"), "note must be a string.", "Use a string.");
-        }
+        const res = { instances, nodes, maxTreeDepth };
+        expandedCache.set(compName, res);
+        return res;
+      };
+
+      let totalInstances = 0;
+      let totalNodes = rootSummary.nodeCount;
+      let totalTreeDepth = rootSummary.maxTreeDepth;
+      for (const inst of rootSummary.instances) {
+        const exp = getExpanded(inst.of);
+        totalInstances = Math.min(MAX_COMPONENT_INSTANCES + 1, totalInstances + exp.instances);
+        totalNodes = Math.min(MAX_NODES + 1, totalNodes + exp.nodes);
+        totalTreeDepth = Math.min(MAX_TREE_DEPTH + 1, Math.max(totalTreeDepth, inst.depthInScope + exp.maxTreeDepth));
+      }
+
+      if (totalInstances > MAX_COMPONENT_INSTANCES) {
+        v.err(
+          "E170",
+          "/nodes",
+          `Expanded component instance count (${totalInstances}) exceeds limit (${MAX_COMPONENT_INSTANCES}).`,
+          `Reduce expanded component instances to at most ${MAX_COMPONENT_INSTANCES}.`,
+        );
+      }
+      if (totalNodes > MAX_NODES && !rootSummary.nodeLimitReported) {
+        v.err(
+          "E170",
+          "/nodes",
+          `Expanded node count (${totalNodes}) exceeds limit (${MAX_NODES}).`,
+          `Reduce total expanded nodes across the document and its component instances to at most ${MAX_NODES}.`,
+        );
+      }
+      if (totalTreeDepth > MAX_TREE_DEPTH) {
+        v.err(
+          "E170",
+          "/nodes",
+          `Expanded node tree depth (${totalTreeDepth}) exceeds limit (${MAX_TREE_DEPTH}).`,
+          `Flatten groups or component nesting to stay within tree depth ${MAX_TREE_DEPTH}.`,
+        );
       }
     }
-  }
-
-  // Deferred semantic validation of text node template expressions (now that inputs, layers, and nodes are indexed)
-  for (const item of v.deferredTemplateExprs) {
-    v.validateExpression(item.expr, item.path, {});
   }
 
   const hasErrors = v.diagnostics.some((d) => d.severity === "error");

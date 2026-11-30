@@ -15,6 +15,30 @@ export const MAX_STATES_PER_LAYER = 256;
 export const MAX_TRANSITIONS_PER_LAYER = 2_048;
 export const MAX_EMITTER_MAX = 2_000;
 export const MAX_NUMBER_MAGNITUDE = 1e9;
+export const MAX_STRING_INPUTS = 64;
+export const MAX_STRING_LENGTH = 4_096;
+export const DEFAULT_STRING_MAX_LENGTH = 256;
+export const MAX_COMPONENT_INSTANCES = 1_000;
+export const MAX_COMPONENT_DEPTH = 4;
+
+/**
+ * SPEC §20 string input sanitization:
+ * keep `\n` (U+000A), strip other control characters (U+0000..U+001F, U+007F..U+009F),
+ * and cut at `maxLength` Unicode code points on a code-point boundary.
+ */
+export function sanitizeStringInput(raw: string, maxLength = DEFAULT_STRING_MAX_LENGTH): string {
+  const limit = Math.max(1, Math.min(MAX_STRING_LENGTH, Math.floor(maxLength)));
+  let out = "";
+  let count = 0;
+  for (const ch of raw) {
+    const cp = ch.codePointAt(0)!;
+    if (cp !== 0x0a && (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f))) continue;
+    out += ch;
+    count++;
+    if (count >= limit) break;
+  }
+  return out;
+}
 
 /** Create a null-prototype dictionary immune to `__proto__` / `constructor` collisions. */
 export function nullDict<T = unknown>(): Record<string, T> {

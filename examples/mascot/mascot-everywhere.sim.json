@@ -1,0 +1,88 @@
+{
+  "seed": 3,
+  "until": 10.0,
+  "steps": [
+    {
+      "at": 0.0,
+      "pointer": [480, 220]
+    },
+    {
+      "at": 1.0,
+      "expect": {
+        "values": {
+          "welcomeMascot/waveSparkle.opacity": { "gt": 0.9 },
+          "loadingMascot/thinkGroup.opacity": { "gt": 0.9 },
+          "successMascot/eyesHappy.opacity": { "gt": 0.9 },
+          "offlineMascot/sulkCloud.opacity": { "gt": 0.9 },
+          "welcomeMascot/irisL.x": { "gt": 2.5 },
+          "offlineMascot/irisL.x": { "lt": -1.5 }
+        }
+      }
+    },
+    {
+      "at": 1.4,
+      "click": [138, 254]
+    },
+    {
+      "at": 1.68,
+      "expect": {
+        "events": ["poked"],
+        "values": {
+          "welcomeMascot/pokeRig.y": { "lt": -10 },
+          "offlineMascot/pokeRig.y": { "near": 0, "tol": 0.5 }
+        }
+      }
+    },
+    {
+      "at": 2.4,
+      "pointer": [120, 180]
+    },
+    {
+      "at": 3.4,
+      "pointer": [840, 200]
+    },
+    {
+      "at": 4.2,
+      "click": [822, 462]
+    },
+    {
+      "at": 5.2,
+      "expect": {
+        "events": ["cardAction"],
+        "values": {
+          "offlineMascot/eyesSleep.opacity": { "gt": 0.9 },
+          "offlineMascot/sulkCloud.opacity": { "lt": 0.05 }
+        }
+      }
+    },
+    {
+      "at": 6.0,
+      "set": { "offlineMood": 3, "welcomeMood": 6, "loadingMood": 0 }
+    },
+    {
+      "at": 7.2,
+      "expect": {
+        "values": {
+          "offlineMascot/eyesHappy.opacity": { "gt": 0.9 },
+          "welcomeMascot/surpriseMarks.opacity": { "gt": 0.9 },
+          "loadingMascot/thinkGroup.opacity": { "lt": 0.05 }
+        }
+      }
+    },
+    {
+      "at": 8.0,
+      "set": { "welcomeMood": 1, "loadingMood": 2, "successMood": 3, "offlineMood": 4 }
+    },
+    {
+      "at": 9.4,
+      "expect": {
+        "values": {
+          "welcomeMascot/waveSparkle.opacity": { "gt": 0.9 },
+          "loadingMascot/thinkGroup.opacity": { "gt": 0.9 },
+          "successMascot/eyesHappy.opacity": { "gt": 0.9 },
+          "offlineMascot/sulkCloud.opacity": { "gt": 0.9 }
+        }
+      }
+    }
+  ]
+}

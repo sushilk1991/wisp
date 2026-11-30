@@ -1,0 +1,87 @@
+{
+  "seed": 5,
+  "until": 8.0,
+  "steps": [
+    {
+      "at": 0.0,
+      "pointer": [260, 420]
+    },
+    {
+      "at": 0.8,
+      "expect": {
+        "states": { "chrome": "p0" },
+        "values": {
+          "screenStrip.x": { "near": 0, "tol": 1 },
+          "obWelcome/waveSparkle.opacity": { "gt": 0.9 }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "click": [195, 486]
+    },
+    {
+      "at": 1.48,
+      "expect": {
+        "events": ["poked"],
+        "values": {
+          "obWelcome/pokeRig.y": { "lt": -10 }
+        }
+      }
+    },
+    {
+      "at": 2.2,
+      "click": [195, 774]
+    },
+    {
+      "at": 3.4,
+      "expect": {
+        "events": ["advance"],
+        "states": { "chrome": "p1" },
+        "values": {
+          "screenStrip.x": { "near": -390, "tol": 10 },
+          "obThink/thinkGroup.opacity": { "gt": 0.9 }
+        }
+      }
+    },
+    {
+      "at": 4.2,
+      "click": [195, 774]
+    },
+    {
+      "at": 5.6,
+      "expect": {
+        "events": ["advance"],
+        "states": { "chrome": "p2" },
+        "values": {
+          "screenStrip.x": { "near": -780, "tol": 10 },
+          "obCheer/eyesHappy.opacity": { "gt": 0.9 },
+          "ctaStart.opacity": { "gt": 0.9 }
+        }
+      }
+    },
+    {
+      "at": 6.2,
+      "click": [195, 774]
+    },
+    {
+      "at": 6.4,
+      "expect": {
+        "events": ["started"]
+      }
+    },
+    {
+      "at": 6.6,
+      "click": [170, 723]
+    },
+    {
+      "at": 7.8,
+      "expect": {
+        "states": { "chrome": "p0" },
+        "values": {
+          "screenStrip.x": { "near": 0, "tol": 18 }
+        }
+      }
+    }
+  ]
+}

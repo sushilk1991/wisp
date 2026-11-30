@@ -1,4 +1,4 @@
-# Wisp authoring guide — Wisp format 0.1 · spec revision 0.1.9 · 0.2.0-preview
+# Wisp authoring guide — Wisp format 0.1 · spec revision 0.2.4
 
 Wisp is vector artwork, timeline clips, a layered state machine and pointer interactivity in **one
 JSON file** (`*.wisp.json`), played by a small deterministic runtime. Rest is identity: every node
@@ -98,6 +98,13 @@ leans toward the pointer).
 
 Notes: `origin` is the pivot in local space (like CSS `transform-origin`), and it is also the point
 `wx`/`wy`/`lookX` measure from. `ball.x` in a binding is an offset added to the authored position.
+
+**A group's `x`/`y` move it; `origin` does not.** `origin` only picks the pivot for
+`rotation`/`scale`/`skew` and the point `wx`/`wy`/`lookX` measure from — it never translates anything,
+so a row of pages authored with `origin: [390, 0]` and no `x` sits exactly where a row with no
+`origin` does: everything on top of everything. `validate` and `lint` do not notice overlapping
+`text` nodes, so after moving a group, confirm with `wisp inspect` that the child `bounds` are apart
+before blaming the layout keys.
 
 ---
 
@@ -249,7 +256,7 @@ lerp(a,b,t) map(x,a,b,c,d) smoothstep(e0,e1,x) step(e,x) dist(x1,y1,x2,y2) noise
 layers and every earlier binding of this step; inside `when`/`speed`/`weight` it is the previous step's
 final value. Non-numeric paths (`prop("mouth.fill")`) are `E152`. Node ids and property paths in
 functions are quoted. `prop()`, `output: "lag"` and `gain` (§3.7, §4.85) are current since spec
-0.1.2; the current normative revision is 0.1.9 with 0.2.0-preview text (see the version line at the
+0.1.2; the current normative revision is 0.2.4 (see the version line at the
 top of this guide).
 
 `wx/wy/lookX/lookY` read the **previous step's** world transforms, so they never depend on this
@@ -277,12 +284,14 @@ start at rest on the first target). `clamp: [lo, hi]` bounds the expression valu
 spring (not the post-spring `lag`/`gain` output — SPEC §7). Bindings run in document order and see
 earlier bindings' writes. Numeric targets only (`E160`).
 
-**Spring speed scales with distance, and continuity has hard limits.** A `{smooth: T}` follow peaks
-at roughly `distance / T` per second. `--check-continuity` (`L210`, §5) fails any frame that moves
-a property more than: rotation 14°, position 16 px, scale 0.25, opacity 0.4. So the right `T`
-depends on how far the target can jump: pupils travel ~20 px and love `T: 0.06`; a caret bar that
-can jump 288 px peaked at ~47 px/frame with `T: 0.08` and needed `T ≈ 0.28`. For a binding whose
-target can jump `D` px, start with `T ≳ D/1000` s and confirm on a sim that makes the full jump.
+**Springs are smooth by construction, so `L210` does not limit their peak speed.** A `{smooth: T}`
+follow peaks at roughly `distance / T` per second, and that peak is spread over many frames — a
+spring that carries a strip 390 px across the screen in 0.3 s passes `--check-continuity` (§5). What
+the check catches is a *pop*: a value that steps, even when the step is smeared over two or three
+frames. If you want a long-travel follow to read well, tune
+`T` by eye (pupils travel ~20 px and love `T: 0.06`; a caret bar that can jump 288 px reads better at
+`T ≈ 0.28`) and confirm with a sim that makes the full jump. Do not raise `T` to satisfy a per-frame
+limit that no longer applies.
 
 ### 3.8 Runtime and tools
 
@@ -360,21 +369,12 @@ Three traps, all from real use:
   the sheet row shows a full blink either way. Verify blink depth through a real transition: a
   `sim` snapshot, `inspect`, or a value `expect` (`eye scaleY < 0.4` mid-blink — the seeded
   `after` makes the timing findable in the sim trace).
-- **This blink is deliberately faster than the continuity limits.** A 0.07 s `inQuad` close of
-  ~0.9 scale peaks around 0.3–0.4 per frame (measured 0.38 with the 0.06 crossfade above); the
-  `L210` scale limit is 0.25 (§5). That is fine —
-  blinks *are* that fast — but the exemption must be declared in the sim script, not hidden:
-
-  ```json
-  { "seed": 1, "until": 8,
-    "continuity": { "ignore": ["lidUp.scaleY", "lidLow.scaleY"], "reason": "blinks close in 4 frames" },
-    "steps": [ … ] }
-  ```
-
-  The sim prints the exemption, so a reader can see exactly what was waived. Prefer no waiver?
-  Slow the close to ≥ 0.12 s (total ~0.26 s): with `inQuad` the peak slope is
-  `2 × range / frames`, so 0.88 of scale needs `2 × 0.88 / 0.25 ≈ 7` frames minimum. Either way,
-  keep every keyframe segment ≥ 2 frames (0.034 s) or `L202` fires.
+- **This blink is faster than the per-frame limits, and that is allowed.** A 0.07 s `inQuad` close
+  of ~0.9 scale peaks around 0.3–0.4 per frame; `L210` flags a change only when it is also more than
+  2.5× the neighbouring frames (§5), and a smooth four-frame close is not abrupt, so the blink
+  passes with no exemption. That is why this recipe does not declare one: an exemption is for a
+  deliberate *jump*, not for a fast eased move. Keep every keyframe segment
+  ≥ 2 frames (0.034 s) or `L202` fires.
 - **Guard it when something covers the eyes.** Conditions combine with AND (§3.5), so
   `{ "after": [2.5, 5.5], "when": "!password" }` simply defers the blink until the hands come
   down. Without the guard it still runs — invisibly — under the hands.
@@ -674,7 +674,8 @@ while still covered (`after` + `when`, AND, §3.5). The uncover is just the cros
 Author the shoulders so `|shoulder → hand| ≈ |shoulder → eye|`, then the cover rotation is one
 number — and choose it for the swing *direction* (rotation is numeric, §1): `193` swings the left
 arm around outside the body, the equivalent `-167` crosses the belly. Budget the swing against
-`L210`: 193° needs ~0.55 s of `inOutSine`, not 0.38 s of `outBack` (§5). Guard the blink layer
+`L210`: 193° over 0.55 s of `inOutSine` reads as a swing, while 0.38 s of `outBack` is ~37°/frame —
+smooth enough to pass the check, fast enough to read as a snap rather than a swing (§5). Guard the blink layer
 the same way (`"when": "!password"` on its `after`) or Pip blinks under its hands. Success is a
 hop (§4.6) with squash (§4.5) and an emitter burst (§4.10); error is the shake (§4.7) with worried
 brows/mouth; both are `once` clips on the mood layer returning via `onDone` (§4.11), and a click
@@ -705,10 +706,12 @@ A sim script drives the instance deterministically and asserts what you cannot s
 ```
 
 Step keys: `pointer` (`[x,y]`, `null` = leave), `down`, `up`, `click` (`[x,y]`), `cancel` (`true` —
-cancels the current press without moving the pointer or firing listeners), `set` (inputs),
-`fire` (trigger), `expect` (`states`; `values` with `eq|gt|lt|gte|lte|near` + `tol`; also `drawn` /
-`notDrawn` (node must / must not emit a visible path), `bounds`, and `events` — spec §10),
-`snapshot` (PNG).
+cancels the current press without moving the pointer or firing listeners), `set` (inputs — a string
+input takes the text as written), `fire` (trigger), `expect` (`states`; `values` with
+`eq|gt|lt|gte|lte|near` + `tol`, and `eq` against a string; also `drawn` / `notDrawn` (node must /
+must not emit a visible path), `bounds`, `events`, and `settled` — spec §10 and §19),
+`snapshot` (PNG). `set` and `fire` are checked against the document: an unknown input or trigger is
+`E143`, a value of the wrong kind or a non-trigger `fire` is `E144`, reported per step with its path.
 `sim` always steps at 60 fps, applies steps in `at` order, and evaluates `expect` against the state
 *before* that step's drives — put an `expect` at least one frame after the drive it checks.
 
@@ -724,20 +727,33 @@ Two value traps when writing expectations:
   the actual value — tune from that, not from a guess.
 
 **Continuity (`--check-continuity`, `L210`).** Every animated numeric property is recorded each
-frame; the run fails when one frame changes a property by more than (spec §11):
+frame; a run fails on a **pop** — a *burst* of one, two or three consecutive frames, each changing
+the property by more than its limit (spec §11, revision 0.2.3):
 
-| Property kind | Per-frame limit at 60 fps |
+| Property kind | A change counts as large above |
 |---|---|
 | rotation | 14° |
 | position (`x`, `y`, `cx`, `cy`, lengths) | 16 px |
 | scale | 0.25 |
 | opacity | 0.4 |
 
-Budget for these while authoring (§3.7 for springs; peak slope ≈ `range / seconds / 60 ×
-ease factor`, ~1.6 for `inOutSine`, 2 for `inQuad`/`outQuad`, 4+ for `outBack`). Deliberate fast
-motion (a craft-speed blink) is declared in the script, never silently tolerated:
-`"continuity": { "ignore": ["eyeL.scaleY"], "reason": "blinks close in 4 frames" }` — `limits`
-can also be raised per kind (spec §10). The sim prints what was exempted.
+whose **smallest** change is more than **2.5× the larger of the changes on the frame just before the
+burst and the frame just after it** (a frame outside the script counts as no change, so a jump on the
+first or last frame is still a pop). Bursts are why a teleport smeared over two frames — changes
+`0, 200, 200, 0` — is caught: no single frame looks abrupt next to its neighbour, but the pair does
+next to the zeros around it. Conversely, three or more frames of *sustained* fast motion
+(`0, 100, 100, 100, 100, 0`) and any smooth ramp (a 390 px page slide in 0.3 s, a 65 px blink closed
+in four frames, an eased arrival) are legal. Jumps do not get a pass: a `hold` key followed by a
+step, a `duration: 0` transition between states that drive different values, an unsprung `set`
+binding on an input the host sets in steps.
+
+The four-frame blink used to need an exemption; it does not any more. A deliberate **jump** (a hard
+cut, a snap you want) is declared in the script, never silently tolerated:
+`"continuity": { "ignore": ["eyeL.scaleY"], "reason": "hard cut on purpose" }` — `limits` can also be
+raised per kind (spec §10). The sim prints what was exempted. Peak speed still decides how motion
+*reads* — peak slope ≈ `range / seconds / 60 × ease factor`, ~1.6 for `inOutSine`, 2 for
+`inQuad`/`outQuad`, 3 for `outCubic`, 4+ for `outBack` (`outCubic` is the classic trap for a 134°
+arm raise: 21°/frame at craft speed) — it just is not what `L210` measures any more.
 
 **Snapshots (`--out`, `--force`, `--no-snapshots`).** A step's `snapshot` is a filename written
 inside `--out dir` (default: a folder named `out/` beside the script, never outside it). Prefer a
@@ -750,6 +766,19 @@ all hold the target layer in its state (disabling that layer's transitions for t
 input-guarded and `onDone` states render cleanly under default inputs without needing `--set`
 workarounds.
 
+**Tall documents: one layer at a time.** The default sheet scale is chosen so the whole grid fits a
+sensible width (1600 px) and the raster caps (8192 px per side): 9 layers × 23 states × 5 frames of a
+phone artboard is 115 small frames in one 788×8081 PNG, which proves nothing is missing and shows no
+detail. For a real look, sheet the layer you are working on *with the inputs it depends on*, so the
+strip is where that layer's states actually live:
+
+```
+pnpm wisp sheet doc.wisp.json -o out/layer-habits.png --layer habits --set page=1 --scale 0.6
+```
+
+An explicit `--scale` is honoured exactly; if the result would break a raster cap the error says what
+fits (`this grid fits at --scale 0.38 → 788×8081`) and points at `--scale`, `--cols` and `--layer`.
+
 Use `--set` / `--pointer` on `render` or `sheet` whenever you want to inspect specific multi-layer
 input combinations (e.g. `night=true` with `condition=4` and `temp=-8`):
 
@@ -758,8 +787,13 @@ pnpm wisp sim doc.wisp.json --script doc.sim.json --check-continuity --no-snapsh
 pnpm wisp sim doc.wisp.json --script doc-snaps.sim.json --out out --force   # overwrite snapshots
 pnpm wisp sheet doc.wisp.json -o out/states.png --states                    # every state held cleanly
 pnpm wisp sheet doc.wisp.json -o out/clip.png --clip breathe [--set k=v]    # frames across a clip
-pnpm wisp render doc.wisp.json -o out/frame.png --t 0.4 --pointer 300,200 --set night=true
+pnpm wisp render doc.wisp.json -o out/frame.png --t 0.4 --state mood=cry --pointer 300,200 --set night=true
 ```
+
+`wisp describe doc.wisp.json` prints the host contract as prose — inputs with defaults, every listener
+with its `when` guard and `pass`, bindings and their springs — plus one Mermaid state diagram per
+layer. Use it to check that what a host must wire is what you meant to publish; if a guard is missing
+there, the host will fire the action unconditionally.
 
 ### What to look for on the sheet
 
@@ -795,16 +829,17 @@ pnpm wisp render doc.wisp.json -o out/frame.png --t 0.4 --pointer 300,200 --set 
 | a trigger fires nothing | another layer consumed it, or its step ended before the search | `wisp sim` trace |
 | mood pops back instantly | `duration: 0` between states driving different values | `L203`, `sim --check-continuity` |
 | motion feels mechanical | pointer binding with no `spring` | `L206` |
-| jitter at rest | two bindings fight one property, or a spring too stiff for 60 fps | `L212`, `L210` |
+| jitter at rest | two bindings fight one property, or a spring too stiff for 60 fps | `L212` |
 | loop visibly jumps | first and last key values differ | `L201` |
-| nothing on screen | off-artboard, `opacity: 0`, `visible: false`, transparent/zero-area shape | `L209`, `L214`, `wisp render` |
+| nothing on screen | off-artboard with nothing driving it in, `opacity: 0`, `visible: false`, transparent/zero-area shape | `L209`, `L214`, `wisp render` |
+| three screens of text on top of each other | a group moved with `origin` where it needed `x`/`y` (no lint sees overlapping `text`) | `wisp inspect` bounds (§3.2) |
 | too many particles | `rate · life_max > max` | `L208` |
 | two states flip forever | mutually true conditions | `L213`, `wisp:transition-loop` in the trace |
 | dead mood | nothing transitions into that state | `L204` |
 | blink half-closes in playback, full on the sheet | default 0.2 s crossfade spans the short clip; the sheet forces the state | shorten transition `duration` (§4.2); verify in `sim` |
 | `SNAPSHOT_EXISTS` when re-running `sim` | snapshot PNG already exists on disk | pass `--force` to overwrite or `--no-snapshots` to skip writes (§5) |
 | limb swings *through* the body | keyframes inside a clip interpolate numerically; you picked the equivalent angle that travels the wrong way (`-167` vs `193`) | sheet (§1); renumber the angle, not the pose |
-| `L210` on a cookbook spring value | peak speed scales with travel distance ÷ `T`; the value was tuned for short travel | `sim --check-continuity` (§3.7); lengthen `smooth` |
+| `L210` on a value that *steps* | a `hold` key then a jump, a `duration: 0` transition between different values, or an unsprung `set` binding on an input the host sets in steps — not a spring | `sim --check-continuity` (§5): make it continuous, or declare the cut |
 | `L211` on a document that clearly lives | (pre-0.1.6 engines) per-layer reading flags rest-state layers | justify in one sentence; 0.1.6 makes `L211` document-level — do not add filler motion |
 
 ## 7. Before you say it is done
@@ -816,16 +851,20 @@ pnpm wisp render doc.wisp.json -o out/frame.png --t 0.4 --pointer 300,200 --set 
 4. `pnpm wisp sim … --check-continuity` → no `L210`, or only the exemptions the script declares
    with a `continuity` + `reason` (§5).
 5. `pnpm wisp sheet doc.wisp.json -o out/states.png --states` → **you looked at it**: every state is
-   visually distinct, joints are attached, nothing is clipped. Add `--set` / `--pointer` renders or
-   sim snapshots for multi-layer input combinations (§5).
+   visually distinct, joints are attached, nothing is clipped. On a phone-sized document with many
+   states, sheet **one layer at a time with the inputs that layer depends on**
+   (`--layer habits --set page=1`); a `--states` grid of every layer is tall, so it is scaled down to
+   fit and only tells you nothing is missing (§5). Add `--set` / `--pointer` renders or sim
+   snapshots for multi-layer input combinations.
 6. `description` tells the next agent which inputs, triggers and pointer behaviour to wire.
 
 ---
 
 ## 8. What is new in 0.1.8 and the 0.2 text preview
 
-All features below are specified in `docs/SPEC.md` revisions **0.1.8** and **0.2.0-preview**, listed
-in `pnpm wisp schema`, and implemented in both the TypeScript and Rust/WASM engines.
+All features below are specified in `docs/SPEC.md` revisions **0.1.8**, **0.2.0-preview** and
+**0.2.1** (rest, string inputs), listed in `pnpm wisp schema`, and implemented in both the TypeScript
+and Rust/WASM engines.
 
 ### 8.1 Animated gradients (0.1.8)
 
@@ -869,14 +908,42 @@ gauge colors) — reads the smoothed value in lockstep, while `getInput` returns
 }
 ```
 
+**Do not route states on a smoothed input.** Everything that reads the input sees the *smoothed*
+value, including `when` conditions (they evaluate the smoothed value, not the target), so
+`when: "round(page) == 1"` on a smoothed `page` flips at the half-way point of the travel — in front
+of the user, while the incoming screen is already on screen. Every "entrance" state that hides
+content then snaps it invisible mid-slide: a flash. `--check-continuity` reports it as a run of
+`L210`s, which is honest but late.
+
+The shape that works — and it is also how you get parallax — is **smooth in the binding, not in the
+input**:
+
+```json
+"inputs": { "page": { "type": "number", "default": 0, "min": 0, "max": 2 } },
+"bindings": [
+  { "target": "bgStrip.x",   "expr": "-214 * page", "mode": "set", "spring": { "smooth": 0.46 } },
+  { "target": "textStrip.x", "expr": "-351 * page", "mode": "set", "spring": { "smooth": 0.36 } },
+  { "target": "artStrip.x",  "expr": "-429 * page", "mode": "set", "spring": { "smooth": 0.42 } }
+]
+```
+
+`page` stays a plain step, so `when: "page == 1"` routes at the click, while the incoming screen is
+still off-artboard, and each strip gets its own spring and its own travel — a cascade instead of one
+rigid slide. Use `smooth` on the input itself only where *nothing routes on it* (a gauge value that
+drives a trim and a color blend).
+
 ### 8.4 Held-state sheets & `sim --no-snapshots` (0.1.8)
 
 `wisp sheet --states`, `--layer`, and `--clip` disable the target layer's transitions for each row
-so input-guarded and self-exiting states render cleanly under default inputs. `wisp sim --no-snapshots`
+so input-guarded and self-exiting states render cleanly under default inputs.
+`wisp render --state layer=state` and `wisp inspect --state layer=state` hold the state the same way:
+the layer is pinned to that one state with its transitions off, so `--t 0.5` cannot silently fall
+back to the rest pose through a `when` guard. Both print `note: holding …` (and JSON `held`), and an
+unknown layer or state is `E142` / `E141` instead of a silent no-op. `wisp sim --no-snapshots`
 skips writing snapshot files during repeatable verification runs; prefer bare filenames in `snapshot`
 steps (written inside `--out dir`, default `out/` beside the script).
 
-### 8.5 Text nodes with `${…}` templates (0.2 preview)
+### 8.5 Text nodes with `${…}` templates (0.2.0 preview)
 
 Embed a subsetted TrueType (`glyf`) font in root `fonts` via
 `wisp font embed <doc> --name ui --file Font.ttf --from-doc` (`--from-doc` automatically keeps
@@ -887,6 +954,17 @@ step; `size` and `letterSpacing` are animatable; the engine emits one ordinary `
 `L215` missing glyph). `text` strings themselves are static (to switch labels between states,
 crossfade separate `text` nodes' `opacity`):
 
+Subsetting needs nothing but the CLI: the built-in TypeScript subsetter keeps glyph 0, the requested
+glyphs and the components of composite glyphs (`Ä`, `é`), rebuilds `glyf`/`loca`/`hmtx`/`cmap`
+(format 4, format 12 for non-BMP code points) and a filtered `kern`, and drops hinting and layout
+tables. It prints the result: `embedded counter in doc.wisp.json: 2832 of 16624 bytes (builtin, 16/101
+glyphs, 15 characters)`. Every kept character renders to the same path segments as in the full font,
+so a subset cannot change layout. `--chars "…"` picks an explicit set; `--subsetter fonttools` is
+opt-in for anyone who already has `pyftsubset` and wants FontTools' output instead. The one font in
+`test/fixtures/fonts/` has a **single weight** (Lato Regular): "semibold" is not available, so build
+hierarchy from size, colour and opacity. A host that sends arbitrary strings needs the ranges those
+strings use embedded up front — a missing glyph draws `.notdef` and `L215` names it.
+
 ```json
 "fonts": { "ui": { "data": "<base64 TrueType font>" } },
 "nodes": [
@@ -894,3 +972,49 @@ crossfade separate `text` nodes' `opacity`):
     "size": 42, "at": [210, 310], "align": "center", "fill": "#ffffff" }
 ]
 ```
+
+### 8.6 Rest: `settled` and `awake()` (0.2.1)
+
+An interactive animation spends most of its life doing nothing, so the instance can say when the
+host may stop the frame loop (`SPEC.md` §19): `instance.settled` is true only when the last step was
+quiet, no layer is crossfading, every current state's clips are non-looping and finished (a rest
+state or a held pose qualifies), no `after` exit is pending, every spring and smoothed input is at
+rest, no particle is alive, nothing reads the clock (`time`, `dt`, `state.time`, `noise()`,
+`pointer.idle`) and no binding is still moving by more than a hair. `instance.awake()` lists the
+reasons in a stable order, as sentences; the CLI prints the same list.
+
+```
+pnpm wisp inspect doc.wisp.json --t 2 --why-awake
+pnpm wisp sim doc.wisp.json --script doc.sim.json        # { "expect": { "settled": true } }
+```
+
+Authoring consequences: a looping `osc` or `loop: "loop"` clip in a state that is always current
+means the document is never settled — correct for a mascot, wrong for a button that should sleep.
+`settled` is false before the first `advance` and a state-changing call (an effective `setInput`, a
+`fire`, any pointer call, `forceState`) clears it; the next `advance` gets an ordinary frame `dt`.
+Setting an input to the value it already has is not a state-changing call.
+
+### 8.7 String inputs (0.2.1)
+
+Text only the application knows arrives as a string input (`SPEC.md` §20):
+
+```json
+"inputs": { "title": { "type": "string", "default": "Welcome", "maxLength": 64 } },
+"nodes":  [ { "id": "headline", "type": "text", "text": "${title}", "font": "ui", "size": 28 } ]
+```
+
+`${title}` inserts it — the template body must be exactly the input name, with no spaces — and a
+string input has no other meaning in expressions (`${title + "!"}` and any arithmetic use are
+`E182`). Control characters are stripped and the value is cut to `maxLength` code points; the value
+only changes when it really changes. Setting it from the host or a tool:
+
+```
+wisp inspect doc.wisp.json --set title="Saved"      # text is taken as written, "42" stays a string
+# sim step: { "at": 0.4, "set": { "title": "Saved" } }, or an action { "set": { "title": "Saved" } }
+```
+
+`--set` and a sim `set` check the name and the kind, because a silent no-op frame is worse than an
+error: an unknown input is `E143` (the hint lists the declared ones), a value of the wrong kind is
+`E144`, and a trigger cannot be set — `fire` it instead (`E144`). Embed the glyphs a host may send:
+`wisp font embed … --range ascii|latin1|digits` (or `--chars`), and run `wisp lint` — `L216` fires
+when a text node shows a string input whose font does not cover printable ASCII.

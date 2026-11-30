@@ -1,0 +1,82 @@
+{
+  "seed": 1,
+  "fps": 60,
+  "until": 3.2,
+  "steps": [
+    {
+      "at": 0.25,
+      "expect": {
+        "states": {
+          "entrance": "entering"
+        },
+        "values": {
+          "barEnter0.scaleY": {
+            "gt": 0.4
+          }
+        }
+      }
+    },
+    {
+      "at": 1.15,
+      "expect": {
+        "states": {
+          "entrance": "ready"
+        },
+        "drawn": [
+          "barVal0",
+          "barVal3",
+          "totalText"
+        ],
+        "values": {
+          "barFill3.scaleY": {
+            "near": 0.92,
+            "tol": 0.03
+          }
+        }
+      }
+    },
+    {
+      "at": 1.35,
+      "set": {
+        "v0": 88,
+        "v1": 42,
+        "v2": 95,
+        "v3": 54,
+        "v4": 82
+      }
+    },
+    {
+      "at": 2.35,
+      "expect": {
+        "values": {
+          "barFill0.scaleY": {
+            "near": 0.88,
+            "tol": 0.05
+          },
+          "barFill2.scaleY": {
+            "near": 0.95,
+            "tol": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 2.55,
+      "click": [
+        240,
+        150
+      ]
+    },
+    {
+      "at": 2.75,
+      "expect": {
+        "states": {
+          "entrance": "entering"
+        },
+        "events": [
+          "replayed"
+        ]
+      }
+    }
+  ]
+}

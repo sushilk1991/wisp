@@ -1,0 +1,17 @@
+{
+  "seed": 7,
+  "until": 10.6,
+  "steps": [
+    { "at": 0.0, "pointer": [240, 260] },
+    { "at": 0.25, "pointer": [395, 150] },
+    { "at": 0.65, "pointer": [95, 175] },
+    { "at": 1.05, "pointer": [240, 286], "click": [240, 286] },
+    { "at": 1.75, "pointer": [380, 175], "set": { "mood": 1 } },
+    { "at": 3.00, "pointer": [370, 130], "set": { "mood": 2 } },
+    { "at": 4.30, "pointer": [240, 110], "set": { "mood": 3 } },
+    { "at": 5.65, "pointer": [125, 315], "set": { "mood": 4 } },
+    { "at": 7.00, "pointer": [355, 340], "set": { "mood": 5 } },
+    { "at": 8.45, "pointer": [240, 170], "set": { "mood": 6 } },
+    { "at": 9.60, "pointer": [240, 260], "set": { "mood": 0 } }
+  ]
+}

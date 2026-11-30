@@ -22,6 +22,38 @@ Fourteen compact recipes each come with a `.sim.json` test. The recipes cover `c
 
 Two real-world product proofs built from scratch to stress-test Wisp as a drop-in interactive widget format: `login-buddy` (`480×360`, Pip—a teal form-companion monster) and `weather` (`420×420`, an animated mobile weather card). Run either with `pnpm wisp dev examples/proof/<name>/<name>.wisp.json` or verify their sims under `examples/proof/<name>/*.sim.json`. In `login-buddy`, move the pointer, toggle `typing` + scrub `caret` (`0..1`) to make Pip read along an email field, toggle `password` to make Pip cover its eyes and peek between its fingers, and fire `success` or `error`; in `weather`, switch `condition` (`0..4`: clear, partly cloudy, rain, storm, snow), toggle `night`, scrub `temp` (`-10..40`), move the pointer for 4-plane parallax, and click the sun/moon or `refresh` badge. Demonstrates multi-layer crossfade state machines, caret/form-field host bindings, temperature-driven color & arc gauges, multi-plane parallax, and automated visual/continuity verification logs.
 
+## Empty States (`examples/empty-states/`)
+
+Three editorial empty-state illustrations sharing one warm-paper palette (`360×300`): `nothing-found`, `inbox-zero`, and `offline`. Each floats gently at rest with pointer parallax and reacts to a tap/click (`search`, `celebrate`, `retry` triggers) with a playful beat and multi-color sparkle/confetti bursts (`colors` emitters). Verify all three with `pnpm wisp sim examples/empty-states/<name>.wisp.json --script examples/empty-states/<name>.sim.json --check-continuity`.
+
+## Charts (`examples/charts/`)
+
+Two dark-surface analytics cards (`480×300`, `0.2-preview` live `TextNode` readouts): `bar-chart` (`v0..v4`, `smooth: 0.18`, live `${vN:0}` + total badge) and `line-chart` (`p0..p4`, `smooth: 0.20`, geometry-driven connecting segments + live `${pN:0}` + average badge). Both play staggered entrances on load and on `replay` (or click).
+
+## Chat (`examples/chat/chat.wisp.json`)
+
+Interactive messaging thread (`420×340`, `0.2-preview` text): a looping 3-dot `typing` indicator (`typing` bool), outgoing message bubbles popping in with overshoot on `send` (or clicking the Send button), and double-check delivered ticks drawing on via `stroke.trimEnd`. Supports `reset` to clear the thread.
+
+## 404 Not Found (`examples/not-found/not-found.wisp.json`)
+
+Cosmic 404 scene (`480×340`, `0.2-preview` text): a lost little astronaut floats weightlessly in front of giant translucent `404` numerals while eyes, head, and antenna follow the pointer with layered springs and `output: "lag"` follow-through. Clicking or firing `tumble` sends the astronaut into a full 360° zero-gravity somersault with star puffs (`tumbled` event).
+
+## Pull to Refresh (`examples/pull-to-refresh/pull-to-refresh.wisp.json`)
+
+Mobile feed pull-to-refresh widget (`360×340`): a smoothed `pull` (`0..1`) input (also driven directly by dragging the feed sheet down with the pointer) stretches a tangerine droplet mascot vertically with volume-preserving squash/stretch and fills a `stroke.trimEnd` readiness ring. Releasing past `0.65` or firing `refresh` spins the mascot 360° and resolves into an emerald draw-on checkmark + sparkle burst (`refreshed` event).
+
+## Rating (`examples/rating/rating.wisp.json`)
+
+Five-star rating pill (`400×180`, `0.2-preview` text): pointer enter/leave drives live golden hover preview (`hover` `0..5`) with spring lift, clicking commits `rating` (`0..5`, emitting `rate`) and updates the `${hover > 0 ? hover : rating:0}/5` readout, and selecting 5 stars triggers a staggered star wave and multi-color celebration burst (`fiveStars` event).
+
+## Equalizer (`examples/equalizer/equalizer.wisp.json`)
+
+12-band music visualizer (`440×260`): non-repeating multi-frequency oscillators animate vibrant spectrum bars scaled by `energy` (`0.25..1.25`, `smooth: 0.14`), paired with a Play/Pause button (`playing` bool, toggled on click) that smoothly SVG-path-morphs (`d`) between the two pause bars and the play triangle (`play`/`pause` events).
+
+## Landing Hero (`examples/landing-hero/landing-hero.wisp.json`)
+
+Layered alpine-sky hero banner (`640×360`): a 3-stop animated linear gradient sky (`fill.stops.*.color`, `cycle` bool) cycles smoothly through twilight, rose-gold dawn, and night behind 4 depth planes of spring-damped pointer parallax and a floating luminous crystal. Clicking or firing `shoot` streaks a `stroke.trimStart`/`trimEnd` shooting star across the sky (`wish` event).
+
 ## Starters & Standalone Embed (`examples/hello/`, `examples/embed/`)
 
 For the smallest possible entry points, `examples/hello/` holds three minimal documents (`ball`, `eyes`, `toggle` plus a simple Vite page) introducing clips, spring gaze, and bool inputs, while `examples/embed/index.html` shows how to drop the standalone `<wisp-player>` bundle onto any static HTML page with zero build step.

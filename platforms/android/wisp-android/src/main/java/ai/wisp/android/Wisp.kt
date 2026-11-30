@@ -36,18 +36,11 @@ class Wisp private constructor(
 
         /**
          * Parse and validate [json] and create an instance.
-         * @throws WispException when the library is not contract revision 2, or the
+         * @throws WispException when the library is not contract revision 4, or the
          *   document has errors (the message carries the engine's diagnostics).
          */
         fun create(json: String, seed: Int = 1): Wisp {
-            val abi = WispNative.abiRevision()
-            if (abi != WispNative.EXPECTED_ABI_REVISION) {
-                throw WispException(
-                    "libwisp_ffi.so implements C ABI revision $abi but this library requires " +
-                        "revision ${WispNative.EXPECTED_ABI_REVISION}; ship matching " +
-                        "jniLibs/<abi>/libwisp_ffi.so files.",
-                )
-            }
+            requireABIRevision(WispNative.abiRevision())
             rejectNul("document", json)
             val handle = WispNative.library.wisp_create(json, seed)
                 ?: throw WispException("document rejected:\n" + WispNative.lastError())
@@ -57,6 +50,16 @@ class Wisp private constructor(
                 WispNative.library.wisp_artboard_height(handle),
                 Thread.currentThread(),
             )
+        }
+
+        internal fun requireABIRevision(actual: Int) {
+            if (actual != WispNative.EXPECTED_ABI_REVISION) {
+                throw WispException(
+                    "libwisp_ffi.so implements C ABI revision $actual but this library requires " +
+                        "revision ${WispNative.EXPECTED_ABI_REVISION}; ship matching " +
+                        "jniLibs/<abi>/libwisp_ffi.so files.",
+                )
+            }
         }
 
         private fun rejectNul(label: String, value: String) {
@@ -73,6 +76,9 @@ class Wisp private constructor(
     private val lib get() = WispNative.library
 
     val isAlive: Boolean get() = synchronized(lock) { handle != null }
+
+    /** Whether the engine can stay at rest until its next input or pointer event. */
+    val isSettled: Boolean get() = withHandleR(false) { lib.wisp_is_settled(it) != 0 }
 
     /** Step the simulation by [dt] seconds (SPEC §7). Values above 0.25 are clamped by the engine. */
     fun advance(dt: Double) = withHandle { lib.wisp_advance(it, dt.coerceIn(0.0, 0.25)) }
@@ -109,6 +115,14 @@ class Wisp private constructor(
     fun setBool(name: String, value: Boolean): Boolean {
         if (name.indexOf('\u0000') >= 0) return false
         return withHandleR(false) { lib.wisp_set_bool(it, name, if (value) 1 else 0) != 0 }
+    }
+
+    /** @return false for an unknown or mistyped input, or a closed instance. */
+    fun setString(name: String, value: String): Boolean {
+        if (name.indexOf('\u0000') >= 0) return false
+        // The spec strips NUL, which cannot be passed through a C string.
+        val text = value.replace("\u0000", "")
+        return withHandleR(false) { lib.wisp_set_string(it, name, text) != 0 }
     }
 
     fun fire(name: String): Boolean {

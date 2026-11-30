@@ -53,6 +53,14 @@ void wisp_pointer_cancel(WispInstance *instance);
 int wisp_set_number(WispInstance *instance, const char *name, double value);
 int wisp_set_bool(WispInstance *instance, const char *name, int value);
 int wisp_fire(WispInstance *instance, const char *name);
+/* Set a string input (SPEC §20). The value is cut at the input's maxLength.
+ * Returns 1, or 0 for an unknown or non-string input or invalid UTF-8.
+ * (Contract revision 4.) */
+int wisp_set_string(WispInstance *instance, const char *name, const char *utf8_value);
+/* 1 when nothing can change until the host acts, so the frame loop may stop
+ * (SPEC §19); 0 otherwise and for NULL. Any setter, wisp_fire or pointer call
+ * clears it at once. (Contract revision 4.) */
+int wisp_is_settled(const WispInstance *instance);
 
 /* JSON accessors.
  *   states:   {"layer": "state", ...}
@@ -83,8 +91,8 @@ int wisp_render_rgba(WispInstance *instance, uint8_t *out, size_t out_len, uint3
 int wisp_view_to_artboard(const WispInstance *instance, uint32_t width, uint32_t height, int fit,
                           double view_x, double view_y, double *out_x, double *out_y);
 
-/* Contract revision of this header as implemented by the library (currently 3:
- * revision 2 plus wisp_pointer_cancel — 22 symbols). */
+/* Contract revision of this header as implemented by the library (currently 4:
+ * revision 3 plus wisp_set_string and wisp_is_settled — 24 symbols). */
 uint32_t wisp_abi_revision(void);
 
 /* Safety rules every implementation must follow (contract revision 2):

@@ -18,7 +18,7 @@ interface Step {
   up?: Point;
   cancel?: boolean;
   click?: Point;
-  set?: Record<string, number | boolean>;
+  set?: Record<string, number | boolean | string>;
   fire?: string;
 }
 interface Script {
@@ -139,6 +139,10 @@ function run({ document, name, script }: Scenario) {
       const time = frame / 60;
       const left = ts.displayList(), right = wasm.displayList();
       const diff = compare(left, right, EPSILON);
+      if (ts.settled !== wasm.settled) {
+        diff.structuralDifferences++;
+        diff.samples.unshift({ path: "/settled", reference: String(ts.settled), rust: String(wasm.settled) });
+      }
       maxAbsDelta = Math.max(maxAbsDelta, diff.maxAbsDelta);
       if (diff.structuralDifferences) structuralFrames++;
       if (diff.numericDifferences) numericFrames++;
@@ -196,6 +200,15 @@ function scenarios(args: string[]): Scenario[] {
     script: JSON.parse(readFileSync(join(text, "readout.sim.json"), "utf8")) as Script,
   });
   const examples = join(root, "examples");
+  const ratingDocument = join(examples, "cookbook", "rating-stars.wisp.json");
+  const ratingScript = join(examples, "cookbook", "rating-stars.sim.json");
+  if (existsSync(ratingDocument) && existsSync(ratingScript)) {
+    cases.push({
+      document: ratingDocument,
+      name: "rating-stars",
+      script: JSON.parse(readFileSync(ratingScript, "utf8")) as Script,
+    });
+  }
   for (const [document, directory] of [
     [join(examples, "baby", "baby.wisp.json"), join(examples, "baby", "sim")],
     [join(examples, "proof", "weather", "weather.wisp.json"), join(examples, "proof", "weather")],

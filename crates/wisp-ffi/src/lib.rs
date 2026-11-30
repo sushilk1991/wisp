@@ -27,8 +27,8 @@ pub struct WispInstance {
 thread_local! {
     static LAST_ERROR: RefCell<Cow<'static, CStr>> = const { RefCell::new(Cow::Borrowed(c"[]")) };
 }
-const VERSION: &CStr = c"0.2.0-preview";
-const ABI_REVISION: u32 = 3;
+const VERSION: &CStr = c"0.2.3";
+const ABI_REVISION: u32 = 4;
 const MAX_DIMENSION: u32 = 16_384;
 const CREATE_FAILURE: &CStr = c"[{\"severity\":\"error\",\"code\":\"E199\",\"path\":\"/\",\"message\":\"Internal error while creating the Wisp instance.\",\"hint\":\"Check the engine build and retry with a validated document.\"}]";
 
@@ -235,6 +235,25 @@ pub unsafe extern "C" fn wisp_set_bool(
     with_instance(instance, 0, |i| {
         c_int::from(string(name).is_some_and(|n| i.core.set_bool(n, value != 0)))
     })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wisp_set_string(
+    instance: *mut WispInstance,
+    name: *const c_char,
+    utf8_value: *const c_char,
+) -> c_int {
+    with_instance(instance, 0, |i| {
+        let (Some(name), Some(value)) = (string(name), string(utf8_value)) else {
+            return 0;
+        };
+        c_int::from(i.core.set_string(name, value))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wisp_is_settled(instance: *const WispInstance) -> c_int {
+    read_instance(instance, 0, |i| c_int::from(i.core.settled()))
 }
 
 #[no_mangle]

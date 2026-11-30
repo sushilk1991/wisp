@@ -7,7 +7,7 @@ import com.sun.jna.ptr.DoubleByReference
 import java.nio.ByteBuffer
 
 /**
- * JNA binding to the Wisp C ABI (`platforms/wisp.h`, contract revision 3).
+ * JNA binding to the Wisp C ABI (`platforms/wisp.h`, contract revision 4).
  *
  * The library is `libwisp_ffi.so`, shipped for `arm64-v8a` and `x86_64` in
  * `src/main/jniLibs/`. Strings are UTF-8; returned `const char*` values are
@@ -17,7 +17,7 @@ import java.nio.ByteBuffer
 internal interface WispLibrary : Library {
     fun wisp_version(): Pointer
 
-    /** Contract revision of the header the library implements (3 for this binding). */
+    /** Contract revision of the header the library implements (4 for this binding). */
     fun wisp_abi_revision(): Int
 
     fun wisp_create(json: String, seed: Int): Pointer?
@@ -39,7 +39,9 @@ internal interface WispLibrary : Library {
 
     fun wisp_set_number(instance: Pointer, name: String, value: Double): Int
     fun wisp_set_bool(instance: Pointer, name: String, value: Int): Int
+    fun wisp_set_string(instance: Pointer, name: String, value: String): Int
     fun wisp_fire(instance: Pointer, name: String): Int
+    fun wisp_is_settled(instance: Pointer): Int
 
     fun wisp_states_json(instance: Pointer): Pointer
     fun wisp_drain_events_json(instance: Pointer): Pointer
@@ -80,7 +82,7 @@ internal object WispNative {
     const val LIBRARY_NAME = "wisp_ffi"
 
     /** The only contract revision this binding speaks; mismatch fails loudly at load. */
-    const val EXPECTED_ABI_REVISION = 3
+    const val EXPECTED_ABI_REVISION = 4
 
     val library: WispLibrary by lazy {
         Native.load(

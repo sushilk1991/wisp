@@ -1,6 +1,7 @@
 package ai.wisp.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,6 +15,49 @@ import java.nio.ByteBuffer
  * `android.graphics` are Android-only, so those paths are exercised there.
  */
 class WrapperLogicTest {
+
+    @Test
+    fun abiMismatchIncludesTheActualAndRequiredRevisions() {
+        Wisp.requireABIRevision(4)
+        for (revision in listOf(3, 5)) {
+            val error = runCatching { Wisp.requireABIRevision(revision) }.exceptionOrNull()
+            assertTrue(error is WispException)
+            assertTrue(error?.message.orEmpty().contains("implements C ABI revision $revision"))
+            assertTrue(error?.message.orEmpty().contains("requires revision 4"))
+        }
+    }
+
+    @Test
+    fun frameScheduleSleepsAndResumesWithAnOrdinaryStep() {
+        val schedule = FrameSchedule()
+        assertTrue(schedule.request())
+        assertFalse(schedule.request())
+        assertEquals(1.0 / 60, schedule.beginFrame(1_000_000_000)!!, 0.0)
+        assertTrue(schedule.finishFrame(keepRunning = true))
+        assertEquals(0.020, schedule.beginFrame(1_020_000_000)!!, 0.0)
+        assertFalse(schedule.finishFrame(keepRunning = false))
+        assertFalse(schedule.hasCallback)
+        assertNull(schedule.beginFrame(6_020_000_000))
+
+        assertTrue(schedule.request())
+        assertEquals(1.0 / 60, schedule.beginFrame(6_020_000_000)!!, 0.0)
+        assertFalse(schedule.finishFrame(keepRunning = false))
+        assertFalse(schedule.hasCallback)
+    }
+
+    @Test
+    fun frameSchedulePreservesRequestsFromListenersAndCancelsOnPause() {
+        val schedule = FrameSchedule()
+        assertTrue(schedule.request())
+        assertNotNull(schedule.beginFrame(1_000_000_000))
+        assertTrue(schedule.request()) // play or an input from a listener during delivery
+        assertFalse(schedule.finishFrame(keepRunning = false))
+        assertTrue(schedule.hasCallback)
+        assertTrue(schedule.stop())
+        assertNull(schedule.beginFrame(1_016_000_000))
+        assertTrue(schedule.request())
+        assertEquals(1.0 / 60, schedule.beginFrame(2_000_000_000)!!, 0.0)
+    }
 
     // ── review finding #1: no out-of-bounds native write ──────────────────────
 

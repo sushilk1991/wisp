@@ -1,0 +1,43 @@
+{
+  "seed": 1,
+  "until": 2.4,
+  "steps": [
+    {
+      "at": 0.4,
+      "expect": {
+        "drawn": ["card", "s1/body", "s2/body", "s3/body", "s4/body", "s5/body"],
+        "values": {
+          "s1/body.fill": { "eq": "#ffc947" },
+          "s3/body.fill": { "eq": "#ffc947" },
+          "s4/body.fill": { "eq": "#353c4f" },
+          "s5/body.fill": { "eq": "#353c4f" }
+        },
+        "settled": true
+      }
+    },
+    { "at": 0.5, "click": [278, 70] },
+    {
+      "at": 1.2,
+      "expect": {
+        "events": ["pick", "rated"],
+        "values": {
+          "s4/body.fill": { "eq": "#ffc947" },
+          "s5/body.fill": { "eq": "#ffc947" }
+        },
+        "settled": true
+      }
+    },
+    { "at": 1.4, "set": { "rating": 1 } },
+    {
+      "at": 2.1,
+      "expect": {
+        "values": {
+          "s1/body.fill": { "eq": "#ffc947" },
+          "s2/body.fill": { "eq": "#353c4f" },
+          "s5/body.fill": { "eq": "#353c4f" }
+        },
+        "settled": true
+      }
+    }
+  ]
+}

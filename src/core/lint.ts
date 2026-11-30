@@ -1,12 +1,13 @@
 import type {
   Action,
+  ComponentDef,
   Diagnostic,
   EmitterNode,
   GroupNode,
+  InstanceNode,
   Layer,
   Mat,
   Node,
-  ShapeNode,
   State,
   WispDoc,
 } from "./types.ts";
@@ -20,7 +21,7 @@ import {
   type InternalValue,
 } from "./compile.ts";
 import { parseExpr, walkExpr } from "./expr.ts";
-import { parseTextTemplate, parseTrueTypeBase64 } from "./font.ts";
+import { layoutTextToSegs, parseTextTemplate, parseTrueTypeBase64, type ParsedFont } from "./font.ts";
 import { mul, nodeLocalMatrix } from "./mat.ts";
 import {
   ellipseToPath,
@@ -43,7 +44,7 @@ interface IndexedNodeInfo {
   parentIndex: number;
 }
 
-function collectNodesWithPointers(nodes: Node[]): {
+function collectNodesWithPointers(nodes: Node[], basePath = ""): {
   list: IndexedNodeInfo[];
   byId: Map<string, Node>;
 } {
@@ -61,7 +62,7 @@ function collectNodesWithPointers(nodes: Node[]): {
       }
     }
   };
-  walk(nodes, "/nodes", -1);
+  walk(nodes, joinPointer(basePath, "nodes"), -1);
   return { list, byId };
 }
 
@@ -187,14 +188,11 @@ function collectLayerNodes(
 }
 
 /**
- * Run static motion-quality lints (L201–L209, L211) on a valid WispDoc (SPEC §11).
+ * Run static motion-quality lints (L201–L209, L211–L217) on a valid WispDoc (SPEC §11).
  * L210 is a simulation check owned by the CLI.
  */
 export function lint(doc: WispDoc): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const { list: indexedNodes, byId: nodeById } = collectNodesWithPointers(doc.nodes);
-  const compiledPoses = compilePoses(doc, nodeById);
-  const compiledClips = compileClips(doc, nodeById, compiledPoses);
 
   const warn = (code: string, path: string, message: string, hint: string): void => {
     out.push({ severity: "warning", code, path, message, hint });
@@ -203,511 +201,948 @@ export function lint(doc: WispDoc): Diagnostic[] {
     out.push({ severity: "info", code, path, message, hint });
   };
 
-  // ── L201 (loop seam), L202 (short segment), L207 (opacity/scale range) on clips ──
-  if (doc.clips) {
-    for (const [clipName, clip] of Object.entries(doc.clips)) {
-      const cp = joinPointer("/clips", clipName);
-      const compiled = compiledClips.get(clipName);
-      const isLoop = (clip.loop ?? "loop") === "loop";
+  // Compute placed (reachable from root) components for L217 and L211
+  const placedComponents = new Set<string>();
+  if (doc.components) {
+    const collectPlaced = (nodes: Node[]): void => {
+      for (const n of nodes) {
+        if (n.type === "group") {
+          collectPlaced(n.children);
+        } else if (n.type === "instance") {
+          if (!placedComponents.has(n.of) && hasOwn(doc.components!, n.of)) {
+            placedComponents.add(n.of);
+            collectPlaced(doc.components![n.of].nodes);
+          }
+        }
+      }
+    };
+    collectPlaced(doc.nodes);
 
-      // L201: looping clip track whose first and last values differ
-      if (isLoop && compiled) {
-        const reportedScaleNodes = new Set<string>();
-        for (const [propPath, track] of compiled.tracks) {
-          if (track.keys.length < 2) continue;
-          const first = track.keys[0].v;
-          const last = track.keys[track.keys.length - 1].v;
-          if (!internalValuesEqual(track.kind, first, last)) {
-            const parsed = parsePropPath(propPath);
-            // stroke.trimOffset wraps modulo 1, so integer deltas (e.g. 0 -> 1) are seamless.
-            if (
-              parsed?.prop === "stroke.trimOffset" &&
-              typeof first === "number" &&
-              typeof last === "number" &&
-              Math.abs((last - first) - Math.round(last - first)) < 1e-6
-            ) {
-              continue;
-            }
-            // Avoid double-reporting if authored via `<id>.scale`
-            if (
-              parsed &&
-              (parsed.prop === "scaleX" || parsed.prop === "scaleY") &&
-              clip.tracks &&
-              hasOwn(clip.tracks, `${parsed.nodeId}.scale`) &&
-              !hasOwn(clip.tracks, propPath)
-            ) {
-              if (reportedScaleNodes.has(parsed.nodeId)) continue;
-              reportedScaleNodes.add(parsed.nodeId);
+    for (const compName of Object.keys(doc.components)) {
+      if (!placedComponents.has(compName)) {
+        warn(
+          "L217",
+          joinPointer("/components", compName),
+          `Component "${compName}" is defined but never placed by any instance node.`,
+          `Place "${compName}" with { "type": "instance", "of": "${compName}" } or remove the unused component.`,
+        );
+      }
+    }
+  }
+
+  const lintScope = (
+    scene: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings">,
+    basePath: string,
+    isRoot: boolean,
+  ): boolean => {
+    const sp = (...segs: (string | number)[]) => joinPointer(basePath, ...segs);
+    const { list: indexedNodes, byId: nodeById } = collectNodesWithPointers(scene.nodes, basePath);
+    const compiledPoses = compilePoses({ poses: scene.poses, palette: doc.palette }, nodeById);
+    const compiledClips = compileClips({ clips: scene.clips, palette: doc.palette }, nodeById, compiledPoses);
+
+    // ── L201 (loop seam), L202 (short segment), L207 (opacity/scale range) on clips ──
+    if (scene.clips) {
+      for (const [clipName, clip] of Object.entries(scene.clips)) {
+        const cp = sp("clips", clipName);
+        const compiled = compiledClips.get(clipName);
+        const isLoop = (clip.loop ?? "loop") === "loop";
+
+        if (isLoop && compiled) {
+          const reportedScaleNodes = new Set<string>();
+          for (const [propPath, track] of compiled.tracks) {
+            if (track.keys.length < 2) continue;
+            const first = track.keys[0].v;
+            const last = track.keys[track.keys.length - 1].v;
+            if (!internalValuesEqual(track.kind, first, last)) {
+              const parsed = parsePropPath(propPath);
+              if (
+                parsed?.prop === "stroke.trimOffset" &&
+                typeof first === "number" &&
+                typeof last === "number" &&
+                Math.abs((last - first) - Math.round(last - first)) < 1e-6
+              ) {
+                continue;
+              }
+              if (
+                parsed &&
+                (parsed.prop === "scaleX" || parsed.prop === "scaleY") &&
+                clip.tracks &&
+                hasOwn(clip.tracks, `${parsed.nodeId}.scale`) &&
+                !hasOwn(clip.tracks, propPath)
+              ) {
+                if (reportedScaleNodes.has(parsed.nodeId)) continue;
+                reportedScaleNodes.add(parsed.nodeId);
+                warn(
+                  "L201",
+                  joinPointer(cp, "tracks", `${parsed.nodeId}.scale`),
+                  `Looping clip "${clipName}" track "${parsed.nodeId}.scale" starts and ends at different values (loop seam).`,
+                  'Make the first and last keyframe match, or switch clip "loop" to "pingpong" or use an oscillator.',
+                );
+                continue;
+              }
+              const trackPtr =
+                clip.tracks && hasOwn(clip.tracks, propPath)
+                  ? joinPointer(cp, "tracks", propPath)
+                  : joinPointer(cp, "poses");
               warn(
                 "L201",
-                joinPointer(cp, "tracks", `${parsed.nodeId}.scale`),
-                `Looping clip "${clipName}" track "${parsed.nodeId}.scale" starts and ends at different values (loop seam).`,
+                trackPtr,
+                `Looping clip "${clipName}" track "${propPath}" starts and ends at different values (loop seam).`,
                 'Make the first and last keyframe match, or switch clip "loop" to "pingpong" or use an oscillator.',
               );
-              continue;
             }
-            const trackPtr =
-              clip.tracks && hasOwn(clip.tracks, propPath)
-                ? joinPointer(cp, "tracks", propPath)
-                : joinPointer(cp, "poses");
-            warn(
-              "L201",
-              trackPtr,
-              `Looping clip "${clipName}" track "${propPath}" starts and ends at different values (loop seam).`,
-              'Make the first and last keyframe match, or switch clip "loop" to "pingpong" or use an oscillator.',
-            );
+          }
+        }
+
+        if (clip.tracks) {
+          for (const [propPath, rawTrack] of Object.entries(clip.tracks)) {
+            const tp = joinPointer(cp, "tracks", propPath);
+            const parsed = parsePropPath(propPath);
+            const prop = parsed?.prop ?? "";
+
+            const checkRangeVal = (val: unknown, ptr: string): void => {
+              if (typeof val !== "number") return;
+              if (prop === "opacity" && (val < 0 || val > 1)) {
+                warn(
+                  "L207",
+                  ptr,
+                  `Opacity value ${val} on "${propPath}" is outside 0..1.`,
+                  "Keep opacity keys between 0 and 1.",
+                );
+              } else if ((prop === "scale" || prop === "scaleX" || prop === "scaleY") && val <= 0) {
+                warn(
+                  "L207",
+                  ptr,
+                  `Scale value ${val} on "${propPath}" is <= 0.`,
+                  "Keep scale keys positive (> 0) to avoid collapsed or inverted geometry.",
+                );
+              } else if (
+                (prop === "stroke.trimStart" || prop === "stroke.trimEnd" || prop === "stroke.trimOffset") &&
+                (val < -1 || val > 2)
+              ) {
+                warn(
+                  "L207",
+                  ptr,
+                  `Stroke trim value ${val} on "${propPath}" is outside -1..2.`,
+                  "Trim values are fractions of path length (normally 0..1; offsets up to -1..2).",
+                );
+              }
+            };
+
+            if (Array.isArray(rawTrack)) {
+              for (let i = 0; i < rawTrack.length; i++) {
+                const kf = rawTrack[i];
+                const kp = joinPointer(tp, i);
+                checkRangeVal(kf.v, joinPointer(kp, "v"));
+                if (i > 0 && kf.ease !== "hold") {
+                  const dt = kf.t - rawTrack[i - 1].t;
+                  if (dt < MIN_SEGMENT_SECONDS) {
+                    warn(
+                      "L202",
+                      kp,
+                      `Keyframe segment on "${propPath}" is ${(dt * 1000).toFixed(1)} ms (< 2 frames at 60 fps).`,
+                      'Extend the segment to at least 0.034 s (2 frames at 60 fps), or set "ease": "hold" if a jump is intended.',
+                    );
+                  }
+                }
+              }
+            } else {
+              checkRangeVal(rawTrack, tp);
+            }
+          }
+        }
+
+        if (clip.poses) {
+          for (let i = 1; i < clip.poses.length; i++) {
+            const pk = clip.poses[i];
+            if (pk.ease !== "hold") {
+              const dt = pk.t - clip.poses[i - 1].t;
+              if (dt < MIN_SEGMENT_SECONDS) {
+                warn(
+                  "L202",
+                  joinPointer(cp, "poses", i),
+                  `Pose key segment in clip "${clipName}" is ${(dt * 1000).toFixed(1)} ms (< 2 frames at 60 fps).`,
+                  'Extend the segment to at least 0.034 s, or set "ease": "hold".',
+                );
+              }
+            }
           }
         }
       }
+    }
 
-      // L202 & L207 on explicit clip.tracks
-      if (clip.tracks) {
-        for (const [propPath, rawTrack] of Object.entries(clip.tracks)) {
-          const tp = joinPointer(cp, "tracks", propPath);
+    // ── L207 on poses ──
+    if (scene.poses) {
+      for (const [poseName, pose] of Object.entries(scene.poses)) {
+        const pp = sp("poses", poseName);
+        for (const [propPath, val] of Object.entries(pose)) {
+          if (propPath === "$extends" || typeof val !== "number") continue;
           const parsed = parsePropPath(propPath);
           const prop = parsed?.prop ?? "";
+          if (prop === "opacity" && (val < 0 || val > 1)) {
+            warn(
+              "L207",
+              joinPointer(pp, propPath),
+              `Opacity value ${val} in pose "${poseName}" ("${propPath}") is outside 0..1.`,
+              "Keep opacity between 0 and 1.",
+            );
+          } else if ((prop === "scale" || prop === "scaleX" || prop === "scaleY") && val <= 0) {
+            warn(
+              "L207",
+              joinPointer(pp, propPath),
+              `Scale value ${val} in pose "${poseName}" ("${propPath}") is <= 0.`,
+              "Keep scale values positive (> 0).",
+            );
+          } else if (
+            (prop === "stroke.trimStart" || prop === "stroke.trimEnd" || prop === "stroke.trimOffset") &&
+            (val < -1 || val > 2)
+          ) {
+            warn(
+              "L207",
+              joinPointer(pp, propPath),
+              `Stroke trim value ${val} in pose "${poseName}" ("${propPath}") is outside -1..2.`,
+              "Trim values are fractions of path length (normally 0..1; offsets up to -1..2).",
+            );
+          }
+        }
+      }
+    }
 
-          const checkRangeVal = (val: unknown, ptr: string): void => {
-            if (typeof val !== "number") return;
-            if (prop === "opacity" && (val < 0 || val > 1)) {
-              warn(
-                "L207",
-                ptr,
-                `Opacity value ${val} on "${propPath}" is outside 0..1.`,
-                "Keep opacity keys between 0 and 1.",
-              );
-            } else if ((prop === "scale" || prop === "scaleX" || prop === "scaleY") && val <= 0) {
-              warn(
-                "L207",
-                ptr,
-                `Scale value ${val} on "${propPath}" is <= 0.`,
-                "Keep scale keys positive (> 0) to avoid collapsed or inverted geometry.",
-              );
-            } else if (
-              (prop === "stroke.trimStart" || prop === "stroke.trimEnd" || prop === "stroke.trimOffset") &&
-              (val < -1 || val > 2)
-            ) {
-              warn(
-                "L207",
-                ptr,
-                `Stroke trim value ${val} on "${propPath}" is outside -1..2.`,
-                "Trim values are fractions of path length (normally 0..1; offsets up to -1..2).",
-              );
-            }
-          };
+    // ── Collect usage for L205 & bindings for L206/L211 ──
+    const usedPoses = new Set<string>();
+    const usedClips = new Set<string>();
+    const usedInputs = new Set<string>();
+    const triggersReadInWhen = new Set<string>();
 
-          if (Array.isArray(rawTrack)) {
-            for (let i = 0; i < rawTrack.length; i++) {
-              const kf = rawTrack[i];
-              const kp = joinPointer(tp, i);
-              checkRangeVal(kf.v, joinPointer(kp, "v"));
-              if (i > 0 && kf.ease !== "hold") {
-                const dt = kf.t - rawTrack[i - 1].t;
-                if (dt < MIN_SEGMENT_SECONDS) {
-                  warn(
-                    "L202",
-                    kp,
-                    `Keyframe segment on "${propPath}" is ${(dt * 1000).toFixed(1)} ms (< 2 frames at 60 fps).`,
-                    'Extend the segment to at least 0.034 s (2 frames at 60 fps), or set "ease": "hold" if a jump is intended.',
-                  );
-                }
+    const scanExpr = (
+      src: string | undefined,
+      isWhen: boolean,
+    ): { readsPointer: boolean; worldQueryNodes: Set<string> } => {
+      let readsPointer = false;
+      const worldQueryNodes = new Set<string>();
+      if (!src) return { readsPointer, worldQueryNodes };
+      const pr = parseExpr(src);
+      if (!pr.ok) return { readsPointer, worldQueryNodes };
+      walkExpr(pr.ast, (node) => {
+        if (node.kind === "ident") {
+          if (node.name.startsWith("pointer.")) readsPointer = true;
+          if (scene.machine?.inputs && hasOwn(scene.machine.inputs, node.name)) {
+            usedInputs.add(node.name);
+            if (isWhen) triggersReadInWhen.add(node.name);
+          }
+        } else if (node.kind === "call") {
+          if (node.name === "lookX" || node.name === "lookY") readsPointer = true;
+          if (
+            (node.name === "wx" ||
+              node.name === "wy" ||
+              node.name === "lookX" ||
+              node.name === "lookY" ||
+              node.name === "aimX" ||
+              node.name === "aimY") &&
+            node.args[0]?.kind === "str"
+          ) {
+            worldQueryNodes.add(node.args[0].value);
+          }
+        }
+      });
+      return { readsPointer, worldQueryNodes };
+    };
+
+    const resolveActionTargetType = (key: string): string | undefined => {
+      if (key.includes(".")) {
+        const [instId, childIn] = key.split(".");
+        const instNode = nodeById.get(instId);
+        if (instNode?.type === "instance" && doc.components && hasOwn(doc.components, instNode.of)) {
+          const compInputs = doc.components[instNode.of].machine?.inputs;
+          if (compInputs && hasOwn(compInputs, childIn)) return compInputs[childIn].type;
+        }
+        return undefined;
+      }
+      return scene.machine?.inputs && hasOwn(scene.machine.inputs, key)
+        ? scene.machine.inputs[key].type
+        : undefined;
+    };
+
+    const scanActions = (actions: Action[] | undefined): void => {
+      if (!actions) return;
+      for (const act of actions) {
+        if ("fire" in act) {
+          if (!act.fire.includes(".")) usedInputs.add(act.fire);
+        } else if ("toggle" in act) {
+          if (!act.toggle.includes(".")) usedInputs.add(act.toggle);
+        } else if ("set" in act) {
+          for (const [k, v] of Object.entries(act.set)) {
+            if (!k.includes(".")) usedInputs.add(k);
+            const targetType = resolveActionTargetType(k);
+            if (typeof v === "string" && targetType !== "string") scanExpr(v, false);
+          }
+        }
+      }
+    };
+
+    // Scan instance.inputs mappings in parent scope for L205
+    for (const item of indexedNodes) {
+      if (item.node.type !== "instance") continue;
+      const inst = item.node as InstanceNode;
+      if (!inst.inputs || !doc.components || !hasOwn(doc.components, inst.of)) continue;
+      const compInputs = doc.components[inst.of].machine?.inputs;
+      if (!compInputs) continue;
+      for (const [childIn, rawVal] of Object.entries(inst.inputs)) {
+        if (typeof rawVal !== "string" || !hasOwn(compInputs, childIn)) continue;
+        const def = compInputs[childIn];
+        if (def.type === "string") {
+          const tp = parseTextTemplate(rawVal);
+          if (tp.ok) {
+            for (const part of tp.parts) {
+              if (part.kind !== "expr") continue;
+              if (
+                part.bareIdent !== undefined &&
+                scene.machine?.inputs &&
+                hasOwn(scene.machine.inputs, part.bareIdent) &&
+                scene.machine.inputs[part.bareIdent]?.type === "string"
+              ) {
+                usedInputs.add(part.bareIdent);
+              } else {
+                scanExpr(part.source, false);
               }
             }
-          } else {
-            checkRangeVal(rawTrack, tp);
           }
+        } else {
+          scanExpr(rawVal, def.type === "trigger");
         }
       }
+    }
 
-      // L202 on pose keys
-      if (clip.poses) {
-        for (let i = 1; i < clip.poses.length; i++) {
-          const pk = clip.poses[i];
-          if (pk.ease !== "hold") {
-            const dt = pk.t - clip.poses[i - 1].t;
-            if (dt < MIN_SEGMENT_SECONDS) {
-              warn(
-                "L202",
-                joinPointer(cp, "poses", i),
-                `Pose key segment in clip "${clipName}" is ${(dt * 1000).toFixed(1)} ms (< 2 frames at 60 fps).`,
-                'Extend the segment to at least 0.034 s, or set "ease": "hold".',
-              );
+    if (scene.poses) {
+      for (const pose of Object.values(scene.poses)) {
+        if (typeof pose.$extends === "string") usedPoses.add(pose.$extends);
+      }
+    }
+    if (scene.clips) {
+      for (const clip of Object.values(scene.clips)) {
+        if (clip.poses) {
+          for (const pk of clip.poses) usedPoses.add(pk.pose);
+        }
+      }
+    }
+
+    // Parent lookup for L212 ancestor feedback check
+    const parentIdById = new Map<string, string | null>();
+    for (let i = 0; i < indexedNodes.length; i++) {
+      const infoItem = indexedNodes[i];
+      parentIdById.set(
+        infoItem.node.id,
+        infoItem.parentIndex >= 0 ? indexedNodes[infoItem.parentIndex].node.id : null,
+      );
+    }
+    const isSameOrAncestor = (possibleAncestor: string, nodeId: string): boolean => {
+      let cur: string | null | undefined = nodeId;
+      while (cur) {
+        if (cur === possibleAncestor) return true;
+        cur = parentIdById.get(cur);
+      }
+      return false;
+    };
+    const TRANSFORM_PROPS = new Set(["x", "y", "rotation", "scale", "scaleX", "scaleY", "skewX"]);
+
+    // ── L206 & L212: pointer/feedback bindings without spring ──
+    if (scene.bindings) {
+      for (let i = 0; i < scene.bindings.length; i++) {
+        const b = scene.bindings[i];
+        const parsed = parsePropPath(b.target);
+        const exprScan = scanExpr(b.expr, false);
+        scanExpr(b.weight, false);
+        if (!b.spring) {
+          if (exprScan.readsPointer) {
+            warn(
+              "L206",
+              sp("bindings", i),
+              `Binding on "${b.target}" reads pointer/look without a spring.`,
+              'Add a spring such as "spring": { "smooth": 0.12 } so pointer-driven motion feels organic.',
+            );
+          }
+          if (parsed && TRANSFORM_PROPS.has(parsed.prop)) {
+            for (const queriedId of exprScan.worldQueryNodes) {
+              if (isSameOrAncestor(parsed.nodeId, queriedId)) {
+                warn(
+                  "L212",
+                  sp("bindings", i),
+                  `Binding moves "${parsed.nodeId}" while reading wx/wy/look of "${queriedId}" with no spring (one-step feedback loop).`,
+                  'Add a "spring" to dampen the feedback loop, or query an unmoved parent/anchor node.',
+                );
+                break;
+              }
             }
           }
         }
       }
     }
-  }
 
-  // ── L207 on poses ──
-  if (doc.poses) {
-    for (const [poseName, pose] of Object.entries(doc.poses)) {
-      const pp = joinPointer("/poses", poseName);
-      for (const [propPath, val] of Object.entries(pose)) {
-        if (propPath === "$extends" || typeof val !== "number") continue;
-        const parsed = parsePropPath(propPath);
-        const prop = parsed?.prop ?? "";
-        if (prop === "opacity" && (val < 0 || val > 1)) {
-          warn(
-            "L207",
-            joinPointer(pp, propPath),
-            `Opacity value ${val} in pose "${poseName}" ("${propPath}") is outside 0..1.`,
-            "Keep opacity between 0 and 1.",
-          );
-        } else if ((prop === "scale" || prop === "scaleX" || prop === "scaleY") && val <= 0) {
-          warn(
-            "L207",
-            joinPointer(pp, propPath),
-            `Scale value ${val} in pose "${poseName}" ("${propPath}") is <= 0.`,
-            "Keep scale values positive (> 0).",
-          );
-        } else if (
-          (prop === "stroke.trimStart" || prop === "stroke.trimEnd" || prop === "stroke.trimOffset") &&
-          (val < -1 || val > 2)
-        ) {
-          warn(
-            "L207",
-            joinPointer(pp, propPath),
-            `Stroke trim value ${val} in pose "${poseName}" ("${propPath}") is outside -1..2.`,
-            "Trim values are fractions of path length (normally 0..1; offsets up to -1..2).",
-          );
+    // ── Machine lints: L203, L204, L213, and usage collection for L205 ──
+    if (scene.machine) {
+      if (scene.machine.listeners) {
+        for (const ls of scene.machine.listeners) {
+          scanExpr(ls.when, true);
+          scanActions(ls.do);
         }
       }
-    }
-  }
 
-  // ── Collect usage for L205 & bindings for L206/L211 ──
-  const usedPoses = new Set<string>();
-  const usedClips = new Set<string>();
-  const usedInputs = new Set<string>();
-  const triggersReadInWhen = new Set<string>();
-  const bindingNodes = new Set<string>();
+      for (let li = 0; li < scene.machine.layers.length; li++) {
+        const layer = scene.machine.layers[li];
+        const lp = sp("machine", "layers", li);
+        const isAdd = layer.mode === "add";
+        const stateNames = Object.keys(layer.states);
 
-  const scanExpr = (
-    src: string | undefined,
-    isWhen: boolean,
-  ): { readsPointer: boolean; worldQueryNodes: Set<string> } => {
-    let readsPointer = false;
-    const worldQueryNodes = new Set<string>();
-    if (!src) return { readsPointer, worldQueryNodes };
-    const pr = parseExpr(src);
-    if (!pr.ok) return { readsPointer, worldQueryNodes };
-    walkExpr(pr.ast, (node) => {
-      if (node.kind === "ident") {
-        if (node.name.startsWith("pointer.")) readsPointer = true;
-        if (doc.machine?.inputs && hasOwn(doc.machine.inputs, node.name)) {
-          usedInputs.add(node.name);
-          if (isWhen) triggersReadInWhen.add(node.name);
-        }
-      } else if (node.kind === "call") {
-        if (node.name === "lookX" || node.name === "lookY") readsPointer = true;
-        if (
-          (node.name === "wx" ||
-            node.name === "wy" ||
-            node.name === "lookX" ||
-            node.name === "lookY" ||
-            node.name === "aimX" ||
-            node.name === "aimY") &&
-          node.args[0]?.kind === "str"
-        ) {
-          worldQueryNodes.add(node.args[0].value);
-        }
-      }
-    });
-    return { readsPointer, worldQueryNodes };
-  };
-
-  const scanActions = (actions: Action[] | undefined): void => {
-    if (!actions) return;
-    for (const act of actions) {
-      if ("fire" in act) {
-        usedInputs.add(act.fire);
-      } else if ("toggle" in act) {
-        usedInputs.add(act.toggle);
-      } else if ("set" in act) {
-        for (const [k, v] of Object.entries(act.set)) {
-          usedInputs.add(k);
-          if (typeof v === "string") scanExpr(v, false);
-        }
-      }
-    }
-  };
-
-  if (doc.poses) {
-    for (const pose of Object.values(doc.poses)) {
-      if (typeof pose.$extends === "string") usedPoses.add(pose.$extends);
-    }
-  }
-  if (doc.clips) {
-    for (const clip of Object.values(doc.clips)) {
-      if (clip.poses) {
-        for (const pk of clip.poses) usedPoses.add(pk.pose);
-      }
-    }
-  }
-
-  // Parent lookup for L212 ancestor feedback check
-  const parentIdById = new Map<string, string | null>();
-  for (let i = 0; i < indexedNodes.length; i++) {
-    const infoItem = indexedNodes[i];
-    parentIdById.set(
-      infoItem.node.id,
-      infoItem.parentIndex >= 0 ? indexedNodes[infoItem.parentIndex].node.id : null,
-    );
-  }
-  const isSameOrAncestor = (possibleAncestor: string, nodeId: string): boolean => {
-    let cur: string | null | undefined = nodeId;
-    while (cur) {
-      if (cur === possibleAncestor) return true;
-      cur = parentIdById.get(cur);
-    }
-    return false;
-  };
-  const TRANSFORM_PROPS = new Set(["x", "y", "rotation", "scale", "scaleX", "scaleY", "skewX"]);
-
-  // ── L206 & L212: pointer/feedback bindings without spring ──
-  if (doc.bindings) {
-    for (let i = 0; i < doc.bindings.length; i++) {
-      const b = doc.bindings[i];
-      const parsed = parsePropPath(b.target);
-      if (parsed) bindingNodes.add(parsed.nodeId);
-      const exprScan = scanExpr(b.expr, false);
-      scanExpr(b.weight, false);
-      if (!b.spring) {
-        if (exprScan.readsPointer) {
-          warn(
-            "L206",
-            joinPointer("/bindings", i),
-            `Binding on "${b.target}" reads pointer/look without a spring.`,
-            'Add a spring such as "spring": { "smooth": 0.12 } so pointer-driven motion feels organic.',
-          );
-        }
-        if (parsed && TRANSFORM_PROPS.has(parsed.prop)) {
-          for (const queriedId of exprScan.worldQueryNodes) {
-            if (isSameOrAncestor(parsed.nodeId, queriedId)) {
-              warn(
-                "L212",
-                joinPointer("/bindings", i),
-                `Binding moves "${parsed.nodeId}" while reading wx/wy/look of "${queriedId}" with no spring (one-step feedback loop).`,
-                'Add a "spring" to dampen the feedback loop, or query an unmoved parent/anchor node.',
-              );
-              break;
-            }
+        for (const st of Object.values(layer.states)) {
+          if (st.clip) usedClips.add(st.clip);
+          if (st.pose) usedPoses.add(st.pose);
+          if (st.blend) {
+            usedInputs.add(st.blend.input);
+            for (const bc of st.blend.clips) usedClips.add(bc.clip);
           }
-        }
-      }
-    }
-  }
-
-  // ── Machine lints: L203, L204, L211, and usage collection for L205 ──
-  if (doc.machine) {
-    if (doc.machine.listeners) {
-      for (const ls of doc.machine.listeners) {
-        scanExpr(ls.when, true);
-        scanActions(ls.do);
-      }
-    }
-
-    for (let li = 0; li < doc.machine.layers.length; li++) {
-      const layer = doc.machine.layers[li];
-      const lp = joinPointer("/machine/layers", li);
-      const isAdd = layer.mode === "add";
-      const stateNames = Object.keys(layer.states);
-
-      // Scan states for usage
-      for (const st of Object.values(layer.states)) {
-        if (st.clip) usedClips.add(st.clip);
-        if (st.pose) usedPoses.add(st.pose);
-        if (st.blend) {
-          usedInputs.add(st.blend.input);
-          for (const bc of st.blend.clips) usedClips.add(bc.clip);
-        }
-        if (typeof st.speed === "string") scanExpr(st.speed, false);
-        scanActions(st.onEnter);
-        scanActions(st.onExit);
-      }
-
-      // Build transition graph for L204 and check L203
-      const adj = new Map<string, Set<string>>();
-      for (const s of stateNames) adj.set(s, new Set());
-
-      const transitions = layer.transitions ?? [];
-      for (let ti = 0; ti < transitions.length; ti++) {
-        const tr = transitions[ti];
-        const trp = joinPointer(lp, "transitions", ti);
-        scanExpr(tr.when, true);
-
-        const fromList = Array.isArray(tr.from) ? tr.from : [tr.from];
-        const expandedFrom = fromList.includes("*")
-          ? stateNames.filter((s) => s !== tr.to)
-          : fromList.filter((s) => hasOwn(layer.states, s));
-
-        for (const f of expandedFrom) {
-          adj.get(f)?.add(tr.to);
+          if (typeof st.speed === "string") scanExpr(st.speed, false);
+          scanActions(st.onEnter);
+          scanActions(st.onExit);
         }
 
-        // L203: duration === 0 between states driving different values
-        if ((tr.duration ?? 0.2) === 0) {
-          const toState = layer.states[tr.to];
-          if (toState) {
-            const toVals = sampleStateStatic(toState, false, compiledClips, compiledPoses);
-            let causesPop = false;
-            for (const fName of expandedFrom) {
-              const fromState = layer.states[fName];
-              if (!fromState) continue;
-              const fromVals = sampleStateStatic(
-                fromState,
-                tr.onDone === true,
-                compiledClips,
-                compiledPoses,
-              );
-              const allProps = new Set<string>([...fromVals.keys(), ...toVals.keys()]);
-              for (const p of allProps) {
-                const fv = fromVals.get(p);
-                const tv = toVals.get(p);
-                const isRot = p.endsWith(".rotation");
-                const angleDiff = (x: number, y: number): number => {
-                  const d = Math.abs((((y - x) % 360) + 540) % 360 - 180);
-                  return d;
-                };
-                if (isAdd) {
-                  const a = (fv?.value as number | undefined) ?? 0;
-                  const b = (tv?.value as number | undefined) ?? 0;
-                  if ((isRot ? angleDiff(a, b) : Math.abs(a - b)) > 1e-6) {
-                    causesPop = true;
-                    break;
-                  }
-                } else {
-                  const rest = getRestInternal(p, nodeById, doc.palette);
-                  if (!rest) continue;
-                  const a = fv?.value ?? rest.val;
-                  const b = tv?.value ?? rest.val;
-                  const equal = isRot
-                    ? angleDiff(a as number, b as number) <= 1e-6
-                    : internalValuesEqual(rest.kind, a, b);
-                  if (!equal) {
-                    causesPop = true;
-                    break;
+        const adj = new Map<string, Set<string>>();
+        for (const s of stateNames) adj.set(s, new Set());
+
+        const transitions = layer.transitions ?? [];
+        for (let ti = 0; ti < transitions.length; ti++) {
+          const tr = transitions[ti];
+          const trp = joinPointer(lp, "transitions", ti);
+          scanExpr(tr.when, true);
+
+          const fromList = Array.isArray(tr.from) ? tr.from : [tr.from];
+          const expandedFrom = fromList.includes("*")
+            ? stateNames.filter((s) => s !== tr.to)
+            : fromList.filter((s) => hasOwn(layer.states, s));
+
+          for (const f of expandedFrom) {
+            adj.get(f)?.add(tr.to);
+          }
+
+          if ((tr.duration ?? 0.2) === 0) {
+            const toState = layer.states[tr.to];
+            if (toState) {
+              const toVals = sampleStateStatic(toState, false, compiledClips, compiledPoses);
+              let causesPop = false;
+              for (const fName of expandedFrom) {
+                const fromState = layer.states[fName];
+                if (!fromState) continue;
+                const fromVals = sampleStateStatic(
+                  fromState,
+                  tr.onDone === true,
+                  compiledClips,
+                  compiledPoses,
+                );
+                const allProps = new Set<string>([...fromVals.keys(), ...toVals.keys()]);
+                for (const p of allProps) {
+                  const fv = fromVals.get(p);
+                  const tv = toVals.get(p);
+                  const isRot = p.endsWith(".rotation");
+                  const angleDiff = (x: number, y: number): number => {
+                    const d = Math.abs((((y - x) % 360) + 540) % 360 - 180);
+                    return d;
+                  };
+                  if (isAdd) {
+                    const a = (fv?.value as number | undefined) ?? 0;
+                    const b = (tv?.value as number | undefined) ?? 0;
+                    if ((isRot ? angleDiff(a, b) : Math.abs(a - b)) > 1e-6) {
+                      causesPop = true;
+                      break;
+                    }
+                  } else {
+                    const rest = getRestInternal(p, nodeById, doc.palette);
+                    if (!rest) continue;
+                    const a = fv?.value ?? rest.val;
+                    const b = tv?.value ?? rest.val;
+                    const equal = isRot
+                      ? angleDiff(a as number, b as number) <= 1e-6
+                      : internalValuesEqual(rest.kind, a, b);
+                    if (!equal) {
+                      causesPop = true;
+                      break;
+                    }
                   }
                 }
+                if (causesPop) break;
               }
-              if (causesPop) break;
-            }
-            if (causesPop) {
-              warn(
-                "L203",
-                trp,
-                `Transition to "${tr.to}" in layer "${layer.name}" has duration 0 between states driving different values (pop).`,
-                'Set "duration" to at least 0.1–0.25 s to crossfade smoothly.',
-              );
+              if (causesPop) {
+                warn(
+                  "L203",
+                  trp,
+                  `Transition to "${tr.to}" in layer "${layer.name}" has duration 0 between states driving different values (a step, not a pop-by-itself).`,
+                  'If the destination\'s first frame is its visible pose, use 0.1–0.25 s; if that frame is the hidden or off-screen pose (an entrance), keep 0 — a crossfade would drag the incoming copy from the visible value and flash it.',
+                );
+              }
             }
           }
         }
-      }
 
-      // L204: BFS reachability & dead-end check
-      const reachable = new Set<string>();
-      const queue: string[] = [];
-      if (hasOwn(layer.states, layer.initial)) {
-        reachable.add(layer.initial);
-        queue.push(layer.initial);
-      }
-      while (queue.length > 0) {
-        const cur = queue.shift()!;
-        const nexts = adj.get(cur);
-        if (!nexts) continue;
-        for (const nxt of nexts) {
-          if (!reachable.has(nxt)) {
-            reachable.add(nxt);
-            queue.push(nxt);
+        const reachable = new Set<string>();
+        const queue: string[] = [];
+        if (hasOwn(layer.states, layer.initial)) {
+          reachable.add(layer.initial);
+          queue.push(layer.initial);
+        }
+        while (queue.length > 0) {
+          const cur = queue.shift()!;
+          const nexts = adj.get(cur);
+          if (!nexts) continue;
+          for (const nxt of nexts) {
+            if (!reachable.has(nxt)) {
+              reachable.add(nxt);
+              queue.push(nxt);
+            }
           }
         }
-      }
 
-      for (const sName of stateNames) {
-        const sp = joinPointer(lp, "states", sName);
-        if (!reachable.has(sName)) {
-          warn(
-            "L204",
-            sp,
-            `State "${sName}" in layer "${layer.name}" is unreachable from initial state "${layer.initial}".`,
-            `Add a transition targeting "${sName}" or remove the unreachable state.`,
-          );
-        } else if (sName !== layer.initial) {
-          const outs = adj.get(sName);
-          const hasExit = outs ? [...outs].some((t) => t !== sName) : false;
-          if (!hasExit) {
+        for (const sName of stateNames) {
+          const stp = joinPointer(lp, "states", sName);
+          if (!reachable.has(sName)) {
             warn(
               "L204",
-              sp,
-              `State "${sName}" in layer "${layer.name}" has no outgoing transition (dead end).`,
-              `Add a transition out of "${sName}" (e.g. back to "${layer.initial}" using onDone, after, or when).`,
+              stp,
+              `State "${sName}" in layer "${layer.name}" is unreachable from initial state "${layer.initial}".`,
+              `Add a transition targeting "${sName}" or remove the unreachable state.`,
             );
+          } else if (sName !== layer.initial) {
+            const outs = adj.get(sName);
+            const hasExit = outs ? [...outs].some((t) => t !== sName) : false;
+            if (!hasExit) {
+              warn(
+                "L204",
+                stp,
+                `State "${sName}" in layer "${layer.name}" has no outgoing transition (dead end).`,
+                `Add a transition out of "${sName}" (e.g. back to "${layer.initial}" using onDone, after, or when).`,
+              );
+            }
           }
         }
-      }
 
-      // L213: mutual simultaneous transitions or unconditional zero-delay transition cycles
-      const isInstantUnconditional = (tr: (typeof transitions)[number]): boolean => {
-        if (tr.onDone) return false;
-        if (tr.after !== undefined) {
-          const minAfter = Array.isArray(tr.after) ? tr.after[0] : tr.after;
-          if (minAfter > 0) return false;
-        }
-        if (tr.when === undefined) return true;
-        const p = parseExpr(tr.when);
-        if (!p.ok) return false;
-        if (p.ast.kind === "bool") return p.ast.value;
-        if (p.ast.kind === "num") return p.ast.value !== 0;
-        return false;
-      };
-
-      const instantAdj = new Map<string, { to: string; trIdx: number }[]>();
-      for (const s of stateNames) instantAdj.set(s, []);
-      for (let ti = 0; ti < transitions.length; ti++) {
-        const tr = transitions[ti];
-        if (!isInstantUnconditional(tr)) continue;
-        const fromList = Array.isArray(tr.from) ? tr.from : [tr.from];
-        const expanded = fromList.includes("*")
-          ? stateNames.filter((s) => s !== tr.to)
-          : fromList.filter((s) => hasOwn(layer.states, s));
-        for (const f of expanded) {
-          instantAdj.get(f)?.push({ to: tr.to, trIdx: ti });
-        }
-      }
-
-      const color = new Map<string, 0 | 1 | 2>(); // 0=unvisited, 1=visiting, 2=done
-      let reportedCycle = false;
-      const dfsCycle = (u: string): void => {
-        if (reportedCycle) return;
-        color.set(u, 1);
-        for (const edge of instantAdj.get(u) ?? []) {
-          const c = color.get(edge.to) ?? 0;
-          if (c === 1) {
-            reportedCycle = true;
-            warn(
-              "L213",
-              joinPointer(lp, "transitions", edge.trIdx),
-              `Unconditional zero-delay transition cycle involving "${u}" -> "${edge.to}" in layer "${layer.name}".`,
-              'Guard at least one transition in the cycle with a distinct condition ("when", positive "after", or "onDone").',
-            );
-            return;
+        const isInstantUnconditional = (tr: (typeof transitions)[number]): boolean => {
+          if (tr.onDone) return false;
+          if (tr.after !== undefined) {
+            const minAfter = Array.isArray(tr.after) ? tr.after[0] : tr.after;
+            if (minAfter > 0) return false;
           }
-          if (c === 0) dfsCycle(edge.to);
+          if (tr.when === undefined) return true;
+          const p = parseExpr(tr.when);
+          if (!p.ok) return false;
+          if (p.ast.kind === "bool") return p.ast.value;
+          if (p.ast.kind === "num") return p.ast.value !== 0;
+          return false;
+        };
+
+        const instantAdj = new Map<string, { to: string; trIdx: number }[]>();
+        for (const s of stateNames) instantAdj.set(s, []);
+        for (let ti = 0; ti < transitions.length; ti++) {
+          const tr = transitions[ti];
+          if (!isInstantUnconditional(tr)) continue;
+          const fromList = Array.isArray(tr.from) ? tr.from : [tr.from];
+          const expanded = fromList.includes("*")
+            ? stateNames.filter((s) => s !== tr.to)
+            : fromList.filter((s) => hasOwn(layer.states, s));
+          for (const f of expanded) {
+            instantAdj.get(f)?.push({ to: tr.to, trIdx: ti });
+          }
         }
-        color.set(u, 2);
-      };
-      for (const s of stateNames) {
-        if ((color.get(s) ?? 0) === 0) dfsCycle(s);
+
+        const color = new Map<string, 0 | 1 | 2>();
+        let reportedCycle = false;
+        const dfsCycle = (u: string): void => {
+          if (reportedCycle) return;
+          color.set(u, 1);
+          for (const edge of instantAdj.get(u) ?? []) {
+            const c = color.get(edge.to) ?? 0;
+            if (c === 1) {
+              reportedCycle = true;
+              warn(
+                "L213",
+                joinPointer(lp, "transitions", edge.trIdx),
+                `Unconditional zero-delay transition cycle involving "${u}" -> "${edge.to}" in layer "${layer.name}".`,
+                'Guard at least one transition in the cycle with a distinct condition ("when", positive "after", or "onDone").',
+              );
+              return;
+            }
+            if (c === 0) dfsCycle(edge.to);
+          }
+          color.set(u, 2);
+        };
+        for (const s of stateNames) {
+          if ((color.get(s) ?? 0) === 0) dfsCycle(s);
+        }
       }
     }
-  }
 
-  // ── L211 (info, document-level per SPEC §11 rev 0.1.6): no always-on life ──
-  {
+    // ── L218: blend on a group or an instance has no effect ──
+    for (const item of indexedNodes) {
+      if ((item.node.type === "group" || item.node.type === "instance") && item.node.blend !== undefined) {
+        warn(
+          "L218",
+          joinPointer(item.pointer, "blend"),
+          `"blend" on ${item.node.type} "${item.node.id}" has no effect (blend applies only to drawn shapes).`,
+          "Put \"blend\" on the shape nodes (path, ellipse, rect, text) inside instead.",
+        );
+      }
+    }
+
+    // ── L215 & L216 on text nodes ──
+    for (const item of indexedNodes) {
+      if (item.node.type !== "text") continue;
+      const tn = item.node;
+      const parsedTpl = parseTextTemplate(tn.text);
+      const fontEntry = doc.fonts && hasOwn(doc.fonts, tn.font) ? doc.fonts[tn.font] : undefined;
+      const fontRes = fontEntry ? parseTrueTypeBase64(fontEntry.data) : null;
+      if (parsedTpl.ok) {
+        const missingChars = new Set<string>();
+        let showsStringInput = false;
+        for (const part of parsedTpl.parts) {
+          if (part.kind === "expr") {
+            const isStringInput =
+              part.bareIdent !== undefined &&
+              scene.machine?.inputs !== undefined &&
+              hasOwn(scene.machine.inputs, part.bareIdent) &&
+              scene.machine.inputs[part.bareIdent]?.type === "string";
+            if (isStringInput) {
+              usedInputs.add(part.bareIdent!);
+              showsStringInput = true;
+            } else {
+              scanExpr(part.source, false);
+            }
+          } else if (fontRes?.ok) {
+            for (const ch of part.text) {
+              if (ch === "\n" || ch === "\r") continue;
+              const cp = ch.codePointAt(0)!;
+              if (fontRes.font.glyphIndex(cp) === 0) {
+                missingChars.add(ch);
+              }
+            }
+          }
+        }
+        for (const ch of missingChars) {
+          warn(
+            "L215",
+            joinPointer(item.pointer, "text"),
+            `Character ${JSON.stringify(ch)} (U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}) has no glyph in font "${tn.font}".`,
+            `Re-embed font "${tn.font}" with this character included, or choose a font that covers it.`,
+          );
+        }
+        if (showsStringInput && fontRes?.ok) {
+          const missingAscii: string[] = [];
+          for (let cp = 0x20; cp <= 0x7e; cp++) {
+            if (fontRes.font.glyphIndex(cp) === 0) {
+              missingAscii.push(String.fromCodePoint(cp));
+            }
+          }
+          if (missingAscii.length > 0) {
+            const sample = missingAscii.slice(0, 6).map((c) => JSON.stringify(c)).join(", ");
+            warn(
+              "L216",
+              joinPointer(item.pointer, "font"),
+              `Text node "${tn.id}" displays a string input, but font "${tn.font}" is missing ${missingAscii.length} printable ASCII glyph(s) (e.g. ${sample}).`,
+              `Embed printable ASCII with: wisp font embed <doc> --name ${tn.font} --file <font.ttf> --range ascii`,
+            );
+          }
+        }
+      }
+    }
+
+    // ── L205: unused inputs, clips, poses, and triggers never read by any `when` ──
+    if (scene.poses) {
+      for (const poseName of Object.keys(scene.poses)) {
+        if (!usedPoses.has(poseName)) {
+          warn(
+            "L205",
+            sp("poses", poseName),
+            `Pose "${poseName}" is defined but never used.`,
+            `Reference "${poseName}" from a state, clip pose key, or "$extends", or remove it.`,
+          );
+        }
+      }
+    }
+    if (scene.clips) {
+      for (const clipName of Object.keys(scene.clips)) {
+        if (!usedClips.has(clipName)) {
+          warn(
+            "L205",
+            sp("clips", clipName),
+            `Clip "${clipName}" is defined but never used.`,
+            `Reference "${clipName}" from a state's "clip" or "blend", or remove it.`,
+          );
+        }
+      }
+    }
+    if (scene.machine?.inputs) {
+      for (const [inName, def] of Object.entries(scene.machine.inputs)) {
+        const ip = sp("machine", "inputs", inName);
+        if (def.type === "trigger") {
+          if (!triggersReadInWhen.has(inName)) {
+            warn(
+              "L205",
+              ip,
+              `Trigger input "${inName}" is never read by any "when" expression.`,
+              `Use "${inName}" in a transition or listener "when" expression, or remove the trigger.`,
+            );
+          }
+        } else if (!usedInputs.has(inName)) {
+          warn(
+            "L205",
+            ip,
+            `Input "${inName}" is defined but never used.`,
+            `Read "${inName}" in an expression or blend, or remove the unused input.`,
+          );
+        }
+      }
+    }
+
+    // ── L208: emitter can exceed max at highest keyed rate ──
+    const highestRates = new Map<string, number>();
+    for (const item of indexedNodes) {
+      if (item.node.type === "emitter") {
+        highestRates.set(item.node.id, item.node.rate ?? 0);
+      }
+    }
+    const bumpRate = (propPath: string, v: unknown): void => {
+      if (typeof v !== "number") return;
+      const parsed = parsePropPath(propPath);
+      if (!parsed || parsed.prop !== "rate") return;
+      const prev = highestRates.get(parsed.nodeId);
+      if (prev !== undefined && v > prev) highestRates.set(parsed.nodeId, v);
+    };
+    if (scene.poses) {
+      for (const pose of Object.values(scene.poses)) {
+        for (const [p, v] of Object.entries(pose)) {
+          if (p !== "$extends") bumpRate(p, v);
+        }
+      }
+    }
+    if (scene.clips) {
+      for (const clip of Object.values(scene.clips)) {
+        if (clip.tracks) {
+          for (const [p, tv] of Object.entries(clip.tracks)) {
+            if (Array.isArray(tv)) {
+              for (const kf of tv) bumpRate(p, kf.v);
+            } else {
+              bumpRate(p, tv);
+            }
+          }
+        }
+        if (clip.osc) {
+          for (const [p, ov] of Object.entries(clip.osc)) {
+            const parsed = parsePropPath(p);
+            if (!parsed || parsed.prop !== "rate") continue;
+            const prev = highestRates.get(parsed.nodeId);
+            if (prev === undefined) continue;
+            const list = Array.isArray(ov) ? ov : [ov];
+            let oscPeak = 0;
+            for (const o of list) oscPeak += (o.bias ?? 0) + Math.abs(o.amp);
+            const candidate = prev + oscPeak;
+            if (candidate > prev) highestRates.set(parsed.nodeId, candidate);
+          }
+        }
+      }
+    }
+    for (const item of indexedNodes) {
+      if (item.node.type !== "emitter") continue;
+      const em = item.node as EmitterNode;
+      const maxCap = em.max ?? 64;
+      const lifeMax = Array.isArray(em.life) ? Math.max(em.life[0], em.life[1]) : em.life;
+      const peakRate = highestRates.get(em.id) ?? 0;
+      const expectedLive = peakRate * lifeMax;
+      if (expectedLive > maxCap + 1e-6) {
+        warn(
+          "L208",
+          item.pointer,
+          `Emitter "${em.id}" can exceed max (${maxCap}) at peak rate ${peakRate}/s × ${lifeMax}s life ≈ ${expectedLive.toFixed(1)} live particles.`,
+          `Raise "max" to at least ${Math.ceil(expectedLive)}, or lower "rate" or "life".`,
+        );
+      }
+    }
+
+    // ── L209: root node drawn entirely outside the artboard at rest when nothing can bring it in ──
+    if (isRoot) {
+      const MOVE_PROPS = new Set(["x", "y", "cx", "cy", "rotation", "scale", "scaleX", "scaleY"]);
+      const movedNodes = new Set<string>();
+      const markMovedProp = (propPath: string): void => {
+        const parsed = parsePropPath(propPath);
+        if (parsed && MOVE_PROPS.has(parsed.prop)) movedNodes.add(parsed.nodeId);
+      };
+      if (scene.poses) {
+        for (const pose of Object.values(scene.poses)) {
+          for (const p of Object.keys(pose)) {
+            if (p !== "$extends") markMovedProp(p);
+          }
+        }
+      }
+      for (const poseMap of compiledPoses.values()) {
+        for (const p of poseMap.keys()) markMovedProp(p);
+      }
+      if (scene.clips) {
+        for (const clip of Object.values(scene.clips)) {
+          if (clip.tracks) {
+            for (const p of Object.keys(clip.tracks)) markMovedProp(p);
+          }
+          if (clip.osc) {
+            for (const p of Object.keys(clip.osc)) markMovedProp(p);
+          }
+        }
+      }
+      if (scene.bindings) {
+        for (const b of scene.bindings) markMovedProp(b.target);
+      }
+
+      const worldMats: Mat[] = new Array(indexedNodes.length);
+      const worldOps = new Float64Array(indexedNodes.length);
+      const worldVis = new Uint8Array(indexedNodes.length);
+      const indexByNodeId = new Map<string, number>();
+      const artW = doc.artboard.width;
+      const artH = doc.artboard.height;
+
+      const parsedFonts = new Map<string, ParsedFont>();
+      if (doc.fonts) {
+        for (const [fName, fDef] of Object.entries(doc.fonts)) {
+          const res = parseTrueTypeBase64(fDef.data);
+          if (res.ok) parsedFonts.set(fName, res.font);
+        }
+      }
+
+      for (let i = 0; i < indexedNodes.length; i++) {
+        const { node: n, parentIndex } = indexedNodes[i];
+        indexByNodeId.set(n.id, i);
+        const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : 0);
+        const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : 0);
+        const local = nodeLocalMatrix(
+          n.x ?? 0,
+          n.y ?? 0,
+          ox,
+          oy,
+          n.rotation ?? 0,
+          n.skewX ?? 0,
+          n.scaleX ?? 1,
+          n.scaleY ?? 1,
+        );
+        const world = parentIndex >= 0 ? mul(worldMats[parentIndex], local) : local;
+        worldMats[i] = world;
+        const op = clamp(n.opacity ?? 1, 0, 1);
+        worldOps[i] = parentIndex >= 0 ? worldOps[parentIndex] * op : op;
+        const vis = (n.visible ?? true) && (parentIndex < 0 || worldVis[parentIndex] === 1);
+        worldVis[i] = vis ? 1 : 0;
+      }
+
+      const stranded: { node: Node; pointer: string; drawn: number }[] = [];
+
+      const visitStranded = (
+        node: Node,
+        pointer: string,
+        ancestorMoves: boolean,
+      ): [number, number] => {
+        const idx = indexByNodeId.get(node.id);
+        if (idx === undefined || worldVis[idx] === 0 || worldOps[idx] <= 0) {
+          return [0, 0];
+        }
+        const moves = ancestorMoves || movedNodes.has(node.id);
+        const first = stranded.length;
+        let drawn = 0;
+        let outside = 0;
+
+        if (node.type === "group") {
+          for (let ci = 0; ci < node.children.length; ci++) {
+            const [d, o] = visitStranded(
+              node.children[ci],
+              joinPointer(pointer, "children", ci),
+              moves,
+            );
+            drawn += d;
+            outside += o;
+          }
+        } else if (
+          node.type === "path" ||
+          node.type === "ellipse" ||
+          node.type === "rect" ||
+          node.type === "text"
+        ) {
+          const hasFill = node.fill !== undefined && node.fill !== null;
+          const hasStroke =
+            node.stroke !== undefined && node.stroke !== null && node.stroke.width > 0;
+          if (hasFill || hasStroke) {
+            const world = worldMats[idx];
+            let segs;
+            if (node.type === "path") {
+              const pr = parsePath(node.d);
+              segs = pr.ok ? pr.segs : [];
+            } else if (node.type === "ellipse") {
+              segs = ellipseToPath(node.cx ?? 0, node.cy ?? 0, node.rx, node.ry);
+            } else if (node.type === "rect") {
+              segs = rectToPath(
+                node.cx ?? 0,
+                node.cy ?? 0,
+                node.width,
+                node.height,
+                node.radius ?? 0,
+              );
+            } else {
+              const font = parsedFonts.get(node.font);
+              segs = font
+                ? layoutTextToSegs(font, node.text, {
+                    size: node.size,
+                    atX: node.at?.[0] ?? 0,
+                    atY: node.at?.[1] ?? 0,
+                    align: node.align ?? "left",
+                    letterSpacing: node.letterSpacing ?? 0,
+                    lineHeight: node.lineHeight ?? 1.2,
+                  })
+                : [];
+            }
+            let b = pathBounds(segs, world);
+            if (b) {
+              if (hasStroke && node.stroke) {
+                b = expandBounds(b, node.stroke.width * matrixMaxScale(world) * 0.5);
+              }
+              drawn = 1;
+              if (!moves && (b.x + b.width < 0 || b.x > artW || b.y + b.height < 0 || b.y > artH)) {
+                outside = 1;
+              }
+            }
+          }
+        }
+
+        if (drawn > 0 && drawn === outside) {
+          stranded.length = first;
+          stranded.push({ node, pointer, drawn });
+        }
+        return [drawn, outside];
+      };
+
+      for (let i = 0; i < scene.nodes.length; i++) {
+        visitStranded(scene.nodes[i], joinPointer("/nodes", i), false);
+      }
+
+      for (const { node, pointer, drawn } of stranded) {
+        const isShape =
+          node.type === "path" ||
+          node.type === "ellipse" ||
+          node.type === "rect" ||
+          node.type === "text";
+        const message =
+          drawn === 1 && isShape
+            ? `Node "${node.id}" is drawn entirely outside the ${artW}×${artH} artboard at rest.`
+            : `Node "${node.id}" has ${drawn} drawn descendants entirely outside the ${artW}×${artH} artboard at rest.`;
+        warn(
+          "L209",
+          pointer,
+          message,
+          `Move "${node.id}" inside [0..${artW}, 0..${artH}], or drive its position/scale/rotation (a binding or clip that slides it in), or hold it hidden with "visible": false until something drives it.`,
+        );
+      }
+    }
+
+    // Compute whether this scope contributes always-on life (for L211)
     const clipHasAlwaysOnLife = (clipName: string | undefined): boolean => {
       if (!clipName) return false;
-      const clip = doc.clips?.[clipName];
+      const clip = scene.clips?.[clipName];
       if (!clip) return false;
       const isLooping = (clip.loop ?? "loop") !== "once";
       const hasOsc = !!clip.osc && Object.keys(clip.osc).length > 0;
@@ -723,223 +1158,31 @@ export function lint(doc: WispDoc): Diagnostic[] {
       }
       return false;
     };
-    const hasInitialLoopOrOsc = (doc.machine?.layers ?? []).some((layer) =>
+    const hasInitialLoopOrOsc = (scene.machine?.layers ?? []).some((layer) =>
       stateHasAlwaysOnLife(layer.states[layer.initial]),
     );
-    const hasBindings = (doc.bindings?.length ?? 0) > 0;
-    if (!hasInitialLoopOrOsc && !hasBindings) {
-      info(
-        "L211",
-        doc.machine ? "/machine" : "",
-        "Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.",
-        "Add subtle idle motion (e.g. a looping clip or oscillator on an initial state) or a binding so the animation feels alive at rest.",
-      );
-    }
-  }
-
-  // ── L215: text character missing from font cmap, plus scan text template expressions for L205 ──
-  for (const item of indexedNodes) {
-    if (item.node.type !== "text") continue;
-    const tn = item.node;
-    const parsedTpl = parseTextTemplate(tn.text);
-    const fontEntry = doc.fonts && hasOwn(doc.fonts, tn.font) ? doc.fonts[tn.font] : undefined;
-    const fontRes = fontEntry ? parseTrueTypeBase64(fontEntry.data) : null;
-    if (parsedTpl.ok) {
-      const missingChars = new Set<string>();
-      for (const part of parsedTpl.parts) {
-        if (part.kind === "expr") {
-          scanExpr(part.source, false);
-        } else if (fontRes?.ok) {
-          for (const ch of part.text) {
-            if (ch === "\n" || ch === "\r") continue;
-            const cp = ch.codePointAt(0)!;
-            if (fontRes.font.glyphIndex(cp) === 0) {
-              missingChars.add(ch);
-            }
-          }
-        }
-      }
-      for (const ch of missingChars) {
-        warn(
-          "L215",
-          joinPointer(item.pointer, "text"),
-          `Character ${JSON.stringify(ch)} (U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}) has no glyph in font "${tn.font}".`,
-          `Re-embed font "${tn.font}" with this character included, or choose a font that covers it.`,
-        );
-      }
-    }
-  }
-
-  // ── L205: unused inputs, clips, poses, and triggers never read by any `when` ──
-  if (doc.poses) {
-    for (const poseName of Object.keys(doc.poses)) {
-      if (!usedPoses.has(poseName)) {
-        warn(
-          "L205",
-          joinPointer("/poses", poseName),
-          `Pose "${poseName}" is defined but never used.`,
-          `Reference "${poseName}" from a state, clip pose key, or "$extends", or remove it.`,
-        );
-      }
-    }
-  }
-  if (doc.clips) {
-    for (const clipName of Object.keys(doc.clips)) {
-      if (!usedClips.has(clipName)) {
-        warn(
-          "L205",
-          joinPointer("/clips", clipName),
-          `Clip "${clipName}" is defined but never used.`,
-          `Reference "${clipName}" from a state's "clip" or "blend", or remove it.`,
-        );
-      }
-    }
-  }
-  if (doc.machine?.inputs) {
-    for (const [inName, def] of Object.entries(doc.machine.inputs)) {
-      const ip = joinPointer("/machine/inputs", inName);
-      if (def.type === "trigger") {
-        if (!triggersReadInWhen.has(inName)) {
-          warn(
-            "L205",
-            ip,
-            `Trigger input "${inName}" is never read by any "when" expression.`,
-            `Use "${inName}" in a transition or listener "when" expression, or remove the trigger.`,
-          );
-        }
-      } else if (!usedInputs.has(inName)) {
-        warn(
-          "L205",
-          ip,
-          `Input "${inName}" is defined but never used.`,
-          `Read "${inName}" in an expression or blend, or remove the unused input.`,
-        );
-      }
-    }
-  }
-
-  // ── L208: emitter can exceed max at highest keyed rate ──
-  const highestRates = new Map<string, number>();
-  for (const item of indexedNodes) {
-    if (item.node.type === "emitter") {
-      highestRates.set(item.node.id, item.node.rate ?? 0);
-    }
-  }
-  const bumpRate = (propPath: string, v: unknown): void => {
-    if (typeof v !== "number") return;
-    const parsed = parsePropPath(propPath);
-    if (!parsed || parsed.prop !== "rate") return;
-    const prev = highestRates.get(parsed.nodeId);
-    if (prev !== undefined && v > prev) highestRates.set(parsed.nodeId, v);
+    const hasBindings = (scene.bindings?.length ?? 0) > 0;
+    return hasInitialLoopOrOsc || hasBindings;
   };
-  if (doc.poses) {
-    for (const pose of Object.values(doc.poses)) {
-      for (const [p, v] of Object.entries(pose)) {
-        if (p !== "$extends") bumpRate(p, v);
+
+  let hasAnyAlwaysOnLife = lintScope(doc, "", true);
+  if (doc.components) {
+    for (const [compName, comp] of Object.entries(doc.components)) {
+      const compLife = lintScope(comp, joinPointer("/components", compName), false);
+      if (placedComponents.has(compName) && compLife) {
+        hasAnyAlwaysOnLife = true;
       }
-    }
-  }
-  if (doc.clips) {
-    for (const clip of Object.values(doc.clips)) {
-      if (clip.tracks) {
-        for (const [p, tv] of Object.entries(clip.tracks)) {
-          if (Array.isArray(tv)) {
-            for (const kf of tv) bumpRate(p, kf.v);
-          } else {
-            bumpRate(p, tv);
-          }
-        }
-      }
-      if (clip.osc) {
-        for (const [p, ov] of Object.entries(clip.osc)) {
-          const parsed = parsePropPath(p);
-          if (!parsed || parsed.prop !== "rate") continue;
-          const prev = highestRates.get(parsed.nodeId);
-          if (prev === undefined) continue;
-          const list = Array.isArray(ov) ? ov : [ov];
-          let oscPeak = 0;
-          for (const o of list) oscPeak += (o.bias ?? 0) + Math.abs(o.amp);
-          const candidate = prev + oscPeak;
-          if (candidate > prev) highestRates.set(parsed.nodeId, candidate);
-        }
-      }
-    }
-  }
-  for (const item of indexedNodes) {
-    if (item.node.type !== "emitter") continue;
-    const em = item.node as EmitterNode;
-    const maxCap = em.max ?? 64;
-    const lifeMax = Array.isArray(em.life) ? Math.max(em.life[0], em.life[1]) : em.life;
-    const peakRate = highestRates.get(em.id) ?? 0;
-    const expectedLive = peakRate * lifeMax;
-    if (expectedLive > maxCap + 1e-6) {
-      warn(
-        "L208",
-        item.pointer,
-        `Emitter "${em.id}" can exceed max (${maxCap}) at peak rate ${peakRate}/s × ${lifeMax}s life ≈ ${expectedLive.toFixed(1)} live particles.`,
-        `Raise "max" to at least ${Math.ceil(expectedLive)}, or lower "rate" or "life".`,
-      );
     }
   }
 
-  // ── L209: node drawn entirely outside the artboard at rest ──
-  const worldMats: Mat[] = new Array(indexedNodes.length);
-  const worldOps = new Float64Array(indexedNodes.length);
-  const worldVis = new Uint8Array(indexedNodes.length);
-  const artW = doc.artboard.width;
-  const artH = doc.artboard.height;
-
-  for (let i = 0; i < indexedNodes.length; i++) {
-    const { node: n, parentIndex, pointer } = indexedNodes[i];
-    const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : 0);
-    const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : 0);
-    const local = nodeLocalMatrix(
-      n.x ?? 0,
-      n.y ?? 0,
-      ox,
-      oy,
-      n.rotation ?? 0,
-      n.skewX ?? 0,
-      n.scaleX ?? 1,
-      n.scaleY ?? 1,
+  // ── L211 (info, document-level per SPEC §11 rev 0.1.6): no always-on life ──
+  if (!hasAnyAlwaysOnLife) {
+    info(
+      "L211",
+      doc.machine ? "/machine" : "",
+      "Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.",
+      "Add subtle idle motion (e.g. a looping clip or oscillator on an initial state) or a binding so the animation feels alive at rest.",
     );
-    const world = parentIndex >= 0 ? mul(worldMats[parentIndex], local) : local;
-    worldMats[i] = world;
-    const op = clamp(n.opacity ?? 1, 0, 1);
-    worldOps[i] = parentIndex >= 0 ? worldOps[parentIndex] * op : op;
-    const vis = (n.visible ?? true) && (parentIndex < 0 || worldVis[parentIndex] === 1);
-    worldVis[i] = vis ? 1 : 0;
-
-    if (!vis || worldOps[i] <= 0) continue;
-    if (n.type !== "path" && n.type !== "ellipse" && n.type !== "rect") continue;
-
-    const shape = n as ShapeNode;
-    const hasFill = shape.fill !== undefined && shape.fill !== null;
-    const hasStroke = shape.stroke !== undefined && shape.stroke !== null && shape.stroke.width > 0;
-    if (!hasFill && !hasStroke) continue;
-
-    let segs;
-    if (shape.type === "path") {
-      const pr = parsePath(shape.d);
-      segs = pr.ok ? pr.segs : [];
-    } else if (shape.type === "ellipse") {
-      segs = ellipseToPath(shape.cx ?? 0, shape.cy ?? 0, shape.rx, shape.ry);
-    } else {
-      segs = rectToPath(shape.cx ?? 0, shape.cy ?? 0, shape.width, shape.height, shape.radius ?? 0);
-    }
-    let b = pathBounds(segs, world);
-    if (!b) continue;
-    if (hasStroke && shape.stroke) {
-      b = expandBounds(b, (shape.stroke.width * matrixMaxScale(world)) * 0.5);
-    }
-    if (b.x + b.width < 0 || b.x > artW || b.y + b.height < 0 || b.y > artH) {
-      warn(
-        "L209",
-        pointer,
-        `Node "${n.id}" is drawn entirely outside the ${artW}×${artH} artboard at rest.`,
-        `Move "${n.id}" inside [0..${artW}, 0..${artH}] or hide it with "visible": false until needed.`,
-      );
-    }
   }
 
   return out;

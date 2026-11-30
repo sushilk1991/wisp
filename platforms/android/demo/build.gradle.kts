@@ -37,3 +37,12 @@ android {
 dependencies {
     implementation(project(":wisp-android"))
 }
+
+val verificationDocuments = layout.buildDirectory.dir("generated/wisp-demo-assets")
+val copyVerificationDocuments by tasks.registering(Sync::class) {
+    from(rootProject.file("../../examples/ui-kit/toggle.wisp.json"))
+    from(rootProject.file("../ios/Demo/Fixtures/runtime-text.wisp.json"))
+    into(verificationDocuments)
+}
+android.sourceSets["main"].assets.srcDir(verificationDocuments)
+tasks.named("preBuild") { dependsOn(copyVerificationDocuments) }

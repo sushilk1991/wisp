@@ -21,6 +21,30 @@ button, a hero for your landing page. It is free and open source.
 Everything below was written by an agent, and every one is in [`examples/`](examples/) with its source and
 its tests. Open any of them in [Studio](https://sushilk1991.github.io/wisp/studio/) and poke at it.
 
+### A mascot you create once and use everywhere
+
+<table>
+<tr>
+<td width="42%"><img src="docs/media/mascot.gif" width="320" alt="An orange mascot cycling through moods: waving, thinking, cheering, sulking under a rain cloud, sleeping and surprised"></td>
+<td width="58%"><img src="docs/media/mascot-everywhere.gif" width="440" alt="Four product cards, each with the same mascot in a different mood: welcome, syncing, complete and offline"></td>
+</tr>
+<tr>
+<td>
+
+**[Kibo](examples/mascot/)** has seven moods: idle, wave, think, cheer, sulk, sleep and surprise. Its eyes
+follow the pointer and it reacts when you poke it.
+
+</td>
+<td>
+
+It is one **component**, placed four times. It waves on the welcome card, thinks while files sync, cheers
+when the build ships and sulks when the connection drops. Ask your agent for a new mood and every screen
+can use it. There is a [three-screen onboarding](examples/mascot/mascot-onboarding.wisp.json) with it too.
+
+</td>
+</tr>
+</table>
+
 ### Onboarding for your app
 
 <table>
@@ -42,8 +66,8 @@ repository. It shipped what you see here. [How it went](examples/onboarding/READ
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/mochi.gif" width="400" alt="A tuxedo cat watches a ball of yarn, bats at it and pounces"></td>
-<td width="50%"><img src="docs/media/login-buddy.gif" width="400" alt="A small green creature watches a login field, then covers its eyes"></td>
+<td width="50%"><img src="docs/media/mochi.gif" width="380" alt="A tuxedo cat watches a ball of yarn, bats at it and pounces"></td>
+<td width="50%"><img src="docs/media/login-buddy.gif" width="380" alt="A small green creature watches a login field, then covers its eyes"></td>
 </tr>
 <tr>
 <td>
@@ -67,8 +91,8 @@ The baby at the top is [here](examples/baby/). It has eight moods.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/ui-kit.gif" width="400" alt="Nine small interface components animating"></td>
-<td width="50%"><img src="docs/media/rating.gif" width="400" alt="Five stars filling in one by one"></td>
+<td width="50%"><img src="docs/media/ui-kit.gif" width="380" alt="Nine small interface components animating"></td>
+<td width="50%"><img src="docs/media/rating.gif" width="380" alt="Five stars filling in one by one"></td>
 </tr>
 <tr>
 <td>
@@ -84,8 +108,8 @@ button, a slider you can drag, a tab bar, a bell, loaders and a menu toggle.
 </td>
 </tr>
 <tr>
-<td><img src="docs/media/chat.gif" width="400" alt="Chat bubbles arriving with a typing indicator"></td>
-<td><img src="docs/media/equalizer.gif" width="400" alt="Audio equalizer bars moving with a play and pause button"></td>
+<td><img src="docs/media/chat.gif" width="380" alt="Chat bubbles arriving with a typing indicator"></td>
+<td><img src="docs/media/equalizer.gif" width="380" alt="Audio equalizer bars moving with a play and pause button"></td>
 </tr>
 <tr>
 <td>
@@ -105,8 +129,8 @@ button, a slider you can drag, a tab bar, a bell, loaders and a menu toggle.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/media/landing-hero.gif" width="400" alt="An alpine landscape at dawn with a floating crystal island and layers that shift with the pointer"></td>
-<td width="50%"><img src="docs/media/empty-states.gif" width="400" alt="Three empty-state illustrations: inbox zero, nothing found and offline"></td>
+<td width="50%"><img src="docs/media/landing-hero.gif" width="380" alt="An alpine landscape at dawn with a floating crystal island and layers that shift with the pointer"></td>
+<td width="50%"><img src="docs/media/empty-states.gif" width="380" alt="Three empty-state illustrations: inbox zero, nothing found and offline"></td>
 </tr>
 <tr>
 <td>
@@ -122,7 +146,7 @@ button, a slider you can drag, a tab bar, a bell, loaders and a menu toggle.
 </tr>
 <tr>
 <td><img src="docs/media/weather.gif" width="300" alt="A weather widget cycling through sun, clouds, rain, storm and snow"></td>
-<td><img src="docs/media/cookbook.gif" width="400" alt="A grid of small looping animations"></td>
+<td><img src="docs/media/cookbook.gif" width="380" alt="A grid of small looping animations"></td>
 </tr>
 <tr>
 <td>
@@ -133,10 +157,39 @@ gauge and live text.
 </td>
 <td>
 
-**[Cookbook](examples/cookbook/)**: fourteen small recipes to copy from, such as eyes that follow the
-pointer, a heart burst, a progress ring and a counter.
+**[Cookbook](examples/cookbook/)**: small recipes to copy from, such as eyes that follow the pointer, a
+heart burst, a progress ring and a counter.
 
 </td>
+</tr>
+<tr>
+<td><img src="docs/media/charts.gif" width="380" alt="A bar chart and a line chart drawing themselves in"></td>
+<td><img src="docs/media/not-found.gif" width="380" alt="An astronaut drifting past a 404"></td>
+</tr>
+<tr>
+<td>
+
+**[Charts](examples/charts/)**: a bar chart and a line chart that draw themselves from the numbers your
+app gives them.
+
+</td>
+<td>
+
+**[404 page](examples/not-found/)** with an astronaut who has lost the page too.
+
+</td>
+</tr>
+<tr>
+<td><img src="docs/media/pull-to-refresh.gif" width="300" alt="A mascot stretching as a list is pulled down, then springing back"></td>
+<td></td>
+</tr>
+<tr>
+<td>
+
+**[Pull to refresh](examples/pull-to-refresh/)**: the further you pull, the more it stretches.
+
+</td>
+<td></td>
 </tr>
 </table>
 
@@ -167,10 +220,18 @@ starts reading, and a prompt this short is enough:
 The agent then runs the same loop every time. Here it is on a small lamp that you click to switch on:
 
 ```sh
-./bin/wisp.mjs validate examples/cookbook/toggle-lamp.wisp.json    # is the file correct?
-./bin/wisp.mjs lint examples/cookbook/toggle-lamp.wisp.json        # any snaps, pops or dead parts?
-./bin/wisp.mjs sim examples/cookbook/toggle-lamp.wisp.json --script examples/cookbook/toggle-lamp.sim.json --check-continuity
-./bin/wisp.mjs sheet examples/cookbook/toggle-lamp.wisp.json --states -o lamp.png   # what does it look like?
+# Is the file correct?
+./bin/wisp.mjs validate examples/cookbook/toggle-lamp.wisp.json
+
+# Any snaps, pops or dead parts?
+./bin/wisp.mjs lint examples/cookbook/toggle-lamp.wisp.json
+
+# Does it behave as intended?
+./bin/wisp.mjs sim examples/cookbook/toggle-lamp.wisp.json \
+  --script examples/cookbook/toggle-lamp.sim.json --check-continuity
+
+# What does it look like?
+./bin/wisp.mjs sheet examples/cookbook/toggle-lamp.wisp.json --states -o lamp.png
 ```
 
 The third command plays a test script. This is the lamp's, complete:
@@ -229,7 +290,7 @@ agent, and it makes different choices because of that.
 | Who animates | Your coding agent, from a prompt | A designer in the Rive editor. Rive has also added a text format, a command-line tool and an MCP server ([RML](https://rive.app/docs/runtimes/advanced-topic/rml), [CLI](https://rive.app/docs/cli/overview), [MCP](https://rive.app/docs/editor/ai/mcp)) | A designer in After Effects or Lottie Creator |
 | The file you ship | The JSON file the agent wrote. No export step | A compiled binary `.riv`, exported from the editor or compiled from RML ([format](https://rive.app/docs/runtimes/advanced-topic/format)) | Lottie JSON, or a `.lottie` ZIP when you need interactivity ([format](https://docs.lottiefiles.com/en/format)) |
 | Interactivity | State machine, pointer events, springs and expressions, in the same file | State machines | None in Lottie JSON. State machines in dotLottie ([docs](https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines)) |
-| What a browser downloads to play it | **30 kB** | 349 kB for the smallest runtime, 910 kB for the recommended one | 406 kB for dotLottie. 64 kB for `lottie-web`, which has no interactivity |
+| What a browser downloads to play it | **36 kB** | 349 kB for the smallest runtime, 910 kB for the recommended one | 406 kB for dotLottie. 64 kB for `lottie-web`, which has no interactivity |
 | Cost | Free and open source. No editor, no seats | The free plan adds a Rive splash screen to exports. Paid plans start at $9 per seat a month, billed yearly ([pricing](https://rive.app/docs/account-admin/pricing)) | The players are open source. LottieFiles plans are paid per user ([pricing](https://lottiefiles.com/pricing)) |
 
 So Wisp's web player is about ten times smaller than Rive's smallest one and than dotLottie's.
@@ -310,7 +371,9 @@ Shapes, paths, groups, animated gradients, clipping, blend modes and shadows. Ti
 poses and oscillators. A state machine with layers that override or add to each other, transitions with
 conditions and timers, and triggers. Pointer listeners on any shape. Bindings that tie a property to an
 expression, with springs for follow-through. Particles. Stroke trimming for draw-on effects. Text from a
-font embedded in the file, with live values such as `${temp:0}°`.
+font embedded in the file, with live numbers such as `${temp:0}°` and strings your app sets at run time.
+Reusable components, each with its own state machine, placed as many times as you like. And when nothing
+is moving, the players stop drawing, so an idle animation costs no CPU.
 
 A complete document that draws a dot:
 
@@ -334,9 +397,9 @@ to build a character, the [cookbook](docs/COOKBOOK.md) has small complete exampl
 
 | Where | How | Measured |
 | --- | --- | --- |
-| Web | A standalone player, also available as a `<wisp-player>` element | About 30 kB compressed |
-| iOS | A Swift package on the Rust core | The baby takes 4.8 ms a frame on an iPhone simulator |
-| Android | A Kotlin library with a Compose wrapper, on the same Rust core | The baby takes about 3.7 ms a frame on an emulator |
+| Web | A standalone player, also available as a `<wisp-player>` element | About 36 kB compressed |
+| iOS | A Swift package on the Rust core | The baby takes 5.0 ms a frame on an iPhone simulator. A resting animation gets no frame callbacks at all |
+| Android | A Kotlin library with a Compose wrapper, on the same Rust core | The baby takes 5.7 ms a frame on a two-core emulator. Same rest behaviour |
 | Node | The command-line tool renders frames, sheets, GIFs and video | |
 
 There are two engines, one in TypeScript and one in Rust, held to one shared test suite and compared frame
@@ -352,12 +415,11 @@ Worth knowing before you build on it:
 
 - No physical phone has been tested yet, only the iOS simulator and an Android emulator.
 - Native rendering runs on the CPU. Simple scenes are fast. A heavy one such as the weather widget takes
-  10 to 15 ms a frame at phone resolution, and a faster renderer is being worked on.
+  10 to 15 ms a frame at phone resolution. A much faster renderer is being tested.
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
 - There are no images, bones or meshes.
 
-Being built now: reusable components, text that your app sets at run time, and rest detection, so an
-animation that has stopped moving stops using the CPU.
+Being built now: the faster native renderer, a quicker command-line tool, and more examples.
 
 ## How Wisp was built
 

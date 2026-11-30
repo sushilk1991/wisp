@@ -4,6 +4,14 @@ Wisp is an agent-first interactive animation system: vector artwork, timeline cl
 
 The type contract is `src/core/types.ts`. This document defines the semantics. If they disagree, that is a bug in both: fix them together.
 
+> **Revision 0.2.4** (from replaying every example through both engines): a trimmed stroke whose range is at most `1e-9` of the path draws nothing (§3.3).
+>
+> **Revision 0.2.3** (from the third fresh-agent proof, `examples/onboarding/FINDINGS.md`): `L210` flags abrupt jumps — bursts of up to three frames — not sustained fast motion (§11); `L209` ignores nodes that something moves into view (§11).
+>
+> **Revision 0.2.2**: **components** — reusable scenes with their own state machine, placed as `instance` nodes, with inputs going down and events coming up (§21).
+>
+> **Revision 0.2.1**: **rest detection** — `settled` tells the host when it may stop its frame loop (§19); **string inputs** for text set by the host or by actions (§20). C ABI contract revision 4.
+>
 > **Revision 0.1.9** (from an independent re-review of the native boundary; a defect fix after the feature freeze): `pointerCancel()` — a press that the system takes away ends without a click and without moving the pointer (§5.3, §9, §10, §16); scaled-radius arcs are exact half ellipses and the arc conversion is pinned (§3); text is always nonzero (§18).
 >
 > **Revision 0.2.0-preview** (from the second fresh-agent proof, `examples/proof/weather/FINDINGS.md`; both proofs asked for text): **text nodes** with embedded fonts and `${…}` templates (§18).
@@ -71,7 +79,7 @@ Everything else (`origin`, a paint's kind and stop count, `clip`, `blend`, `shad
 
 ### 3.3 Stroke trim
 
-`stroke.trimStart` (default 0), `stroke.trimEnd` (default 1) and `stroke.trimOffset` (default 0) select the part of the path that is stroked, as fractions of its total length: the visible range is `[trimStart + trimOffset, trimEnd + trimOffset]`, wrapping around the end of the path when the offset pushes it past 1 (then two pieces are stroked). `trimEnd − trimStart` is clamped to 0..1; when it is 0 nothing is stroked; when it is 1 the stroke is untouched whatever `trimOffset` is (the path is stroked as authored and `strokeSegs` is omitted, so a closed path keeps its proper join; to move dashes along a full stroke animate `dashOffset`). The fill is never trimmed. Length runs through all subpaths in order; a closed subpath includes its closing segment.
+`stroke.trimStart` (default 0), `stroke.trimEnd` (default 1) and `stroke.trimOffset` (default 0) select the part of the path that is stroked, as fractions of its total length: the visible range is `[trimStart + trimOffset, trimEnd + trimOffset]`, wrapping around the end of the path when the offset pushes it past 1 (then two pieces are stroked). `trimEnd − trimStart` is clamped to 0..1; when it is at most `1e-9` nothing is stroked (a blend that should have reached zero can leave a residue around `1e-14`, and under a round cap that would draw a dot); when it is 1 the stroke is untouched whatever `trimOffset` is (the path is stroked as authored and `strokeSegs` is omitted, so a closed path keeps its proper join; to move dashes along a full stroke animate `dashOffset`). The fill is never trimmed. Length runs through all subpaths in order; a closed subpath includes its closing segment.
 
 To keep every engine identical, length is measured this way: each cubic is sampled at 16 uniform parameter steps and treated as a polyline for measuring; a cut position inside a step maps linearly to a parameter `t`; the cubic is then split exactly at `t` (De Casteljau), so the trimmed stroke is still made of true curves. Lines are measured exactly.
 
@@ -270,6 +278,8 @@ Sim script:
 
 Snapshots: a step's `snapshot` is a relative path resolved inside the output directory (`--out dir`, default a folder named `out` beside the script) and never outside it (absolute paths and `..` are rejected); a single leading segment equal to the output directory's own name is dropped, so `"snapshot": "out/cry.png"` and `"cry.png"` both write `out/cry.png`. An existing file is not overwritten unless `--force` is given (`--no-snapshots` skips them).
 
+`expect` also accepts `"settled": true|false` (§19). `inspect --why-awake` prints why the document is not at rest; `sheet --component <name>` renders one component on its own (§21).
+
 Step keys: `pointer` (`[x,y]` move, `null` leave), `down`, `up`, `cancel` (`true`: `pointerCancel()`), `click` (`[x,y]`: a `down` and an `up` at that point, queued together), `set`, `fire`, `expect`, `snapshot`.
 
 Ordering: steps are applied in `at` order (stable for ties). The sim advances in 1/60 s frames; a step is applied once the simulation time has reached its `at` (steps with `at ≤ 0` before the first frame). Within one step object, `expect` and `snapshot` are evaluated first, against the state before that step's drives are applied; a drive takes effect in the following frame. Put an `expect` at least one frame after the drive it checks.
@@ -288,17 +298,18 @@ Ordering: steps are applied in `at` order (stable for ties). The sim advances in
 | `L206` | Binding reads `pointer.*` or `lookX/lookY` with no `spring` (motion will feel mechanical). |
 | `L207` | Opacity or scale key outside a sensible range (`opacity` ∉ 0..1, `scale` ≤ 0). |
 | `L208` | Emitter can exceed `max` at its highest keyed `rate` (`rate · life_max > max`). |
-| `L209` | Node drawn entirely outside the artboard at rest. |
-| `L210` | (sim) Per-frame change above limits at 60 fps: rotation > 14°, position > 16 px, scale > 0.25, opacity > 0.4. |
+| `L209` | Node drawn entirely outside the artboard at rest, when nothing can bring it in: no clip, pose or binding drives the position, scale or rotation of the node or of any ancestor. (Off-screen pages that slide in are fine.) |
+| `L210` | (sim) A pop: a burst of one, two or three consecutive frames at 60 fps, each changing a property by more than its limit (rotation > 14°, position > 16 px, scale > 0.25, opacity > 0.4), whose smallest change is more than 2.5 times the larger of the changes on the frame just before the burst and the frame just after it (a missing frame counts as no change). Motion that stays above the limit for four frames or more passes, however fast, and so does a fast start that keeps going (an ease-out) or a fast arrival (an ease-in). A teleport spread over two or three frames is still a pop. |
 | `L211` | The document has no always-on life: no layer's `initial` state plays a looping clip or oscillator and there are no bindings (info, reported once per document — a rest state that drives nothing is a normal design when another layer supplies the idle motion). |
 | `L212` | Binding reads `wx/wy/lookX/lookY` of a node it also moves, with no `spring` (one-step feedback loop). |
 | `L213` | Two states transition into each other with conditions that can hold at the same time (e.g. both `when: "true"`), or a cycle of unconditional-`after: 0` transitions. |
 | `L214` | A shape that can never be seen: fully transparent paint, zero area, or hidden with nothing ever animating `visible`/`opacity`. |
 | `L215` | (text) A character has no glyph in the node's font. |
+| `L218` | `blend` on a group or an instance. A blend mode applies to what a shape draws (path, ellipse, rect, text); on a container it has no effect. Hint: put the blend on the shapes inside. |
 
 ## 12. Error codes (validation)
 
-`E100` not JSON / wrong root type; `E101` missing or wrong `wisp` version; `E102` schema: unknown key (lists the allowed keys and the closest match); `E103` wrong type; `E110` duplicate node id; `E111` invalid id; `E112` unknown node id reference; `E113` unknown palette color; `E114` invalid color; `E115` invalid path data (with the offset); `E120` unknown or static property in a path; `E121` value type does not match property; `E130` path morph structure mismatch inside a clip (reports both structures); `E135` path morph structure mismatch between two states joined by a transition, or two clips of one `blend`; `E136` (warning) clips of one `blend` drive different property sets; `E137` two states joined by a transition need a different paint kind or gradient stop count for the same node; `E131` keyframes out of order or outside `0..duration`; `E132` unknown easing; `E133` unknown pose; `E140` unknown clip; `E141` unknown state; `E142` unknown layer; `E143` unknown input; `E144` wrong input type for the action; `E145` transition with no condition; `E146` non-numeric property in an `add` layer or oscillator; `E147` `onDone` where no from-state plays a `once` clip; `E148` listener target is an emitter; `E150`–`E152` expression errors; `E160` binding target is not numeric. `E170` engine resource limit exceeded (§17); `E180` unknown font on a `text` node (§18); `E181` malformed, unsupported or oversized embedded font (§18).
+`E100` not JSON / wrong root type; `E101` missing or wrong `wisp` version; `E102` schema: unknown key (lists the allowed keys and the closest match); `E103` wrong type; `E110` duplicate node id; `E111` invalid id; `E112` unknown node id reference; `E113` unknown palette color; `E114` invalid color; `E115` invalid path data (with the offset); `E120` unknown or static property in a path; `E121` value type does not match property; `E130` path morph structure mismatch inside a clip (reports both structures); `E135` path morph structure mismatch between two states joined by a transition, or two clips of one `blend`; `E136` (warning) clips of one `blend` drive different property sets; `E137` two states joined by a transition need a different paint kind or gradient stop count for the same node; `E131` keyframes out of order or outside `0..duration`; `E132` unknown easing; `E133` unknown pose; `E140` unknown clip; `E141` unknown state; `E142` unknown layer; `E143` unknown input; `E144` wrong input type for the action; `E145` transition with no condition; `E146` non-numeric property in an `add` layer or oscillator; `E147` `onDone` where no from-state plays a `once` clip; `E148` listener target is an emitter; `E150`–`E152` expression errors; `E160` binding target is not numeric. `E170` engine resource limit exceeded (§17); `E180` unknown font on a `text` node (§18); `E181` malformed, unsupported or oversized embedded font (§18); `E182` a string input used in a numeric expression (§20); `E190` unknown component in `of`; `E191` components nested in a cycle or deeper than 4; `E192` unknown or wrongly typed input on an instance; `E193` something outside an instance targets a node inside it, or an action names an unknown `instance.input` (§21).
 
 ## 13. Acceptance: the baby
 
@@ -318,7 +329,7 @@ A fresh agent given only `AGENTS.md`, `docs/`, and the CLI authors a new small i
 
 ## 15. Not in 0.1
 
-Images, bones/skinning/meshes, IK, nested documents (components), data binding, scripting, audio, text shaping and wrapping, `.riv` interop. (Stroke trim, animated gradients and basic text have since been added: §3.3, §3.4, §18.) Design decisions here should not block adding them.
+Images, bones/skinning/meshes, IK, data binding beyond inputs, scripting, audio, text shaping and wrapping, `.riv` interop. (Stroke trim, animated gradients, basic text, string inputs and components have since been added: §3.3, §3.4, §18, §20, §21.) Design decisions here should not block adding them.
 
 ## 16. Platforms
 
@@ -347,6 +358,8 @@ A document may come from an untrusted source, so engines enforce fixed limits an
 | Emitter `max` | clamped to 2,000 | clamp |
 | Particles spawned per emitter per step | at most `max` (excess spawn credit is discarded arithmetically, never iterated) | clamp |
 | Numbers | finite; magnitude ≤ 1e9 for geometry and time values | `E103` |
+| String inputs / length | 64 / `maxLength` ≤ 4,096 code points | `E170` / cut |
+| Component instances after expansion / nesting depth | 1,000 (their nodes count toward the node limit) / 4 | `E170` / `E191` |
 
 `E170` reports which limit was exceeded and the measured value. Work per `advance` is bounded by the document's size: event collection, transition routing (8 per layer) and emitter stepping never loop in proportion to elapsed time or to authored rates. Maps keyed by document-defined names (poses, clips, inputs, tracks) must not be affected by names such as `__proto__` or `constructor`.
 
@@ -367,3 +380,76 @@ Text is drawn as vector outlines taken from a font embedded in the document, so 
 - **Output**: all glyph contours of the node are emitted as one `path` op (always `fillRule: "nonzero"` — TrueType outlines are defined by winding; `fillRule` is not a key of text nodes and is rejected with `E102`; id = the node id), with quadratic outlines converted to cubics the same way as path data (§3) and composite glyphs resolved. Hit testing, bounds, clipping and stroking therefore work as for any path.
 - **Inspection**: `value("<id>.text")` returns the resolved string (templates already substituted) as of the latest step; `value("<id>.size")` and `value("<id>.letterSpacing")` return the animated numbers.
 - **Not in the preview**: fonts by system name, CFF/OpenType-CFF outlines, variable fonts, emoji and color fonts, text on a path, wrapping to a width.
+
+## 19. Rest (0.2.1)
+
+An interactive animation spends most of its life doing nothing. `settled` tells the host when it can stop the frame loop, which is what keeps a screen full of small components from draining a battery.
+
+After every `advance` the instance exposes `settled`. It is true only when **all** of the following hold. Engines compute it exactly as written, so both report the same value on every step:
+
+1. **The step was quiet.** Since the previous `advance` the host made no state-changing call (`setInput` with a different value, `fire`, any pointer call, `forceState`), and during this step no pointer event was dispatched, no trigger was pending or consumed, no state changed, no action ran and no event was emitted.
+2. **No layer is in a transition** (every crossfade has finished).
+3. **No current state is still playing.** For each layer's current state, every clip it plays (its `clip`, or each clip of its `blend`) is non-looping, has reached its end and contains no oscillator. A state without clips (rest, or a held pose) qualifies.
+4. **No timed exit is pending.** No transition leaving a current state (including `*` transitions) has an `after` greater than the time already spent in that state.
+5. **Every spring is at rest.** For each binding spring, `lag` output and smoothed input: `|value − target| ≤ 1e-3 · max(1, |target|)` and `|velocity| ≤ 1e-3` per second.
+6. **No particles.** No emitter is emitting and none has a live particle.
+7. **Nothing reads the clock.** No binding, text template, instance input mapping (§21) or condition of a transition leaving a current state reads `time`, `dt`, `state.time`, `noise()` or `pointer.idle`; and if any of them reads `pointer.vx`, `pointer.vy` or `pointer.speed`, those are at most 1e-3 in magnitude.
+8. **No binding is still moving.** Every binding's output on this step is within `1e-9 · max(1, |value|)` of its output on the previous step. (A binding can feed on the previous frame through `prop()` or world geometry such as `wx()` and `lookX()`; this catches a loop that has not converged.)
+
+**What the host may rely on**: while `settled` is true and the host makes no state-changing call, further `advance(dt)` calls leave every number in the display list within 1e-3 of its current value, emit no events and change no state. So the host may stop calling `advance` and stop redrawing. Any state-changing call clears `settled` at once (before the next `advance`), and the host resumes its loop; the first `advance` after resuming gets an ordinary frame `dt` (hosts pass at most 1/30 s), never the time spent asleep.
+
+`settled` is false before the first `advance`. `advance(0)` leaves it unchanged. A document with components is settled when the root and every instance are.
+
+- **API**: `instance.settled`, and `instance.awake()` — the reasons it is not settled, in a stable order, as short sentences for tools (`layer breath: state breathing plays a looping clip`, `spring head.rotation`, `binding lookX reads pointer.idle`); empty when settled.
+- **Player**: stops its animation-frame loop while settled and resumes on input, pointer events, `resize()` and `play()`; it emits `rest` and `wake`. `load(…, { rest: false })` keeps the loop running.
+- **C ABI** (contract revision 4): `int wisp_is_settled(const WispInstance *)` returns 1 or 0 (0 for NULL). The iOS and Android views stop their display link or frame callback while settled and resume on any input or touch.
+- **Tools**: `sim` accepts `expect: { "settled": true }`; `wisp inspect --why-awake` prints `awake()`; Studio shows whether the document is at rest and why not.
+
+## 20. String inputs (0.2.1)
+
+Text that only the application knows — a name, a label, a translated button title — arrives through a string input:
+
+```json
+"inputs": { "title": { "type": "string", "default": "Welcome", "maxLength": 64 } },
+"nodes":  [ { "id": "headline", "type": "text", "text": "${title}", "font": "ui", "size": 28 } ]
+```
+
+- **Declaring**: `{ "type": "string", "default": "", "maxLength": 256 }`; `maxLength` is 1–4,096 code points.
+- **Setting**: `setInput(name, "text")` from the host (`wisp_set_string(instance, name, utf8)` in the C ABI, contract revision 4), `"set": { "title": "Hi" }` in a sim step, or a `set` action — for a string input the JSON string is the literal value, so a state's `onEnter` can change a label: `{ "set": { "label": "Saved" } }`. Control characters are removed first (U+0000–U+001F except `\n`, and U+007F–U+009F), then the value is cut to `maxLength` code points. An `input` event is emitted only when the stored value actually changes — this holds for number and bool inputs too, so setting an input to the value it already has is not a state-changing call for §19 — and `getInput` returns the string.
+- **Using**: a template whose body is exactly the name of a string input, with no spaces — `${title}` — inserts its value. String inputs have no other meaning in expressions; naming one inside a numeric expression is error `E182`.
+- **Glyphs**: characters missing from the node's font draw glyph 0 (§18), so embed the ranges the application may send: `wisp font embed … --range ascii|latin1|digits` or `--chars "…"`. Lint `L216`: a text node shows a string input but its font does not cover printable ASCII.
+- Changing a string is a state-changing call for §19.
+
+## 21. Components (0.2.2)
+
+A component is a small scene with its own nodes, clips and state machine that can be placed many times: five stars, four tabs, three buttons.
+
+```json
+"components": {
+  "star": {
+    "nodes": [ { "id": "shape", "type": "path", "d": "…", "fill": "#3a3f4b" } ],
+    "clips": { "fill": { "…": "…" }, "pop": { "…": "…" } },
+    "machine": {
+      "inputs": { "on": { "type": "bool" }, "pop": { "type": "trigger" } },
+      "layers": [ { "name": "main", "initial": "off", "states": { "off": {}, "on": { "clip": "fill" } },
+                    "transitions": [ { "from": "off", "to": "on", "when": "on" }, { "from": "on", "to": "off", "when": "!on" } ] } ]
+    }
+  }
+},
+"nodes": [
+  { "id": "s1", "type": "instance", "of": "star", "x": 40, "y": 60, "inputs": { "on": "rating >= 1" } },
+  { "id": "s2", "type": "instance", "of": "star", "x": 90, "y": 60, "inputs": { "on": "rating >= 2" } }
+]
+```
+
+- **A component** has `nodes` and, optionally, `poses`, `clips`, `machine` and `bindings`, with the same meaning as at the top level and its own namespace: node ids, clip names, layer names and inputs are local to it. Components share the document's `palette` and `fonts`. A component may place instances of other components, up to four levels deep and never in a cycle (`E191`).
+- **An `instance` node** places a private copy: `{ "type": "instance", "of": "<component>", "inputs": { … } }`. It has a group's transform, `opacity`, `visible` and `clip`, all animatable by its parent in the usual way, and no children of its own. (`blend` is a property of what a shape draws; on a group or an instance it does nothing, and lint reports it as `L218`.) Every instance has its own state machine, springs, particles and random streams (seeded from the document seed and the instance's path).
+- **Local space**: inside an instance the origin is the instance's own; `pointer.x`, `pointer.y` and the pointer velocities are the pointer mapped into that local space. `pointer.present`, `pointer.inside`, `pointer.down` and `pointer.idle` are the same everywhere.
+- **Inputs go down.** `inputs` maps a component input to a JSON number or boolean (a constant) or, for number and bool inputs, an expression string evaluated in the *parent's* scope on every step. For a trigger input the expression is a condition, and the trigger fires on each step where it turns from false to true. For a string input the value is a template (`"Hello ${name}"`, `"${count:0} new"`) evaluated in the parent's scope. Inputs that are not mapped keep their defaults, and a parent action may drive them: `{ "fire": "s1.pop" }`, `{ "set": { "s1.on": true } }`. A mapping, where present, is applied on every step and therefore wins over `set`. An unknown input or a value of the wrong type is `E192`.
+- **Events come up.** An event emitted inside an instance reaches the host with `source` set to the instance's path (`"s1"`, or `"tabs/t2"` when nested). The parent can react with a listener `{ "on": "event", "from": "s1", "name": "done", "do": [ … ] }` (omit `from` to hear any direct child). Such listeners run at the start of the parent's next step: the one-step delay keeps the order of evaluation simple and identical in every engine.
+- **Pointer events.** Hit testing is global and front-most first. A listener in the scope that owns the hit shape runs before any listener of an enclosing scope, and unless it sets `pass: true` the enclosing scopes do not receive the event. A parent listener with `target: "s1"` matches when any shape of that instance is hit.
+- **Order inside one `advance`**: (1) queued pointer events are dispatched, each listener running in the scope that owns it; (2) the root handles child events from the previous step, then evaluates its layers and bindings; (3) each instance, in document order, receives its mapped inputs — evaluated against the parent's values from this step — and then runs (2) and (3) itself. Events reach the host in the order they were emitted, a parent's before its children's within a step.
+- **From the outside**: `value("s1/shape.fill")`, `worldBounds("s1/shape")`, the ids returned by `hitTest` and the `id` of display-list operations use `/`-separated paths. Clips, poses and bindings of a parent cannot target a node inside an instance (`E193`): the component's inputs are its interface.
+- **Rest**: §19 applies to every instance separately; the document is settled when all of them and the root are.
+- **Limits**: at most 1,000 instances after expansion (`E170`); their nodes count toward the node limit. `E190` is an unknown component in `of`. Lint `L217`: a component that is never placed.
+- **Tools**: `inspect` shows instances as subtrees; `sheet --component <name>` renders one component alone, with `--set` addressing its inputs; `describe` prints each component's inputs and events; Studio lists instances in the tree and their layers in the Machine panel.

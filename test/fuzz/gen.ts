@@ -10,10 +10,12 @@ import type {
   Binding,
   Clip,
   Color,
+  ComponentDef,
   Ease,
   EmitterNode,
   GroupNode,
   InputDef,
+  InstanceNode,
   Keyframe,
   Layer,
   Listener,
@@ -228,10 +230,18 @@ function randomStroke(rng: SeededRng, paletteKeys: string[], features: SpecFeatu
     }
   }
   if (features.strokeTrim && chance(rng, 0.45)) {
-    const ts = round2(rng.range(0, 0.4));
-    const te = round2(rng.range(ts + 0.1, 1));
-    stroke.trimStart = ts;
-    stroke.trimEnd = te;
+    if (chance(rng, 0.25)) {
+      // Exercise §3.3 rev 0.2.4 empty-span threshold (1e-9) with spans across 1e-15..1e-8
+      const ts = chance(rng, 0.5) ? 0 : round2(rng.range(0, 0.4));
+      const span = Math.pow(10, rng.range(-15, -8));
+      stroke.trimStart = ts;
+      stroke.trimEnd = ts + span;
+    } else {
+      const ts = round2(rng.range(0, 0.4));
+      const te = round2(rng.range(ts + 0.1, 1));
+      stroke.trimStart = ts;
+      stroke.trimEnd = te;
+    }
     if (chance(rng, 0.5)) stroke.trimOffset = round2(rng.range(-0.5, 0.5));
   }
   return stroke;
@@ -250,6 +260,7 @@ function addBaseTransform(rng: SeededRng, node: Partial<Node>, cx: number, cy: n
 
 export function generateCase(seed: number, features: SpecFeatures): GeneratedCase {
   const rng = new SeededRng(seed);
+  const canRest = features.restAndStrings021 && chance(rng, 0.45);
   const width = pick(rng, [200, 300, 400]);
   const height = pick(rng, [200, 300, 400]);
 
@@ -430,7 +441,7 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       return g;
     }
 
-    if (emitterIds.length < 1 && chance(rng, 0.22)) {
+    if (!canRest && emitterIds.length < 1 && chance(rng, 0.22)) {
       return makeEmitter(id, approxX, approxY);
     }
     return makeShape(id, approxX, approxY);
@@ -540,8 +551,9 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
   for (let i = 0; i < clipCount; i++) {
     const cName = `c${i}`;
     const numericOnly = i < 2;
-    const duration = round2(rng.range(0.3, 1.4));
-    const loop: NonNullable<Clip["loop"]> = i === 0 ? "once" : pick(rng, ["once", "loop", "pingpong"] as const);
+    const duration = canRest ? round2(rng.range(0.15, 0.5)) : round2(rng.range(0.3, 1.4));
+    const loop: NonNullable<Clip["loop"]> =
+      canRest || i === 0 ? "once" : pick(rng, ["once", "loop", "pingpong"] as const);
     const tracks: Record<string, Keyframe[]> = {};
     const trackCount = int(rng, 1, 3);
 
@@ -594,7 +606,7 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
     }
 
     // Optional oscillators
-    if (chance(rng, 0.5)) {
+    if (!canRest && chance(rng, 0.5)) {
       const m = pick(rng, allMetas);
       const prop = pick(rng, m.numericProps.filter((p) => p !== "opacity" && p !== "rate" && !p.startsWith("stroke.trim")));
       if (prop) {
@@ -640,6 +652,7 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
   const triggerInputs: string[] = [];
   const boolInputs: string[] = [];
   const numInputs: string[] = [];
+  const stringInputs: string[] = [];
 
   const nTrig = int(rng, 1, 2);
   for (let i = 0; i < nTrig; i++) {
@@ -662,6 +675,29 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       ? { type: "number", default: round2(rng.range(0, 1)), min: 0, max: 1, ...smoothOpt }
       : { type: "number", default: round2(rng.range(-2, 2)), ...smoothOpt };
     numInputs.push(name);
+  }
+  const FUZZ_STRINGS = [
+    "",
+    "Hi",
+    "Wisp 0.2.1",
+    "Line 1\nLine 2",
+    "a + 1 * b",
+    "\x00Tab\tCR\r\nOK\x7f\u0085!",
+    "A😀B🚀C🎉D",
+    "AV To Café 1234567890",
+    "Saved!",
+  ];
+  if (features.restAndStrings021) {
+    const nStr = int(rng, 1, 2);
+    for (let i = 0; i < nStr; i++) {
+      const name = `str${i}`;
+      inputs[name] = {
+        type: "string",
+        default: pick(rng, FUZZ_STRINGS),
+        maxLength: int(rng, 4, 24),
+      };
+      stringInputs.push(name);
+    }
   }
 
   const randomConditionExpr = (allowTrigger: boolean): string => {
@@ -689,9 +725,11 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
         out.push({ emit: `${tag}_e${i}` });
       } else if (r < 0.55 && boolInputs.length > 0) {
         out.push({ toggle: pick(rng, boolInputs) });
-      } else if (r < 0.8 && numInputs.length > 0) {
+      } else if (r < 0.72 && numInputs.length > 0) {
         const vn = pick(rng, numInputs);
         out.push({ set: { [vn]: round2(rng.range(0, 1)) } });
+      } else if (r < 0.86 && stringInputs.length > 0) {
+        out.push({ set: { [pick(rng, stringInputs)]: pick(rng, FUZZ_STRINGS) } });
       } else if (triggerInputs.length > 0) {
         out.push({ fire: pick(rng, triggerInputs) });
       } else {
@@ -834,8 +872,12 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
     const mixLayer = pick(rng, layerNames);
     const mixState = pick(rng, layerStates.get(mixLayer)!);
     const atoms: string[] = [
-      `sin(time * ${round2(rng.range(1, 5))}) * ${round2(rng.range(2, 15))}`,
-      `noise(time * ${round2(rng.range(0.5, 3))}) * 10`,
+      ...(canRest
+        ? []
+        : [
+            `sin(time * ${round2(rng.range(1, 5))}) * ${round2(rng.range(2, 15))}`,
+            `noise(time * ${round2(rng.range(0.5, 3))}) * 10`,
+          ]),
       `clamp(pointer.x / ${width}, 0, 1) * 20`,
       `clamp(pointer.vx / 200, -1, 1) * 8`,
       `lerp(-10, 10, ${pick(rng, numInputs)})`,
@@ -939,12 +981,19 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
     bindings,
   };
 
-  if (features.text02 && chance(rng, 0.7)) {
+  if (features.text02 && (features.restAndStrings021 || chance(rng, 0.7))) {
     const vn = numInputs[0] ?? "0";
+    const sn = stringInputs[0];
+    const templates = [
+      `AV ${"${" + vn + ":1}"}°`,
+      `Hi\n${"${" + vn + "}"}`,
+      `To Café`,
+      ...(sn ? [`${"${" + sn + "}"}`, `Hi ${"${" + sn + "}"} (${"${" + vn + ":1}"}) $${"${" + sn + "}"}`] : []),
+    ];
     const tNode: TextNode = {
       id: `n${nextNodeNum++}`,
       type: "text",
-      text: pick(rng, [`AV ${"${" + vn + ":1}"}°`, `Hi\n${"${" + vn + "}"}`, `To Café`]),
+      text: sn && chance(rng, 0.75) ? pick(rng, templates.slice(3)) : pick(rng, templates),
       font: "ui",
       size: round2(rng.range(16, 42)),
       at: [round2(width * 0.5), round2(height * 0.5)],
@@ -954,6 +1003,278 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       fill: randomColor(rng, paletteKeys),
     };
     doc.nodes.push(tNode);
+  }
+
+  // 8b. Components (SPEC §21, 0.2.2+)
+  if (features.components022 && chance(rng, 0.85)) {
+    const vn = numInputs[0]!;
+    const bn = boolInputs[0]!;
+    const sn = stringInputs[0];
+    const offColor = randomColor(rng, paletteKeys);
+    const onColor = randomColor(rng, paletteKeys);
+
+    const chipNodes: Node[] = [
+      {
+        id: "bg",
+        type: "rect",
+        cx: 0,
+        cy: 0,
+        width: 44,
+        height: 44,
+        radius: 6,
+        fill: offColor,
+      },
+      {
+        id: "dot",
+        type: "ellipse",
+        cx: 0,
+        cy: 0,
+        rx: 6,
+        ry: 6,
+        fill: onColor,
+      },
+    ];
+    if (features.text02 && chance(rng, 0.7)) {
+      chipNodes.push({
+        id: "lbl",
+        type: "text",
+        text: "${label}",
+        font: "ui",
+        size: 14,
+        at: [0, 4],
+        align: "center",
+        fill: "#ffffff",
+      });
+    }
+
+    const chipBindings: Binding[] = [
+      {
+        target: "dot.x",
+        expr: chance(rng, 0.5) ? `lookX("dot", 8, 90)` : `clamp(level, -1, 2) * 8`,
+        mode: "set",
+        spring: { smooth: 0.1 },
+      },
+    ];
+    if (!canRest && chance(rng, 0.4)) {
+      chipBindings.push({
+        target: "dot.y",
+        expr: "sin(time * 2) * 3",
+        mode: "add",
+      });
+    }
+
+    const chipComp: ComponentDef = {
+      nodes: chipNodes,
+      clips: {
+        lit: {
+          duration: 0.18,
+          loop: "once",
+          tracks: {
+            "bg.fill": onColor,
+            "dot.scale": 1.3,
+          },
+        },
+        pop: {
+          duration: 0.16,
+          loop: "once",
+          tracks: {
+            "bg.scale": [
+              { t: 0, v: 1 },
+              { t: 0.08, v: 1.22 },
+              { t: 0.16, v: 1 },
+            ],
+          },
+          events: [{ t: 0.08, name: "popMid" }],
+        },
+      },
+      machine: {
+        inputs: {
+          on: { type: "bool", default: false },
+          level: { type: "number", default: 0, min: -2, max: 5, ...(chance(rng, 0.4) ? { smooth: 0.1 } : {}) },
+          pop: { type: "trigger" },
+          label: { type: "string", default: "ok", maxLength: 24 },
+        },
+        layers: [
+          {
+            name: "main",
+            initial: "off",
+            states: { off: {}, on: { clip: "lit" } },
+            transitions: [
+              { from: "off", to: "on", when: "on", duration: 0.08 },
+              { from: "on", to: "off", when: "!on", duration: 0.08 },
+            ],
+          },
+          {
+            name: "fx",
+            initial: "rest",
+            states: {
+              rest: {},
+              popping: { clip: "pop", onEnter: [{ emit: "popped" }] },
+            },
+            transitions: [
+              { from: "rest", to: "popping", when: "pop", duration: 0 },
+              { from: "popping", to: "rest", onDone: true, duration: 0 },
+            ],
+          },
+        ],
+        listeners: [
+          {
+            on: "click",
+            target: "bg",
+            pass: chance(rng, 0.5),
+            do: [{ emit: "chipClick" }],
+          },
+        ],
+      },
+      bindings: chipBindings,
+    };
+
+    const components: Record<string, ComponentDef> = { chip: chipComp };
+
+    const useNested = chance(rng, 0.65);
+    if (useNested) {
+      components.holder = {
+        nodes: [
+          {
+            id: "frame",
+            type: "rect",
+            cx: 0,
+            cy: 0,
+            width: 58,
+            height: 58,
+            fill: offColor,
+            opacity: 0.4,
+          },
+          {
+            id: "inner",
+            type: "instance",
+            of: "chip",
+            x: 8,
+            y: -4,
+            rotation: round2(rng.range(-25, 25)),
+            inputs: {
+              on: "active",
+              level: "lvl * 0.8",
+              pop: "lvl >= 0.7",
+              label: "${tag}",
+            },
+          },
+        ],
+        machine: {
+          inputs: {
+            active: { type: "bool", default: false },
+            lvl: { type: "number", default: 0 },
+            tag: { type: "string", default: "N", maxLength: 16 },
+          },
+          layers: [{ name: "h", initial: "idle", states: { idle: {} } }],
+          listeners: [
+            {
+              on: "event",
+              from: "inner",
+              name: "chipClick",
+              do: [{ emit: "nestedClick" }],
+            },
+          ],
+        },
+      };
+    }
+
+    doc.components = components;
+
+    const c0x = round2(width * 0.25);
+    const c0y = round2(height * 0.5);
+    const c1x = round2(width * 0.5);
+    const c1y = round2(height * 0.5);
+    const c2x = round2(width * 0.75);
+    const c2y = round2(height * 0.5);
+
+    const inst0: InstanceNode = {
+      id: "c0",
+      type: "instance",
+      of: "chip",
+      x: c0x,
+      y: c0y,
+      rotation: round2(rng.range(-30, 30)),
+      scaleX: round2(rng.range(0.8, 1.25)),
+      scaleY: round2(rng.range(0.8, 1.25)),
+      inputs: {
+        on: `${bn} || ${vn} >= 0.4`,
+        level: `${vn} * 2`,
+        pop: `${vn} >= 0.7`,
+        label: sn ? `${"${" + sn + "}"}` : `v${"${" + vn + ":1}"}`,
+      },
+    };
+    const inst1: InstanceNode = {
+      id: "c1",
+      type: "instance",
+      of: "chip",
+      x: c1x,
+      y: c1y,
+      inputs: {
+        level: round2(rng.range(0, 1)),
+      },
+    };
+    doc.nodes.push(inst0, inst1);
+    allMetas.push(
+      { id: "c0", type: "instance", approxX: c0x, approxY: c0y, numericProps: ["x", "y", "rotation", "opacity"], colorProps: [], boolProps: ["visible"] },
+      { id: "c1", type: "instance", approxX: c1x, approxY: c1y, numericProps: ["x", "y", "rotation", "opacity"], colorProps: [], boolProps: ["visible"] },
+    );
+
+    if (useNested) {
+      const inst2: InstanceNode = {
+        id: "c2",
+        type: "instance",
+        of: "holder",
+        x: c2x,
+        y: c2y,
+        inputs: {
+          active: bn,
+          lvl: vn,
+          tag: sn ? `T:${"${" + sn + "}"}` : `T:${"${" + vn + ":0}"}`,
+        },
+      };
+      doc.nodes.push(inst2);
+      allMetas.push({
+        id: "c2",
+        type: "instance",
+        approxX: c2x + 8,
+        approxY: c2y - 4,
+        numericProps: ["x", "y", "rotation", "opacity"],
+        colorProps: [],
+        boolProps: ["visible"],
+      });
+    }
+
+    // Event round-trip & parent-targeting-instance listeners
+    doc.machine!.listeners = [
+      ...(doc.machine!.listeners ?? []),
+      {
+        on: "event",
+        from: "c0",
+        name: "chipClick",
+        do: [{ toggle: "c1.on" }, { fire: "c1.pop" }, { set: { [vn]: `clamp(${vn} + 0.35, 0, 1)` } }],
+      },
+      {
+        on: "event",
+        name: "popped",
+        do: [{ emit: "heardPop" }],
+      },
+      {
+        on: "click",
+        target: "c0",
+        do: [{ emit: "parentSawC0" }],
+      },
+      ...(useNested
+        ? [
+            {
+              on: "event" as const,
+              from: "c2",
+              name: "nestedClick",
+              do: [{ toggle: bn }, { set: { "c1.label": "nested" } }],
+            },
+          ]
+        : []),
+    ];
   }
 
   // 9. Drive script
@@ -993,7 +1314,9 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
     } else if (r < 0.87 && triggerInputs.length > 0) {
       steps.push({ kind: "fire", trigger: pick(rng, triggerInputs) });
     } else if (r < 0.95) {
-      if (chance(rng, 0.5) && boolInputs.length > 0) {
+      if (stringInputs.length > 0 && chance(rng, 0.35)) {
+        steps.push({ kind: "setInput", name: pick(rng, stringInputs), value: pick(rng, FUZZ_STRINGS) });
+      } else if (chance(rng, 0.5) && boolInputs.length > 0) {
         steps.push({ kind: "setInput", name: pick(rng, boolInputs), value: chance(rng, 0.5) });
       } else {
         steps.push({ kind: "setInput", name: pick(rng, numInputs), value: round2(rng.range(-0.5, 1.5)) });
@@ -1004,8 +1327,15 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       steps.push({ kind: "forceState", layer: l, state: s });
     }
   }
-  // Always end with an advance so queued events/inputs are exercised
-  steps.push({ kind: "advance", dt: 1 / 60 });
+  // Always end with an advance so queued events/inputs are exercised;
+  // for restable 0.2.1 cases, add a quiet tail so the document reaches rest and exercises the guarantee.
+  if (canRest) {
+    for (let q = 0; q < 120; q++) {
+      steps.push({ kind: "advance", dt: 1 / 60 });
+    }
+  } else {
+    steps.push({ kind: "advance", dt: 1 / 60 });
+  }
 
   return {
     seed,

@@ -100,9 +100,10 @@ fun Wisp(
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> view?.onAppBackgrounded() // sends pointerLeave, then stops
                 Lifecycle.Event.ON_RESUME -> {
-                    val v = view
-                    val allowed = !latestRespect || (v?.systemAnimationsEnabled ?: true)
-                    if (latestPlay && allowed) v?.play()
+                    view?.let { v ->
+                        if (latestPlay && (!latestRespect || v.systemAnimationsEnabled)) v.play() else v.pause()
+                        v.onAppForegrounded()
+                    }
                 }
                 Lifecycle.Event.ON_DESTROY -> view?.release()
                 else -> Unit

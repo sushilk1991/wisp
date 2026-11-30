@@ -1,0 +1,1143 @@
+{
+  "wisp": "0.1",
+  "name": "charts-line",
+  "description": "Interactive 5-point line chart (480×300, Wisp 0.2-preview text). Host contract — inputs: p0..p4 (number 0..100, smooth: 0.20) drive data points, connecting line segments, and live ${pN:0} value labels in lockstep; trigger: replay (also fired on clicking the chart) replays the staggered draw-on entrance and emits replayed.",
+  "artboard": {
+    "width": 480,
+    "height": 300,
+    "background": "$bg"
+  },
+  "palette": {
+    "bg": "#0F1218",
+    "card": "#161C28",
+    "grid": "#252E42",
+    "axis": "#394662",
+    "ink": "#F4F7FC",
+    "muted": "#8F9DB8",
+    "indigo": "#5B6CFF",
+    "indigoBright": "#8290FF",
+    "cyan": "#38BDF8",
+    "emerald": "#22C58B",
+    "amber": "#F5B841",
+    "rose": "#F43F6E"
+  },
+  "nodes": [
+    {
+      "id": "card",
+      "type": "rect",
+      "cx": 240,
+      "cy": 150,
+      "width": 452,
+      "height": 272,
+      "radius": 18,
+      "fill": "$card",
+      "stroke": {
+        "color": "$grid",
+        "width": 1.5
+      }
+    },
+    {
+      "id": "titleText",
+      "type": "text",
+      "text": "CONVERSION TREND",
+      "font": "ui",
+      "size": 11,
+      "at": [
+        34,
+        42
+      ],
+      "align": "left",
+      "letterSpacing": 1.2,
+      "fill": "$muted"
+    },
+    {
+      "id": "avgBadge",
+      "type": "rect",
+      "cx": 398,
+      "cy": 38,
+      "width": 100,
+      "height": 24,
+      "radius": 12,
+      "fill": "#192938"
+    },
+    {
+      "id": "avgText",
+      "type": "text",
+      "text": "${(p0 + p1 + p2 + p3 + p4) / 5:0}%",
+      "font": "ui",
+      "size": 12,
+      "at": [
+        398,
+        42
+      ],
+      "align": "center",
+      "fill": "$cyan"
+    },
+    {
+      "id": "grid75",
+      "type": "path",
+      "d": "M46 129 L434 129",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "grid50",
+      "type": "path",
+      "d": "M46 165 L434 165",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "grid25",
+      "type": "path",
+      "d": "M46 200 L434 200",
+      "stroke": {
+        "color": "$grid",
+        "width": 1,
+        "dash": [
+          4,
+          4
+        ]
+      }
+    },
+    {
+      "id": "axisBase",
+      "type": "path",
+      "d": "M46 236 L434 236",
+      "stroke": {
+        "color": "$axis",
+        "width": 1.5,
+        "cap": "round"
+      }
+    },
+    {
+      "id": "segGroup0",
+      "type": "group",
+      "origin": [
+        72,
+        236
+      ],
+      "children": [
+        {
+          "id": "segLine0",
+          "type": "path",
+          "origin": [
+            72,
+            236
+          ],
+          "d": "M72 236 L156 236",
+          "fill": null,
+          "stroke": {
+            "color": "$cyan",
+            "width": 3.5,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "segGroup1",
+      "type": "group",
+      "origin": [
+        156,
+        236
+      ],
+      "children": [
+        {
+          "id": "segLine1",
+          "type": "path",
+          "origin": [
+            156,
+            236
+          ],
+          "d": "M156 236 L240 236",
+          "fill": null,
+          "stroke": {
+            "color": "$cyan",
+            "width": 3.5,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "segGroup2",
+      "type": "group",
+      "origin": [
+        240,
+        236
+      ],
+      "children": [
+        {
+          "id": "segLine2",
+          "type": "path",
+          "origin": [
+            240,
+            236
+          ],
+          "d": "M240 236 L324 236",
+          "fill": null,
+          "stroke": {
+            "color": "$cyan",
+            "width": 3.5,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "segGroup3",
+      "type": "group",
+      "origin": [
+        324,
+        236
+      ],
+      "children": [
+        {
+          "id": "segLine3",
+          "type": "path",
+          "origin": [
+            324,
+            236
+          ],
+          "d": "M324 236 L408 236",
+          "fill": null,
+          "stroke": {
+            "color": "$cyan",
+            "width": 3.5,
+            "cap": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ptGroup0",
+      "type": "group",
+      "origin": [
+        72,
+        236
+      ],
+      "children": [
+        {
+          "id": "ptHalo0",
+          "type": "ellipse",
+          "origin": [
+            72,
+            236
+          ],
+          "cx": 72,
+          "cy": 236,
+          "rx": 11,
+          "ry": 11,
+          "fill": "$cyan",
+          "opacity": 0.2
+        },
+        {
+          "id": "ptDot0",
+          "type": "ellipse",
+          "cx": 72,
+          "cy": 236,
+          "rx": 5.5,
+          "ry": 5.5,
+          "fill": "$bg",
+          "stroke": {
+            "color": "$cyan",
+            "width": 3
+          }
+        },
+        {
+          "id": "ptVal0",
+          "type": "text",
+          "text": "${p0:0}",
+          "font": "ui",
+          "size": 12,
+          "at": [
+            72,
+            221
+          ],
+          "align": "center",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ptAxis0",
+      "type": "text",
+      "text": "Q1",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        72,
+        258
+      ],
+      "align": "center",
+      "fill": "$muted"
+    },
+    {
+      "id": "ptGroup1",
+      "type": "group",
+      "origin": [
+        156,
+        236
+      ],
+      "children": [
+        {
+          "id": "ptHalo1",
+          "type": "ellipse",
+          "origin": [
+            156,
+            236
+          ],
+          "cx": 156,
+          "cy": 236,
+          "rx": 11,
+          "ry": 11,
+          "fill": "$cyan",
+          "opacity": 0.2
+        },
+        {
+          "id": "ptDot1",
+          "type": "ellipse",
+          "cx": 156,
+          "cy": 236,
+          "rx": 5.5,
+          "ry": 5.5,
+          "fill": "$bg",
+          "stroke": {
+            "color": "$cyan",
+            "width": 3
+          }
+        },
+        {
+          "id": "ptVal1",
+          "type": "text",
+          "text": "${p1:0}",
+          "font": "ui",
+          "size": 12,
+          "at": [
+            156,
+            221
+          ],
+          "align": "center",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ptAxis1",
+      "type": "text",
+      "text": "Q2",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        156,
+        258
+      ],
+      "align": "center",
+      "fill": "$muted"
+    },
+    {
+      "id": "ptGroup2",
+      "type": "group",
+      "origin": [
+        240,
+        236
+      ],
+      "children": [
+        {
+          "id": "ptHalo2",
+          "type": "ellipse",
+          "origin": [
+            240,
+            236
+          ],
+          "cx": 240,
+          "cy": 236,
+          "rx": 11,
+          "ry": 11,
+          "fill": "$cyan",
+          "opacity": 0.2
+        },
+        {
+          "id": "ptDot2",
+          "type": "ellipse",
+          "cx": 240,
+          "cy": 236,
+          "rx": 5.5,
+          "ry": 5.5,
+          "fill": "$bg",
+          "stroke": {
+            "color": "$cyan",
+            "width": 3
+          }
+        },
+        {
+          "id": "ptVal2",
+          "type": "text",
+          "text": "${p2:0}",
+          "font": "ui",
+          "size": 12,
+          "at": [
+            240,
+            221
+          ],
+          "align": "center",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ptAxis2",
+      "type": "text",
+      "text": "Q3",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        240,
+        258
+      ],
+      "align": "center",
+      "fill": "$muted"
+    },
+    {
+      "id": "ptGroup3",
+      "type": "group",
+      "origin": [
+        324,
+        236
+      ],
+      "children": [
+        {
+          "id": "ptHalo3",
+          "type": "ellipse",
+          "origin": [
+            324,
+            236
+          ],
+          "cx": 324,
+          "cy": 236,
+          "rx": 11,
+          "ry": 11,
+          "fill": "$cyan",
+          "opacity": 0.2
+        },
+        {
+          "id": "ptDot3",
+          "type": "ellipse",
+          "cx": 324,
+          "cy": 236,
+          "rx": 5.5,
+          "ry": 5.5,
+          "fill": "$bg",
+          "stroke": {
+            "color": "$cyan",
+            "width": 3
+          }
+        },
+        {
+          "id": "ptVal3",
+          "type": "text",
+          "text": "${p3:0}",
+          "font": "ui",
+          "size": 12,
+          "at": [
+            324,
+            221
+          ],
+          "align": "center",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ptAxis3",
+      "type": "text",
+      "text": "Q4",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        324,
+        258
+      ],
+      "align": "center",
+      "fill": "$muted"
+    },
+    {
+      "id": "ptGroup4",
+      "type": "group",
+      "origin": [
+        408,
+        236
+      ],
+      "children": [
+        {
+          "id": "ptHalo4",
+          "type": "ellipse",
+          "origin": [
+            408,
+            236
+          ],
+          "cx": 408,
+          "cy": 236,
+          "rx": 11,
+          "ry": 11,
+          "fill": "$cyan",
+          "opacity": 0.2
+        },
+        {
+          "id": "ptDot4",
+          "type": "ellipse",
+          "cx": 408,
+          "cy": 236,
+          "rx": 5.5,
+          "ry": 5.5,
+          "fill": "$bg",
+          "stroke": {
+            "color": "$cyan",
+            "width": 3
+          }
+        },
+        {
+          "id": "ptVal4",
+          "type": "text",
+          "text": "${p4:0}",
+          "font": "ui",
+          "size": 12,
+          "at": [
+            408,
+            221
+          ],
+          "align": "center",
+          "fill": "$ink"
+        }
+      ]
+    },
+    {
+      "id": "ptAxis4",
+      "type": "text",
+      "text": "Q5",
+      "font": "ui",
+      "size": 10,
+      "at": [
+        408,
+        258
+      ],
+      "align": "center",
+      "fill": "$muted"
+    }
+  ],
+  "clips": {
+    "drawLine": {
+      "duration": 1,
+      "loop": "once",
+      "tracks": {
+        "segLine0.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "segLine1.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.15,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.39,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "segLine2.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.54,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "segLine3.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.45,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.69,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "ptGroup0.scaleX": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.22,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.34,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup0.scaleY": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.22,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.34,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup0.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "ptGroup1.scaleX": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.14,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.36,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.48,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup1.scaleY": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.14,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.36,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.48,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup1.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.36,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "ptGroup2.scaleX": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.28,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.5,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.62,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup2.scaleY": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.28,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.5,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.62,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup2.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.28,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.5,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "ptGroup3.scaleX": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.42,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.64,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.76,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup3.scaleY": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.42,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.64,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.76,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup3.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.64,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ],
+        "ptGroup4.scaleX": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.56,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.78,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup4.scaleY": [
+          {
+            "t": 0,
+            "v": 0.08
+          },
+          {
+            "t": 0.56,
+            "v": 0.08,
+            "ease": "hold"
+          },
+          {
+            "t": 0.78,
+            "v": 1.15,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.9,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptGroup4.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.56,
+            "v": 0,
+            "ease": "hold"
+          },
+          {
+            "t": 0.78,
+            "v": 1,
+            "ease": "outSine"
+          }
+        ]
+      }
+    },
+    "haloPulse": {
+      "duration": 2.8,
+      "loop": "loop",
+      "tracks": {
+        "ptHalo4.scaleX": [
+          {
+            "t": 0,
+            "v": 0.9
+          },
+          {
+            "t": 1.4,
+            "v": 1.45,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.8,
+            "v": 0.9,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptHalo4.scaleY": [
+          {
+            "t": 0,
+            "v": 0.9
+          },
+          {
+            "t": 1.4,
+            "v": 1.45,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.8,
+            "v": 0.9,
+            "ease": "inOutSine"
+          }
+        ],
+        "ptHalo4.opacity": [
+          {
+            "t": 0,
+            "v": 0.35
+          },
+          {
+            "t": 1.4,
+            "v": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.8,
+            "v": 0.35,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "p0": {
+        "type": "number",
+        "default": 32,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.2,
+        "note": "Point 0 value (0..100)"
+      },
+      "p1": {
+        "type": "number",
+        "default": 64,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.2,
+        "note": "Point 1 value (0..100)"
+      },
+      "p2": {
+        "type": "number",
+        "default": 48,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.2,
+        "note": "Point 2 value (0..100)"
+      },
+      "p3": {
+        "type": "number",
+        "default": 86,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.2,
+        "note": "Point 3 value (0..100)"
+      },
+      "p4": {
+        "type": "number",
+        "default": 74,
+        "min": 0,
+        "max": 100,
+        "smooth": 0.2,
+        "note": "Point 4 value (0..100)"
+      },
+      "replay": {
+        "type": "trigger",
+        "note": "Replays the staggered line draw-on entrance"
+      }
+    },
+    "layers": [
+      {
+        "name": "ambient",
+        "initial": "alive",
+        "states": {
+          "alive": {
+            "clip": "haloPulse"
+          }
+        }
+      },
+      {
+        "name": "entrance",
+        "initial": "entering",
+        "states": {
+          "entering": {
+            "clip": "drawLine",
+            "onEnter": [
+              {
+                "emit": "replayed"
+              }
+            ]
+          },
+          "ready": {}
+        },
+        "transitions": [
+          {
+            "from": "entering",
+            "to": "ready",
+            "onDone": true,
+            "duration": 0.1
+          },
+          {
+            "from": "ready",
+            "to": "entering",
+            "when": "replay",
+            "duration": 0.08
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "click",
+        "do": [
+          {
+            "fire": "replay"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "segGroup0.y",
+      "expr": "-(clamp(p0, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup0.rotation",
+      "expr": "deg(atan2(((clamp(p0, 0, 100) / 100 * 142) - (clamp(p1, 0, 100) / 100 * 142)), 84))",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup0.scaleX",
+      "expr": "sqrt(7056 + pow(((clamp(p0, 0, 100) / 100 * 142) - (clamp(p1, 0, 100) / 100 * 142)), 2)) / 84",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup1.y",
+      "expr": "-(clamp(p1, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup1.rotation",
+      "expr": "deg(atan2(((clamp(p1, 0, 100) / 100 * 142) - (clamp(p2, 0, 100) / 100 * 142)), 84))",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup1.scaleX",
+      "expr": "sqrt(7056 + pow(((clamp(p1, 0, 100) / 100 * 142) - (clamp(p2, 0, 100) / 100 * 142)), 2)) / 84",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup2.y",
+      "expr": "-(clamp(p2, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup2.rotation",
+      "expr": "deg(atan2(((clamp(p2, 0, 100) / 100 * 142) - (clamp(p3, 0, 100) / 100 * 142)), 84))",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup2.scaleX",
+      "expr": "sqrt(7056 + pow(((clamp(p2, 0, 100) / 100 * 142) - (clamp(p3, 0, 100) / 100 * 142)), 2)) / 84",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup3.y",
+      "expr": "-(clamp(p3, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup3.rotation",
+      "expr": "deg(atan2(((clamp(p3, 0, 100) / 100 * 142) - (clamp(p4, 0, 100) / 100 * 142)), 84))",
+      "mode": "set"
+    },
+    {
+      "target": "segGroup3.scaleX",
+      "expr": "sqrt(7056 + pow(((clamp(p3, 0, 100) / 100 * 142) - (clamp(p4, 0, 100) / 100 * 142)), 2)) / 84",
+      "mode": "set"
+    },
+    {
+      "target": "ptGroup0.y",
+      "expr": "-(clamp(p0, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "ptGroup1.y",
+      "expr": "-(clamp(p1, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "ptGroup2.y",
+      "expr": "-(clamp(p2, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "ptGroup3.y",
+      "expr": "-(clamp(p3, 0, 100) / 100 * 142)",
+      "mode": "set"
+    },
+    {
+      "target": "ptGroup4.y",
+      "expr": "-(clamp(p4, 0, 100) / 100 * 142)",
+      "mode": "set"
+    }
+  ],
+  "fonts": {"ui":{"data":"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"}}
+}

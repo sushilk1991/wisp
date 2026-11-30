@@ -57,6 +57,7 @@ const NODE_EXTRA_PROPS: Record<Node["type"], Record<string, PropKind>> = {
     size: "number",
     letterSpacing: "number",
   },
+  instance: {},
 };
 
 export type GradientPropRef =
@@ -195,7 +196,7 @@ export function getRestPropValue(node: Node, prop: string): Value | undefined {
     return undefined;
   }
 
-  if (node.type === "group") return undefined;
+  if (node.type === "group" || node.type === "instance") return undefined;
 
   const shape = node as ShapeNode;
   switch (prop) {

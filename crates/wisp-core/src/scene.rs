@@ -5,12 +5,14 @@ use crate::expr::{self, Expr, Rng};
 use crate::font::Font;
 use crate::geometry::{self, lerp, Bounds, Segment, IDENTITY};
 use crate::model::*;
+use crate::rest::ClockReads;
 use crate::text::{Part, Template};
 use std::sync::Arc;
 
 const NO_PARENT: usize = usize::MAX;
 const CLEAR: Rgba = [0.0; 4];
 
+#[derive(Clone)]
 pub(crate) struct Scene {
     nodes: Vec<NodeData>,
     fonts: Map<Font>,
@@ -19,12 +21,16 @@ pub(crate) struct Scene {
     pub property_names: Vec<String>,
     pub rest: Vec<Animated>,
     world: Vec<World>,
-    hit_nodes: Vec<(usize, usize)>,
+    pub hit_nodes: Vec<(usize, usize)>,
+    pub placements: Vec<(usize, usize)>,
+    emitters: Vec<usize>,
+    text_clocks: Vec<(usize, ClockReads)>,
     pub list: DisplayList,
 }
 
 pub(crate) type HitRank = (usize, usize);
 
+#[derive(Clone)]
 struct NodeData {
     id: Arc<str>,
     parent: usize,
@@ -36,17 +42,20 @@ struct NodeData {
     kind: Kind,
 }
 
+#[derive(Clone)]
 enum Kind {
     Group,
+    Instance,
     Shape(StyledShape, ShapeSource),
     Emitter(Box<EmitterData>),
 }
 
+#[derive(Clone)]
 enum ShapeSource {
     Path(usize),
     Ellipse(usize),
     Rect(usize),
-    Text(Box<TextSource>),
+    Text(Arc<TextSource>),
 }
 
 struct TextSource {
@@ -56,6 +65,7 @@ struct TextSource {
     template: Template,
 }
 
+#[derive(Clone)]
 struct StyledShape {
     fill: Option<ResolvedPaint>,
     gradient_base: Option<usize>,
@@ -350,6 +360,9 @@ impl Scene {
             rest: Vec::new(),
             world: Vec::new(),
             hit_nodes: Vec::new(),
+            placements: Vec::new(),
+            emitters: Vec::new(),
+            text_clocks: Vec::new(),
             list: DisplayList {
                 width: doc.artboard.width,
                 height: doc.artboard.height,
@@ -362,12 +375,25 @@ impl Scene {
             },
         };
         index_nodes(&doc.nodes, &mut scene.by_id);
-        scene.register(&doc.nodes, NO_PARENT, &doc.palette, seed);
+        scene.register(
+            &doc.nodes,
+            NO_PARENT,
+            &doc.palette,
+            seed,
+            doc.machine.as_ref(),
+        );
         scene.world.resize(scene.nodes.len(), World::default());
         scene
     }
 
-    fn register(&mut self, nodes: &[Node], parent: usize, palette: &Map<String>, seed: u32) {
+    fn register(
+        &mut self,
+        nodes: &[Node],
+        parent: usize,
+        palette: &Map<String>,
+        seed: u32,
+        machine: Option<&Machine>,
+    ) {
         use Animated::{Bool, Color, Number, Path};
         for node in nodes {
             let mut field = |name: &str, value| {
@@ -389,6 +415,7 @@ impl Scene {
             field("visible", Bool(t.visible));
             let kind = match &node.kind {
                 NodeKind::Group(_) => Kind::Group,
+                NodeKind::Instance(_) => Kind::Instance,
                 NodeKind::Emitter(emitter) => {
                     let e = &emitter.config;
                     let rate = field("rate", Number(e.rate));
@@ -458,11 +485,14 @@ impl Scene {
                         }
                         Geometry::Text(text) => {
                             style.fill_rule = FillRule::Nonzero;
-                            ShapeSource::Text(Box::new(TextSource {
+                            ShapeSource::Text(Arc::new(TextSource {
                                 size: field("size", Number(text.size)),
                                 spacing: field("letterSpacing", Number(text.letter_spacing)),
                                 style: text.clone(),
-                                template: Template::parse(&text.text).unwrap_or_else(|_| {
+                                template: Template::parse(&text.text, |name| {
+                                    machine.and_then(|machine| machine.string_input(name))
+                                })
+                                .unwrap_or_else(|_| {
                                     Template(vec![Part::Literal(text.text.clone())])
                                 }),
                             }))
@@ -474,8 +504,24 @@ impl Scene {
             };
             self.property.insert(format!("{}.scale", node.id), sx);
             let index = self.nodes.len();
+            let id: Arc<str> = Arc::from(node.id.as_str());
+            match &kind {
+                Kind::Emitter(_) => self.emitters.push(index),
+                Kind::Shape(_, ShapeSource::Text(source)) => {
+                    let mut clock = ClockReads::default();
+                    for part in &source.template.0 {
+                        if let Part::Expression { tree, .. } = part {
+                            clock.include(tree);
+                        }
+                    }
+                    if !clock.is_empty() {
+                        self.text_clocks.push((index, clock));
+                    }
+                }
+                _ => {}
+            }
             self.nodes.push(NodeData {
-                id: Arc::from(node.id.as_str()),
+                id,
                 parent,
                 end: index,
                 origin: t.origin,
@@ -485,7 +531,7 @@ impl Scene {
                 kind,
             });
             if let NodeKind::Group(group) = &node.kind {
-                self.register(&group.children, index, palette, seed);
+                self.register(&group.children, index, palette, seed, machine);
             }
             self.nodes[index].end = self.nodes.len() - 1;
         }
@@ -501,25 +547,69 @@ impl Scene {
         self.by_id.get(id).copied()
     }
 
-    pub fn step_emitters(&mut self, properties: &[Animated], steps: usize, h: f64) {
-        if steps == 0 {
-            return;
-        }
-        for node in &mut self.nodes {
-            if let Kind::Emitter(e) = &mut node.kind {
-                let rate = properties[e.rate].number();
-                for _ in 0..steps {
-                    e.step(rate, h, &node.id);
-                }
+    pub fn id(&self, index: usize) -> &str {
+        &self.nodes[index].id
+    }
+
+    pub fn placement(&self, index: usize) -> (Mat, f64) {
+        let world = &self.world[index];
+        (world.matrix, world.opacity)
+    }
+
+    pub fn covers(&self, target: usize, node: usize) -> bool {
+        (target..=self.nodes[target].end).contains(&node)
+    }
+
+    pub fn count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn reseed(&mut self, seed: u32) {
+        for &index in &self.emitters {
+            let node = &mut self.nodes[index];
+            if let Kind::Emitter(emitter) = &mut node.kind {
+                emitter.rng = Rng::new(stream_seed(seed, &format!("emitter:{}", node.id)));
             }
         }
     }
 
-    pub fn rebuild(
+    pub fn step_emitters(
+        &mut self,
+        properties: &[Animated],
+        steps: usize,
+        h: f64,
+        mut active: impl FnMut(usize),
+    ) {
+        for &index in &self.emitters {
+            let node = &mut self.nodes[index];
+            let Kind::Emitter(e) = &mut node.kind else {
+                unreachable!("compiled emitter")
+            };
+            let rate = properties[e.rate].number();
+            for _ in 0..steps {
+                e.step(rate, h, &node.id);
+            }
+            if rate > 0.0 && rate.is_finite() || !e.particles.is_empty() {
+                active(index);
+            }
+        }
+    }
+
+    pub fn text_clock_blockers(
+        &self,
+        velocity: Point,
+    ) -> impl Iterator<Item = (usize, &'static str)> + '_ {
+        self.text_clocks
+            .iter()
+            .filter_map(move |&(index, clock)| Some((index, clock.blocker(velocity)?)))
+    }
+
+    pub fn rebuild<'a>(
         &mut self,
         values: &[Animated],
         driven: &[bool],
         mut eval: impl FnMut(&Scene, &Expr) -> f64,
+        input: impl Fn(usize) -> &'a str,
     ) {
         for (index, node) in self.nodes.iter().enumerate() {
             let t = |offset: usize| values[node.base + offset].number();
@@ -540,7 +630,7 @@ impl Scene {
             world.opacity = o * t(6).clamp(0.0, 1.0);
             match &node.kind {
                 Kind::Shape(_, ShapeSource::Text(source)) => {
-                    let resolved = source.template.resolve(|tree| eval(self, tree));
+                    let resolved = source.template.resolve(|tree| eval(self, tree), &input);
                     let world = &mut self.world[index];
                     let size = values[source.size].number();
                     let spacing = values[source.spacing].number();
@@ -561,6 +651,7 @@ impl Scene {
 
         self.list.ops.clear();
         self.hit_nodes.clear();
+        self.placements.clear();
         let mut results = DrawResults {
             nodes: &self.nodes,
             world: &self.world,
@@ -568,6 +659,7 @@ impl Scene {
             driven,
             ops: &mut self.list.ops,
             hits: &mut self.hit_nodes,
+            placements: &mut self.placements,
         };
         let mut index = 0;
         while index < results.nodes.len() {
@@ -636,28 +728,11 @@ impl Scene {
     }
 
     fn operation_bounds(&self, op: usize) -> Option<Bounds> {
-        let DrawOp::Path {
-            segs,
-            transform,
-            fill,
-            stroke,
-            ..
-        } = &self.list.ops[op]
-        else {
-            return None;
-        };
-        let bounds = geometry::bounds(segs, *transform)?;
-        if fill.is_none() {
-            let stroke = stroke.as_ref().filter(|stroke| stroke.width > 0.0)?;
-            return Some(
-                bounds.expand(stroke.width * geometry::matrix_max_scale(*transform) * 0.5),
-            );
-        }
-        Some(bounds)
+        operation_bounds(&self.list.ops[op])
     }
 
     fn hit(&self, node: usize, op: usize, point: Point) -> bool {
-        if !self.operation_bounds(op).is_some_and(|b| b.contains(point)) {
+        if !operation_hit(&self.list.ops[op], point) {
             return false;
         }
         let mut ancestor = node;
@@ -673,18 +748,44 @@ impl Scene {
             }
             ancestor = n.parent;
         }
-        let DrawOp::Path {
-            segs,
-            transform,
-            fill,
-            fill_rule,
-            ..
-        } = &self.list.ops[op]
-        else {
-            return false;
-        };
-        fill.is_none() || geometry::point_in_path(segs, *transform, point, *fill_rule)
+        true
     }
+}
+
+pub(crate) fn operation_bounds(op: &DrawOp) -> Option<Bounds> {
+    let DrawOp::Path {
+        segs,
+        transform,
+        fill,
+        stroke,
+        ..
+    } = op
+    else {
+        return None;
+    };
+    let bounds = geometry::bounds(segs, *transform)?;
+    if fill.is_none() {
+        let stroke = stroke.as_ref().filter(|stroke| stroke.width > 0.0)?;
+        return Some(bounds.expand(stroke.width * geometry::matrix_max_scale(*transform) * 0.5));
+    }
+    Some(bounds)
+}
+
+pub(crate) fn operation_hit(op: &DrawOp, point: Point) -> bool {
+    if !operation_bounds(op).is_some_and(|b| b.contains(point)) {
+        return false;
+    }
+    let DrawOp::Path {
+        segs,
+        transform,
+        fill,
+        fill_rule,
+        ..
+    } = op
+    else {
+        return false;
+    };
+    fill.is_none() || geometry::point_in_path(segs, *transform, point, *fill_rule)
 }
 
 fn local(
@@ -748,6 +849,7 @@ struct DrawResults<'a> {
     driven: &'a [bool],
     ops: &'a mut Vec<DrawOp>,
     hits: &'a mut Vec<(usize, usize)>,
+    placements: &'a mut Vec<(usize, usize)>,
 }
 
 impl DrawResults<'_> {
@@ -773,6 +875,7 @@ impl DrawResults<'_> {
         }
         self.push_clip(n.clip);
         match &n.kind {
+            Kind::Instance => self.placements.push((index, self.ops.len())),
             Kind::Group => {
                 let mut i = index + 1;
                 while i <= n.end {
@@ -882,6 +985,7 @@ pub(crate) fn stream_seed(seed: u32, label: &str) -> u32 {
     (seed ^ hash).wrapping_mul(0x9e3779b1) ^ (hash >> 16)
 }
 
+#[derive(Clone)]
 struct EmitterData {
     def: Emitter,
     rate: usize,
@@ -900,6 +1004,7 @@ struct EmitterData {
     particles: Vec<ParticleState>,
 }
 
+#[derive(Clone)]
 struct ParticleState {
     id: Arc<str>,
     position: Point,

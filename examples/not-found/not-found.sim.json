@@ -1,0 +1,81 @@
+{
+  "seed": 4,
+  "fps": 60,
+  "until": 3.4,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        80,
+        90
+      ]
+    },
+    {
+      "at": 0.45,
+      "expect": {
+        "states": {
+          "float": "drifting"
+        },
+        "values": {
+          "pupilL.x": {
+            "lt": -1.5
+          },
+          "head.rotation": {
+            "lt": -1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.65,
+      "pointer": [
+        400,
+        120
+      ]
+    },
+    {
+      "at": 1.05,
+      "expect": {
+        "values": {
+          "pupilL.x": {
+            "gt": 1.5
+          }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "click": [
+        240,
+        174
+      ]
+    },
+    {
+      "at": 1.9,
+      "expect": {
+        "states": {
+          "float": "tumbling"
+        },
+        "events": [
+          "tumbled"
+        ],
+        "drawn": [
+          "tumblePuffs#*"
+        ],
+        "values": {
+          "astro.rotation": {
+            "gt": 100
+          }
+        }
+      }
+    },
+    {
+      "at": 3.2,
+      "expect": {
+        "states": {
+          "float": "drifting"
+        }
+      }
+    }
+  ]
+}

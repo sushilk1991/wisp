@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 pub(crate) enum Part {
     Literal(String),
+    Input(usize),
     Expression { tree: Expr, decimals: Option<u32> },
 }
 
@@ -12,7 +13,10 @@ pub(crate) enum Part {
 pub(crate) struct Template(pub Vec<Part>);
 
 impl Template {
-    pub fn parse(source: &str) -> Result<Self, String> {
+    pub fn parse(
+        source: &str,
+        string_input: impl Fn(&str) -> Option<usize>,
+    ) -> Result<Self, String> {
         let mut parts = Vec::new();
         let mut literal = String::new();
         let mut offset = 0;
@@ -68,6 +72,11 @@ impl Template {
                 }
             };
             let inner = &rest[..close];
+            if let Some(index) = string_input(inner) {
+                parts.push(Part::Input(index));
+                offset = expr_start + close + 1;
+                continue;
+            }
             let (expression, decimals) = if let Some(colon) = last_colon {
                 let spec = inner[colon + 1..].trim().as_bytes();
                 let [digit @ b'0'..=b'6'] = spec else {
@@ -96,15 +105,21 @@ impl Template {
         Ok(Self(parts))
     }
 
-    pub fn resolve(&self, mut eval: impl FnMut(&Expr) -> f64) -> Cow<'_, str> {
+    pub fn resolve<'a, 'input: 'a>(
+        &'a self,
+        mut eval: impl FnMut(&Expr) -> f64,
+        input: impl Fn(usize) -> &'input str,
+    ) -> Cow<'a, str> {
         match self.0.as_slice() {
             [] => Cow::Borrowed(""),
             [Part::Literal(text)] => Cow::Borrowed(text),
+            [Part::Input(index)] => Cow::Borrowed(input(*index)),
             parts => {
                 let mut resolved = String::new();
                 for part in parts {
                     match part {
                         Part::Literal(text) => resolved.push_str(text),
+                        Part::Input(index) => resolved.push_str(input(*index)),
                         Part::Expression { tree, decimals } => {
                             resolved.push_str(&format_number(eval(tree), *decimals));
                         }
@@ -171,9 +186,12 @@ mod tests {
 
     #[test]
     fn escape_quotes_and_ternary_colons() {
-        let text = Template::parse(r#"é $${literal} ${state("x:y}", "b") ? 2 : 1:2}"#).unwrap();
-        assert_eq!(text.resolve(|_| 1.25), "é ${literal} 1.25");
-        assert!(Template::parse("😀 ${3:9}")
+        let text = Template::parse(r#"é $${literal} ${state("x:y}", "b") ? 2 : 1:2}"#, |_| {
+            None
+        })
+        .unwrap();
+        assert_eq!(text.resolve(|_| 1.25, |_| ""), "é ${literal} 1.25");
+        assert!(Template::parse("😀 ${3:9}", |_| None)
             .unwrap_err()
             .contains("offset 7"));
     }

@@ -145,7 +145,7 @@ export function expandScaleAlias(propPath: string): string[] {
 
 /** Resolve all poses with `$extends` inheritance and `scale` expansion. */
 export function compilePoses(
-  doc: WispDoc,
+  doc: Pick<WispDoc, "poses" | "palette">,
   nodeMap: Map<string, Node>,
 ): Map<string, Map<string, { kind: PropKind; value: InternalValue }>> {
   const rawPoses = doc.poses ?? {};
@@ -199,9 +199,9 @@ export function compilePoses(
   return out;
 }
 
-/** Compile all clips in a document into fast sampling structures. */
+/** Compile all clips in a document or component into fast sampling structures. */
 export function compileClips(
-  doc: WispDoc,
+  doc: Pick<WispDoc, "clips" | "palette">,
   nodeMap: Map<string, Node>,
   compiledPoses: Map<string, Map<string, { kind: PropKind; value: InternalValue }>>,
 ): Map<string, CompiledClip> {

@@ -1,4 +1,4 @@
-# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.1.9 · 0.2.0-preview
+# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.2.4
 
 This is the long-form workflow. The single file an agent should load first is
 [`skills/wisp/SKILL.md`](../skills/wisp/SKILL.md); this document explains *why* the recipes look the
@@ -98,9 +98,10 @@ For each layer write down: the states, what each drives, how it is entered, how 
 Timings come from the craft sheet (idle 1.6–2.4 s, blink 0.18–0.25 s every 2.5–5.5 s, saccades
 0.08–0.12 s, head lag 0.08–0.16 s, shake 0.6–0.85 s, arms 1.5–3 Hz, legs 1–2 Hz). Use those numbers
 directly in `duration`, `after` and keyframe times — they are the difference between "alive" and
-"obviously generated". One qualification: the blink timing assumes you also handle its transition
-`duration` and the continuity limits (§4) — a scale-blink authored at craft speed will trip `L210`
-unless the sim script declares it (recipe §4.2 in the skill guide shows both parts).
+"obviously generated". One qualification: a sub-0.3 s clip is shorter than the default 0.2 s
+transition crossfade, so set the transition's `duration` explicitly or the eyes only half-close in
+playback while the `--states` sheet (which forces the state) looks perfect (§5 below). Craft-speed
+*smooth* motion no longer needs a continuity exemption: `L210` reports pops, not speed (§4).
 
 ## 4. Choosing springs and easings
 
@@ -123,30 +124,76 @@ vibrates. Animate the clip, or bind it — not both.
 that reads `wx`/`wy`/`lookX` of a node it also moves without a spring (a one-step feedback loop that
 will jitter).
 
-**Budget motion against the continuity limits (`L210`, spec §11).** At 60 fps a frame may change a
-property by at most: rotation 14°, position 16 px, scale 0.25, opacity 0.4. Two places where this
-bites authors who did everything else right:
+**`L210` reports pops, not speed (spec §11, revision 0.2.3).** A pop is a *burst* of one, two or
+three consecutive frames, each changing a property by more than its limit (rotation > 14°, position >
+16 px, scale > 0.25, opacity > 0.4 at 60 fps), whose smallest change is more than 2.5× the larger of
+the changes on the frame just before the burst and the frame just after it (a frame outside the
+script counts as no change, so a jump on the first or last frame is still a pop). Read that as "a
+value that steps", and it tells you where to look:
 
-- **Springs over long distances.** A `{smooth: T}` follow's peak speed scales with
-  `distance / T`, not with the body part. The "pupils 0.05–0.08" values above are safe because a
-  pupil only ever travels ~20 px; the same `T: 0.08` on a caret bar that can jump 288 px peaked at
-  ~47 px/frame in sim (limit 16) and needed `T ≈ 0.28`. Rule of thumb for a binding whose target
-  can jump the full distance `D` px: start with `T ≳ D/1000` seconds and confirm with
-  `--check-continuity` on a script that makes the full jump.
-- **Eased keyframes and crossfades.** Peak per-frame slope ≈ `(range / seconds / 60) × peak factor`,
-  where the peak factor is ~1.6 for `inOutSine`, 2 for `inQuad`/`outQuad`, and 4+ for `outBack`
-  (it front-loads). A 193° arm swing in 0.38 s with `outBack` peaked at 37°/frame; 0.55 s with
-  `inOutSine` peaks at ~9°. For big rotations, pick the duration from the limit, then the ease.
+- **A full-screen slide is legal at craft speed.** 390 px in 0.3 s peaks near 34 px/frame; every
+  neighbouring frame changes by a similar amount, so the check passes. A four-frame blink (65 px in
+  0.067 s) and an eased arrival (`10, 20, 40, 60, 0` px per frame) pass for the same reason, and so
+  does sustained motion four or more frames long. None of them needs a `continuity` exemption any
+  more, and raising `smooth` to "get under 16 px/frame" is solving a problem that no longer exists.
+- **A teleport split over two or three frames is still a pop.** Changes `0, 200, 200, 0` look
+  continuous to a single-frame rule, because each big frame's neighbour is equally big; a burst sees
+  the zeros around the pair. The same holds for a three-frame smeared cut (`0, 130, 130, 130, 0`).
+- **Springs cannot pop.** A `{smooth: T}` follow leaves rest at zero velocity and the change per
+  frame is continuous, so distance alone never trips the check — even a 858 px two-screen jump. Tune
+  `T` for how the motion reads (`distance / T` is its peak speed), not for the lint.
+- **Things that do step**, and are worth a second look: a `hold` key followed by a jump, a
+  `duration: 0` transition between states that drive different values, an unsprung `set` binding on an
+  input the host changes in steps (`page` without a spring on the same property), and a `once` clip
+  that restarts instead of holding its last frame. If the step is intentional — a hard cut, a snap —
+  declare it in the sim script with a `reason`; the exemption is printed so it stays honest.
+
+Peak speed still decides whether motion *reads*: peak per-frame slope ≈
+`(range / seconds / 60) × peak factor`, where the peak factor is ~1.6 for `inOutSine`, 2 for
+`inQuad`/`outQuad`, **3 for `outCubic`**, 4+ for `outBack` (it front-loads) and higher for
+`Elastic`/`Bounce`. `outCubic` is the trap for a fast arm raise: a 134° raise at craft speed is
+~21°/frame, which looks like a snap even though `L210` now lets it through.
 
 **Short clips need short crossfades.** The default transition `duration` is 0.2 s, which is most of
 a 0.22 s blink clip: left at the default, the crossfade blends the blink toward its own end state
 and the eyes only about half-close in real playback — while `sheet --states` *forces* the state and
 shows a full blink, so the sheet looks right and the sim/render does not. For one-shots under ~0.5 s
 set `duration` explicitly (0.05–0.08 for a blink), and verify short clips in a `sim` or `render`,
-not on the `--states` row alone. Deliberately fast authored motion that is still above the `L210`
-limits belongs in the sim script as a declared exemption —
-`"continuity": {"ignore": ["lidUp.scaleY"], "reason": "blinks close in 4 frames"}` (spec §10) —
-the exemption is printed in the output, so it stays honest.
+not on the `--states` row alone.
+
+**`duration: 0` is right when the destination starts hidden.** `L203` fires on a zero-duration
+transition between states that drive different values, and its hint says to crossfade. That is the
+wrong fix when the incoming state's frame 0 *is* the hidden pose (`opacity: 0`, `y: +26`): a crossfade
+mixes from the visible underlying value (spec §5.2, `F[p] ?? U[p]`), so any positive duration drags
+the incoming copy across the screen and flashes it. Keep `0` when the incoming state is an entrance
+that starts off-pose or off-artboard, and leave `L203` standing as a note that the change is a step,
+not a blend. Use `0.1–0.25 s` when both states are visible poses. Either way, verify with
+`sim --check-continuity`: a step into a *visible* pose is a pop, an entrance from `opacity: 0` is not.
+
+**Smooth in the binding, not in the input.** A number input with `"smooth": T` is smoothed *for every
+reader*: expressions, bindings and 1D `blend` states. It is the right tool for a value nothing routes
+on (a gauge driving a trim and a colour blend in lockstep). It is the wrong tool for a paging index,
+because state routing reads the same smoothed value: `when: "round(page) == 1"` then flips at the
+half-way point of the travel, in front of the user, and every entrance state that hides content snaps
+it invisible while the incoming screen is already visible — a flash. The continuity check reports the
+result as a run of `L210`s on the entrance properties, after the fact.
+
+Keep `page` a plain step so routing happens at the click (the incoming screen is still off-artboard),
+and put one spring per strip on its `x` binding:
+
+```json
+"inputs": { "page": { "type": "number", "default": 0, "min": 0, "max": 2,
+                      "note": "screen index; a step, not a scroll position" } },
+"bindings": [
+  { "target": "bgStrip.x",   "expr": "-214 * page", "mode": "set", "spring": { "smooth": 0.46 } },
+  { "target": "textStrip.x", "expr": "-351 * page", "mode": "set", "spring": { "smooth": 0.36 } },
+  { "target": "artStrip.x",  "expr": "-429 * page", "mode": "set", "spring": { "smooth": 0.42 } }
+]
+```
+
+That is also the only way to get a *cascade* (background slowest, artwork leading) and per-strip
+travel distances: the springs sit on different bindings, so each strip is tuned rather than inherited
+from one input. `--set page=1` then holds screen 1 for a sheet, and `--state` is not needed at all.
 
 ### 4.1 Follow-through (`output: "lag"`, `gain`)
 
@@ -177,7 +224,11 @@ Prints the node tree with world bounds, inputs, layers/states/transitions, clips
 instant. Use it to answer:
 
 - *which state am I actually in?* (a transition's `from` may not be the current state)
-- *where is this node, really?* (world bounds vs what you expected — catches a wrong `origin`)
+- *where is this node, really?* (world bounds vs what you expected). This catches the classic silent
+  layout bug: **`origin` is a pivot, not a position.** A group placed with `origin: [390, 0]` and no
+  `x` sits at its authored position, exactly like one with no `origin` at all, so two "pages" land on
+  top of each other and neither `validate` nor `lint` says anything (there is no
+  overlapping-`text` check). Move the group with `x`/`y`
 - *what is driving this property?* (a clip track, an `osc`, or a binding)
 
 ```
@@ -185,7 +236,10 @@ pnpm wisp describe doc.wisp.json
 ```
 
 Prints a plain-language description plus a Mermaid state diagram per layer. Paste the diagram into
-your reasoning: it shows unreachable states and dead ends faster than reading JSON.
+your reasoning: it shows unreachable states and dead ends faster than reading JSON. The listener list
+is the host contract, so it prints each listener's **`when` guard** and **`pass: true`**: a click that
+only fires on screen 2, and one that lets the listeners behind it run as well, must not look
+unconditional in the printed contract (`--json` exposes the same fields under `listeners`).
 
 ```
 pnpm wisp sim doc.wisp.json --script doc.sim.json
@@ -204,10 +258,12 @@ Common debugging patterns:
 | Why is nothing moving? | `inspect` bounds at `--t 0` vs `--t 1`: if the bounds are identical, nothing is driven |
 | Why does it vibrate? | `L212`/`L206`: a spring fighting a clip, or reading `wx` of itself |
 | Is my clip even playing? | `sheet --clip <name>` fails with `E140` if no state uses that clip |
-| Need to inspect multi-layer input combinations on a sheet | `--states`, `--layer`, and `--clip` all hold the target state automatically; pass `--set name=value` / `--pointer x,y` to combine with inputs or other layers |
+| Need to inspect multi-layer input combinations on a sheet | `--states`, `--layer`, and `--clip` all hold the target state automatically; pass `--set name=value` / `--pointer x,y` to combine with inputs or other layers. `render`/`inspect --state layer=state` hold it the same way (they print `note: holding …`) |
+| A `--states` sheet is 8000 px tall and shows nothing | every layer × every state of a phone artboard is huge; the default scale shrinks it to fit and the error/notes say what fits. Sheet **one layer with its inputs**: `--layer habits --set page=1`, and `--scale`/`--cols` to taste |
 | `SNAPSHOT_EXISTS` when re-running `sim` | `sim` writes `snapshot` files inside `--out dir` (default `out/` beside the script; prefer bare filenames like `"cry.png"`) and refuses to overwrite without `--force`. Pass `--no-snapshots` for repeatable assertion runs or `--force` to regenerate |
 | Blink is full on the sheet, half in playback | the default 0.2 s crossfade spans the sub-0.3 s clip (§4); shorten the transition `duration` and check with `sim`/`render` |
-| `L210` on a spring that "used the cookbook value" | peak speed scales with distance/`T` (§4); lengthen `smooth` for long-travel bindings |
+| `L210` on a value that steps | a `hold` key, a `duration: 0` transition between different values, or an unsprung `set` binding on an input the host sets in steps — springs are smooth and never pop (§4). A step smeared over two or three frames is still a pop |
+| Is the animation still working while idle? | `inspect --t 2 --why-awake`: `settled` plus the reasons it is not at rest (a looping clip, a spring still settling, a pending `after`, a live particle). `sim` can assert `"settled": true` |
 
 ## 6. Performance notes
 
@@ -240,8 +296,14 @@ Common debugging patterns:
 - The host-contract tools are shipped: `pnpm wisp schema [--search text]` answers key/type/default/
   animatable questions live (prefer it over guessing; `docs/FORMAT.md` is the same reference on
   paper), `pnpm wisp typegen <file> -o <file>.d.ts` generates TypeScript declarations for a
-  document's inputs, triggers, layers and states, `pnpm wisp diff <a> <b>` compares two documents
+  document's inputs, triggers, layers and states (0.2.1: string inputs become `string`, and
+  `inst.settled` / `inst.awake()` tell a host when it may stop the frame loop — a state that loops
+  forever never rests, which is right for a mascot and wrong for a button), `pnpm wisp diff <a> <b>`
+  compares two documents
   semantically, `pnpm wisp font embed <doc> --name n --file f.ttf --from-doc` subsets TrueType
-  fonts for 0.2 `text` nodes (`pnpm wisp text` bakes static glyph paths), `pnpm wisp export <file>
+  fonts for 0.2 `text` nodes with a built-in subsetter — no Python, no FontTools; it reports the
+  embedded size and glyph count, and `--subsetter fonttools` is opt-in for anyone who has
+  `pyftsubset` (`--range ascii|latin1|digits` embeds what a host may send; `pnpm wisp text` bakes
+  static glyph paths), `pnpm wisp export <file>
   --html out.html` writes a self-contained page, and `pnpm wisp record <file> --script <s.json> -o
   out.mp4` renders a sim script to video. `pnpm wisp --help` is the current command list.

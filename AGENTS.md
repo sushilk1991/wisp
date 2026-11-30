@@ -10,7 +10,7 @@ printed by `pnpm wisp skill`. Read it before writing or editing any document.
 
 | Path | What |
 |---|---|
-| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.1.9 · 0.2.0-preview). Read this before arguing with a test. |
+| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.2.4). Read this before arguing with a test. |
 | `src/core/types.ts` | normative type contract; the spec and this file must agree. |
 | `src/core/` | the engine: `parse`, `lint`, `createInstance` (`src/core/index.ts`). |
 | `docs/FORMAT.md` | field-by-field reference generated from `types.ts`. |
@@ -64,14 +64,17 @@ Dev checks: `pnpm test` (all suites), `pnpm test:core`, `pnpm exec vitest run te
 1. `pnpm wisp validate <file>` reports no errors;
 2. `pnpm wisp lint <file>` reports nothing you cannot justify in one sentence;
 3. `pnpm wisp sim <file> --script <file>.sim.json` prints `sim ok`, with at least two `expect` steps;
-4. `pnpm wisp sim … --check-continuity` reports no `L210` (limits in SPEC §11; deliberate fast
-   motion such as a blink may instead declare a `continuity` override with a `reason` in the
-   script, SPEC §10);
-5. you rendered a sheet (`wisp sheet … --states`) and **looked at it** — joints attached, states
-   visually distinct, nothing clipped. `--states`, `--layer` and `--clip` hold each state
-   automatically; use `--set name=value` / `--pointer x,y` to inspect multi-layer input
-   combinations, and pass `--no-snapshots` or `--force` when re-running sims with snapshots (prefer
-   bare snapshot filenames inside the default `out/` dir).
+4. `pnpm wisp sim … --check-continuity` reports no `L210` — a pop, i.e. a burst of one to three frames
+   whose smallest change is both above the per-frame limit and more than 2.5× the frames just before
+   and after it (SPEC §11). Fast but smooth motion passes; a deliberate *jump* may instead declare a
+   `continuity` override with a `reason` in the script (SPEC §10);
+5. you rendered a sheet and **looked at it** — joints attached, states visually distinct, nothing
+   clipped. `wisp sheet --states`, `--layer` and `--clip` hold each state automatically, and so do
+   `wisp render/inspect --state layer=state`; on a phone-sized document with many states sheet **one
+   layer with the inputs it depends on** (`--layer habits --set page=1`), since a whole-document
+   `--states` grid is scaled down to fit and shows no detail. Use `--set name=value` / `--pointer x,y`
+   to inspect multi-layer input combinations, and pass `--no-snapshots` or `--force` when re-running
+   sims with snapshots (prefer bare snapshot filenames inside the default `out/` dir).
 
 Passing validation is not success. Passing validation without looking is how a document ships that
 nobody has seen.

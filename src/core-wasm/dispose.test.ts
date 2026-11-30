@@ -21,10 +21,13 @@ test("a disposed instance guards each runtime operation with a JavaScript error"
   instance.dispose();
   const operations = [
     () => instance.time,
+    () => instance.settled,
+    () => instance.awake(),
     () => instance.advance(1 / 60),
     () => instance.forceState("main", "idle"),
     () => instance.setInput("amount", 1),
     () => instance.setInput("ready", true),
+    () => instance.setInput("label", "Ready"),
     () => instance.getInput("amount"),
     () => instance.fire("go"),
     () => instance.pointerMove(1, 1),

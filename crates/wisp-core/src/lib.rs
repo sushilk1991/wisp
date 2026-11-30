@@ -10,6 +10,7 @@ pub mod instance;
 mod limits;
 pub mod lint;
 pub mod model;
+mod rest;
 mod scene;
 mod text;
 pub mod validate;

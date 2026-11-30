@@ -1,7 +1,7 @@
 {
   "wisp": "0.1",
   "name": "progress-ring",
-  "description": "A ring progress indicator driven by the number input \"p\" (0..1). The knob rides the circle and the value arc grows as a moving dot trail; set \"p\" from the host to animate it.",
+  "description": "A ring progress indicator driven by the number input \"p\" (0..1). The knob rides the circle and the value arc (glow.stroke.trimEnd) grows to meet it; the centre bar widens and brightens. Set \"p\" from the host: every binding that reads it runs through its own { \"smooth\": 0.14 } spring, so a host jump (0 -> 0.75) glides instead of stepping — smooth the binding, not the input, when several parts read the same value.",
   "artboard": { "width": 260, "height": 260, "background": "#0f1116" },
   "nodes": [
     { "id": "track", "type": "ellipse", "cx": 130, "cy": 130, "rx": 78, "ry": 78, "fill": null, "stroke": { "color": "#232a36", "width": 14 } },
@@ -29,8 +29,8 @@
   },
   "bindings": [
     { "target": "knobG.rotation", "expr": "360 * p", "mode": "set", "spring": { "smooth": 0.14 } },
-    { "target": "glow.rotation", "expr": "360 * p", "mode": "set" },
+    { "target": "glow.stroke.trimEnd", "expr": "p", "mode": "set", "spring": { "smooth": 0.14 } },
     { "target": "readout.width", "expr": "8 + 52 * p", "mode": "set", "spring": { "smooth": 0.14 } },
-    { "target": "readout.opacity", "expr": "0.4 + 0.6 * p", "mode": "set" }
+    { "target": "readout.opacity", "expr": "0.4 + 0.6 * p", "mode": "set", "spring": { "smooth": 0.14 } }
   ]
 }

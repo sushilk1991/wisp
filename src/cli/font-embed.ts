@@ -3,23 +3,65 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseTextTemplate, parseTrueTypeBytes } from "../core/font.ts";
+import { subsetTrueTypeFont, TrueTypeSubsetError } from "./truetype-subset.ts";
 import type { Node, WispDoc } from "../core/types.ts";
+
+export type FontRangeName = "ascii" | "latin1" | "digits";
+
+function codeRange(start: number, end: number): string {
+  let out = "";
+  for (let cp = start; cp <= end; cp++) out += String.fromCodePoint(cp);
+  return out;
+}
+
+const ASCII_CHARS = codeRange(0x20, 0x7e);
+const LATIN1_CHARS = ASCII_CHARS + codeRange(0xa0, 0xff);
+const DIGITS_CHARS = "0123456789+-.,:% ";
+
+export function rangeGlyphs(range: string): string | null {
+  switch (range) {
+    case "ascii":
+      return ASCII_CHARS;
+    case "latin1":
+      return LATIN1_CHARS;
+    case "digits":
+      return DIGITS_CHARS;
+    default:
+      return null;
+  }
+}
 
 export function documentGlyphs(doc: WispDoc, fontName: string): string {
   const chars = new Set<string>();
-  const walk = (nodes: Node[]): void => {
-    for (const node of nodes) {
-      if (node.type === "group") walk(node.children);
-      if (node.type !== "text" || node.font !== fontName) continue;
-      const template = parseTextTemplate(node.text);
-      if (!template.ok) throw new Error(`${node.id}.text at ${template.offset}: ${template.message}`);
-      for (const part of template.parts) {
-        // Numeric templates can emit decimal and scientific notation.
-        for (const char of part.kind === "literal" ? part.text : "0123456789+-.e") chars.add(char);
+  const scanScope = (nodes: Node[], inputs: WispDoc["machine"] extends infer M ? M extends { inputs?: infer I } ? I : undefined : undefined): void => {
+    const walk = (arr: Node[]): void => {
+      for (const node of arr) {
+        if (node.type === "group") walk(node.children);
+        if (node.type !== "text" || node.font !== fontName) continue;
+        const template = parseTextTemplate(node.text);
+        if (!template.ok) throw new Error(`${node.id}.text at ${template.offset}: ${template.message}`);
+        for (const part of template.parts) {
+          if (part.kind === "literal") {
+            for (const char of part.text) chars.add(char);
+          } else if (part.bareIdent && inputs && Object.prototype.hasOwnProperty.call(inputs, part.bareIdent) && inputs[part.bareIdent]?.type === "string") {
+            const def = inputs[part.bareIdent];
+            const text = def && def.type === "string" ? (def.default ?? "") : "";
+            for (const char of text) chars.add(char);
+          } else {
+            // Numeric templates can emit decimal and scientific notation.
+            for (const char of "0123456789+-.e") chars.add(char);
+          }
+        }
       }
-    }
+    };
+    walk(nodes);
   };
-  walk(doc.nodes);
+  scanScope(doc.nodes, doc.machine?.inputs);
+  if (doc.components) {
+    for (const comp of Object.values(doc.components)) {
+      scanScope(comp.nodes, comp.machine?.inputs);
+    }
+  }
   return [...chars].join("");
 }
 
@@ -102,12 +144,38 @@ export class FontSubsetError extends Error {
   constructor(public readonly code: "E181" | "FONT_TOOL", message: string) { super(message); }
 }
 
-export function subsetFont(file: string, chars: string): Buffer {
-  const points = [...new Set(Array.from(chars, (char) => char.codePointAt(0)!))]
-    .filter((point) => point !== 0x0A)
-    .sort((a, b) => a - b);
-  if (!points.length) throw new FontSubsetError("E181", "The subset needs at least one glyph.");
+export type Subsetter = "builtin" | "fonttools";
+export interface SubsetOutcome {
+  bytes: Buffer;
+  /** Glyphs in the subset and in the source font (built-in subsetter only). */
+  glyphs?: number;
+  sourceGlyphs?: number;
+}
 
+function codePoints(chars: string): number[] {
+  const points = [...new Set(Array.from(chars, (char) => char.codePointAt(0)!))]
+    .filter((point) => point !== 0x0a)
+    .sort((a, b) => a - b);
+  if (!points.length) throw new FontSubsetError("E181", "The subset needs at least one glyph-bearing character.");
+  return points;
+}
+
+/** The default subsetter: pure TypeScript, no Python, no FontTools (see truetype-subset.ts). */
+function subsetWithBuiltin(file: string, points: number[]): SubsetOutcome {
+  const source = readFileSync(file);
+  let result;
+  try { result = subsetTrueTypeFont(new Uint8Array(source), points); }
+  catch (error) {
+    if (error instanceof TrueTypeSubsetError) throw new FontSubsetError("E181", error.message);
+    throw error;
+  }
+  const parsed = parseTrueTypeBytes(result.bytes);
+  if (!parsed.ok) throw new FontSubsetError("E181", `the subsetter produced an unreadable font: ${parsed.message}`);
+  return { bytes: Buffer.from(result.bytes), glyphs: result.glyphs, sourceGlyphs: result.sourceGlyphs };
+}
+
+/** `--subsetter fonttools`: shell out to `pyftsubset` (same output contract, needs Python). */
+function subsetWithFontTools(file: string, points: number[]): SubsetOutcome {
   const temp = mkdtempSync(join(tmpdir(), "wisp-font-"));
   try {
     const subset = join(temp, "subset.ttf");
@@ -128,6 +196,11 @@ export function subsetFont(file: string, chars: string): Buffer {
     const data = readFileSync(subset);
     const parsed = parseTrueTypeBytes(data);
     if (!parsed.ok) throw new FontSubsetError("E181", parsed.message);
-    return data;
+    return { bytes: data };
   } finally { rmSync(temp, { recursive: true, force: true }); }
+}
+
+export function subsetFont(file: string, chars: string, subsetter: Subsetter = "builtin"): SubsetOutcome {
+  const points = codePoints(chars);
+  return subsetter === "fonttools" ? subsetWithFontTools(file, points) : subsetWithBuiltin(file, points);
 }

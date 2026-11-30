@@ -4,7 +4,7 @@
  * valid in the reference engine and reproducing a divergence.
  */
 import type { CoreApi, Node, WispDoc } from "../../src/core/types.ts";
-import { runDifferentialCase, type DriveScript, type Mismatch } from "./compare.ts";
+import { runDifferentialCase, type DifferentialOptions, type DriveScript, type Mismatch } from "./compare.ts";
 
 export interface ShrunkFailure {
   doc: WispDoc;
@@ -34,6 +34,7 @@ export function shrinkCase(
   initialMismatch: Mismatch,
   tolerance = 1e-9,
   maxChecks = 250,
+  options: DifferentialOptions = {},
 ): ShrunkFailure {
   let bestDoc = clone(initialDoc);
   let bestScript = clone(initialScript);
@@ -46,7 +47,7 @@ export function shrinkCase(
     if (requireValid && bestMismatch.kind !== "parse" && !isValidInTs(tsCore, doc)) {
       return null;
     }
-    const m = runDifferentialCase(tsCore, rustCore, doc, script, tolerance);
+    const m = runDifferentialCase(tsCore, rustCore, doc, script, tolerance, options);
     if (!m) return null;
     // Preserve failure category when shrinking (unless parse mismatch)
     if (bestMismatch.kind === "parse" && m.kind !== "parse") return null;

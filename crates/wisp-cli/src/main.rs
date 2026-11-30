@@ -12,7 +12,7 @@ const HELP: &str = "wisp-native <command> <file> [options]   (--json everywhere;
   validate <file>
   lint <file>
   render <file> -o out.png [--scale n] [--state l=s]... [--set n=v]... [--pointer x,y] [--t s] [--seed n] [--compare base.png] [--tolerance 0.01]
-  sheet <file> -o out.png (--clip name | --states | --layer name) [--frames n] [--cols n] [--scale n]
+  sheet <file> -o out.png (--clip name | --states | --layer name | --component name) [--frames n] [--cols n] [--scale n]
   sim <file> --script s.json [--check-continuity]";
 const FRAME: f64 = 1.0 / 60.0;
 
@@ -74,7 +74,7 @@ impl Args {
             let value = match name {
                 "json" | "states" | "check-continuity" | "h" | "help" => "true",
                 "out" | "scale" | "state" | "set" | "pointer" | "t" | "seed" | "clip" | "layer"
-                | "frames" | "cols" | "script" | "compare" | "tolerance" => inline
+                | "frames" | "cols" | "script" | "compare" | "tolerance" | "component" => inline
                     .or_else(|| tokens.next().map(String::as_str))
                     .ok_or_else(|| {
                         usage(
@@ -192,6 +192,9 @@ fn apply_common(instance: &mut Instance, args: &Args) -> Result<()> {
                     "pass e.g. --set energy=0.8",
                 )
             })?;
+        if instance.set_string(name, raw) {
+            continue;
+        }
         let v = match raw {
             "true" => Input::Bool(true),
             "false" => Input::Bool(false),

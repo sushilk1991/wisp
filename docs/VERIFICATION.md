@@ -10,28 +10,33 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 445 / 445 | `pnpm exec vitest run` |
-| Conformance, TypeScript engine | 263 / 263 | `pnpm exec vitest run test/conformance` |
-| Conformance, Rust core through WebAssembly | 263 / 263 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
-| Same frames from both engines | 19,459 / 19,459 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
-| Random documents through both engines | 2,000 / 2,000 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2` |
+| Unit and integration tests | 513 / 513 | `pnpm exec vitest run` |
+| Conformance, TypeScript engine | 307 / 307 | `pnpm exec vitest run test/conformance` |
+| Conformance, Rust core through WebAssembly | 307 / 307 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
+| Same frames from both engines | 27,908 / 27,908 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
+| Random documents through both engines | 3,000 / 3,000 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.2` |
 
 Notes:
 
 - The frame comparison replays simulation scripts at 60 fps and compares every draw operation and every
-  number in it. The default suite covers the baby (11 scripts), the weather widget, the hello examples and
-  a text fixture: 12,642 frames. Mochi, the nine UI-kit components and the login-buddy proof add 6,817
-  more. The largest difference seen anywhere was 4.1e-12.
+  number in it, plus whether each engine says the animation is at rest. Run with no arguments it replays a
+  default set of 20 scripts (13,304 frames). The figure above is every simulation script in `examples/`,
+  68 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
+- That replay is how two real disagreements were found before this revision shipped. One was a stroke
+  trimmed to almost nothing, which one engine drew as a dot and the other skipped; the spec now says where
+  the line is (revision 0.2.4). Neither had been caught by the conformance suite or the fuzzer, and the
+  fuzzer now generates that case.
 - The fuzzer generates random valid documents and random input sequences, runs both engines and shrinks
-  any disagreement to a minimal case. The 2,000 cases above are 500 at each feature level (0.1.7, 0.1.8,
-  0.1.9, 0.2). Longer runs during development covered 12,000 documents with SVG arcs and 4,000 with
-  cancelled presses, with no disagreement left.
+  any disagreement to a minimal case. The 3,000 cases above are 500 at each feature level (0.1.7, 0.1.8,
+  0.1.9, 0.2, 0.2.1, 0.2.2); another 500 malformed documents per level check that neither parser crashes.
+- Both phone libraries export the 24 symbols of C ABI revision 4 (`platforms/wisp.h`).
 
 ## Web runtime size
 
 `pnpm build:runtime` builds the standalone player and writes the sizes to `dist/SIZE.md`. The ESM bundle
-(player, canvas renderer and engine) is about 30 KB with Brotli compression. The npm package ships the
-same file.
+(player, canvas renderer and engine) is 35.2 KB with Brotli compression (36 kB in decimal units). It was
+29.7 KB before components, runtime strings and rest detection were added. The npm package ships the same
+file.
 
 ## Native raster performance
 
@@ -54,6 +59,12 @@ There is no GPU renderer yet, so heavier scenes cost more at phone resolution; s
 
 Screenshots: `platforms/ios/out/final-*.png`.
 
+With C ABI revision 4 (this revision): on the same simulator the baby averaged 5.00 ms per frame over 180
+frames at 843 × 1185 after ten warm-up frames. The WispKit suite passes 11 / 11. A toggle at rest received
+zero display-link callbacks and rendered zero frames over five seconds in each state, and woke and switched
+on a tap. A text demo showed a new title set through `setString`. Screenshots:
+`platforms/ios/out/abi4-*.png`.
+
 ## Android
 
 - Device: Android 14 (API 34) arm64 emulator, 720 × 1280.
@@ -67,6 +78,13 @@ Screenshots: `platforms/ios/out/final-*.png`.
 
 Screenshots: `platforms/android/out/final-*.png`.
 
+With C ABI revision 4 (this revision): on an Android 14 arm64 emulator with two virtual cores the baby
+averaged 5.70 ms per frame over 180 frames at 720 × 1232 (an earlier sample measured 5.39 ms). These runs
+were taken while the host machine was busy, so the difference from the earlier figure does not isolate the
+effect of the change. 27 JVM unit tests and the on-device string test pass. A toggle at rest received zero
+frame callbacks and rendered zero frames over five seconds in each state, and woke and switched on a tap. A
+text demo showed a new title set through `setString`. Screenshots: `platforms/android/out/abi4-*.png`.
+
 ## Studio
 
 Studio was reviewed against a list of ten defects found in its first version; all ten are fixed. The
@@ -76,7 +94,7 @@ Screenshots: `studio/out/`.
 ## Clean checkout
 
 On Linux, starting from a copy of the repository with no `node_modules`, `dist` or `target`: install,
-run the 445 tests, build the WebAssembly core and run the 263 conformance cases through it, run the
+run the tests, build the WebAssembly core and run the conformance cases through it, run the
 browser tests, then open the showcase and the baby page in headless Chromium and confirm the canvases
 paint with no console errors. All eight steps passed.
 

@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -33,7 +34,7 @@ import kotlin.math.roundToInt
  * into artboard coordinates before they reach the engine.
  *
  * The backing bitmap is capped at [maxPixels] (default 1.5 MP) and drawn scaled to the view.
- * Lifecycle: stepping stops on detach, on pause, on screen-off and while not visible; the native
+ * Lifecycle: stepping stops at rest, on detach, on pause, on screen-off and while not visible. The native
  * instance is *not* destroyed on detach (a detached view is often re-attached), only by [release].
  */
 class WispView @JvmOverloads constructor(
@@ -53,22 +54,28 @@ class WispView @JvmOverloads constructor(
     /** Rasterization cap in pixels. Values outside `1..HARD_MAX_PIXELS` are clamped. */
     var maxPixels: Int = DEFAULT_MAX_PIXELS
         set(value) {
-            field = value.coerceIn(1, HARD_MAX_PIXELS)
-            surfaceDirty = true
-            if (!running) renderOnce()
+            val capped = value.coerceIn(1, HARD_MAX_PIXELS)
+            if (field == capped) return
+            field = capped
+            refreshSurface()
         }
 
     /** How the artboard fits the view: [Wisp.FIT_CONTAIN] (default) or [Wisp.FIT_COVER]. */
     var fitMode: Int = Wisp.FIT_CONTAIN
         set(value) {
-            field = if (value == Wisp.FIT_COVER) Wisp.FIT_COVER else Wisp.FIT_CONTAIN
-            surfaceDirty = true
-            if (!running) renderOnce()
-            invalidate()
+            val fit = if (value == Wisp.FIT_COVER) Wisp.FIT_COVER else Wisp.FIT_CONTAIN
+            if (field == fit) return
+            field = fit
+            refreshSurface()
         }
 
     /** Colour behind the artboard, non-premultiplied `0xRRGGBBAA` (converted for the canvas). */
     var clearColor: Int = 0x00000000
+        set(value) {
+            if (field == value) return
+            field = value
+            if (!schedule.hasCallback) renderOnce()
+        }
 
     /** Called for every engine event (`event`, `statechange`, `input`). */
     var eventListener: ((WispEvent) -> Unit)? = null
@@ -76,10 +83,18 @@ class WispView @JvmOverloads constructor(
     /** Called when the layer→state map changes (cheap diff, at most once per frame). */
     var statesListener: ((Map<String, String>) -> Unit)? = null
 
+    /** Wall time of each successful advancing frame, in milliseconds. */
+    var frameListener: ((Double) -> Unit)? = null
+
     /** Rolling mean wall time of one advance + render + blit, in ms (debug overlay). */
     var frameTimeMs: Double = 0.0
         private set
     var frameCount: Long = 0L
+        private set
+    /** Successful frame submissions, including one-off layout redraws. */
+    val framesRendered: Long get() = frameCount
+    /** All Choreographer callbacks, including callbacks that could not render. */
+    var frameCallbacksReceived: Long = 0L
         private set
 
     /** Size of the bitmap the engine rasterizes into (capped by [maxPixels]). */
@@ -92,27 +107,31 @@ class WispView @JvmOverloads constructor(
     private var bufferWidth = 0
     private var bufferHeight = 0
     private var surfaceDirty = true
+    private var densityDpi = resources.configuration.densityDpi
 
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     private var wantsPlay = true
     private var attached = false
-    private var visible = true
     private var screenOn = true
+    private var appInForeground = true
     private var lastStates: Map<String, String> = emptyMap()
 
-    private var lastFrameSeconds = 0.0
-    private var running = false
+    private val schedule = FrameSchedule()
     private var activePointerId = -1
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
-            if (!running) return
-            val now = frameTimeNanos / 1_000_000_000.0
-            val dt = if (lastFrameSeconds == 0.0) 0.0 else (now - lastFrameSeconds).coerceIn(0.0, 0.25)
-            lastFrameSeconds = now
-            step(dt)
-            Choreographer.getInstance().postFrameCallback(this)
+            frameCallbacksReceived++
+            val dt = schedule.beginFrame(frameTimeNanos) ?: return
+            if (!canSchedule) {
+                stopFrames()
+                return
+            }
+            val rendered = step(dt)
+            if (schedule.finishFrame(rendered && canSchedule && !isSettled)) {
+                Choreographer.getInstance().postFrameCallback(this)
+            }
         }
     }
 
@@ -122,7 +141,7 @@ class WispView @JvmOverloads constructor(
                 // Stop stepping but keep the user's playback intent: locking the phone must not
                 // cancel play(), or unlocking it never resumes (review finding #5).
                 Intent.ACTION_SCREEN_OFF -> { screenOn = false; stopFrames() }
-                Intent.ACTION_SCREEN_ON -> { screenOn = true; if (wantsPlay) resume() }
+                Intent.ACTION_SCREEN_ON -> { screenOn = true; requestFrame() }
             }
         }
     }
@@ -151,18 +170,17 @@ class WispView @JvmOverloads constructor(
 
     /** Parse [json] and start playing (paused when the system asks for reduced motion). */
     fun loadDocument(json: String, seed: Int = 1) {
+        val created = Wisp.create(json, seed) // throws WispException on a bad document
         stopFrames()
         instance?.close()
-        val created = Wisp.create(json, seed) // throws WispException on a bad document
         instance = created
         lastStates = emptyMap()
-        lastFrameSeconds = 0.0
         wantsPlay = systemAnimationsEnabled
         surfaceDirty = true
         // Draw the rest frame immediately, even when we will not step (review finding #9).
         renderOnce()
-        if (wantsPlay && attached && visible && screenOn) resume()
-        emitStates(created.states())
+        requestFrame()
+        if (instance === created) emitStates(created.states())
     }
 
     /** Destroy the native instance. Idempotent; also safe to call from `onDestroy`. */
@@ -179,20 +197,37 @@ class WispView @JvmOverloads constructor(
 
     // ───────────────────────── driving ─────────────────────────
 
-    fun fire(name: String): Boolean = instance?.fire(name) ?: false
+    fun fire(name: String): Boolean = (instance?.fire(name) ?: false).also {
+        if (it) requestFrame()
+    }
 
-    fun setNumber(name: String, value: Double): Boolean = instance?.setNumber(name, value) ?: false
+    fun setNumber(name: String, value: Double): Boolean = wakeOnChange(instance?.setNumber(name, value))
 
-    fun setBool(name: String, value: Boolean): Boolean = instance?.setBool(name, value) ?: false
+    fun setBool(name: String, value: Boolean): Boolean = wakeOnChange(instance?.setBool(name, value))
+
+    fun setString(name: String, value: String): Boolean = wakeOnChange(instance?.setString(name, value))
+
+    private fun wakeOnChange(accepted: Boolean?): Boolean {
+        if (accepted != true) return false
+        if (!isSettled) requestFrame()
+        return true
+    }
 
     /** layer name → current state name. */
     fun states(): Map<String, String> = instance?.states() ?: emptyMap()
 
-    val isPlaying: Boolean get() = running
+    val isSettled: Boolean get() = instance?.isSettled ?: false
+
+    /** Whether playback is requested and the view can schedule frames. */
+    val isPlaying: Boolean get() = canSchedule
+
+    private val canSchedule: Boolean
+        get() = wantsPlay && instance != null && attached && isShown && windowVisibility == VISIBLE &&
+            screenOn && appInForeground && width > 0 && height > 0
 
     fun play() {
         wantsPlay = true
-        if (attached && visible && screenOn) resume()
+        requestFrame()
     }
 
     fun pause() {
@@ -200,7 +235,7 @@ class WispView @JvmOverloads constructor(
         stopFrames()
     }
 
-    fun togglePlayPause() = if (running) pause() else play()
+    fun togglePlayPause() = if (wantsPlay) pause() else play()
 
     /**
      * The app left the foreground (or the view is going away): tell the document the pointer is
@@ -212,45 +247,57 @@ class WispView @JvmOverloads constructor(
         if (activePointerId >= 0) instance?.pointerCancel()
         instance?.pointerLeave()
         activePointerId = -1
-        pause()
+        appInForeground = false
+        stopFrames()
+    }
+
+    /** Allow playback again after [onAppBackgrounded], preserving the host's play or pause request. */
+    fun onAppForegrounded() {
+        appInForeground = true
+        requestFrame()
     }
 
     // ───────────────────────── frame ─────────────────────────
 
-    private fun resume() {
-        if (instance == null || running || !attached || !visible || !screenOn) return
-        running = true
-        lastFrameSeconds = 0.0
-        Choreographer.getInstance().postFrameCallback(frameCallback)
+    private fun requestFrame() {
+        if (canSchedule && schedule.request()) {
+            Choreographer.getInstance().postFrameCallback(frameCallback)
+        }
     }
 
     private fun stopFrames() {
-        if (!running) return
-        running = false
-        Choreographer.getInstance().removeFrameCallback(frameCallback)
+        if (schedule.stop()) Choreographer.getInstance().removeFrameCallback(frameCallback)
+    }
+
+    private fun refreshSurface() {
+        surfaceDirty = true
+        if (!schedule.hasCallback) renderOnce()
     }
 
     /** Render one frame without advancing time (paused load, resize, reduced motion). */
     private fun renderOnce() {
         val wisp = instance ?: return
+        if (width <= 0 || height <= 0) return
         ensureSurface(width, height)
-        if (!paintFrame(wisp, 0.0)) return
-        emitStates(wisp.states())
+        paintFrame(wisp, 0.0) ?: return
         invalidate()
+        emitStates(wisp.states())
     }
 
-    private fun step(dt: Double) {
-        val wisp = instance ?: return
+    private fun step(dt: Double): Boolean {
+        val wisp = instance ?: return false
         ensureSurface(width, height)
-        if (!paintFrame(wisp, dt)) return
+        val elapsedMs = paintFrame(wisp, dt) ?: return false
+        invalidate()
         wisp.drainEvents().forEach { eventListener?.invoke(it) }
-        emitStates(wisp.states())
-        invalidate()
+        if (instance === wisp) emitStates(wisp.states())
+        if (instance === wisp) frameListener?.invoke(elapsedMs)
+        return true
     }
 
-    private fun paintFrame(wisp: Wisp, dt: Double): Boolean {
-        val buf = buffer ?: return false
-        val bmp = bitmap ?: return false
+    private fun paintFrame(wisp: Wisp, dt: Double): Double? {
+        val buf = buffer ?: return null
+        val bmp = bitmap ?: return null
         val started = System.nanoTime()
 
         wisp.advance(dt)
@@ -259,13 +306,13 @@ class WispView @JvmOverloads constructor(
             buf.rewind()
             bmp.copyPixelsFromBuffer(buf)
         } else {
-            return false
+            return null
         }
 
         val elapsedMs = (System.nanoTime() - started) / 1_000_000.0
         frameTimeMs = if (frameTimeMs == 0.0) elapsedMs else frameTimeMs * 0.9 + elapsedMs * 0.1
         frameCount++
-        return true
+        return elapsedMs
     }
 
     private fun emitStates(states: Map<String, String>) {
@@ -330,13 +377,27 @@ class WispView @JvmOverloads constructor(
             TouchPolicy.Action.UP, TouchPolicy.Action.CANCEL -> activePointerId = -1
             else -> Unit
         }
+        requestFrame()
+        return true
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        val wisp = instance ?: return super.onHoverEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) {
+            wisp.pointerLeave()
+        } else {
+            val bmp = bitmap ?: return super.onHoverEvent(event)
+            val dst = Geometry.destination(width, height, bmp.width, bmp.height, fitMode)
+            val point = mapToArtboard(wisp, event.x, event.y, dst)
+            wisp.pointerMove(point[0].toDouble(), point[1].toDouble())
+        }
+        requestFrame()
         return true
     }
 
     private fun send(wisp: Wisp, action: TouchPolicy.Action, event: MotionEvent, index: Int, dst: IntArray) {
         if (index < 0) return
-        val p = Geometry.viewToRaster(event.getX(index), event.getY(index), dst, bufferWidth, bufferHeight)
-        val ab = wisp.viewToArtboard(p[0].toDouble(), p[1].toDouble(), bufferWidth, bufferHeight, fitMode)
+        val ab = mapToArtboard(wisp, event.getX(index), event.getY(index), dst)
         val x = ab[0].toDouble()
         val y = ab[1].toDouble()
         when (action) {
@@ -348,6 +409,11 @@ class WispView @JvmOverloads constructor(
             TouchPolicy.Action.UP -> wisp.pointerUp(x, y)
             else -> Unit
         }
+    }
+
+    private fun mapToArtboard(wisp: Wisp, x: Float, y: Float, dst: IntArray): FloatArray {
+        val point = Geometry.viewToRaster(x, y, dst, bufferWidth, bufferHeight)
+        return wisp.viewToArtboard(point[0].toDouble(), point[1].toDouble(), bufferWidth, bufferHeight, fitMode)
     }
 
     // ───────────────────────── lifecycle ─────────────────────────
@@ -367,8 +433,8 @@ class WispView @JvmOverloads constructor(
         // Re-attached (RecyclerView, ViewPager2, transitions): the instance was kept, so just
         // redraw and resume (review finding #8).
         if (instance != null) {
-            if (!running) renderOnce()
-            if (wantsPlay) resume()
+            renderOnce()
+            requestFrame()
         }
     }
 
@@ -386,16 +452,64 @@ class WispView @JvmOverloads constructor(
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        visible = visibility == VISIBLE
-        if (visible && wantsPlay) resume() else stopFrames()
+        if (!attached) return
+        if (canSchedule) requestFrame() else stopFrames()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (!attached) return
+        if (visibility == VISIBLE) requestFrame() else stopFrames()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (densityDpi != newConfig.densityDpi) {
+            densityDpi = newConfig.densityDpi
+            refreshSurface()
+        }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        surfaceDirty = true
-        ensureSurface(w, h)
         // Rotation or split-screen while paused must still show a frame (review finding #9).
-        if (!running) renderOnce()
+        refreshSurface()
+        if (!isSettled) requestFrame()
+    }
+}
+
+/** Tracks the one outstanding callback and discards elapsed time when the clock stops. */
+internal class FrameSchedule {
+    var hasCallback = false
+        private set
+    private var lastFrameNanos: Long? = null
+
+    fun request(): Boolean {
+        if (hasCallback) return false
+        hasCallback = true
+        return true
+    }
+
+    fun beginFrame(now: Long): Double? {
+        if (!hasCallback) return null
+        hasCallback = false
+        val dt = lastFrameNanos?.let { ((now - it) / 1e9).coerceIn(0.0, 0.25) } ?: (1.0 / 60)
+        lastFrameNanos = now
+        return dt
+    }
+
+    fun finishFrame(keepRunning: Boolean): Boolean {
+        if (keepRunning) return request()
+        // A listener may have requested a frame during the one that just settled.
+        if (!hasCallback) lastFrameNanos = null
+        return false
+    }
+
+    fun stop(): Boolean {
+        val wasScheduled = hasCallback
+        hasCallback = false
+        lastFrameNanos = null
+        return wasScheduled
     }
 }
 

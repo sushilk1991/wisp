@@ -71,7 +71,7 @@ describe("wisp schema command", () => {
     const r = await cli(["schema", "--json"]);
     expect(r.code).toBe(0);
     const j = JSON.parse(r.text);
-    expect(j.schemaVersion).toBe("0.2.0-preview");
+    expect(j.schemaVersion).toBe("0.2.2");
     expect(j.limits.length).toBeGreaterThanOrEqual(10);
     expect((j.errors as { code: string }[]).map((e) => e.code)).toContain("E170");
     expect(j.expressionNames.join(" ")).toContain("pointer.present");
@@ -128,10 +128,11 @@ describe("typegen", () => {
     expect(text).toContain("export type WispTrigger = never");
 
     const doc = JSON.parse(readFileSync(join(root, "examples/hello/toggle.wisp.json"), "utf8")) as WispDoc;
-    doc.machine!.inputs = { ...doc.machine!.inputs, go: { type: "trigger" } };
+    doc.machine!.inputs = { ...doc.machine!.inputs, go: { type: "trigger" }, label: { type: "string", default: "Hi" } };
     doc.clips = { c: { duration: 1, events: [{ t: 0.5, name: "ping" }] } };
     const gen = generateTypes(doc, "x.json");
     expect(gen).toContain("export type WispTrigger = \"go\"");
+    expect(gen).toContain('"label": string');
     expect(gen).toContain("export type WispEventName = \"ping\"");
     expect(existsSync(out)).toBe(true);
   });

@@ -51,8 +51,8 @@ const STATE_AND_INPUT_PROPS = {
   },
   set: {
     type: "object",
-    additionalProperties: { oneOf: [{ type: "number" }, { type: "boolean" }] },
-    description: 'Set input values before evaluating, e.g. {"energy": 0.8, "awake": true}.',
+    additionalProperties: { oneOf: [{ type: "number" }, { type: "boolean" }, { type: "string" }] },
+    description: 'Set input values before evaluating, e.g. {"energy": 0.8, "awake": true, "title": "Hello"}.',
   },
   pointer: {
     type: "array",
@@ -132,12 +132,16 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_inspect",
     description:
-      "Evaluate a Wisp document (file path or inline JSON) at an optional time, forced layer states, input values, and pointer position, returning the full node hierarchy, world bounds, world origins, drawn op counts, rest vs effective property values, and exact layer/binding driver attribution.",
+      "Evaluate a Wisp document (file path or inline JSON) at an optional time, forced layer states, input values, and pointer position, returning the full node hierarchy, world bounds, world origins, drawn op counts, rest vs effective property values, settled/awake state, and exact layer/binding driver attribution.",
     inputSchema: {
       type: "object",
       properties: {
         ...DOC_INPUT_PROPS,
         ...STATE_AND_INPUT_PROPS,
+        whyAwake: {
+          type: "boolean",
+          description: "If true, return only the rest status (`settled` and `awake` reasons) at the requested time.",
+        },
       },
       additionalProperties: false,
     },
@@ -202,6 +206,10 @@ export const WISP_TOOLS: Tool[] = [
         layer: {
           type: "string",
           description: "Sample frames for every state in this named layer. Specify one of `clip`, `states`, or `layer`.",
+        },
+        component: {
+          type: "string",
+          description: "Render a single component definition on its own, with `set` addressing the component's inputs (SPEC §21).",
         },
         frames: {
           type: "number",
@@ -533,6 +541,7 @@ export async function callWispTool(
         const docPath = resolveDocArg();
         const argv = ["inspect", docPath];
         appendCommonArgs(argv, args);
+        if (args.whyAwake === true) argv.push("--why-awake");
         const { code, payload } = await execCliJson(runCli, argv);
         return jsonResult(payload, code !== 0);
       }
@@ -582,6 +591,7 @@ export async function callWispTool(
         if (typeof args.clip === "string" && args.clip.length > 0) argv.push("--clip", args.clip);
         if (args.states === true) argv.push("--states");
         if (typeof args.layer === "string" && args.layer.length > 0) argv.push("--layer", args.layer);
+        if (typeof args.component === "string" && args.component.length > 0) argv.push("--component", args.component);
         if (typeof args.frames === "number") argv.push("--frames", String(args.frames));
         if (typeof args.cols === "number") argv.push("--cols", String(args.cols));
         if (typeof args.scale === "number") argv.push("--scale", String(args.scale));

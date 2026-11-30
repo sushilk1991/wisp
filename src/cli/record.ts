@@ -15,7 +15,7 @@ export interface RecordSimStep {
   up?: [number, number];
   cancel?: true;
   click?: [number, number];
-  set?: Record<string, number | boolean>;
+  set?: Record<string, number | boolean | string>;
   fire?: string;
 }
 

@@ -1,6 +1,6 @@
 /** Spec revision feature flags for the differential fuzzer. */
 
-export type SpecRevision = "0.1.4" | "0.1.5" | "0.1.6" | "0.1.7" | "0.1.8" | "0.1.9" | "0.2";
+export type SpecRevision = "0.1.4" | "0.1.5" | "0.1.6" | "0.1.7" | "0.1.8" | "0.1.9" | "0.2" | "0.2.1" | "0.2.2";
 
 export interface SpecFeatures {
   revision: SpecRevision;
@@ -22,6 +22,10 @@ export interface SpecFeatures {
   pointerCancel: boolean;
   /** §18 0.2 preview text nodes with embedded fonts and templates. */
   text02: boolean;
+  /** §19/§20 0.2.1 rest detection (`settled`/`awake()`) and string inputs. */
+  restAndStrings021: boolean;
+  /** §21 0.2.2 components (`components`, `instance` nodes, `on: "event"`, `/` paths). */
+  components022: boolean;
 }
 
 export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatures {
@@ -33,6 +37,8 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     "0.1.8": 8,
     "0.1.9": 9,
     "0.2": 20,
+    "0.2.1": 21,
+    "0.2.2": 22,
   };
   const v = order[revision];
   return {
@@ -46,5 +52,7 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     errata018: v >= 8,
     pointerCancel: v >= 9,
     text02: v >= 20,
+    restAndStrings021: v >= 21,
+    components022: v >= 22,
   };
 }

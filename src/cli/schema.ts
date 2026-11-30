@@ -9,7 +9,7 @@
  * SPEC §3.1 / §11 / §12 so drift fails loudly.
  */
 
-export const SCHEMA_VERSION = "0.2.0-preview";
+export const SCHEMA_VERSION = "0.2.2";
 
 export interface KeyMeta {
   key: string;
@@ -35,8 +35,8 @@ const K = (key: string, type: string, extra: Partial<KeyMeta> = {}): KeyMeta => 
 const ANIM = { animatable: true, interpolation: "linear" } as const;
 
 const NODE_BASE: KeyMeta[] = [
-  K("id", "string", { required: true, range: "/^[A-Za-z_][A-Za-z0-9_]*$/", note: "unique in the document" }),
-  K("type", "string", { required: true, values: ["group", "path", "ellipse", "rect", "emitter", "text"] }),
+  K("id", "string", { required: true, range: "/^[A-Za-z_][A-Za-z0-9_]*$/", note: "unique in the scope (document or component)" }),
+  K("type", "string", { required: true, values: ["group", "path", "ellipse", "rect", "emitter", "text", "instance"] }),
   K("x", "number", { default: 0, unit: "px", ...ANIM, note: "translation offset from rest, parent space" }),
   K("y", "number", { default: 0, unit: "px", ...ANIM }),
   K("rotation", "number", { default: 0, unit: "degrees (clockwise)", ...ANIM }),
@@ -65,6 +65,7 @@ export const TYPES: TypeMeta[] = [
     K("description", "string", { note: "what this animation is and how to drive it" }),
     K("artboard", "Artboard", { required: true }),
     K("palette", "Record<string, Color>", { note: "named colors, referenced as \"$name\"" }),
+    K("components", "Record<string, ComponentDef>", { note: "reusable scenes placed by instance nodes (SPEC §21)" }),
     K("fonts", "Record<string, EmbeddedFont>", { note: "named embedded fonts for text nodes (0.2 preview)" }),
     K("nodes", "Node[]", { required: true, note: "draw order: first is furthest back" }),
     K("poses", "Record<string, Pose>"),
@@ -78,6 +79,19 @@ export const TYPES: TypeMeta[] = [
     K("background", "Color | null", { note: "null = transparent" }),
   ]},
   { name: "GroupNode", aliases: ["group"], summary: "a transformable container", keys: [...NODE_BASE, K("children", "Node[]", { required: true })] },
+  { name: "ComponentDef", aliases: ["component", "components"], summary: "a reusable scene with its own namespace (SPEC §21)", keys: [
+    K("nodes", "Node[]", { required: true, note: "component-local draw order; shares document palette and fonts" }),
+    K("poses", "Record<string, Pose>"),
+    K("clips", "Record<string, Clip>"),
+    K("machine", "Machine"),
+    K("bindings", "Binding[]"),
+    K("note", "string"),
+  ] },
+  { name: "InstanceNode", aliases: ["instance"], summary: "a private copy of a component (SPEC §21)", keys: [
+    ...NODE_BASE,
+    K("of", "string", { required: true, note: "key of top-level components" }),
+    K("inputs", "Record<string, number | boolean | Expr>", { note: "maps component inputs to constants, parent-scope expressions (number/bool), rising-edge conditions (trigger), or templates (string)" }),
+  ] },
   { name: "PathNode", aliases: ["path"], summary: "an SVG path shape", keys: [...NODE_BASE, ...SHAPE_STYLE,
     K("d", "string", { required: true, animatable: true, interpolation: "morph (same normalized segment sequence)", note: "full SVG path grammar; engine normalizes to M/L/C/Z" })] },
   { name: "EllipseNode", aliases: ["ellipse", "circle"], summary: "an ellipse (r is expressed as rx=ry)", keys: [...NODE_BASE, ...SHAPE_STYLE,
@@ -91,7 +105,7 @@ export const TYPES: TypeMeta[] = [
   { name: "TextNode", aliases: ["text"], summary: "text laid out as outlines from an embedded font (0.2 preview)", keys: [
     ...NODE_BASE.filter((key) => key.key !== "origin"), ...SHAPE_STYLE.filter((key) => key.key !== "fillRule"),
     K("origin", "[number, number]", { note: "transform pivot; defaults to at" }),
-    K("text", "string", { required: true, note: "literal text and numeric ${expr} or ${expr:N} templates; write $${ for a literal ${" }),
+    K("text", "string", { required: true, note: "literal text, ${stringInput}, and numeric ${expr} or ${expr:N} templates; write $${ for a literal ${" }),
     K("font", "string", { required: true, note: "key in the document's fonts map" }),
     K("size", "number", { required: true, unit: "px per em", range: "> 0", ...ANIM }),
     K("at", "[number, number]", { default: [0, 0], unit: "px", note: "anchor at the first line's baseline" }),
@@ -163,10 +177,11 @@ export const TYPES: TypeMeta[] = [
   { name: "Machine", summary: "inputs, layers and pointer listeners", keys: [
     K("inputs", "Record<string, InputDef>"), K("layers", "Layer[]", { required: true, note: "evaluated in order" }), K("listeners", "Listener[]")] },
   { name: "InputDef", aliases: ["input"], summary: "a host-driveable input", keys: [
-    K("type", "string", { required: true, values: ["bool", "number", "trigger"] }),
-    K("default", "number | boolean", { note: "bool/number only" }),
+    K("type", "string", { required: true, values: ["bool", "number", "trigger", "string"] }),
+    K("default", "number | boolean | string", { note: "bool/number/string" }),
     K("min", "number", { note: "number only: clamp lower bound" }), K("max", "number", { note: "number only: clamp upper bound" }),
     K("smooth", "number", { unit: "seconds", note: "number only: spring-followed value for expressions and blends; getInput returns the target" }),
+    K("maxLength", "number", { default: 256, range: "1..4096", unit: "code points", note: "string only: longer values are cut at a code-point boundary after control chars are stripped" }),
     K("note", "string")] },
   { name: "Layer", summary: "one always-in-exactly-one-state animation layer", keys: [
     K("name", "string", { required: true }),
@@ -185,12 +200,14 @@ export const TYPES: TypeMeta[] = [
     K("onDone", "boolean", { note: "fire when the from-state's once clip finished" }),
     K("duration", "number", { default: 0.2, unit: "seconds", note: "crossfade" }),
     K("ease", "Ease", { default: "inOutSine", note: "crossfade curve" })] },
-  { name: "Listener", aliases: ["listener"], summary: "a pointer interaction", keys: [
-    K("on", "string", { required: true, values: ["pointerdown", "pointerup", "click", "pointerenter", "pointerleave", "pointermove"] }),
-    K("target", "string", { note: "node id to hit-test; omitted = whole artboard" }),
+  { name: "Listener", aliases: ["listener"], summary: "a pointer interaction or child component event listener", keys: [
+    K("on", "string", { required: true, values: ["pointerdown", "pointerup", "click", "pointerenter", "pointerleave", "pointermove", "event"] }),
+    K("from", "string", { note: "for on: \"event\": direct child instance id; omit to hear any direct child" }),
+    K("name", "string", { note: "for on: \"event\": event name emitted by the child (required)" }),
+    K("target", "string", { note: "for pointer events: node id to hit-test; omitted = whole artboard" }),
     K("when", "Expr", { note: "optional extra condition" }),
     K("do", "Action[]", { required: true }),
-    K("pass", "boolean", { default: false, note: "let listeners under this one also run" })] },
+    K("pass", "boolean", { default: false, note: "for pointer events: let listeners under this one also run" })] },
   { name: "SimStep", aliases: ["sim", "step"], summary: "a scripted simulation step (SPEC §10)", keys: [
     K("at", "number", { required: true, unit: "seconds" }),
     K("pointer", "[number, number] | null", { note: "move to artboard coordinates, or leave with null" }),
@@ -198,14 +215,14 @@ export const TYPES: TypeMeta[] = [
     K("up", "[number, number]"),
     K("cancel", "true", { note: "cancel the current press without moving the pointer or firing listeners" }),
     K("click", "[number, number]", { note: "queue down and up at the same point" }),
-    K("set", "Record<string, number | boolean>"),
+    K("set", "Record<string, number | boolean | string>"),
     K("fire", "string", { note: "trigger name" }),
-    K("expect", "object", { note: "states, values, drawn, notDrawn, bounds and events" }),
+    K("expect", "object", { note: "states, values, drawn, notDrawn, bounds, events and settled" }),
     K("snapshot", "string", { note: "relative PNG destination inside the sim output directory" })] },
   { name: "Action", aliases: ["action"], summary: "what onEnter/onExit/listeners can do (exactly one key)", keys: [
-    K("fire", "string", { note: "{fire: triggerName}" }),
-    K("set", "Record<string, number | boolean | Expr>", { note: "{set: {input: value}}; visible next step" }),
-    K("toggle", "string", { note: "{toggle: boolInputName}" }),
+    K("fire", "string", { note: "{fire: triggerName} or {fire: \"instance.trigger\"}" }),
+    K("set", "Record<string, number | boolean | Expr>", { note: "{set: {input: value}}; keys may be \"instance.input\"; literal string for string inputs, else expression; visible next step" }),
+    K("toggle", "string", { note: "{toggle: boolInputName} or {toggle: \"instance.boolInput\"}" }),
     K("emit", "string", { note: "{emit: eventName, data?}" })] },
   { name: "Binding", aliases: ["binding"], summary: "a property driven by an expression every frame", keys: [
     K("target", "PropPath", { required: true }), K("expr", "Expr", { required: true }),
@@ -285,6 +302,8 @@ export const LIMITS = [
   { name: "emitter max", value: "clamped to 2,000", beyond: "clamp" },
   { name: "particles spawned per emitter per step", value: "at most max, excess credit discarded arithmetically", beyond: "clamp" },
   { name: "numbers", value: "finite; magnitude <= 1e9 for geometry and time", beyond: "E103" },
+  { name: "string inputs / length", value: "64 / maxLength <= 4,096 code points", beyond: "E170 / cut" },
+  { name: "component instances after expansion / nesting depth", value: "1,000 (their nodes count toward the node limit) / 4", beyond: "E170 / E191" },
 ];
 
 export const COLOR_FORMATS = ["#rgb", "#rrggbb", "#rrggbbaa", "rgb(r, g, b)", "rgba(r, g, b, a)", "$paletteName"];
@@ -325,6 +344,11 @@ export const ERRORS: CodeMeta[] = [
   { code: "E170", meaning: "engine limit exceeded (SPEC §17: size, nodes, depth, segments, keyframes, layers/states/transitions)" },
   { code: "E180", meaning: "(text preview) the text node references a missing embedded font" },
   { code: "E181", meaning: "(text preview) malformed, unsupported, or oversized embedded font" },
+  { code: "E182", meaning: "(text preview) a string input used in a numeric expression" },
+  { code: "E190", meaning: "(components) unknown component in `of`" },
+  { code: "E191", meaning: "(components) nested in a cycle or deeper than 4" },
+  { code: "E192", meaning: "(components) unknown or wrongly typed input on an instance" },
+  { code: "E193", meaning: "(components) something outside an instance targets a node inside it" },
 ];
 export const LINTS: CodeMeta[] = [
   { code: "L201", meaning: "looping clip track ends where it did not start (loop seam)" },
@@ -335,13 +359,16 @@ export const LINTS: CodeMeta[] = [
   { code: "L206", meaning: "pointer binding with no spring (mechanical motion)" },
   { code: "L207", meaning: "opacity/scale key outside a sensible range" },
   { code: "L208", meaning: "emitter can exceed max at its highest rate" },
-  { code: "L209", meaning: "node drawn entirely outside the artboard at rest" },
-  { code: "L210", meaning: "(sim) per-frame change above limits at 60 fps" },
+  { code: "L209", meaning: "node drawn entirely outside the artboard at rest, with nothing able to move it in" },
+  { code: "L210", meaning: "(sim) a pop: a per-frame change above the limit (rotation 14°, position 16 px, scale 0.25, opacity 0.4) that is also more than 2.5× the neighbouring frames" },
   { code: "L211", meaning: "document has no always-on life: no initial looping clip/oscillator and no bindings (info, once per doc)" },
   { code: "L212", meaning: "binding reads wx/wy/look of a node it moves, with no spring" },
   { code: "L213", meaning: "transitions can chase each other forever" },
   { code: "L214", meaning: "shape can never be seen: transparent paint, zero area, or hidden with nothing animating visible/opacity (CLI lint)" },
   { code: "L215", meaning: "(text preview) a character has no glyph in the node's font" },
+  { code: "L216", meaning: "(string input) text node shows a string input but its font does not cover printable ASCII" },
+  { code: "L217", meaning: "(components) a component defined in components is never placed" },
+  { code: "L218", meaning: "blend on a group or an instance has no effect; put blend on the shapes inside" },
 ];
 
 export interface SchemaOutput {

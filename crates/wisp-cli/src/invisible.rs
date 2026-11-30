@@ -102,7 +102,7 @@ fn walk(
                 d.severity = Severity::Warning;
                 diagnostics.push(d);
             }
-            NodeKind::Emitter(_) => {}
+            NodeKind::Emitter(_) | NodeKind::Instance(_) => {}
         }
     }
 }

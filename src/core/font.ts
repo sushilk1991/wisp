@@ -771,7 +771,7 @@ export function parseTrueTypeBase64(data: string): FontParseResult {
 
 export type TemplatePart =
   | { kind: "literal"; text: string }
-  | { kind: "expr"; source: string; ast: ExprNode; decimals?: number; offset: number };
+  | { kind: "expr"; source: string; ast: ExprNode; decimals?: number; offset: number; bareIdent?: string };
 
 export type TemplateParseResult =
   | { ok: true; parts: TemplatePart[] }
@@ -893,7 +893,18 @@ export function parseTextTemplate(template: string): TemplateParseResult {
           message: `Template expression error at offset ${exprStart + parsed.error.column - 1}: ${parsed.error.message}`,
         };
       }
-      parts.push({ kind: "expr", source: exprStr, ast: parsed.ast, decimals, offset: exprStart });
+      const bareIdent =
+        decimals === undefined && parsed.ast.kind === "ident" && exprStr === parsed.ast.name
+          ? parsed.ast.name
+          : undefined;
+      parts.push({
+        kind: "expr",
+        source: exprStr,
+        ast: parsed.ast,
+        decimals,
+        offset: exprStart,
+        ...(bareIdent !== undefined ? { bareIdent } : {}),
+      });
       i = j + 1;
       continue;
     }
@@ -924,6 +935,13 @@ export function evalTextTemplate(parts: TemplatePart[], env: ExprEvalEnv): strin
     const p = parts[i];
     if (p.kind === "literal") {
       out += p.text;
+    } else if (p.bareIdent !== undefined && env.getStringInput) {
+      const sv = env.getStringInput(p.bareIdent);
+      if (sv !== undefined) {
+        out += sv;
+      } else {
+        out += formatTemplateNumber(evalExpr(p.ast, env), p.decimals);
+      }
     } else {
       out += formatTemplateNumber(evalExpr(p.ast, env), p.decimals);
     }

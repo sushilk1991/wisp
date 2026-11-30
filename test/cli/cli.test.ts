@@ -208,6 +208,66 @@ describe("round 2 proof tools", () => {
     expect(loose.code, loose.text).toBe(0);
   });
 
+  it("render/inspect --state hold the state the way sheet --states does (FINDINGS #6)", async () => {
+    if (!corePresent) return;
+    const { writeFileSync } = await import("node:fs");
+    // "down" is left by `when: "!pressing"`: forcing it on a live instance reverts within a step.
+    const docPath = join(scratch, "press.wisp.json");
+    writeFileSync(docPath, JSON.stringify({
+      wisp: "0.1", name: "press", artboard: { width: 200, height: 100, background: "#ffffff" },
+      nodes: [{ type: "rect", id: "btn", cx: 100, cy: 50, width: 120, height: 40, radius: 8, fill: "#4488ff" }],
+      clips: { dip: { duration: 0.3, loop: "once", tracks: { "btn.y": [{ t: 0, v: 12, ease: "hold" }] } } },
+      machine: {
+        inputs: { pressing: { type: "bool", default: false } },
+        layers: [{
+          name: "press", initial: "up",
+          states: { up: {}, down: { clip: "dip" } },
+          transitions: [
+            { from: "up", to: "down", when: "pressing" },
+            { from: "down", to: "up", when: "!pressing", duration: 0.2 },
+          ],
+        }],
+      },
+    }));
+
+    const down = join(scratch, "press-down.png");
+    const held = await cli(["render", docPath, "-o", down, "--state", "press=down", "--t", "0.3", "--json"]);
+    expect(held.code, held.text).toBe(0);
+    const j = JSON.parse(held.text);
+    expect(j.states.press).toBe("down");
+    expect(j.held).toEqual([{ layer: "press", state: "down" }]);
+
+    const human = await cli(["render", docPath, "-o", down, "--state", "press=down", "--t", "0.3"]);
+    expect(human.code, human.text).toBe(0);
+    expect(human.text).toContain("note: holding press=down");
+
+    const loose = await cli(["render", docPath, "-o", join(scratch, "press-up.png"), "--t", "0.3", "--compare", down, "--json"]);
+    expect(loose.code).toBe(1); // the held frame really differs from the rest pose
+    expect(JSON.parse(loose.text).compare.diffRatio).toBeGreaterThan(0.05);
+
+    const insp = await cli(["inspect", docPath, "--state", "press=down", "--t", "0.3", "--json"]);
+    expect(insp.code, insp.text).toBe(0);
+    const ij = JSON.parse(insp.text);
+    expect(ij.states.press).toBe("down");
+    expect(ij.held).toEqual([{ layer: "press", state: "down" }]);
+    expect(ij.tree.find((n: { id: string }) => n.id === "btn").properties.y.effective).toBe(12);
+    const restInsp = await cli(["inspect", docPath, "--t", "0.3", "--json"]);
+    expect(JSON.parse(restInsp.text).tree.find((n: { id: string }) => n.id === "btn").properties.y.effective).toBe(0);
+
+    // Unknown layer or state is a diagnostic, not a silent no-op.
+    const badLayer = await cli(["inspect", docPath, "--state", "nosuch=down", "--json"]);
+    expect(badLayer.code).toBe(1);
+    expect(JSON.parse(badLayer.text).diagnostics[0].code).toBe("E142");
+    const badState = await cli(["inspect", docPath, "--state", "press=nosuch", "--json"]);
+    expect(badState.code).toBe(1);
+    expect(JSON.parse(badState.text).diagnostics[0].code).toBe("E141");
+
+    // A sheet row holds one state; asking it to hold another is a usage error, not a wrong image.
+    const conflict = await cli(["sheet", docPath, "-o", join(scratch, "press-sheet.png"), "--layer", "press", "--state", "press=down", "--json"]);
+    expect(conflict.code).toBe(2);
+    expect(conflict.text).toContain("conflicts");
+  });
+
   it("sheet --states and --layer hold every state for a complete row", async () => {
     if (!corePresent) return;
     const out = join(scratch, "states-sheet.png");
@@ -226,7 +286,8 @@ describe("round 2 proof tools", () => {
     writeFileSync(docPath, JSON.stringify({
       wisp: "0.1", name: "fast", artboard: { width: 300, height: 100, background: "#fff" },
       nodes: [{ type: "rect", id: "box", cx: 60, cy: 50, width: 20, height: 20, fill: "#f00" }],
-      clips: { zip: { duration: 0.4, loop: "loop", tracks: { "box.x": [{ t: 0, v: 0, ease: "linear" }, { t: 0.05, v: 100, ease: "linear" }, { t: 0.4, v: 0, ease: "linear" }] } } },
+      // A teleport (hold, then 100 px in one frame), not fast smooth motion: L210 flags it.
+      clips: { zip: { duration: 0.4, loop: "loop", tracks: { "box.x": [{ t: 0, v: 0 }, { t: 0.1, v: 100, ease: "hold" }, { t: 0.4, v: 0, ease: "linear" }] } } },
       machine: { layers: [{ name: "m", initial: "s", states: { s: { clip: "zip" } } }] },
     }));
     const write = async (name: string, continuity?: unknown) => {
@@ -242,7 +303,7 @@ describe("round 2 proof tools", () => {
     expect(ignored.code, ignored.text).toBe(0);
     expect(JSON.parse(ignored.text).continuity).toMatchObject({ ignored: ["box.x"], reason: "deliberate zip" });
 
-    const limited = await cli(["sim", docPath, "--script", await write("fast-limits.json", { limits: { position: 40 } }), "--check-continuity", "--json"]);
+    const limited = await cli(["sim", docPath, "--script", await write("fast-limits.json", { limits: { position: 150 } }), "--check-continuity", "--json"]);
     expect(limited.code, limited.text).toBe(0);
 
     const human = await cli(["sim", docPath, "--script", join(outDir, "fast-ignore.json"), "--check-continuity"]);
@@ -270,7 +331,166 @@ describe("round 2 proof tools", () => {
     writeFileSync(docPath, JSON.stringify(doc));
     const bad = await simulate();
     expect(bad.code).toBe(1);
-    expect(bad.text).toContain("jumped 31.00");
+    expect(bad.text).toContain("popped 31.00");
+  });
+
+  it("L210 flags pops, not fast smooth motion (SPEC §11)", async () => {
+    if (!corePresent) return;
+    const { writeFileSync } = await import("node:fs");
+    // One document per case: a single clip drives "strip.x".
+    const run = async (name: string, keys: { t: number; v: number; ease?: string }[], until: number, duration = until) => {
+      const docPath = join(scratch, `pop-${name}.wisp.json`);
+      const script = join(scratch, `pop-${name}.sim.json`);
+      writeFileSync(docPath, JSON.stringify({
+        wisp: "0.1", name, artboard: { width: 390, height: 844 },
+        nodes: [{ type: "rect", id: "strip", cx: 195, cy: 422, width: 390, height: 844, fill: "#123" }],
+        clips: { move: { duration, loop: "once", tracks: { "strip.x": keys } } },
+        machine: { layers: [{ name: "m", initial: "s", states: { s: { clip: "move" } } }] },
+      }));
+      writeFileSync(script, JSON.stringify({ until, steps: [] }));
+      return cli(["sim", docPath, "--script", script, "--check-continuity", "--json"]);
+    };
+
+    // A full-page slide: 390 px in 0.3 s peaks around 34 px/frame — large, but never abrupt.
+    const slide = await run("slide", [{ t: 0, v: 0 }, { t: 0.3, v: 390, ease: "inOutSine" }], 0.5);
+    expect(slide.code, slide.text).toBe(0);
+
+    // The same 390 px in one frame is a teleport.
+    const teleport = await run("teleport", [{ t: 0, v: 0 }, { t: 0.1, v: 390, ease: "hold" }], 0.3);
+    expect(teleport.code).toBe(1);
+    expect(JSON.parse(teleport.text).diagnostics[0]).toMatchObject({ code: "L210", path: "strip.x" });
+    expect(JSON.parse(teleport.text).diagnostics[0].message).toContain("popped 390.00");
+    expect(JSON.parse(teleport.text).diagnostics[0].message).toContain("neighbouring frames changed 0.00");
+
+    // A blink that closes 65 px in four frames is above the limit every frame, and smooth.
+    const blink = await run("blink", [{ t: 0, v: 0 }, { t: 0.0667, v: 65, ease: "linear" }], 0.4);
+    expect(blink.code, blink.text).toBe(0);
+
+    // First and last frames: a missing neighbour counts as zero change, so a jump there is a pop.
+    const firstFrame = await run("first", [{ t: 0, v: 0 }, { t: 1 / 60, v: 390, ease: "hold" }, { t: 0.3, v: 0, ease: "hold" }], 0.4);
+    expect(firstFrame.code).toBe(1);
+    expect(JSON.parse(firstFrame.text).diagnostics[0].message).toContain("at t=0.02");
+    // The jump lands exactly on the last simulated frame (the clip outlives the script).
+    const lastFrame = await run("last", [{ t: 0, v: 0 }, { t: 0.15, v: 390, ease: "hold" }], 0.15, 0.3);
+    expect(lastFrame.code).toBe(1);
+    expect(JSON.parse(lastFrame.text).diagnostics[0].message).toContain("at t=0.15");
+    // The same jump one frame earlier has a neighbour after it and is still a pop.
+    const lastFrameSmoothOut = await run("last-smooth", [{ t: 0, v: 0 }, { t: 0.18, v: 390, ease: "hold" }, { t: 0.25, v: 0, ease: "linear" }], 0.25);
+    expect(lastFrameSmoothOut.code).toBe(1);
+  });
+
+  it("describe prints listener guards and pass: true (FINDINGS #7)", async () => {
+    const { writeFileSync } = await import("node:fs");
+    const docPath = join(scratch, "guards.wisp.json");
+    writeFileSync(docPath, JSON.stringify({
+      wisp: "0.1", name: "guards", artboard: { width: 100, height: 100 },
+      nodes: [
+        { type: "rect", id: "btn", cx: 50, cy: 50, width: 60, height: 30, fill: "#123456" },
+        { type: "rect", id: "behind", cx: 50, cy: 90, width: 60, height: 10, fill: "#654321" },
+      ],
+      machine: {
+        inputs: { page: { type: "number", default: 0 } },
+        layers: [{ name: "main", initial: "idle", states: { idle: {} } }],
+        listeners: [
+          { on: "click", target: "btn", when: "round(page) == 2", pass: true, do: [{ emit: "started" }] },
+          { on: "click", target: "behind", do: [{ emit: "behind" }] },
+        ],
+      },
+    }));
+    const r = await cli(["describe", docPath, "--json"]);
+    expect(r.code, r.text).toBe(0);
+    const j = JSON.parse(r.text);
+    expect(j.summary).toContain('click on "btn" when "round(page) == 2"');
+    expect(j.summary).toContain("pass: true");
+    expect(j.summary).toContain('click on "behind"');
+    expect(j.listeners[0]).toMatchObject({ on: "click", target: "btn", when: "round(page) == 2", pass: true });
+    expect(j.listeners[1]).toMatchObject({ target: "behind", pass: false });
+    expect(j.listeners[1].when).toBeUndefined();
+    // The human summary carries the same guard, not a bare trigger.
+    const human = await cli(["describe", docPath]);
+    expect(human.text).toContain('when "round(page) == 2"');
+  });
+
+  it("sheet --states on a tall document scales to fit instead of refusing (FINDINGS #5)", async () => {
+    if (!corePresent) return;
+    const { writeFileSync } = await import("node:fs");
+    const states: Record<string, object> = {};
+    for (let i = 0; i < 6; i++) states[`s${i}`] = {};
+    const docPath = join(scratch, "tall.wisp.json");
+    writeFileSync(docPath, JSON.stringify({
+      wisp: "0.1", name: "tall", artboard: { width: 390, height: 844 },
+      nodes: [{ type: "rect", id: "paper", cx: 195, cy: 422, width: 380, height: 800, radius: 12, fill: "#eee" }],
+      machine: { layers: [
+        { name: "l0", initial: "s0", states: { ...states } },
+        { name: "l1", initial: "s0", states: { ...states } },
+        { name: "l2", initial: "s0", states: { ...states } },
+        { name: "l3", initial: "s0", states: { ...states } },
+      ] },
+    }));
+    const out = join(scratch, "tall-sheet.png");
+    const auto = await cli(["sheet", docPath, "-o", out, "--states", "--frames", "5", "--json"]);
+    expect(auto.code, auto.text).toBe(0);
+    const j = JSON.parse(auto.text);
+    expect(j.frames).toHaveLength(120);
+    expect(j.width).toBeLessThanOrEqual(1600);
+    expect(j.height).toBeLessThanOrEqual(8192);
+    expect(j.scale).toBeLessThan(0.5);
+    expect(j.scale).toBeGreaterThan(0.1); // still readable, not a grey smear
+
+    // An explicit --scale is honoured, and the failure says how to fix it.
+    const forced = await cli(["sheet", docPath, "-o", out, "--states", "--frames", "5", "--scale", "1", "--json"]);
+    expect(forced.code).toBe(1);
+    const d = JSON.parse(forced.text).diagnostics[0];
+    expect(d.code).toBe("LIMIT");
+    expect(d.hint).toContain("--scale");
+    expect(d.hint).toContain("--cols");
+    expect(d.hint).toContain("--layer");
+  });
+
+  it("L210 burst rule: one-to-three-frame pops fail, smooth ramps pass (SPEC §11)", async () => {
+    if (!corePresent) return;
+    const { writeFileSync } = await import("node:fs");
+    // Drive "strip.x" from an input through an unsprung `set` binding, one step at
+    // every frame boundary, so the recorded per-frame *changes* are exactly `deltas`.
+    // A step at t=(i-1)/60 is applied after frame i-1 and shows on frame i.
+    const burst = async (name: string, deltas: number[]) => {
+      const steps: Record<string, unknown>[] = [];
+      let value = 0;
+      deltas.forEach((d, i) => {
+        if (d !== 0) value += d;
+        steps.push({ at: i / 60, set: { x: value } });
+      });
+      const docPath = join(scratch, `burst-${name}.wisp.json`);
+      const script = join(scratch, `burst-${name}.sim.json`);
+      writeFileSync(docPath, JSON.stringify({
+        wisp: "0.1", name: `burst-${name}`, artboard: { width: 600, height: 100 },
+        nodes: [{ type: "rect", id: "strip", cx: 300, cy: 50, width: 80, height: 80, fill: "#123" }],
+        machine: { inputs: { x: { type: "number", default: 0 } }, layers: [{ name: "m", initial: "s", states: { s: {} } }] },
+        bindings: [{ target: "strip.x", expr: "x", mode: "set" }],
+      }));
+      writeFileSync(script, JSON.stringify({ until: (deltas.length + 2) / 60, steps }));
+      return cli(["sim", docPath, "--script", script, "--check-continuity", "--json"]);
+    };
+
+    const cases: [string, number[], boolean][] = [
+      ["single-frame jump", [0, 200, 0], false],
+      ["teleport smeared over two frames", [0, 200, 200, 0], false],
+      ["three-frame jump", [0, 130, 130, 130, 0], false],
+      ["four frames of sustained motion", [0, 100, 100, 100, 100, 0], true],
+      ["ease-out start", [0, 60, 50, 40, 30, 20], true],
+      ["ease-in arrival", [10, 20, 40, 60, 0], true],
+      ["spike inside sustained motion", [20, 20, 400, 400, 20, 20], false],
+    ];
+    for (const [label, deltas, passing] of cases) {
+      const r = await burst(label.replace(/\W+/g, "-"), deltas);
+      if (passing) expect(r.code, `${label}: ${r.text}`).toBe(0);
+      else {
+        expect(r.code, `${label}: ${r.text}`).toBe(1);
+        const l210 = JSON.parse(r.text).diagnostics.filter((d: { code: string }) => d.code === "L210");
+        expect(l210, label).toHaveLength(1);
+        expect(l210[0].message).toContain("popped");
+      }
+    }
   });
 
   it("sim horizon: expect past until fails; snapshots contained + no-clobber; L210 table", async () => {

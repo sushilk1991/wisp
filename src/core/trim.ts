@@ -297,7 +297,7 @@ export function trimPathSegs(
   trimOffset: number,
 ): TrimResult {
   const span = Math.max(0, Math.min(1, trimEnd - trimStart));
-  if (span <= 0) return { kind: "empty" };
+  if (span <= 1e-9) return { kind: "empty" };
   if (span >= 1) return { kind: "untouched" };
 
   const { prims, totalLen } = measurePath(segs);

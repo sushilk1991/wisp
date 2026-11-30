@@ -1,7 +1,7 @@
-# Wisp format reference — Wisp format 0.1 · spec revision 0.1.9 · 0.2.0-preview
+# Wisp format reference — Wisp format 0.1 · spec revision 0.2.4
 
 Field-by-field reference generated from `src/core/types.ts` (the normative type contract) and
-`docs/SPEC.md` revision 0.1.9 / 0.2.0-preview (the normative semantics). Every field, its type, its default, whether it is
+`docs/SPEC.md` revision 0.2.4 (the normative semantics). Every field, its type, its default, whether it is
 animatable, and one line on what it means. The same information is queryable live with
 `pnpm wisp schema [--search text]`; if this file and the schema disagree, `types.ts` wins and both
 are bugs.
@@ -108,7 +108,7 @@ Draws vector glyph outlines from an embedded TrueType (`glyf`) font as one `path
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `data` | string | required | base64-encoded static TrueType (`glyf`) font (≤ 2 MiB decoded; subset with `wisp font embed … --from-doc`; `E181` if malformed/CFF/variable/collection/oversized) |
+| `data` | string | required | base64-encoded static TrueType (`glyf`) font (≤ 2 MiB decoded; subset with `wisp font embed … --from-doc`, which needs no external tools and reports the embedded size, or `--subsetter fonttools` to use `pyftsubset`; `E181` if malformed/CFF/variable/collection/oversized) |
 
 ### `emitter` (`EmitterNode`)
 
@@ -214,7 +214,7 @@ emit no clip events (spec §4).
 
 | Field | Type | Meaning |
 |---|---|---|
-| `inputs` | `Record<string, InputDef>` | named inputs |
+| `inputs` | `Record<string, InputDef>` | named inputs (0.2 preview adds `{"type": "string", default?, maxLength?}`; a `${name}` text template reads it, and a string value is never an expression) |
 | `layers` | `Layer[]` | run in array order |
 | `listeners` | `Listener[]` | pointer handling |
 
@@ -222,7 +222,7 @@ emit no clip events (spec §4).
 
 `{"type": "bool", default?: boolean, note?: string}` · `{"type": "number", default?: number, min?: number, max?: number, smooth?: number, note?: string}`
 (clamped; `smooth` is a critically damped spring time constant in seconds — expressions, bindings
-and `blend` states read the smoothed value while `getInput` returns the target) · `{"type": "trigger", note?: string}` (an edge: readable for one step, consumed once per layer). `note` is printed by `wisp describe`.
+and `blend` states — and `when` routing, so do not route on a smoothed input; smooth the binding instead (spec §5) — read the smoothed value while `getInput` returns the target) · `{"type": "trigger", note?: string}` (an edge: readable for one step, consumed once per layer). `note` is printed by `wisp describe`.
 
 ### `Action`
 
@@ -364,10 +364,13 @@ lint(doc: WispDoc): Diagnostic[]
 createInstance(doc: WispDoc, opts?: {seed?: number}): WispInstance
 ```
 
-`WispInstance`: `doc`, `time`, `advance(dt)`, `setInput(name, value)`, `getInput(name)`,
-`smoothedInput?(name)`, `fire(trigger)`, `pointerMove/Down/Up(x, y)`, `pointerLeave()`,
-`pointerCancel()` (spec 0.1.9 — browser `pointercancel` / cancelled touch: clears `pointer.down` and
-the pressed set with no `pointerup`/`click` listener and no pointer, velocity or presence change),
+`WispInstance`: `doc`, `time`, `advance(dt)`, `settled` and `awake()` (0.2 preview, spec §19: true
+when nothing can change until the host acts, so a frame loop may stop; `awake()` lists why not, in a
+stable order — `wisp inspect --why-awake` prints the same list), `setInput(name, value)` (number,
+bool or string), `getInput(name)`, `smoothedInput?(name)`, `fire(trigger)`, `pointerMove/Down/Up(x, y)`,
+`pointerLeave()`, `pointerCancel()` (spec 0.1.9 — browser `pointercancel` / cancelled touch: clears
+`pointer.down` and the pressed set with no `pointerup`/`click` listener and no pointer, velocity or
+presence change),
 `layer(name)`, `states()`, `forceState(layer, state)`, `on(type | "*", cb)`, `displayList()`,
 `value(path)`, `worldBounds(nodeId)`, `hitTest(x, y)`.
 
@@ -417,13 +420,21 @@ ordinary documents never approach these) · `E180` (0.2 preview) unknown font on
 Lints: `L201` loop seam · `L202` segment shorter than 2 frames · `L203` zero-duration pop ·
 `L204` unreachable/trap state · `L205` unused input/clip/pose/trigger · `L206` pointer binding without
 a spring · `L207` opacity/scale out of range · `L208` emitter can exceed `max` · `L209` drawn entirely
-off-artboard · `L210` (sim) per-frame change above the limits at 60 fps — rotation > 14°,
-position > 16 px, scale > 0.25, opacity > 0.4 (spec §11; a sim script may declare a `continuity`
-override with `ignore`/`limits`/`reason` for deliberate fast motion such as a blink, spec §10) ·
+off-artboard at rest **with nothing able to bring it in** — no clip, pose or binding drives the
+position, scale or rotation of the node or of any ancestor, so off-screen pages that slide in are fine
+(spec §11, revision 0.2.3) · `L210` (sim) a **pop**: a burst of one, two or three consecutive frames,
+each changing a property at 60 fps by more than its limit — rotation 14°, position 16 px, scale 0.25,
+opacity 0.4 — whose smallest change is more than 2.5× the larger of the changes on the frame just
+before the burst and the frame just after it; fast but smooth motion (a page slide, an eased arrival,
+a four-frame blink, sustained motion) passes and needs no exemption, a teleport smeared over two or
+three frames does not, and a frame outside the script counts as no change (spec §11;
+a sim script may still declare a `continuity` override with `ignore`/`limits`/`reason` for a
+deliberate jump, spec §10) ·
 `L211` the **document** has no always-on life: no layer's `initial` state plays a looping clip or
 oscillator and there are no bindings (info, once per document; a rest state that drives nothing is
 normal when another layer supplies the idle motion) ·
 `L212` self-referential `wx/wy/look` without a spring · `L213` mutually-true transition pair ·
 `L214` shape can never be seen: fully transparent paint, zero area, or hidden with nothing animating
 `visible`/`opacity` (CLI lint) · `L215` (0.2 preview) character has no glyph in the `text` node's
-font.
+font · `L216` (0.2 preview) a `text` node shows a string input but its font does not cover printable
+ASCII · `L217` (components preview) a component that is never placed.

@@ -7,17 +7,19 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import type { CoreApi, Diagnostic, DisplayList, Layer, ResolvedPaint, WispDoc, WispInstance } from "../core/types.ts";
+import type { ComponentDef, CoreApi, Diagnostic, DisplayList, Layer, ResolvedPaint, WispDoc, WispInstance } from "../core/types.ts";
 import { parse, lint, createInstance } from "../core/index.ts";
+import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../core/instance.ts";
 import { pathBounds } from "../core/path.ts";
 import { importSvg } from "./import-svg.ts";
 import { buildSchema } from "./schema.ts";
 import { lintInvisible } from "./lint214.ts";
+import { checkInputDrive, checkTriggerFire } from "./inputs.ts";
 import { generateTypes } from "./typegen.ts";
 import { diffDocs, changedStateFrames, renderDiffSheet } from "./diff.ts";
-import { renderToCanvas, renderToPng, RasterLimitError, checkRasterSize } from "./raster.ts";
+import { renderToCanvas, renderToPng, RasterLimitError, checkRasterSize, MAX_RASTER_DIM, MAX_RASTER_PIXELS } from "./raster.ts";
 import { textToNode } from "./text.ts";
-import { documentGlyphs, FontSubsetError, subsetFont, updateEmbeddedFont } from "./font-embed.ts";
+import { documentGlyphs, FontSubsetError, rangeGlyphs, subsetFont, updateEmbeddedFont } from "./font-embed.ts";
 import { exportHtmlFile } from "./export.ts";
 import { recordVideo, type RecordSimScript, type RecordSimStep } from "./record.ts";
 import { runDevCommand } from "./dev.ts";
@@ -39,8 +41,8 @@ async function loadCore(): Promise<CoreApi> {
 }
 
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
-const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars"]);
-const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc"]);
+const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter"]);
+const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake"]);
 
 function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -100,19 +102,59 @@ function printDiags(write: Write, json: boolean, command: string, diags: Diagnos
   return hasError ? 1 : 0;
 }
 
+interface HeldState { layer: string; state: string }
+/**
+ * Build a document in which every `--state layer=state` layer is pinned: it keeps
+ * only that state and no transitions, which is exactly how `sheet --states` holds a
+ * row. Forcing the state on a live instance is not enough — an exit `when` such as
+ * `!pressing` re-routes the layer on the next step, so a `--t 0.3` render silently
+ * showed the rest pose (FINDINGS.md #6).
+ */
+function holdStates(doc: WispDoc, specs: string[]): { doc: WispDoc; held: HeldState[] } {
+  if (!specs.length) return { doc, held: [] };
+  const machine = doc.machine;
+  if (!machine?.layers.length) throw new CliError(diag("E142", "/machine", "--state needs a document with machine layers", "add a machine, or drop --state"));
+  const pinned = new Map<string, string>();
+  const held: HeldState[] = [];
+  for (const spec of specs) {
+    const i = spec.indexOf("=");
+    if (i <= 0) throw usage(`--state expects layer=state, got "${spec}"`, "pass e.g. --state mood=cry");
+    const layerName = spec.slice(0, i), stateName = spec.slice(i + 1);
+    const layer = machine.layers.find((l) => l.name === layerName);
+    if (!layer) throw new CliError(diag("E142", "/machine/layers", `unknown layer "${layerName}"`, `layers: ${machine.layers.map((l) => l.name).join(", ")}`));
+    if (!layer.states[stateName]) throw new CliError(diag("E141", `/machine/layers/${layerName}/states`, `layer "${layerName}" has no state "${stateName}"`, `states: ${Object.keys(layer.states).join(", ")}`));
+    pinned.set(layerName, stateName);
+    held.push({ layer: layerName, state: stateName });
+  }
+  const layers = machine.layers.map((l) => {
+    const state = pinned.get(l.name);
+    if (!state) return l;
+    return { ...l, initial: state, states: { [state]: l.states[state]! }, transitions: [] };
+  });
+  return { doc: { ...doc, machine: { ...machine, layers } }, held };
+}
+const heldNote = (held: HeldState[]) =>
+  `note: holding ${held.map((h) => `${h.layer}=${h.state}`).join(", ")} — that layer's transitions are disabled, as with sheet --states`;
+
+/** `--set` inputs and the static `--pointer`; state forcing happens in the document (holdStates). */
 function applyCommon(inst: WispInstance, args: Args): void {
+  const inputDefs = inst.doc.machine?.inputs;
   for (const s of args.flags.get("set") ?? []) {
     const i = s.indexOf("=");
     if (i <= 0) throw usage(`--set expects name=value, got "${s}"`, "pass e.g. --set energy=0.8");
     const name = s.slice(0, i), raw = s.slice(i + 1);
+    const def = inputDefs && Object.prototype.hasOwnProperty.call(inputDefs, name) ? inputDefs[name] : undefined;
+    if (def?.type === "string") {
+      inst.setInput(name, raw);
+      continue;
+    }
     const v: number | boolean = raw === "true" ? true : raw === "false" ? false : Number(raw);
-    if (typeof v === "number" && !Number.isFinite(v)) throw usage(`--set ${name}: value must be a number or boolean`, "inputs are number/bool/trigger");
+    if (typeof v === "number" && !Number.isFinite(v)) {
+      throw usage(`--set ${name}: value must be a number or boolean`, "inputs are number/bool/string/trigger");
+    }
+    const problem = checkInputDrive(inst.doc, name, v);
+    if (problem) throw new CliError(problem);
     inst.setInput(name, v);
-  }
-  for (const s of args.flags.get("state") ?? []) {
-    const i = s.indexOf("=");
-    if (i <= 0) throw usage(`--state expects layer=state, got "${s}"`, "pass e.g. --state mood=cry");
-    inst.forceState(s.slice(0, i), s.slice(i + 1));
   }
   const p = flag(args, "pointer");
   if (p) {
@@ -131,7 +173,7 @@ function advanceSeconds(inst: WispInstance, t: number): void {
 const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1 errors, 2 usage)
   validate <file>                     schema + semantic errors
   lint <file>                         motion-quality findings
-  inspect <file> [--state l=s] [--t s] [--pointer x,y] [--set n=v]...
+  inspect <file> [--state l=s] [--t s] [--pointer x,y] [--set n=v]... [--why-awake]
   describe <file>                     plain-language summary + Mermaid diagrams
   render <file> -o out.png [--scale n] [--state l=s]... [--set n=v]... [--pointer x,y] [--t s] [--seed n] [--compare base.png] [--tolerance 0.01]
   sheet <file> -o out.png (--clip name | --states | --layer name) [--frames n] [--cols n] [--scale n] [--set n=v]... [--pointer x,y]
@@ -142,7 +184,7 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   typegen <file> -o bindings.d.ts     TypeScript declarations for a document
   diff <a> <b> [-o diff.png] [--scale n]  semantic diff (exit 1 when different)
   text "<string>" --font f.ttf --size px [--id name] [--fill color] [--align left|center|right] [--x n --y n] [--letter-spacing n] [--single-path] [-o out.json]
-  font embed <doc> --name n --file f.ttf [--chars "…" | --from-doc]   subset a TrueType font for the 0.2 text preview
+  font embed <doc> --name n --file f.ttf [--chars "…" | --from-doc] [--range ascii|latin1|digits] [--subsetter builtin|fonttools]   subset a TrueType font for the 0.2 text preview
   import-svg in.svg -o out.wisp.json
   new <name> [-o out.wisp.json]
   dev <file> [--port n]               open Wisp Studio on a document with live reload
@@ -150,15 +192,19 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   install-skill [--dir path] [--dry-run] [--yes]   install the Wisp authoring skill (dry-run by default)
   skill                               print the agent authoring guide`;
 
-const FONT_HELP = `wisp font embed <doc> --name <name> --file <font.ttf> [--chars "…" | --from-doc]
-  --name <name>   Font key in the document's fonts map.
-  --file <path>   Static TrueType font with glyf outlines.
-  --chars <text>  Include these literal characters.
-  --from-doc      Default. Collect literals from text nodes using this font.
-                  Numeric templates also include digits 0-9 and + - . e.
-  --json          Print the result as JSON.
+const FONT_HELP = `wisp font embed <doc> --name <name> --file <font.ttf> [--chars "…" | --from-doc] [--range ascii|latin1|digits]
+  --name <name>    Font key in the document's fonts map.
+  --file <path>    Static TrueType font with glyf outlines.
+  --chars <text>   Include these literal characters.
+  --range <name>   Include a preset range: ascii, latin1, or digits.
+  --from-doc       Default (when neither --chars nor --range is given). Collect literals from text nodes using this font.
+                   Numeric templates also include digits 0-9 and + - . e.
+  --subsetter <s>  builtin (default: pure TypeScript, no dependencies) or fonttools (shells out to pyftsubset).
+  --json           Print the result as JSON.
 
-Requires FontTools (pyftsubset). Updates the font data in the document in place.`;
+Keeps glyph 0, the requested glyphs and the components of composite glyphs, rebuilds glyf, loca, hmtx,
+cmap (format 4, format 12 outside the BMP) and a filtered kern, and drops hinting and layout tables.
+Reports the embedded size and glyph count. Updates the font data in the document in place.`;
 
 export async function run(argv: string[], write: Write = (s) => console.log(s)): Promise<number> {
   let args: Args;
@@ -216,7 +262,7 @@ function needFile(cmd: string, file: string | undefined): void {
 }
 function reportError(write: Write, json: boolean, e: unknown): number {
   if (e instanceof RasterLimitError) {
-    const d = diag("LIMIT", "", e.message, "lower --scale or reduce the frame/artboard size");
+    const d = diag("LIMIT", "", e.message, e.hint);
     if (json) write(JSON.stringify({ ok: false, diagnostics: [d] }));
     else { write(`${d.code}: ${d.message}`); write(`  hint: ${d.hint}`); }
     return 1;
@@ -242,18 +288,23 @@ function outFlag(args: Args, cmd: string): string {
 async function render(file: string, args: Args, write: Write): Promise<number> {
   const out = outFlag(args, "render");
   const { core, doc } = await parseDoc(file);
-  const inst = core.createInstance(doc, { seed: flagNum(args, "seed", 1) });
+  const { doc: heldDoc, held } = holdStates(doc, args.flags.get("state") ?? []);
+  const inst = core.createInstance(heldDoc, { seed: flagNum(args, "seed", 1) });
   applyCommon(inst, args);
   advanceSeconds(inst, flagNum(args, "t", 0));
   const list = inst.displayList();
   const scale = flagNum(args, "scale", 1);
   const canvas = renderToCanvas(list, { scale });
   writeFileSync(out, canvas.toBuffer("image/png"));
+  const heldOut = held.length ? { held } : {};
 
   const comparePath = flag(args, "compare");
   if (!comparePath) {
-    if (args.json) write(JSON.stringify({ ok: true, command: "render", output: out, width: canvas.width, height: canvas.height, states: inst.states() }));
-    else write(`wrote ${out} (${canvas.width}×${canvas.height})`);
+    if (args.json) write(JSON.stringify({ ok: true, command: "render", output: out, width: canvas.width, height: canvas.height, states: inst.states(), ...heldOut }));
+    else {
+      write(`wrote ${out} (${canvas.width}×${canvas.height})`);
+      if (held.length) write(heldNote(held));
+    }
     return 0;
   }
   const tolerance = flagNum(args, "tolerance", 0.01);
@@ -262,9 +313,10 @@ async function render(file: string, args: Args, write: Write): Promise<number> {
   const diags: Diagnostic[] = pass ? [] : [diag("COMPARE", comparePath,
     `pixel difference ${(result.ratio * 100).toFixed(2)}% exceeds tolerance ${(tolerance * 100).toFixed(2)}%${result.note ? ` (${result.note})` : ""}`,
     "look at both PNGs; update the baseline if the change is intended")];
-  if (args.json) write(JSON.stringify({ ok: pass, command: "render", output: out, width: canvas.width, height: canvas.height, states: inst.states(), compare: { baseline: comparePath, diffRatio: result.ratio, diffPixels: result.diffPixels, totalPixels: result.totalPixels, tolerance, pass }, diagnostics: diags }));
+  if (args.json) write(JSON.stringify({ ok: pass, command: "render", output: out, width: canvas.width, height: canvas.height, states: inst.states(), ...heldOut, compare: { baseline: comparePath, diffRatio: result.ratio, diffPixels: result.diffPixels, totalPixels: result.totalPixels, tolerance, pass }, diagnostics: diags }));
   else {
     write(`wrote ${out} (${canvas.width}×${canvas.height})`);
+    if (held.length) write(heldNote(held));
     write(`compare ${comparePath}: diff ${(result.ratio * 100).toFixed(2)}% of pixels (tolerance ${(tolerance * 100).toFixed(2)}%) — ${pass ? "PASS" : "FAIL"}`);
     for (const d of diags) { write(`${d.code} ${d.path}: ${d.message}`); if (d.hint) write(`  hint: ${d.hint}`); }
   }
@@ -294,25 +346,110 @@ async function compareWithBaseline(canvas: ReturnType<typeof renderToCanvas>, ba
 
 interface Frame { label: string; list: DisplayList; row?: string }
 interface SheetNote { row: string; state: string; exitedAt: number; to: string; via: string; note: string }
+function buildStandaloneComponentDoc(doc: WispDoc, compName: string, core: CoreApi): WispDoc {
+  const comp = doc.components && Object.prototype.hasOwnProperty.call(doc.components, compName)
+    ? doc.components[compName]
+    : undefined;
+  if (!comp) {
+    throw new CliError(
+      diag(
+        "E190",
+        `/components/${compName}`,
+        `unknown component "${compName}"`,
+        `defined components: ${Object.keys(doc.components ?? {}).join(", ") || "(none)"}`,
+      ),
+    );
+  }
+  // Measure component's natural bounds at rest so origin-centered components render centered instead of clipped
+  const probeDoc: WispDoc = {
+    wisp: "0.1",
+    name: `${doc.name}:${compName}`,
+    artboard: { width: doc.artboard.width, height: doc.artboard.height, background: doc.artboard.background ?? null },
+    ...(doc.palette ? { palette: doc.palette } : {}),
+    ...(doc.fonts ? { fonts: doc.fonts } : {}),
+    ...(doc.components ? { components: doc.components } : {}),
+    nodes: comp.nodes,
+    ...(comp.poses ? { poses: comp.poses } : {}),
+    ...(comp.clips ? { clips: comp.clips } : {}),
+    ...(comp.machine ? { machine: comp.machine } : {}),
+    ...(comp.bindings ? { bindings: comp.bindings } : {}),
+  };
+  const probeInst = core.createInstance(probeDoc, { seed: 1 });
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of comp.nodes) {
+    const b = probeInst.worldBounds(n.id);
+    if (!b) continue;
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.width > maxX) maxX = b.x + b.width;
+    if (b.y + b.height > maxY) maxY = b.y + b.height;
+  }
+  const hasBounds = Number.isFinite(minX) && Number.isFinite(maxX) && maxX >= minX && maxY >= minY;
+  const pad = 28;
+  const w = hasBounds ? Math.max(120, Math.ceil((maxX - minX) + pad * 2)) : Math.min(240, doc.artboard.width);
+  const h = hasBounds ? Math.max(120, Math.ceil((maxY - minY) + pad * 2)) : Math.min(240, doc.artboard.height);
+  const cx = hasBounds ? (minX + maxX) * 0.5 : 0;
+  const cy = hasBounds ? (minY + maxY) * 0.5 : 0;
+  const wrappedNodes: WispDoc["nodes"] = hasBounds
+    ? [{ id: "__wisp_component_view__", type: "group", x: w * 0.5 - cx, y: h * 0.5 - cy, children: comp.nodes }]
+    : comp.nodes;
+
+  return {
+    ...probeDoc,
+    artboard: { width: w, height: h, background: doc.artboard.background ?? null },
+    nodes: wrappedNodes,
+  };
+}
+
 async function sheet(file: string, args: Args, write: Write): Promise<number> {
   const out = outFlag(args, "sheet");
   const clipName = flag(args, "clip");
   const layerName = flag(args, "layer");
+  const compName = flag(args, "component");
   const statesMode = args.flags.has("states");
-  if (!clipName && !layerName && !statesMode) throw usage("sheet needs --clip, --states or --layer", "pass one of --clip <name>, --states, --layer <name>");
-  const { core, doc } = await parseDoc(file);
+  if (!clipName && !layerName && !statesMode && !compName) {
+    throw usage("sheet needs --clip, --states, --layer or --component", "pass one of --clip <name>, --states, --layer <name>, --component <name>");
+  }
+  const { core, doc: parsedDoc } = await parseDoc(file);
+  const doc = compName ? buildStandaloneComponentDoc(parsedDoc, compName, core) : parsedDoc;
+  const { doc: baseDoc, held } = holdStates(doc, args.flags.get("state") ?? []);
+  const pinnedLayer = new Map(held.map((h) => [h.layer, h.state]));
   const framesN = Math.max(1, Math.round(flagNum(args, "frames", 5)));
   const seed = flagNum(args, "seed", 1);
-  const scale = flagNum(args, "scale", doc.artboard.width > 320 ? 0.5 : 1);
-  if (scale <= 0) throw usage("--scale must be positive", "pass a positive raster scale");
+  const requestedScale = flag(args, "scale") === undefined ? undefined : flagNum(args, "scale", 1);
+  if (requestedScale !== undefined && requestedScale <= 0) throw usage("--scale must be positive", "pass a positive raster scale");
   const maxCols = Math.max(1, Math.round(flagNum(args, "cols", framesN)));
-  const cw = Math.max(1, Math.round(doc.artboard.width * scale));
-  const ch = Math.max(1, Math.round(doc.artboard.height * scale));
   const bar = 22, noteBar = 20, pad = 8;
-  const sheetSize = (cols: number, rows: number, notes = 0) => ({
-    width: cols * (cw + pad) + pad,
-    height: rows * (ch + bar + pad) + pad + notes * (noteBar + pad),
-  });
+  // A sheet is read, so it is sized to be read: rows are scaled to fit a sensible
+  // width by default (a 390×844 phone screen at 5 columns is 1:1 only at 0.75).
+  // An explicit --scale is honoured exactly and the raster caps decide.
+  const SHEET_TARGET_WIDTH = 1600;
+  const cols = Math.min(maxCols, framesN);
+  const geom = (scale: number, rows: number, notes = 0) => {
+    const cw = Math.max(1, Math.round(doc.artboard.width * scale));
+    const ch = Math.max(1, Math.round(doc.artboard.height * scale));
+    return {
+      cw, ch, scale,
+      width: cols * (cw + pad) + pad,
+      height: rows * (ch + bar + pad) + pad + notes * (noteBar + pad),
+    };
+  };
+  const fitScale = (rows: number, notes: number, ignoreRequest = false): number => {
+    if (requestedScale !== undefined && !ignoreRequest) return requestedScale;
+    const byWidth = (SHEET_TARGET_WIDTH - pad - cols * pad) / Math.max(1, cols * doc.artboard.width);
+    const fixedHeight = pad + notes * (noteBar + pad) + rows * (bar + pad);
+    const byHeight = (MAX_RASTER_DIM - fixedHeight) / Math.max(1, rows * doc.artboard.height);
+    const byPixels = Math.sqrt(MAX_RASTER_PIXELS / Math.max(1, cols * doc.artboard.width * rows * doc.artboard.height));
+    const s = Math.min(1, byWidth, byHeight, byPixels);
+    return Math.max(0.02, Math.floor(s * 100) / 100);
+  };
+  const limitHint = (rows: number, notes: number) => {
+    const base = "lower --scale, use --cols <n> to wrap the rows, or sheet one layer at a time: --layer <name> with --set <input>=<value> so the strip is where that layer's states live";
+    // What would fit? Say it, so the next command is not a guess.
+    const fits = fitScale(rows, notes, true);
+    const g = geom(fits, rows, notes);
+    return `${base} (this grid fits at --scale ${fits} → ${g.width}×${g.height})`;
+  };
   let expectedRows = 0;
   const frames: Frame[] = [];
 
@@ -330,13 +467,15 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
     return "a transition";
   };
   const sampleState = (layer: string, state: string, window: number, labelPrefix: string, skipZero: boolean) => {
-    const cols = Math.min(maxCols, framesN);
-    expectedRows += Math.ceil(framesN / cols);
-    const size = sheetSize(cols, expectedRows);
-    checkRasterSize(size.width, size.height);
-    const machine = doc.machine!;
+    const pinned = pinnedLayer.get(layer);
+    if (pinned !== undefined && pinned !== state) {
+      throw usage(`--state ${layer}=${pinned} conflicts with the sheet row ${layer}=${state}`, `drop --state ${layer}=… (a row holds one state) or sheet another layer`);
+    }
+    const cols0 = Math.min(maxCols, framesN);
+    expectedRows += Math.ceil(framesN / cols0);
+    const machine = baseDoc.machine!;
     const sampleDoc = {
-      ...doc,
+      ...baseDoc,
       machine: {
         ...machine,
         layers: machine.layers.map((target) => target.name === layer
@@ -347,7 +486,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
     const inst = core.createInstance(sampleDoc, { seed });
     applyCommon(inst, args);
     // Probe live playback for the exit diagnostic, independently of the held frames.
-    const live = clipName ? core.createInstance(doc, { seed }) : undefined;
+    const live = clipName ? core.createInstance(baseDoc, { seed }) : undefined;
     let exitNoted = false;
     if (live) {
       applyCommon(live, args);
@@ -399,18 +538,34 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
     for (const layer of doc.machine?.layers ?? []) {
       for (const sn of Object.keys(layer.states)) sampleState(layer.name, sn, stateWindow(layer, sn), `${layer.name}=${sn}`, true);
     }
+    if (!frames.length && compName) {
+      // Static component with no machine/layers: render its frames directly
+      const inst = core.createInstance(baseDoc, { seed });
+      applyCommon(inst, args);
+      const count = flag(args, "frames") !== undefined ? framesN : 1;
+      let frame = 0;
+      for (let i = 0; i < count; i++) {
+        const t = count === 1 ? 0 : i / Math.max(1, count - 1);
+        const targetFrame = Math.round(t * 60);
+        advanceSeconds(inst, (targetFrame - frame) / 60);
+        frame = targetFrame;
+        frames.push({ label: `${compName} t=${t.toFixed(2)}`, list: inst.displayList(), row: compName });
+      }
+      expectedRows += 1;
+    }
     if (!frames.length) throw new CliError(diag("E142", "/machine", "document has no machine/layers to sheet", "add a machine, or use --clip"));
   }
 
-  const cols = Math.min(maxCols, framesN);
   const rows: Frame[][] = [];
   for (const frame of frames) {
     const last = rows.at(-1);
     if (last && last.length < cols && last[0]?.row === frame.row) last.push(frame);
     else rows.push([frame]);
   }
-  const size = sheetSize(cols, rows.length, sheetNotes.length);
-  checkRasterSize(size.width, size.height);
+  const scale = fitScale(rows.length, sheetNotes.length);
+  const size = geom(scale, rows.length, sheetNotes.length);
+  checkRasterSize(size.width, size.height, limitHint(rows.length, sheetNotes.length));
+  const { cw, ch } = size;
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#767676"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -437,9 +592,10 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
     }
   }
   writeFileSync(out, canvas.toBuffer("image/png"));
-  if (args.json) write(JSON.stringify({ ok: true, command: "sheet", output: out, frames: frames.map((f) => f.label), notes: sheetNotes, width: canvas.width, height: canvas.height }));
+  if (args.json) write(JSON.stringify({ ok: true, command: "sheet", output: out, frames: frames.map((f) => f.label), notes: sheetNotes, width: canvas.width, height: canvas.height, scale, ...(held.length ? { held } : {}) }));
   else {
-    write(`wrote ${out} (${frames.length} frames, ${cols}×${rows.length})`);
+    write(`wrote ${out} (${frames.length} frames, ${cols}×${rows.length}, scale ${scale})`);
+    if (held.length) write(heldNote(held));
     for (const n of sheetNotes) write(`note: ${n.note}`);
   }
   return 0;
@@ -447,11 +603,12 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
 
 interface SimExpect {
   states?: Record<string, string>;
-  values?: Record<string, Record<string, number | boolean>>;
+  values?: Record<string, Record<string, number | boolean | string>>;
   drawn?: string[];
   notDrawn?: string[];
   bounds?: Record<string, { within?: [number, number, number, number]; minWidth?: number; minHeight?: number }>;
   events?: string[];
+  settled?: boolean;
 }
 interface SimStep extends RecordSimStep { expect?: SimExpect; snapshot?: string }
 
@@ -584,19 +741,82 @@ async function sim(file: string, args: Args, write: Write): Promise<number> {
     if (["x", "y", "cx", "cy", "rx", "ry", "width", "height", "radius"].includes(name)) return contLimits.position ?? 16;
     return null;
   };
-  let prev: Map<string, number> | null = null;
-  const recordContinuity = (t: number) => {
-    const now = new Map<string, number>();
-    for (const p of props) { const v = inst.value(p); if (typeof v === "number") now.set(p, v); }
-    if (prev) for (const [p, v] of now) {
-      const pv = prev.get(p); const lim = limitFor(p);
-      if (pv === undefined || lim === null) continue;
-      const absolute = Math.abs(v - pv);
-      const turn = absolute % 360;
-      const delta = p.endsWith(".rotation") ? Math.min(turn, 360 - turn) : absolute;
-      if (delta > lim) failures.push(diag("L210", p, `${p} jumped ${delta.toFixed(2)} in one frame at t=${t.toFixed(2)} (limit ${lim})`, "lengthen the transition or slow the clip/binding", "warning"));
+  // SPEC §11 L210: a pop is a *burst* of one, two or three consecutive frames,
+  // each changing the property by more than its limit, whose smallest change is
+  // more than 2.5× the larger of the changes on the frame just before the burst
+  // and the frame just after it (a frame outside the script counts as no
+  // change). Bursts matter because a teleport smeared over two frames
+  // (0, 200, 200, 0) is invisible to a single-frame rule. Fast smooth motion — a
+  // page slide, an eased arrival, a four-frame blink — has neighbours of a
+  // similar size and passes.
+  const ABRUPT = 2.5;
+  const MAX_BURST = 3;
+  const samples = new Map<string, number[]>();
+  let frameIndex = 0;
+  const recordContinuity = () => {
+    for (const p of props) {
+      const v = inst.value(p);
+      let list = samples.get(p);
+      if (!list) { list = new Array<number>(frameIndex).fill(NaN); samples.set(p, list); }
+      list.push(typeof v === "number" && Number.isFinite(v) ? v : NaN);
     }
-    prev = now;
+    frameIndex++;
+  };
+  const frameDelta = (values: number[], frame: number, rotation: boolean): number => {
+    if (frame <= 0 || frame >= values.length) return 0;
+    const a = values[frame]!;
+    const b = values[frame - 1]!;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+    const absolute = Math.abs(a - b);
+    if (!rotation) return absolute;
+    const turn = absolute % 360;
+    return Math.min(turn, 360 - turn);
+  };
+  const checkContinuityAll = () => {
+    let order = 0;
+    const pops: { at: number; seq: number; d: Diagnostic }[] = [];
+    for (const [p, values] of samples) {
+      const lim = limitFor(p);
+      if (lim === null || values.length < 2) continue;
+      const rotation = p.endsWith(".rotation");
+      const frames = values.length - 1;
+      const delta = (i: number) => (i >= 1 && i <= frames ? frameDelta(values, i, rotation) : 0);
+      for (let i = 1; i <= frames; ) {
+        if (delta(i) <= lim) { i++; continue; }
+        const runStart = i;
+        while (i <= frames && delta(i) > lim) i++;
+        const runEnd = i - 1;
+        // Try every burst of one to three frames inside this run; keep the one
+        // that clears the neighbours by the widest margin (earliest wins ties).
+        let best: { start: number; width: number; smallest: number; neighbour: number; ratio: number } | null = null;
+        for (let width = 1; width <= MAX_BURST; width++) {
+          for (let start = runStart; start + width - 1 <= runEnd; start++) {
+            let smallest = Infinity;
+            for (let f = start; f < start + width; f++) smallest = Math.min(smallest, delta(f));
+            const neighbour = Math.max(delta(start - 1), delta(start + width));
+            const ratio = neighbour > 0 ? smallest / neighbour : Infinity;
+            if (smallest > ABRUPT * neighbour && (!best || ratio > best.ratio)) {
+              best = { start, width, smallest, neighbour, ratio };
+            }
+          }
+        }
+        if (!best) continue;
+        const at = best.start / fps;
+        const span = best.width === 1
+          ? `one frame at t=${at.toFixed(2)}`
+          : `${best.width} frames from t=${at.toFixed(2)} to t=${((best.start + best.width - 1) / fps).toFixed(2)}`;
+        pops.push({
+          at,
+          seq: order++,
+          d: diag("L210", p,
+            `${p} popped ${best.smallest.toFixed(2)} over ${span} (limit ${lim}, neighbouring frames changed ${best.neighbour.toFixed(2)}; a burst of up to ${MAX_BURST} frames whose smallest change is more than ${ABRUPT}× the neighbours is a jump)`,
+            "make the change continuous (lengthen the transition, ease the keys, or step the host input with a spring) or declare the jump in the script",
+            "warning"),
+        });
+      }
+    }
+    pops.sort((a, b) => a.at - b.at || a.seq - b.seq);
+    for (const pop of pops) failures.push(pop.d);
   };
 
   // Script-supplied snapshot names are untrusted input: they are resolved
@@ -625,9 +845,14 @@ async function sim(file: string, args: Args, write: Write): Promise<number> {
         for (const [op, want] of Object.entries(checks)) {
           if (op === "tol") continue;
           const tol = typeof checks["tol"] === "number" ? checks["tol"] : 0;
-          const num = typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : NaN;
-          const w = typeof want === "boolean" ? (want ? 1 : 0) : want;
-          const ok = op === "eq" ? num === w : op === "gt" ? num > w : op === "lt" ? num < w : op === "gte" ? num >= w : op === "lte" ? num <= w : op === "near" ? Math.abs(num - w) <= tol : false;
+          let ok = false;
+          if (op === "eq" && typeof want === "string") {
+            ok = v === want;
+          } else {
+            const num = typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : NaN;
+            const w = typeof want === "boolean" ? (want ? 1 : 0) : typeof want === "number" ? want : NaN;
+            ok = op === "eq" ? num === w : op === "gt" ? num > w : op === "lt" ? num < w : op === "gte" ? num >= w : op === "lte" ? num <= w : op === "near" ? Math.abs(num - w) <= tol : false;
+          }
           if (!ok) failures.push(diag("SIM_EXPECT", path, `at t=${s.at}: expected ${path} ${op} ${String(want)}, got ${String(v)}`, "check what drives this property"));
         }
       }
@@ -658,6 +883,14 @@ async function sim(file: string, args: Args, write: Write): Promise<number> {
           if (!eventsSinceExpect.includes(name)) failures.push(diag("SIM_EXPECT", `/steps/${s.at}`, `at t=${s.at}: expected event "${name}" since the previous expect, saw [${eventsSinceExpect.join(", ") || "none"}]`, "check the clip event time or the emit action"));
         }
       }
+      if (ex.settled !== undefined && inst.settled !== ex.settled) {
+        failures.push(diag(
+          "SIM_EXPECT",
+          `/steps/${s.at}`,
+          `at t=${s.at}: expected settled=${String(ex.settled)}, got ${String(inst.settled)}${!inst.settled ? ` (${inst.awake().join("; ")})` : ""}`,
+          "run `wisp inspect --why-awake` to see what keeps the animation awake",
+        ));
+      }
       eventsSinceExpect.length = 0;
     }
     if (s.pointer === null) inst.pointerLeave();
@@ -666,20 +899,29 @@ async function sim(file: string, args: Args, write: Write): Promise<number> {
     if (s.up) inst.pointerUp(s.up[0], s.up[1]);
     if (s.cancel === true) inst.pointerCancel();
     if (s.click) { inst.pointerDown(s.click[0], s.click[1]); inst.pointerUp(s.click[0], s.click[1]); }
-    for (const [k, v] of Object.entries(s.set ?? {})) inst.setInput(k, v);
-    if (s.fire) inst.fire(s.fire);
+    for (const [k, v] of Object.entries(s.set ?? {})) {
+      const problem = checkInputDrive(doc, k, v);
+      if (problem) failures.push({ ...problem, path: `/steps/${s.at}/set/${k}` });
+      else inst.setInput(k, v);
+    }
+    if (s.fire) {
+      const problem = checkTriggerFire(doc, s.fire);
+      if (problem) failures.push({ ...problem, path: `/steps/${s.at}/fire` });
+      else inst.fire(s.fire);
+    }
   };
 
   let idx = 0;
   inst.advance(0);
   while (idx < steps.length && steps[idx]!.at <= 0) applyStep(steps[idx++]!);
-  if (checkContinuity) recordContinuity(0);
+  if (checkContinuity) recordContinuity();
   for (let f = 1; f <= totalFrames; f++) {
     inst.advance(1 / fps);
     const t = f / fps;
-    if (checkContinuity) recordContinuity(t);
+    if (checkContinuity) recordContinuity();
     while (idx < steps.length && steps[idx]!.at <= t + 1e-9) applyStep(steps[idx++]!);
   }
+  if (checkContinuity) checkContinuityAll();
   const failed = failures.some((d) => d.code === "SIM_EXPECT" || d.severity === "error") || (checkContinuity && failures.length > 0);
   const continuityInfo = checkContinuity
     ? { ignored: [...contIgnored], limits: contLimits, ...(contOverrides.reason ? { reason: contOverrides.reason } : {}) }
@@ -694,7 +936,7 @@ async function sim(file: string, args: Args, write: Write): Promise<number> {
     for (const d of failures) { write(`${d.code} ${d.path}: ${d.message}`); if (d.hint) write(`  hint: ${d.hint}`); }
     if (failures.some((d) => d.code === "L210")) {
       write(`L210 limits (per frame at 60 fps): rotation ${contLimits.rotation ?? 14}°, position ${contLimits.position ?? 16}px, scale ${contLimits.scale ?? 0.25}, opacity ${contLimits.opacity ?? 0.4}`);
-      write(`deliberate fast motion? declare it in the script: "continuity": { "ignore": ["node.prop"], "limits": { "position": 40 }, "reason": "..." }`);
+      write(`deliberate jump? declare it in the script: "continuity": { "ignore": ["node.prop"], "limits": { "position": 40 }, "reason": "..." } (fast smooth motion never needs this)`);
     }
     write(failed ? "SIM FAILED" : "sim ok");
   }
@@ -716,8 +958,9 @@ const matMul = (a: Mat6, b: Mat6): Mat6 => [
 const matT = (x: number, y: number): Mat6 => [1, 0, 0, 1, x, y];
 
 async function inspect(file: string, args: Args, write: Write): Promise<number> {
-  const { core, doc } = await parseDoc(file);
+  const { core, doc: parsed } = await parseDoc(file);
   const raw = readDocRaw(file);
+  const { doc, held } = holdStates(parsed, args.flags.get("state") ?? []);
   const inst = core.createInstance(doc, { seed: flagNum(args, "seed", 1) });
   applyCommon(inst, args);
   advanceSeconds(inst, flagNum(args, "t", 0));
@@ -773,8 +1016,22 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
 
   const drawn = drawnIds(inst.displayList());
   const opIds = inst.displayList().ops.flatMap((o) => (o.op === "path" ? [o.id] : []));
+  const instanceSubtrees = getInstanceSubtrees(inst);
+  const subtreeByPath = new Map<string, InstanceSubtreeInfo>();
+  const indexSubtrees = (list: InstanceSubtreeInfo[]) => {
+    for (const s of list) {
+      subtreeByPath.set(s.path, s);
+      indexSubtrees(s.children);
+    }
+  };
+  indexSubtrees(instanceSubtrees);
+  const rawComponents = ((raw as unknown as Record<string, unknown>)["components"] as Record<string, Record<string, unknown>> | undefined) ?? {};
+
   interface InspNode {
     id: string; type: string; depth: number; pointer: string;
+    of?: string;
+    states?: Record<string, string>;
+    inputs?: Record<string, number | boolean | string>;
     bounds: { x: number; y: number; width: number; height: number } | null;
     worldBounds: { x: number; y: number; width: number; height: number } | null;
     worldOrigin: [number, number]; drawn: boolean; ops: number;
@@ -783,12 +1040,20 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   }
   const tree: InspNode[] = [];
   const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
-  const walk = (nodes: WispDoc["nodes"], rawNodes: unknown[], depth: number, pointer: string, parentMat: Mat6): Set<string> => {
+  const walk = (
+    nodes: WispDoc["nodes"],
+    rawNodes: unknown[],
+    depth: number,
+    pointer: string,
+    parentMat: Mat6,
+    pathPrefix: string,
+  ): Set<string> => {
     const levelIds = new Set<string>();
     nodes.forEach((n, i) => {
       const ptr = `${pointer}/${i}`;
       const rawNode = ((rawNodes[i] ?? {}) as Record<string, unknown>);
-      const eff = (p: string) => inst.value(`${n.id}.${p}`);
+      const fullId = pathPrefix ? `${pathPrefix}/${n.id}` : n.id;
+      const eff = (p: string) => inst.value(`${fullId}.${p}`);
       const origin = n.origin ?? (n.type === "text" ? n.at : undefined) ?? [0, 0];
       const [ox, oy] = origin;
       const rot = (num(eff("rotation"), 0) * Math.PI) / 180;
@@ -803,28 +1068,44 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
       for (const p of animPropsFor(n)) {
         const rest = restOf(rawNode, p);
         const effective = eff(p);
-        properties[p] = { rest, effective: effective === undefined ? rest : effective, drivers: driverMap.get(`${n.id}.${p}`) ?? [] };
+        properties[p] = {
+          rest,
+          effective: effective === undefined ? rest : effective,
+          drivers: pathPrefix === "" ? (driverMap.get(`${n.id}.${p}`) ?? []) : [],
+        };
       }
+      const subInfo = n.type === "instance" ? subtreeByPath.get(fullId) : undefined;
       const entry: InspNode = {
-        id: n.id, type: n.type, depth, pointer: ptr,
-        bounds: inst.worldBounds(n.id), worldBounds: inst.worldBounds(n.id),
+        id: fullId, type: n.type, depth, pointer: ptr,
+        ...(n.type === "instance" ? { of: n.of } : {}),
+        ...(subInfo ? { states: subInfo.states, inputs: subInfo.inputs } : {}),
+        bounds: inst.worldBounds(fullId), worldBounds: inst.worldBounds(fullId),
         worldOrigin: [world[0] * ox + world[2] * oy + world[4], world[1] * ox + world[3] * oy + world[5]],
         drawn: false, ops: 0, properties,
       };
       const liveText = n.type === "text" ? eff("text") : undefined;
       if (typeof liveText === "string") entry.resolvedText = liveText;
       tree.push(entry);
-      const subtreeIds = n.type === "group"
-        ? walk(n.children, (rawNode["children"] as unknown[]) ?? [], depth + 1, `${ptr}/children`, world)
-        : new Set<string>();
-      subtreeIds.add(n.id);
+      let subtreeIds: Set<string>;
+      if (n.type === "group") {
+        subtreeIds = walk(n.children, (rawNode["children"] as unknown[]) ?? [], depth + 1, `${ptr}/children`, world, pathPrefix);
+      } else if (n.type === "instance") {
+        const comp = doc.components?.[n.of];
+        const rawCompNodes = (rawComponents[n.of]?.["nodes"] as unknown[]) ?? [];
+        subtreeIds = comp
+          ? walk(comp.nodes, rawCompNodes, depth + 1, `/components/${n.of}/nodes`, world, fullId)
+          : new Set<string>();
+      } else {
+        subtreeIds = new Set<string>();
+      }
+      subtreeIds.add(fullId);
       entry.drawn = [...subtreeIds].some((id) => drawn.has(id));
       entry.ops = opIds.filter((id) => subtreeIds.has(id) || [...subtreeIds].some((sid) => id.startsWith(`${sid}#`))).length;
       for (const id of subtreeIds) levelIds.add(id);
     });
     return levelIds;
   };
-  walk(doc.nodes, ((raw as unknown as Record<string, unknown>)["nodes"] as unknown[]) ?? [], 0, "/nodes", [1, 0, 0, 1, 0, 0]);
+  walk(doc.nodes, ((raw as unknown as Record<string, unknown>)["nodes"] as unknown[]) ?? [], 0, "/nodes", [1, 0, 0, 1, 0, 0], "");
   const inputs = Object.entries(doc.machine?.inputs ?? {}).map(([name, def]) => ({ name, type: def.type, value: inst.getInput(name), ...( "default" in def && def.default !== undefined ? { default: def.default } : {}) }));
   const layers = (doc.machine?.layers ?? []).map((l) => ({
     name: l.name, mode: l.mode ?? "override", initial: l.initial, current: inst.layer(l.name),
@@ -834,15 +1115,32 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   const clips = Object.entries(doc.clips ?? {}).map(([name, c]) => ({ name, duration: c.duration, loop: c.loop ?? "loop", tracks: Object.keys(c.tracks ?? {}), poses: (c.poses ?? []).map((p) => p.pose), osc: Object.keys(c.osc ?? {}) }));
   const bindings = (doc.bindings ?? []).map((b) => ({ target: b.target, expr: b.expr, mode: b.mode ?? "add", spring: b.spring ?? null, value: inst.value(b.target) }));
 
+  const settled = inst.settled;
+  const awake = inst.awake();
+
+  if (args.flags.has("why-awake")) {
+    if (args.json) {
+      write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, time: inst.time, settled, awake, ...(held.length ? { held } : {}) }));
+      return 0;
+    }
+    if (settled) write("settled (at rest)");
+    else for (const reason of awake) write(reason);
+    return 0;
+  }
+
   if (args.json) {
-    write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, artboard: doc.artboard, time: inst.time, states: inst.states(), tree, inputs, layers, clips, bindings }));
+    write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, artboard: doc.artboard, time: inst.time, states: inst.states(), settled, awake, ...(held.length ? { held } : {}), tree, ...(instanceSubtrees.length ? { instances: instanceSubtrees } : {}), inputs, layers, clips, bindings }));
     return 0;
   }
   write(`${doc.name} — ${doc.artboard.width}×${doc.artboard.height}  t=${inst.time.toFixed(2)}  states=${JSON.stringify(inst.states())}`);
+  if (held.length) write(heldNote(held));
   write("nodes:");
   for (const l of tree) {
     const text = l.resolvedText === undefined ? "" : ` text=${JSON.stringify(l.resolvedText)}`;
-    write(`${"  ".repeat(l.depth)}${l.id} (${l.type}) ${l.pointer} ${fmtBounds(l.bounds)} origin@[${l.worldOrigin.map((n) => Math.round(n * 10) / 10).join(",")}] ${l.drawn ? `drawn(${l.ops})` : "not-drawn"}${text}`);
+    const compTag = l.of
+      ? ` of ${l.of}${l.states && Object.keys(l.states).length ? ` states=${JSON.stringify(l.states)}` : ""}${l.inputs && Object.keys(l.inputs).length ? ` inputs=${JSON.stringify(l.inputs)}` : ""}`
+      : "";
+    write(`${"  ".repeat(l.depth)}${l.id} (${l.type}${compTag}) ${l.pointer} ${fmtBounds(l.bounds)} origin@[${l.worldOrigin.map((n) => Math.round(n * 10) / 10).join(",")}] ${l.drawn ? `drawn(${l.ops})` : "not-drawn"}${text}`);
   }
   if (inputs.length) { write("inputs:"); for (const i of inputs) write(`  ${i.name}: ${i.type} = ${String(i.value)}`); }
   for (const l of layers) {
@@ -868,9 +1166,26 @@ function describe(file: string, args: Args, write: Write): number {
       lines.push(def.type === "trigger" ? `- fire("${name}") — trigger${def.note ? `: ${def.note}` : ""}` : `- set("${name}", <${def.type}>)${"default" in def && def.default !== undefined ? ` (default ${String(def.default)})` : ""}${def.note ? `: ${def.note}` : ""}`);
     }
   }
-  for (const l of doc.machine?.listeners ?? []) {
-    lines.push(`- ${l.on}${l.target ? ` on "${l.target}"` : " anywhere"}: ${l.do.map(actionText).join("; ")}`);
-  }
+  const listeners = (doc.machine?.listeners ?? []).map((l) => {
+    // The host contract has to state every guard and every dispatch rule: a listener
+    // with `when` does not fire on every click, and `pass: true` lets the ones behind
+    // it run too (FINDINGS.md #7).
+    const trigger = l.on === "event"
+      ? `event${l.name ? ` "${l.name}"` : ""}${l.from ? ` from "${l.from}"` : ""}`
+      : `${l.on}${l.target ? ` on "${l.target}"` : " anywhere"}`;
+    const when = l.when === undefined ? "" : ` when "${String(l.when)}"`;
+    const pass = l.pass ? " (pass: true, so listeners behind it also run)" : "";
+    lines.push(`- ${trigger}${when}: ${l.do.map(actionText).join("; ")}${pass}`);
+    return {
+      on: l.on,
+      ...(l.name === undefined ? {} : { name: l.name }),
+      ...(l.from === undefined ? {} : { from: l.from }),
+      ...(l.target === undefined ? {} : { target: l.target }),
+      ...(l.when === undefined ? {} : { when: l.when }),
+      pass: l.pass === true,
+      do: l.do,
+    };
+  });
   if ((doc.bindings ?? []).length) {
     lines.push("Pointer/expression bindings:");
     for (const b of doc.bindings!) lines.push(`- ${b.target} follows \`${b.expr}\`${b.spring ? " through a spring" : ""}`);
@@ -890,8 +1205,75 @@ function describe(file: string, args: Args, write: Write): number {
   }
   const clipNames = Object.keys(doc.clips ?? {});
   if (clipNames.length) lines.push(`Clips: ${clipNames.map((n) => `${n} (${doc.clips![n]!.duration}s ${doc.clips![n]!.loop ?? "loop"})`).join(", ")}.`);
-  if (args.json) write(JSON.stringify({ ok: true, command: "describe", name: doc.name, description: doc.description ?? null, summary: lines.join("\n"), diagrams }));
-  else lines.forEach((l) => write(l));
+
+  const compEntries = Object.entries(doc.components ?? {});
+  const describedComponents: {
+    name: string;
+    nodes: number;
+    inputs: { name: string; type: string; default?: unknown }[];
+    events: string[];
+    layers: string[];
+  }[] = [];
+  if (compEntries.length > 0) {
+    lines.push("Components:");
+    const collectCompEvents = (c: ComponentDef): string[] => {
+      const evs = new Set<string>();
+      for (const clip of Object.values(c.clips ?? {})) {
+        for (const e of clip.events ?? []) evs.add(e.name);
+      }
+      const scan = (acts?: readonly unknown[]) => {
+        for (const a of acts ?? []) {
+          const emit = (a as { emit?: string }).emit;
+          if (emit) evs.add(emit);
+        }
+      };
+      for (const l of c.machine?.layers ?? []) {
+        for (const s of Object.values(l.states)) {
+          scan(s.onEnter);
+          scan(s.onExit);
+        }
+      }
+      for (const l of c.machine?.listeners ?? []) scan(l.do);
+      return [...evs].sort();
+    };
+    for (const [cName, comp] of compEntries) {
+      const cInputs = Object.entries(comp.machine?.inputs ?? {}).map(([n, d]) => ({
+        name: n,
+        type: d.type,
+        ...("default" in d && d.default !== undefined ? { default: d.default } : {}),
+      }));
+      const cEvents = collectCompEvents(comp);
+      const cLayers = (comp.machine?.layers ?? []).map((l) => l.name);
+      describedComponents.push({
+        name: cName,
+        nodes: countNodes(comp.nodes),
+        inputs: cInputs,
+        events: cEvents,
+        layers: cLayers,
+      });
+      const inPart = cInputs.length
+        ? `inputs: ${cInputs.map((x) => `${x.name} (${x.type}${x.default !== undefined ? `=${JSON.stringify(x.default)}` : ""})`).join(", ")}`
+        : "no inputs";
+      const evPart = cEvents.length ? `; emits: ${cEvents.join(", ")}` : "";
+      const layerPart = cLayers.length ? `; layers: ${cLayers.join(", ")}` : "";
+      lines.push(`- ${cName} (${countNodes(comp.nodes)} nodes) — ${inPart}${evPart}${layerPart}`);
+    }
+  }
+
+  if (args.json) {
+    write(JSON.stringify({
+      ok: true,
+      command: "describe",
+      name: doc.name,
+      description: doc.description ?? null,
+      summary: lines.join("\n"),
+      diagrams,
+      listeners,
+      ...(describedComponents.length ? { components: describedComponents } : {}),
+    }));
+  } else {
+    lines.forEach((l) => write(l));
+  }
   return 0;
 }
 function countNodes(nodes: WispDoc["nodes"]): number {
@@ -1015,6 +1397,18 @@ async function recordCmd(file: string, args: Args, write: Write): Promise<number
   try { script = JSON.parse(readText(scriptPath)) as RecordSimScript; }
   catch (e) { throw new CliError(diag("E100", scriptPath, `script is not valid JSON: ${(e as Error).message}`, "fix the JSON syntax")); }
   const { doc } = await parseDoc(file);
+  // The same drive checks `sim` reports per step: a recording of a typo'd input
+  // would otherwise be a silent recording of the default document.
+  for (const [index, step] of (script.steps ?? []).entries()) {
+    for (const [name, value] of Object.entries(step.set ?? {})) {
+      const problem = checkInputDrive(doc, name, value);
+      if (problem) throw new CliError({ ...problem, path: `/steps/${index}/set/${name}`, hint: `${problem.hint} (step at t=${step.at})` });
+    }
+    if (step.fire) {
+      const problem = checkTriggerFire(doc, step.fire);
+      if (problem) throw new CliError({ ...problem, path: `/steps/${index}/fire`, hint: `${problem.hint} (step at t=${step.at})` });
+    }
+  }
   const fpsVal = flag(args, "fps") !== undefined ? flagNum(args, "fps", 60) : undefined;
   const res = await recordVideo(doc, {
     outPath: out,
@@ -1089,30 +1483,49 @@ function fontCmd(action: string | undefined, args: Args, write: Write): number {
   const name = flag(args, "name");
   const font = flag(args, "file");
   const explicitChars = flag(args, "chars");
-  const hint = 'use wisp font embed <doc> --name ui --file Font.ttf [--chars "…" | --from-doc]';
+  const rangeNames = args.flags.get("range") ?? [];
+  const fromDoc = args.flags.has("from-doc");
+  const hint = 'use wisp font embed <doc> --name ui --file Font.ttf [--chars "…" | --from-doc] [--range ascii|latin1|digits]';
   if (action !== "embed" || !file || !name || !font || args.positional.length !== 3) {
     throw usage("font embed needs a document, --name, and --file", hint);
   }
-  if (explicitChars !== undefined && args.flags.has("from-doc")) throw usage("choose either --chars or --from-doc", hint);
+  if (explicitChars !== undefined && fromDoc) throw usage("choose either --chars or --from-doc", hint);
+  let rangeChars = "";
+  for (const r of rangeNames) {
+    const glyphs = rangeGlyphs(r);
+    if (glyphs === null) {
+      throw usage(`unknown font range "${r}"`, "use --range ascii, --range latin1, or --range digits");
+    }
+    rangeChars += glyphs;
+  }
   const source = readText(file);
   const doc = readDocRaw(file, source);
   if (!doc || !Array.isArray(doc.nodes)) {
     throw new CliError(diag("E103", "/nodes", "expected a document with a nodes array", "run wisp validate for details"));
   }
-  let chars: string;
-  try { chars = explicitChars ?? documentGlyphs(doc, name); }
-  catch (error) { throw new CliError(diag("E150", file, (error as Error).message, "fix the text template or pass --chars")); }
-  if (!chars) throw usage(`no characters to embed for "${name}"`, "add text nodes using this font or pass --chars explicitly");
+  let chars = rangeChars;
+  try {
+    if (explicitChars !== undefined) chars += explicitChars;
+    else if (fromDoc || rangeNames.length === 0) chars += documentGlyphs(doc, name);
+  } catch (error) {
+    throw new CliError(diag("E150", file, (error as Error).message, "fix the text template or pass --chars"));
+  }
+  if (!chars) throw usage(`no characters to embed for "${name}"`, "add text nodes using this font, pass --range ascii|latin1|digits, or pass --chars explicitly");
 
-  let subset: Buffer;
-  try { subset = subsetFont(font, chars); }
+  const subsetterFlag = flag(args, "subsetter") ?? "builtin";
+  if (subsetterFlag !== "builtin" && subsetterFlag !== "fonttools") {
+    throw usage(`unknown --subsetter "${subsetterFlag}"`, "use --subsetter builtin (default, no dependencies) or --subsetter fonttools (needs pyftsubset)");
+  }
+  let outcome: ReturnType<typeof subsetFont>;
+  try { outcome = subsetFont(font, chars, subsetterFlag); }
   catch (error) {
     if (!(error instanceof FontSubsetError)) throw error;
     const remedy = error.code === "FONT_TOOL"
-      ? "install FontTools (python3 -m pip install fonttools) and put pyftsubset on PATH"
+      ? "pyftsubset was not found: drop --subsetter fonttools to use the built-in subsetter, or install FontTools (python3 -m pip install fonttools)"
       : "pass a readable static TrueType font with glyf outlines";
     throw new CliError(diag(error.code, font, error.message, remedy));
   }
+  const subset = outcome.bytes;
   const target = realpathSync(file);
   const staging = mkdtempSync(join(dirname(target), ".wisp-font-"));
   try {
@@ -1124,8 +1537,18 @@ function fontCmd(action: string | undefined, args: Args, write: Write): number {
     }
     renameSync(next, target);
   } finally { rmSync(staging, { recursive: true, force: true }); }
-  if (args.json) write(JSON.stringify({ ok: true, command: "font embed", file, name, bytes: subset.length }));
-  else write(`embedded ${name} (${subset.length} bytes) in ${file}`);
+  const fullBytes = statSync(font).size;
+  const report = {
+    ok: true, command: "font embed", file, name, bytes: subset.length, fullBytes,
+    subsetter: subsetterFlag,
+    ...(outcome.glyphs === undefined ? {} : { glyphs: outcome.glyphs, sourceGlyphs: outcome.sourceGlyphs }),
+    chars: [...new Set([...chars])].length,
+  };
+  if (args.json) write(JSON.stringify(report));
+  else {
+    const glyphText = outcome.glyphs === undefined ? "" : `, ${outcome.glyphs}/${outcome.sourceGlyphs} glyphs, ${[...new Set([...chars])].length} characters`;
+    write(`embedded ${name} in ${file}: ${subset.length} of ${fullBytes} bytes (${subsetterFlag}${glyphText})`);
+  }
   return 0;
 }
 

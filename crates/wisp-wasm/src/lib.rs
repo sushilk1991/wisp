@@ -43,6 +43,15 @@ impl Runtime {
     pub fn advance(&mut self, dt: f64) {
         self.0.advance(dt);
     }
+    pub fn settled(&self) -> bool {
+        self.0.settled()
+    }
+    pub fn awake(&self) -> String {
+        encode(self.0.awake())
+    }
+    pub fn string(&mut self, name: &str, value: &str) {
+        self.0.set_string(name, value);
+    }
     pub fn number(&mut self, name: &str, value: f64) {
         self.0.set_input(name, Input::Number(value));
     }

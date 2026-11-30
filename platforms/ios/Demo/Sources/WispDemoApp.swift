@@ -12,9 +12,26 @@ private struct PlaybackScreen: View {
     private enum Document: String, CaseIterable {
         case baby = "Baby"
         case weather = "Weather"
+        case toggle = "Toggle"
+        case text = "Text"
 
-        var resource: String { self == .baby ? "demo.wisp.json" : "weather.wisp.json" }
-        var primaryLayer: String { self == .baby ? "mood" : "weather" }
+        var resource: String {
+            switch self {
+            case .baby: return "demo.wisp.json"
+            case .weather: return "weather.wisp.json"
+            case .toggle: return "toggle.wisp.json"
+            case .text: return "runtime-text.wisp.json"
+            }
+        }
+
+        var primaryLayer: String {
+            switch self {
+            case .baby: return "mood"
+            case .weather: return "weather"
+            case .toggle: return "state"
+            case .text: return ""
+            }
+        }
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,6 +43,9 @@ private struct PlaybackScreen: View {
     @State private var temperature = 22.0
     @State private var night = false
     @State private var error: String?
+    @State private var restCheck: Task<Void, Never>?
+    @State private var restResult: String?
+    @State private var toggleSettled = false
     @StateObject private var timing = FrameSamples()
 
     private let moods = ["cry", "love", "no", "flail", "laugh", "surprise", "calm"]
@@ -85,7 +105,18 @@ private struct PlaybackScreen: View {
                     .allowsHitTesting(false)
             }
 
-            if document == .baby { moodControls } else { weatherControls }
+            switch document {
+            case .baby: moodControls
+            case .weather: weatherControls
+            case .toggle:
+                Button("Measure 5 seconds at rest", action: measureRest)
+                    .frame(minHeight: 44)
+                    .disabled(!toggleSettled || restCheck != nil)
+            case .text:
+                Button("Set title") { player?.setString("title", "Hello, Wisp!") }
+                    .frame(minHeight: 44)
+                    .disabled(player == nil)
+            }
 
             VStack(alignment: .leading, spacing: 4) {
                 let layer = document.primaryLayer
@@ -103,6 +134,11 @@ private struct PlaybackScreen: View {
                     .foregroundStyle(ink.opacity(0.75))
                     .accessibilityHidden(timing.summary == nil)
                     .accessibilityIdentifier("wisp.timing")
+                if document == .toggle {
+                    Text(restResult ?? (toggleSettled ? "Settled" : "Animating"))
+                        .font(.caption.monospacedDigit())
+                        .accessibilityIdentifier("wisp.restCheck")
+                }
             }
             .frame(minHeight: 32, alignment: .topLeading)
         }
@@ -112,6 +148,10 @@ private struct PlaybackScreen: View {
         .background(paper.ignoresSafeArea())
         .preferredColorScheme(.light)
         .task(id: document) {
+            restCheck?.cancel()
+            restCheck = nil
+            restResult = nil
+            toggleSettled = false
             player?.pause()
             player = nil
             states = [:]
@@ -127,12 +167,36 @@ private struct PlaybackScreen: View {
                     view.setBool("night", night)
                 }
                 view.onStatesChange = { states = $0 }
-                view.onFrame = { [weak timing = timing] frame in timing?.record(frame) }
+                view.onFrame = { [weak timing = timing, weak view] frame in
+                    timing?.record(frame)
+                    if document == .toggle, let view, toggleSettled != view.isSettled {
+                        toggleSettled = view.isSettled
+                        restResult = nil
+                    }
+                }
                 states = view.states
                 player = view
             } catch {
                 self.error = error.localizedDescription
             }
+        }
+    }
+
+    private func measureRest() {
+        guard let player, player.isPlaying, player.isSettled else {
+            restResult = "Wait for the toggle to settle, then try again."
+            return
+        }
+        let callbacks = player.frameCallbacksReceived
+        let frames = player.framesRendered
+        restCheck = Task { @MainActor in
+            do {
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+                let delta = player.frameCallbacksReceived - callbacks
+                let rendered = player.framesRendered - frames
+                restResult = "\(delta) callbacks, \(rendered) frames in 5 s"
+            } catch { return }
+            restCheck = nil
         }
     }
 

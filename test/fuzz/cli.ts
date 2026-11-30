@@ -101,7 +101,18 @@ async function main(): Promise<void> {
         continue;
       }
 
-      const mismatch = runDifferentialCase(tsCore, rustCore, generated.doc, generated.script, opts.tolerance);
+      const diffOpts = {
+        checkSettled: features.restAndStrings021,
+        checkRestGuarantee: features.restAndStrings021,
+      };
+      const mismatch = runDifferentialCase(
+        tsCore,
+        rustCore,
+        generated.doc,
+        generated.script,
+        opts.tolerance,
+        diffOpts,
+      );
       if (mismatch) {
         diffFailed++;
         kindCounts[mismatch.kind] = (kindCounts[mismatch.kind] ?? 0) + 1;
@@ -111,7 +122,7 @@ async function main(): Promise<void> {
         if (failuresWritten < opts.maxFailures) {
           mkdirSync(failuresDir, { recursive: true });
           const shrunk = opts.shrink
-            ? shrinkCase(tsCore, rustCore, generated.doc, generated.script, mismatch, opts.tolerance)
+            ? shrinkCase(tsCore, rustCore, generated.doc, generated.script, mismatch, opts.tolerance, 250, diffOpts)
             : { doc: generated.doc, script: generated.script, mismatch, stepsTried: 0 };
           finalMismatch = shrunk.mismatch;
           filePath = join(failuresDir, `${seed}.json`);

@@ -103,6 +103,8 @@ export function createInstance(doc: WispDoc, options?: InstanceOptions): WasmIns
   return {
     doc,
     get time() { assertAlive(); return runtime.time(); },
+    get settled() { assertAlive(); return runtime.settled(); },
+    awake() { assertAlive(); return decode<string[]>(runtime.awake()); },
     advance(dt) {
       assertAlive();
       runtime.advance(dt);
@@ -118,10 +120,11 @@ export function createInstance(doc: WispDoc, options?: InstanceOptions): WasmIns
     setInput(name, value) {
       assertAlive();
       if (typeof value === "boolean") runtime.boolean(name, value);
-      else runtime.number(name, value);
+      else if (typeof value === "number") runtime.number(name, value);
+      else runtime.string(name, value);
       dispatch();
     },
-    getInput(name) { assertAlive(); return decode<number | boolean | null>(runtime.get_input(name)) ?? undefined; },
+    getInput(name) { assertAlive(); return decode<number | boolean | string | null>(runtime.get_input(name)) ?? undefined; },
     fire(name) { assertAlive(); runtime.fire(name); },
     pointerMove(x, y) { assertAlive(); runtime.pointer_move(x, y); },
     pointerDown(x, y) { assertAlive(); runtime.pointer_down(x, y); },

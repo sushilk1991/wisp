@@ -127,6 +127,12 @@ pub(crate) struct ClipData {
     pub events: Vec<ClipEvent>,
 }
 
+impl ClipData {
+    pub fn has_oscillators(&self) -> bool {
+        self.oscillators.values().any(|list| !list.is_empty())
+    }
+}
+
 pub(crate) fn clips(doc: &Document, property: &PropertyIndex, poses: &PoseMap) -> Map<ClipData> {
     let mut out = Map::new();
     for (name, clip) in &doc.clips {

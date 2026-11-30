@@ -61,11 +61,5 @@
         ]
       }
     }
-  ],
-  "continuity": {
-    "limits": {
-      "scale": 0.6
-    },
-    "reason": "glyph pop-in grows from ~0 with an outBack overshoot, and entering pop hides the word inside the 0.05s crossfade \u2014 both are the point of the effect"
-  }
+  ]
 }

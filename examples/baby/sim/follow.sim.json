@@ -2,10 +2,6 @@
   "seed": 1,
   "fps": 60,
   "until": 5.0,
-  "continuity": {
-    "ignore": ["lidL.y", "lidR.y"],
-    "reason": "Fast 0.07 s natural eyelid blink closes 65 px in ~4 frames"
-  },
   "steps": [
     { "at": 0.0, "pointer": [300, 232] },
     {

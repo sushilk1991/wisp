@@ -33,6 +33,8 @@ export interface WispDoc {
   description?: string;
   artboard: { width: number; height: number; background?: Color | null };
   palette?: Record<string, Color>;
+  /** Reusable scenes placed by `instance` nodes (SPEC §21). */
+  components?: Record<string, ComponentDef>;
   /** Embedded fonts for text nodes (SPEC §18): name → base64 TrueType data. */
   fonts?: Record<string, { data: string }>;
   /** Draw order: first is furthest back. */
@@ -65,7 +67,7 @@ export interface NodeBase {
   visible?: boolean;
   /** Id of a shape node whose filled geometry clips this node and its descendants. */
   clip?: string;
-  /** Canvas composite mode, e.g. "multiply", "screen". Static. */
+  /** Canvas composite mode, e.g. "multiply", "screen". Static. Applies to what a shape draws; on a group or instance it has no effect (lint L218). */
   blend?: string;
   /** Notes for agents/humans. Ignored by the runtime. */
   note?: string;
@@ -157,8 +159,30 @@ export interface TextNode extends NodeBase, Omit<ShapeStyle, "fillRule"> {
   lineHeight?: number;
 }
 
+/** A reusable scene: the same parts as a document, in their own namespace (SPEC §21). */
+export interface ComponentDef {
+  nodes: Node[];
+  poses?: Record<string, Pose>;
+  clips?: Record<string, Clip>;
+  machine?: Machine;
+  bindings?: Binding[];
+  note?: string;
+}
+
+/** A private copy of a component. Has a group's transform, opacity, visible and clip; no children. */
+export interface InstanceNode extends NodeBase {
+  type: "instance";
+  /** Key of `WispDoc.components`. */
+  of: string;
+  /**
+   * Component input → constant, or (number/bool inputs) an expression in the parent's scope evaluated every step,
+   * or (trigger inputs) a condition whose rising edge fires it, or (string inputs) a text template.
+   */
+  inputs?: Record<string, number | boolean | Expr>;
+}
+
 export type ShapeNode = PathNode | EllipseNode | RectNode;
-export type Node = GroupNode | ShapeNode | EmitterNode | TextNode;
+export type Node = GroupNode | ShapeNode | EmitterNode | TextNode | InstanceNode;
 
 export interface GradientStop {
   offset: number;
@@ -256,10 +280,13 @@ export interface Clip {
 export type InputDef =
   | { type: "bool"; default?: boolean; note?: string }
   | { type: "number"; default?: number; min?: number; max?: number; /** Seconds: follow the set value with a critically damped spring. */ smooth?: number; note?: string }
-  | { type: "trigger"; note?: string };
+  | { type: "trigger"; note?: string }
+  /** Text set by the host or by actions; usable only as `${name}` in text templates (SPEC §20). */
+  | { type: "string"; default?: string; maxLength?: number; note?: string };
 
 export type Action =
   | { fire: string }
+  /** For a string input the string is the literal value; otherwise a string is an expression. Keys may be `instance.input` (SPEC §21). */
   | { set: Record<string, number | boolean | Expr> }
   | { toggle: string }
   | { emit: string; data?: unknown };
@@ -306,7 +333,11 @@ export interface Layer {
 export type PointerEventName = "pointerdown" | "pointerup" | "click" | "pointerenter" | "pointerleave" | "pointermove";
 
 export interface Listener {
-  on: PointerEventName;
+  /** A pointer event, or "event": an event emitted by a child instance (SPEC §21; delivered at the start of the next step). */
+  on: PointerEventName | "event";
+  /** For `on: "event"`: the child instance id (omit for any direct child) and the event name. */
+  from?: string;
+  name?: string;
   /** Node id to hit-test (the node and its descendants). Omitted = the whole artboard. */
   target?: string;
   /** Optional extra condition. */
@@ -421,9 +452,10 @@ export interface LayerStatus {
 }
 
 export type WispEvent =
-  | { type: "event"; name: string; data?: unknown; time: number }
+  /** `source` is the path of the instance that emitted it (`"s1"`, `"tabs/t2"`); absent for the root. */
+  | { type: "event"; name: string; data?: unknown; time: number; source?: string }
   | { type: "statechange"; layer: string; from: string; to: string; time: number }
-  | { type: "input"; name: string; value: number | boolean; time: number };
+  | { type: "input"; name: string; value: number | boolean | string; time: number };
 
 export interface Bounds {
   x: number;
@@ -443,8 +475,12 @@ export interface WispInstance {
   readonly time: number;
   /** Step the simulation. dt in seconds, ≥ 0. dt = 0 re-evaluates without moving time. */
   advance(dt: number): void;
-  setInput(name: string, value: number | boolean): void;
-  getInput(name: string): number | boolean | undefined;
+  /** True when nothing can change until the host acts, so the frame loop may stop (SPEC §19). */
+  readonly settled: boolean;
+  /** Why the instance is not settled, as short sentences in a stable order; empty when settled. */
+  awake(): string[];
+  setInput(name: string, value: number | boolean | string): void;
+  getInput(name: string): number | boolean | string | undefined;
   /** Current spring-followed value of a smoothed number input (optional, for inspection tools). */
   smoothedInput?(name: string): number | undefined;
   fire(trigger: string): void;

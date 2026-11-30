@@ -26,13 +26,25 @@ struct WispInstance {
     unsigned mood;
     unsigned pending_mood;
     int pending;
+    int dirty;
+    int settled;
+    char title[64];
     char events[256];
     char json[768];
 };
 
-const char *wisp_version(void) { return "0.1.9-stub"; }
-uint32_t wisp_abi_revision(void) { return 3; }
+const char *wisp_version(void) { return "0.2.1-stub"; }
+uint32_t wisp_abi_revision(void) { return 4; }
 const char *wisp_last_error(void) { return last_error; }
+
+static void wake(WispInstance *instance) {
+    instance->settled = 0;
+    instance->dirty = 1;
+}
+
+int wisp_is_settled(const WispInstance *instance) {
+    return instance && instance->settled;
+}
 
 WispInstance *wisp_create(const char *json, uint32_t seed) {
     (void)seed;
@@ -74,6 +86,8 @@ double wisp_artboard_height(const WispInstance *instance) { return instance ? ed
 void wisp_advance(WispInstance *instance, double dt) {
     if (!instance || !isfinite(dt) || dt <= 0) return;
     instance->time += dt;
+    instance->settled = !instance->dirty;
+    instance->dirty = 0;
     if (instance->pending_cancel) {
         instance->pointer_down = 0;
         instance->pending_cancel = 0;
@@ -93,6 +107,7 @@ static double clamp(double value, double min, double max) {
 
 void wisp_pointer_move(WispInstance *instance, double x, double y) {
     if (!instance || !isfinite(x) || !isfinite(y)) return;
+    wake(instance);
     instance->pointer_present = 1;
     instance->pointer_x = x;
     instance->pointer_y = y;
@@ -117,23 +132,41 @@ void wisp_pointer_up(WispInstance *instance, double x, double y) {
 }
 
 void wisp_pointer_cancel(WispInstance *instance) {
-    if (instance) instance->pending_cancel = 1;
+    if (!instance) return;
+    wake(instance);
+    instance->pending_cancel = 1;
 }
 
 void wisp_pointer_leave(WispInstance *instance) {
     if (!instance) return;
+    wake(instance);
     instance->pointer_present = 0;
 }
 
 int wisp_set_number(WispInstance *instance, const char *name, double value) {
     if (!instance || !name || strcmp(name, "energy") != 0 || !isfinite(value)) return 0;
-    instance->energy = clamp(value, 0, 1);
+    value = clamp(value, 0, 1);
+    if (instance->energy != value) wake(instance);
+    instance->energy = value;
     return 1;
 }
 
 int wisp_set_bool(WispInstance *instance, const char *name, int value) {
     if (!instance || !name || strcmp(name, "enabled") != 0) return 0;
-    instance->enabled = value != 0;
+    value = value != 0;
+    if (instance->enabled != value) wake(instance);
+    instance->enabled = value;
+    return 1;
+}
+
+int wisp_set_string(WispInstance *instance, const char *name, const char *value) {
+    if (!instance || !name || !value || strcmp(name, "title") != 0) return 0;
+    char title[sizeof(instance->title)];
+    snprintf(title, sizeof(title), "%s", value);
+    if (strcmp(instance->title, title) != 0) {
+        wake(instance);
+        strcpy(instance->title, title);
+    }
     return 1;
 }
 
@@ -141,6 +174,7 @@ int wisp_fire(WispInstance *instance, const char *name) {
     if (!instance || !name) return 0;
     for (unsigned i = 1; i < sizeof(moods) / sizeof(*moods); ++i) {
         if (strcmp(name, moods[i]) != 0) continue;
+        wake(instance);
         instance->pending_mood = i == 7 ? 0 : i;
         instance->pending = 1;
         return 1;

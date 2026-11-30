@@ -25,6 +25,44 @@ pub struct Document {
     pub machine: Option<Machine>,
     #[serde(default)]
     pub bindings: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "Map::is_empty")]
+    pub components: Map<ComponentDef>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ComponentDef {
+    pub nodes: Vec<Node>,
+    #[serde(default)]
+    pub poses: Map<Pose>,
+    #[serde(default)]
+    pub clips: Map<Clip>,
+    #[serde(default)]
+    pub machine: Option<Machine>,
+    #[serde(default)]
+    pub bindings: Vec<Binding>,
+}
+
+impl Document {
+    /// The isolated scene an instance places, with the containing document's shared resources.
+    pub fn component_document(&self, name: &str) -> Option<Self> {
+        let component = self.components.get(name)?;
+        Some(Self {
+            wisp: self.wisp.clone(),
+            name: name.into(),
+            artboard: Artboard {
+                background: None,
+                ..self.artboard.clone()
+            },
+            nodes: component.nodes.clone(),
+            fonts: self.fonts.clone(),
+            palette: self.palette.clone(),
+            poses: component.poses.clone(),
+            clips: component.clips.clone(),
+            machine: component.machine.clone(),
+            bindings: component.bindings.clone(),
+            components: Map::new(),
+        })
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -89,6 +127,22 @@ pub enum NodeKind {
     Group(GroupNode),
     Shape(Shape),
     Emitter(EmitterNode),
+    Instance(InstanceNode),
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InstanceNode {
+    #[serde(rename = "type")]
+    pub kind: InstanceTag,
+    pub of: String,
+    #[serde(default)]
+    pub inputs: Map<Value>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InstanceTag {
+    Instance,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupNode {
@@ -449,6 +503,12 @@ pub struct Machine {
     #[serde(default)]
     pub listeners: Vec<Listener>,
 }
+impl Machine {
+    pub(crate) fn string_input(&self, name: &str) -> Option<usize> {
+        let (index, _, def) = self.inputs.get_full(name)?;
+        matches!(def, InputDef::String { .. }).then_some(index)
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum InputDef {
@@ -464,7 +524,16 @@ pub enum InputDef {
         #[serde(skip_serializing_if = "Option::is_none")]
         smooth: Option<f64>,
     },
+    String {
+        #[serde(default)]
+        default: String,
+        #[serde(default = "default_string_length", rename = "maxLength")]
+        max_length: usize,
+    },
     Trigger,
+}
+fn default_string_length() -> usize {
+    256
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -549,6 +618,10 @@ impl FromState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Listener {
     pub on: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub target: Option<String>,
     pub when: Option<String>,
     pub r#do: Vec<Action>,

@@ -9,7 +9,7 @@ export type DriveStep =
   | { kind: "pointerLeave" }
   | { kind: "pointerCancel" }
   | { kind: "fire"; trigger: string }
-  | { kind: "setInput"; name: string; value: number | boolean }
+  | { kind: "setInput"; name: string; value: number | boolean | string }
   | { kind: "forceState"; layer: string; state: string };
 
 export interface DriveScript {
@@ -33,12 +33,17 @@ export interface ValueDiff {
 export interface Mismatch {
   stepIndex: number;
   step?: DriveStep;
-  kind: "parse" | "throw" | "states" | "events" | "displayList" | "values";
+  kind: "parse" | "throw" | "states" | "events" | "displayList" | "values" | "settled" | "rest-guarantee";
   message: string;
   maxAbsDelta: number;
   samples: Difference[];
   ts?: unknown;
   rust?: unknown;
+}
+
+export interface DifferentialOptions {
+  checkSettled?: boolean;
+  checkRestGuarantee?: boolean;
 }
 
 const SAMPLE_LIMIT = 8;
@@ -159,11 +164,22 @@ function disposeIfPossible(inst: WispInstance | undefined): void {
   }
 }
 
-function textProperties(nodes: Node[]): string[] {
+function textProperties(
+  nodes: Node[],
+  components?: WispDoc["components"],
+  prefix = "",
+): string[] {
   return nodes.flatMap((node) => {
-    if (node.type === "group") return textProperties(node.children);
+    if (node.type === "group") return textProperties(node.children, components, prefix);
+    if (node.type === "instance") {
+      const comp = components?.[node.of];
+      if (!comp) return [];
+      const nextPrefix = prefix ? `${prefix}/${node.id}` : node.id;
+      return textProperties(comp.nodes, components, nextPrefix);
+    }
     if (node.type !== "text") return [];
-    return ["text", "size", "letterSpacing"].map((property) => `${node.id}.${property}`);
+    const fullId = prefix ? `${prefix}/${node.id}` : node.id;
+    return ["text", "size", "letterSpacing"].map((property) => `${fullId}.${property}`);
   });
 }
 
@@ -178,6 +194,7 @@ export function runDifferentialCase(
   doc: WispDoc | Record<string, unknown>,
   script: DriveScript,
   tolerance = 1e-9,
+  options: DifferentialOptions = {},
 ): Mismatch | null {
   const source = JSON.stringify(doc);
 
@@ -255,13 +272,13 @@ export function runDifferentialCase(
 
   const tsEvents: WispEvent[] = [];
   const rustEvents: WispEvent[] = [];
-  const properties = textProperties(tsParsed.doc.nodes);
+  const properties = textProperties(tsParsed.doc.nodes, tsParsed.doc.components);
   tsInst.on("*", (e) => tsEvents.push(e));
   rustInst.on("*", (e) => rustEvents.push(e));
 
   try {
     // Compare initial frame (before any step)
-    const initCheck = compareFrame(-1, undefined, tsInst, rustInst, tsEvents, rustEvents, tolerance, properties);
+    const initCheck = compareFrame(-1, undefined, tsInst, rustInst, tsEvents, rustEvents, tolerance, properties, options);
     if (initCheck) return initCheck;
 
     for (let i = 0; i < script.steps.length; i++) {
@@ -294,9 +311,92 @@ export function runDifferentialCase(
         };
       }
 
-      const diff = compareFrame(i, step, tsInst, rustInst, tsEvents, rustEvents, tolerance, properties);
+      const diff = compareFrame(i, step, tsInst, rustInst, tsEvents, rustEvents, tolerance, properties, options);
       if (diff) return diff;
     }
+
+    // SPEC §19 rest guarantee invariant: when settled, 30 further 60fps steps change nothing > 1e-3,
+    // emit nothing, keep states unchanged, and stay settled on both engines.
+    if (options.checkRestGuarantee && tsInst.settled) {
+      const baseTsDl = structuredClone(tsInst.displayList());
+      const baseRustDl = structuredClone(rustInst.displayList());
+      const baseStates = tsInst.states();
+      for (let extra = 0; extra < 30; extra++) {
+        tsEvents.length = 0;
+        rustEvents.length = 0;
+        tsInst.advance(1 / 60);
+        rustInst.advance(1 / 60);
+
+        const diff = compareFrame(
+          script.steps.length + extra,
+          { kind: "advance", dt: 1 / 60 },
+          tsInst,
+          rustInst,
+          tsEvents,
+          rustEvents,
+          tolerance,
+          properties,
+          options,
+        );
+        if (diff) return diff;
+
+        if (!tsInst.settled || !rustInst.settled) {
+          return {
+            stepIndex: script.steps.length + extra,
+            kind: "rest-guarantee",
+            message: `settled dropped to false on rest step ${extra} (TS=${tsInst.settled}, Rust=${rustInst.settled})`,
+            maxAbsDelta: 0,
+            samples: [],
+            ts: { settled: tsInst.settled, awake: tsInst.awake() },
+            rust: { settled: rustInst.settled, awake: rustInst.awake() },
+          };
+        }
+        if (tsEvents.length > 0 || rustEvents.length > 0) {
+          return {
+            stepIndex: script.steps.length + extra,
+            kind: "rest-guarantee",
+            message: `events emitted while settled on rest step ${extra}`,
+            maxAbsDelta: 0,
+            samples: [],
+            ts: tsEvents.slice(),
+            rust: rustEvents.slice(),
+          };
+        }
+        const stDiff = compareValues(baseStates, tsInst.states(), tolerance);
+        if (stDiff.structuralDifferences || stDiff.numericDifferences) {
+          return {
+            stepIndex: script.steps.length + extra,
+            kind: "rest-guarantee",
+            message: `state changed while settled on rest step ${extra}`,
+            maxAbsDelta: stDiff.maxAbsDelta,
+            samples: stDiff.samples,
+            ts: tsInst.states(),
+            rust: baseStates,
+          };
+        }
+        const tsDrift = compareValues(baseTsDl, tsInst.displayList(), 1e-3);
+        if (tsDrift.structuralDifferences || tsDrift.numericDifferences) {
+          return {
+            stepIndex: script.steps.length + extra,
+            kind: "rest-guarantee",
+            message: `TS displayList drifted > 1e-3 while settled on rest step ${extra} (maxDelta=${tsDrift.maxAbsDelta})`,
+            maxAbsDelta: tsDrift.maxAbsDelta,
+            samples: tsDrift.samples,
+          };
+        }
+        const rustDrift = compareValues(baseRustDl, rustInst.displayList(), 1e-3);
+        if (rustDrift.structuralDifferences || rustDrift.numericDifferences) {
+          return {
+            stepIndex: script.steps.length + extra,
+            kind: "rest-guarantee",
+            message: `Rust displayList drifted > 1e-3 while settled on rest step ${extra} (maxDelta=${rustDrift.maxAbsDelta})`,
+            maxAbsDelta: rustDrift.maxAbsDelta,
+            samples: rustDrift.samples,
+          };
+        }
+      }
+    }
+
     return null;
   } finally {
     disposeIfPossible(tsInst);
@@ -313,7 +413,38 @@ function compareFrame(
   rustEvents: WispEvent[],
   tolerance: number,
   properties: string[],
+  options: DifferentialOptions,
 ): Mismatch | null {
+  if (options.checkSettled) {
+    const tsSettled = tsInst.settled;
+    const rustSettled = rustInst.settled;
+    if (tsSettled !== rustSettled) {
+      return {
+        stepIndex,
+        step,
+        kind: "settled",
+        message: `settled diverged at step ${stepIndex}: TS=${tsSettled} Rust=${rustSettled}`,
+        maxAbsDelta: 0,
+        samples: [{ path: "/settled", reference: String(tsSettled), rust: String(rustSettled) }],
+        ts: { settled: tsSettled, awake: tsInst.awake() },
+        rust: { settled: rustSettled, awake: rustInst.awake() },
+      };
+    }
+    const tsAwakeEmpty = tsInst.awake().length === 0;
+    const rustAwakeEmpty = rustInst.awake().length === 0;
+    if (tsSettled !== tsAwakeEmpty || rustSettled !== rustAwakeEmpty) {
+      return {
+        stepIndex,
+        step,
+        kind: "settled",
+        message: `settled/awake() mismatch at step ${stepIndex}`,
+        maxAbsDelta: 0,
+        samples: [],
+        ts: { settled: tsSettled, awake: tsInst.awake() },
+        rust: { settled: rustSettled, awake: rustInst.awake() },
+      };
+    }
+  }
   const tsStates = tsInst.states();
   const rustStates = rustInst.states();
   const stateDiff = compareValues(tsStates, rustStates, tolerance);

@@ -2,15 +2,6 @@
   "seed": 4,
   "fps": 60,
   "until": 13,
-  "continuity": {
-    "ignore": [
-      "lidL.y",
-      "lidR.y",
-      "yarn.x",
-      "yarn.y"
-    ],
-    "reason": "Fast 0.07 s natural blink and spring-driven yarn cursor tracking brisk pointer sweeps across 720 px room"
-  },
   "steps": [
     {
       "at": 0,

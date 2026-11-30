@@ -8,6 +8,59 @@ use crate::validate::{join, path_parts};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub fn lint(doc: &Document) -> Vec<Diagnostic> {
+    let mut diagnostics = lint_scope(doc, &doc.components);
+    if doc.components.is_empty() {
+        return diagnostics;
+    }
+    fn referenced(nodes: &[Node], definitions: &Map<ComponentDef>, placed: &mut BTreeSet<String>) {
+        for node in nodes {
+            match &node.kind {
+                NodeKind::Group(group) => referenced(&group.children, definitions, placed),
+                NodeKind::Instance(instance) => {
+                    if let Some(component) = definitions.get(&instance.of) {
+                        if placed.insert(instance.of.clone()) {
+                            referenced(&component.nodes, definitions, placed);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut placed = BTreeSet::new();
+    referenced(&doc.nodes, &doc.components, &mut placed);
+    let mut placed_motion = false;
+    for name in doc.components.keys() {
+        let path = join("/components", name);
+        if !placed.contains(name) {
+            diagnostics.push(Diagnostic {
+                severity: Severity::Warning,
+                code: "L217",
+                path: path.clone(),
+                message: format!("Component {name:?} is never placed."),
+                hint: "Place it with an instance node or remove the unused definition.".into(),
+            });
+        }
+        if let Some(component) = doc.component_document(name) {
+            let notes = lint_scope(&component, &doc.components);
+            placed_motion |= placed.contains(name) && !notes.iter().any(|note| note.code == "L211");
+            diagnostics.extend(notes.into_iter().filter_map(|mut diagnostic| {
+                // Bounds are local to the definition. Idle motion is reported once per document.
+                if matches!(diagnostic.code, "L209" | "L211") {
+                    return None;
+                }
+                diagnostic.path.insert_str(0, &path);
+                Some(diagnostic)
+            }));
+        }
+    }
+    if placed_motion {
+        diagnostics.retain(|note| note.code != "L211");
+    }
+    diagnostics
+}
+
+fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic> {
     let mut notes = Vec::new();
     let mut report = |code, path: String, message: String, hint: &str| {
         notes.push(Diagnostic {
@@ -33,7 +86,62 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
     let mut trigger_reads = BTreeSet::new();
     let mut emitter_rates = BTreeMap::<&str, f64>::new();
 
+    if let Some(machine) = &doc.machine {
+        for (node, _) in &nodes {
+            let NodeKind::Instance(instance) = &node.kind else {
+                continue;
+            };
+            let Some(child) = components
+                .get(&instance.of)
+                .and_then(|c| c.machine.as_ref())
+            else {
+                continue;
+            };
+            for (name, value) in &instance.inputs {
+                let (Some(def), Value::Text(source)) = (child.inputs.get(name), value) else {
+                    continue;
+                };
+                if matches!(def, InputDef::String { .. }) {
+                    if let Ok(template) = Template::parse(source, |name| machine.string_input(name))
+                    {
+                        for part in template.0 {
+                            match part {
+                                Part::Expression { tree, .. } => {
+                                    expr_input_refs(&tree, &mut used_inputs)
+                                }
+                                Part::Input(index) => {
+                                    if let Some((name, _)) = machine.inputs.get_index(index) {
+                                        used_inputs.insert(name.clone());
+                                    }
+                                }
+                                Part::Literal(_) => {}
+                            }
+                        }
+                    }
+                } else if let Ok(tree) = expr::parse(source) {
+                    expr_input_refs(&tree, &mut used_inputs);
+                    if matches!(def, InputDef::Trigger) {
+                        expr_input_refs(&tree, &mut trigger_reads);
+                    }
+                }
+            }
+        }
+    }
+
     for (node, path) in &nodes {
+        let kind = match node.kind {
+            NodeKind::Group(_) => Some("group"),
+            NodeKind::Instance(_) => Some("instance"),
+            _ => None,
+        };
+        if let Some(kind) = kind.filter(|_| node.transform.blend.is_some()) {
+            report(
+                "L218",
+                join(path, "blend"),
+                format!("Blend has no effect on a {kind}."),
+                "Put the blend mode on the shapes inside it.",
+            );
+        }
         let NodeKind::Shape(Shape {
             geometry: Geometry::Text(text),
             ..
@@ -41,21 +149,48 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
         else {
             continue;
         };
-        let Ok(template) = Template::parse(&text.text) else {
+        let machine = doc.machine.as_ref();
+        let Ok(template) = Template::parse(&text.text, |name| {
+            machine.and_then(|machine| machine.string_input(name))
+        }) else {
             continue;
         };
         let font = scene.font(&text.font);
+        if template.0.iter().any(|part| matches!(part, Part::Input(_)))
+            && font.is_some_and(|font| (' '..='~').any(|ch| font.glyph_index(ch) == 0))
+        {
+            report(
+                "L216",
+                join(path, "text"),
+                format!(
+                    "Font {:?} does not cover printable ASCII for a string input.",
+                    text.font
+                ),
+                "Embed the font with --range ascii or include the host's character set.",
+            );
+        }
         let mut missing = BTreeSet::new();
         for part in template.0 {
             match part {
                 Part::Expression { tree, .. } => expr_input_refs(&tree, &mut used_inputs),
+                Part::Input(index) => {
+                    if let Some((name, _)) = machine.and_then(|m| m.inputs.get_index(index)) {
+                        used_inputs.insert(name.clone());
+                    }
+                }
                 Part::Literal(literal) => {
                     for ch in literal.chars().filter(|&ch| !matches!(ch, '\n' | '\r')) {
                         if font.is_some_and(|font| font.glyph_index(ch) == 0) && missing.insert(ch)
                         {
-                            report("L215", join(path, "text"),
-                                format!("Character {ch:?} (U+{:04X}) has no glyph in font {:?}.", ch as u32, text.font),
-                                "Re-embed the font with this character included, or use a font that covers it.");
+                            report(
+                                "L215",
+                                join(path, "text"),
+                                format!(
+                                    "Character {ch:?} (U+{:04X}) has no glyph in font {:?}.",
+                                    ch as u32, text.font
+                                ),
+                                "Re-embed the font with this character included, or use a font that covers it.",
+                            );
                         }
                     }
                 }
@@ -230,7 +365,7 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
                 input_refs(when, &mut trigger_reads);
                 input_refs(when, &mut used_inputs);
             }
-            action_refs(&listener.r#do, &mut used_inputs);
+            action_refs(&listener.r#do, machine, &mut used_inputs);
         }
         for (i, layer) in machine.layers.iter().enumerate() {
             let path = join("/machine/layers", i);
@@ -266,8 +401,8 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
                 if let Some(Value::Text(speed)) = &state.speed {
                     input_refs(speed, &mut used_inputs);
                 }
-                action_refs(&state.on_enter, &mut used_inputs);
-                action_refs(&state.on_exit, &mut used_inputs);
+                action_refs(&state.on_enter, machine, &mut used_inputs);
+                action_refs(&state.on_exit, machine, &mut used_inputs);
             }
             let mut edges: BTreeMap<&str, Vec<(&str, usize)>> = BTreeMap::new();
             let mut instant = BTreeMap::new();
@@ -317,8 +452,11 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
                     report(
                         "L203",
                         at,
-                        format!("Zero-duration transition to {:?} can pop.", transition.to),
-                        "Set a positive duration to blend the values across the transition.",
+                        format!(
+                            "Transition to {:?} in layer {:?} has duration 0 between states driving different values (a step, not a pop by itself).",
+                            transition.to, layer.name
+                        ),
+                        "If the destination starts in its visible pose, use 0.1–0.25 s. If it starts hidden or off-screen for an entrance, keep duration 0 to avoid a flash from the visible underlying value.",
                     );
                 }
             }
@@ -404,7 +542,7 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
 
     let mut rest_scene = scene;
     let rest = rest_scene.rest.clone();
-    rest_scene.rebuild(&rest, &vec![false; rest.len()], |_, _| 0.0);
+    rest_scene.rebuild(&rest, &vec![false; rest.len()], |_, _| 0.0, |_| "");
     for (node, path) in nodes {
         match &node.kind {
             NodeKind::Emitter(emitter) => {
@@ -428,27 +566,57 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
                     );
                 }
             }
-            NodeKind::Shape(_) => {
-                if let Some(b) = rest_scene.world_bounds(&node.id) {
-                    if b.x + b.width < 0.0
-                        || b.y + b.height < 0.0
-                        || b.x > doc.artboard.width
-                        || b.y > doc.artboard.height
-                    {
-                        report(
-                            "L209",
-                            path,
-                            format!(
-                                "Shape {:?} is entirely outside the artboard at rest.",
-                                node.id
-                            ),
-                            "Check its rest geometry and ancestor transforms.",
-                        );
-                    }
-                }
-            }
-            NodeKind::Group(_) => {}
+            NodeKind::Shape(_) | NodeKind::Group(_) | NodeKind::Instance(_) => {}
         }
+    }
+    let moved = doc
+        .poses
+        .values()
+        .flat_map(|pose| pose.values.keys())
+        .chain(
+            doc.clips
+                .values()
+                .flat_map(|clip| clip.tracks.keys().chain(clip.osc.keys())),
+        )
+        .chain(doc.bindings.iter().map(|binding| &binding.target))
+        .filter_map(|path| {
+            let (id, property) = path_parts(path)?;
+            matches!(
+                property,
+                "x" | "y" | "cx" | "cy" | "rotation" | "scale" | "scaleX" | "scaleY"
+            )
+            .then_some(id)
+        })
+        .collect();
+    let mut stranded = Vec::new();
+    for (i, node) in doc.nodes.iter().enumerate() {
+        stranded_nodes(
+            node,
+            join("/nodes", i),
+            false,
+            &moved,
+            &rest_scene,
+            &mut stranded,
+        );
+    }
+    for (node, path, drawn) in stranded {
+        let message = if drawn == 1 && matches!(node.kind, NodeKind::Shape(_)) {
+            format!(
+                "Node {:?} is drawn entirely outside the artboard at rest.",
+                node.id
+            )
+        } else {
+            format!(
+                "Node {:?} has {drawn} drawn descendants entirely outside the artboard at rest.",
+                node.id
+            )
+        };
+        report(
+            "L209",
+            path,
+            message,
+            "Move the node inside the artboard, drive its position, scale or rotation, or set visible: false until it is needed.",
+        );
     }
     let has_idle_motion = doc
         .machine
@@ -542,6 +710,48 @@ fn collect<'a>(nodes: &'a [Node], path: &str, out: &mut Vec<(&'a Node, String)>)
         out.push((node, at));
     }
 }
+fn stranded_nodes<'a>(
+    node: &'a Node,
+    path: String,
+    ancestor_moves: bool,
+    moved: &BTreeSet<&str>,
+    scene: &Scene,
+    stranded: &mut Vec<(&'a Node, String, usize)>,
+) -> (usize, usize) {
+    let moves = ancestor_moves || moved.contains(node.id.as_str());
+    let first = stranded.len();
+    let (drawn, outside) = match &node.kind {
+        NodeKind::Group(group) => {
+            let mut total = (0, 0);
+            let children = join(&path, "children");
+            for (i, child) in group.children.iter().enumerate() {
+                let (drawn, outside) =
+                    stranded_nodes(child, join(&children, i), moves, moved, scene, stranded);
+                total.0 += drawn;
+                total.1 += outside;
+            }
+            total
+        }
+        NodeKind::Shape(_) => {
+            let Some(b) = scene.world_bounds(&node.id) else {
+                return (0, 0);
+            };
+            let list = &scene.list;
+            let outside = !moves
+                && (b.x + b.width < 0.0
+                    || b.y + b.height < 0.0
+                    || b.x > list.width
+                    || b.y > list.height);
+            (1, usize::from(outside))
+        }
+        NodeKind::Emitter(_) | NodeKind::Instance(_) => (0, 0),
+    };
+    if drawn > 0 && drawn == outside {
+        stranded.truncate(first);
+        stranded.push((node, path, drawn));
+    }
+    (drawn, outside)
+}
 fn input_refs(source: &str, used: &mut BTreeSet<String>) {
     if let Ok(expr) = expr::parse(source) {
         expr_input_refs(&expr, used);
@@ -554,7 +764,7 @@ fn expr_input_refs(expr: &Expr, used: &mut BTreeSet<String>) {
         }
     });
 }
-fn action_refs(actions: &[Action], used: &mut BTreeSet<String>) {
+fn action_refs(actions: &[Action], machine: &Machine, used: &mut BTreeSet<String>) {
     for action in actions {
         match action {
             Action::Fire { .. } | Action::Emit { .. } => {}
@@ -564,6 +774,9 @@ fn action_refs(actions: &[Action], used: &mut BTreeSet<String>) {
             Action::Set { set } => {
                 for (input, value) in set {
                     used.insert(input.clone());
+                    if machine.string_input(input).is_some() {
+                        continue;
+                    }
                     if let Value::Text(value) = value {
                         input_refs(value, used);
                     }
@@ -617,10 +830,63 @@ mod tests {
             "bindings":[{"target":"g.x","expr":"lookX('n',5,50)"}]
         })).doc.unwrap();
         let codes: BTreeSet<_> = lint(&document).into_iter().map(|d| d.code).collect();
-        for code in [
-            "L201", "L202", "L204", "L205", "L206", "L209", "L212", "L213",
-        ] {
+        for code in ["L201", "L202", "L204", "L205", "L206", "L212", "L213"] {
             assert!(codes.contains(code), "{code} is missing from {codes:?}");
         }
+        assert!(!codes.contains("L209"));
+    }
+
+    #[test]
+    fn l209_reports_topmost_stranded_node_in_each_subtree() {
+        let doc = crate::parse_value(json!({
+            "wisp":"0.1","name":"stranded","artboard":{"width":100,"height":100},
+            "nodes":[
+                {"id":"static","type":"group","x":150,"children":[
+                    {"id":"a","type":"rect","width":10,"height":10,"fill":"#fff"},
+                    {"id":"b","type":"rect","width":10,"height":10,"fill":"#fff"}]},
+                {"id":"moving","type":"group","x":150,"children":[
+                    {"id":"c","type":"rect","width":10,"height":10,"fill":"#fff"}]},
+                {"id":"mixed","type":"group","children":[
+                    {"id":"d","type":"rect","cx":150,"width":10,"height":10,"fill":"#fff"},
+                    {"id":"e","type":"rect","cx":150,"width":10,"height":10,"fill":"#fff"}]}
+            ],
+            "poses":{"inView":{"e.cx":20}},
+            "bindings":[{"target":"moving.scale","expr":"1"}]
+        }))
+        .doc
+        .unwrap();
+        let paths: Vec<_> = lint(&doc)
+            .into_iter()
+            .filter(|d| d.code == "L209")
+            .map(|d| d.path)
+            .collect();
+        assert_eq!(paths, ["/nodes/0", "/nodes/2/children/0"]);
+    }
+
+    #[test]
+    fn component_lint_counts_only_placements_reachable_from_the_root() {
+        let mut source = json!({
+            "wisp":"0.1","name":"placement","artboard":{"width":100,"height":100},
+            "nodes":[],
+            "components":{
+                "parent":{"nodes":[{"id":"inner","type":"instance","of":"child"}]},
+                "child":{
+                    "nodes":[{"id":"shape","type":"rect","width":10,"height":10,"fill":"#fff"}],
+                    "bindings":[{"target":"shape.x","expr":"sin(time)"}]
+                }
+            }
+        });
+        let unplaced = lint(&crate::parse_value(source.clone()).doc.unwrap());
+        let paths: Vec<_> = unplaced
+            .iter()
+            .filter(|d| d.code == "L217")
+            .map(|d| d.path.as_str())
+            .collect();
+        assert_eq!(paths, ["/components/parent", "/components/child"]);
+        assert!(unplaced.iter().any(|d| d.code == "L211"));
+
+        source["nodes"] = json!([{"id":"outer","type":"instance","of":"parent"}]);
+        let placed = lint(&crate::parse_value(source).doc.unwrap());
+        assert!(!placed.iter().any(|d| matches!(d.code, "L217" | "L211")));
     }
 }

@@ -29,23 +29,26 @@ struct Continuity {
     limits: Map<f64>,
     reason: Option<String>,
 }
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Deserialize)]
 #[serde(untagged)]
 enum Scalar {
     Bool(bool),
     Number(f64),
+    String(String),
 }
 impl Scalar {
-    fn number(self) -> f64 {
+    fn number(&self) -> f64 {
         match self {
-            Self::Bool(b) => f64::from(u8::from(b)),
-            Self::Number(n) => n,
+            Self::Bool(b) => f64::from(u8::from(*b)),
+            Self::Number(n) => *n,
+            Self::String(_) => f64::NAN,
         }
     }
-    fn input(self) -> Input {
+    fn input(&self) -> Input {
         match self {
-            Self::Bool(b) => Input::Bool(b),
-            Self::Number(n) => Input::Number(n),
+            Self::Bool(b) => Input::Bool(*b),
+            Self::Number(n) => Input::Number(*n),
+            Self::String(text) => Input::String(text.as_str().into()),
         }
     }
 }
@@ -54,6 +57,7 @@ impl std::fmt::Display for Scalar {
         match self {
             Self::Bool(b) => write!(f, "{b}"),
             Self::Number(n) => write!(f, "{n}"),
+            Self::String(text) => write!(f, "{text:?}"),
         }
     }
 }
@@ -78,6 +82,7 @@ fn pointer<'de, D: Deserializer<'de>>(
 }
 #[derive(Deserialize)]
 struct Expect {
+    settled: Option<bool>,
     #[serde(default)]
     states: Map<String>,
     #[serde(default)]
@@ -124,6 +129,7 @@ impl Log {
                     let value = match value {
                         Input::Bool(b) => Scalar::Bool(b),
                         Input::Number(n) => Scalar::Number(n),
+                        Input::String(text) => Scalar::String(text.to_string()),
                     };
                     format!("t={time:.2} input {name}={value}")
                 }
@@ -146,6 +152,17 @@ impl Log {
     }
 
     fn expect(&mut self, inst: &Instance, ex: &Expect, t: f64) {
+        if let Some(want) = ex.settled {
+            let got = inst.settled();
+            if got != want {
+                self.assertion(
+                    format!("/steps/{t}/expect/settled"),
+                    t,
+                    format!("expected settled={want}, got {got}"),
+                    "check the active state, springs, and clock readers",
+                );
+            }
+        }
         let states = inst.states();
         for (layer, want) in &ex.states {
             let got = states.get(layer).copied().unwrap_or("(unknown layer)");
@@ -173,12 +190,17 @@ impl Log {
                         .or_else(|| v.as_bool().map(|b| Scalar::Bool(b).number()))
                 })
                 .unwrap_or(f64::NAN);
-            let tol = checks.get("tol").copied().map_or(0.0, Scalar::number);
+            let tol = checks.get("tol").map_or(0.0, Scalar::number);
             for (op, want) in checks {
                 let n = want.number();
                 let ok = match op.as_str() {
                     "tol" => continue,
-                    "eq" => got == n,
+                    "eq" => match want {
+                        Scalar::String(text) => {
+                            value.as_ref().and_then(Value::as_str) == Some(text.as_str())
+                        }
+                        _ => got == n,
+                    },
                     "gt" => got > n,
                     "lt" => got < n,
                     "gte" => got >= n,
@@ -369,8 +391,56 @@ fn continuity_limit(config: &Continuity, path: &str) -> Option<f64> {
 }
 struct FrameContinuity<'a> {
     config: &'a Continuity,
-    properties: Map<(f64, Option<f64>)>,
+    properties: Map<FrameProperty>,
+    pops: Vec<(usize, Diagnostic)>,
 }
+
+struct FrameProperty {
+    limit: f64,
+    previous_value: Option<f64>,
+    deltas: [f64; 4],
+}
+
+impl FrameProperty {
+    fn check(&self, next_delta: f64, path: &str, end: usize, pops: &mut Vec<(usize, Diagnostic)>) {
+        let mut smallest = f64::INFINITY;
+        for width in 1..=3.min(end) {
+            smallest = smallest.min(self.deltas[4 - width]);
+            if smallest <= self.limit {
+                break;
+            }
+            let neighbours = self.deltas[3 - width].max(next_delta);
+            if smallest <= 2.5 * neighbours {
+                continue;
+            }
+            let start = end + 1 - width;
+            let t = start as f64 / 60.0;
+            let limit = self.limit;
+            let mut finding = diag(
+                "L210",
+                path,
+                format!("{path} popped over {width} frame(s) at t={t:.2} (smallest change {smallest:.2}, limit {limit}, neighbouring frames changed {neighbours:.2})"),
+                "make the change continuous (lengthen the transition, ease the keys, or step the host input with a spring) or declare the jump in the script",
+            );
+            finding.severity = Severity::Warning;
+            pops.push((start, finding));
+        }
+    }
+
+    fn record_delta(
+        &mut self,
+        delta: f64,
+        path: &str,
+        frame: usize,
+        pops: &mut Vec<(usize, Diagnostic)>,
+    ) {
+        // The new delta is the right neighbour of each burst ending on the previous frame.
+        self.check(delta, path, frame.saturating_sub(1), pops);
+        self.deltas.rotate_left(1);
+        self.deltas[3] = delta;
+    }
+}
+
 impl<'a> FrameContinuity<'a> {
     fn new(doc: &Document, config: &'a Continuity) -> Self {
         let mut properties = Map::new();
@@ -383,36 +453,79 @@ impl<'a> FrameContinuity<'a> {
         for path in paths {
             if !config.ignore.contains(path) {
                 if let Some(limit) = continuity_limit(config, path) {
-                    properties.insert(path.clone(), (limit, None));
+                    properties.insert(
+                        path.clone(),
+                        FrameProperty {
+                            limit,
+                            previous_value: None,
+                            deltas: [0.0; 4],
+                        },
+                    );
                 }
             }
         }
-        Self { config, properties }
+        Self {
+            config,
+            properties,
+            pops: Vec::new(),
+        }
     }
-    fn record(&mut self, inst: &Instance, log: &mut Log, t: f64) {
-        for (path, (limit, previous)) in &mut self.properties {
+    fn record(&mut self, inst: &Instance, frame: usize) {
+        for (path, property) in &mut self.properties {
             let now = inst.value(path).and_then(|v| match v {
-                wisp_core::model::Value::Number(n) => Some(n),
+                wisp_core::model::Value::Number(n) if n.is_finite() => Some(n),
                 _ => None,
             });
-            if let (Some(old), Some(new)) = (*previous, now) {
-                let jump = if path.ends_with(".rotation") {
+            let next_delta = match (property.previous_value, now) {
+                (Some(old), Some(new)) if path.ends_with(".rotation") => {
                     wisp_core::geometry::shortest_angle_delta(new, old).abs()
-                } else {
-                    (new - old).abs()
-                };
-                if jump > *limit {
-                    let mut d = diag(
-                        "L210",
-                        path,
-                        format!("{path} jumped {jump:.2} in one frame at t={t:.2} (limit {limit})"),
-                        "lengthen the transition or slow the clip/binding",
-                    );
-                    d.severity = Severity::Warning;
-                    log.diagnostics.push(d);
                 }
+                (Some(old), Some(new)) => (new - old).abs(),
+                _ => 0.0,
+            };
+            property.record_delta(next_delta, path, frame, &mut self.pops);
+            property.previous_value = now;
+        }
+    }
+    fn finish(&mut self, frames: usize, log: &mut Log) {
+        for (path, property) in &self.properties {
+            property.check(0.0, path, frames, &mut self.pops);
+        }
+        self.pops.sort_by_key(|(start, _)| *start);
+        log.diagnostics
+            .extend(self.pops.drain(..).map(|(_, finding)| finding));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_abrupt_bursts_without_flagging_fast_motion() {
+        for (deltas, expected) in [
+            (&[0.0, 200.0, 0.0][..], vec![2]),
+            (&[0.0, 200.0, 200.0, 0.0], vec![2]),
+            (&[0.0, 130.0, 130.0, 130.0, 0.0], vec![2]),
+            (&[0.0, 100.0, 100.0, 100.0, 100.0, 0.0], vec![]),
+            (&[0.0, 60.0, 50.0, 40.0, 30.0, 20.0], vec![]),
+            (&[10.0, 20.0, 40.0, 60.0, 0.0], vec![]),
+            (&[20.0, 20.0, 400.0, 400.0, 20.0, 20.0], vec![3]),
+            (&[24.0], vec![1]),
+            (&[10.0, 25.0, 25.0], vec![]),
+        ] {
+            let mut prop = FrameProperty {
+                limit: 16.0,
+                previous_value: None,
+                deltas: [0.0; 4],
+            };
+            let mut pops = Vec::new();
+            for (i, delta) in deltas.iter().enumerate() {
+                prop.record_delta(*delta, "n.x", i + 1, &mut pops);
             }
-            *previous = now;
+            prop.check(0.0, "n.x", deltas.len(), &mut pops);
+            let starts: Vec<_> = pops.into_iter().map(|(start, _)| start).collect();
+            assert_eq!(starts, expected, "{deltas:?}");
         }
     }
 }
@@ -451,7 +564,7 @@ pub(crate) fn run(doc: &Document, args: &Args) -> Result<Output> {
         log.record_events(&mut inst);
         let time = frame as f64 / 60.0;
         if let Some(check) = &mut continuity {
-            check.record(&inst, &mut log, time);
+            check.record(&inst, frame);
         }
         while steps
             .peek()
@@ -462,6 +575,9 @@ pub(crate) fn run(doc: &Document, args: &Args) -> Result<Output> {
     }
     for step in steps {
         apply_step(&mut inst, step, &mut log)?;
+    }
+    if let Some(check) = &mut continuity {
+        check.finish(frames, &mut log);
     }
     let passed = log.diagnostics.is_empty();
     let mut lines = Vec::new();

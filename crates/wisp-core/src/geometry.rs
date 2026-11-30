@@ -712,7 +712,7 @@ pub(crate) fn trim_stroke(
         return None;
     }
     let start = (start + offset).rem_euclid(1.0);
-    if width <= 0.0 || !start.is_finite() {
+    if width <= 1e-9 || !start.is_finite() {
         return Some(Vec::new());
     }
     let mut segments = Vec::new();
@@ -941,6 +941,18 @@ mod tests {
         let m = [2.0, 0.0, 0.0, 3.0, 4.0, 5.0];
         let p = apply(invert(m).unwrap(), apply(m, [2.0, 3.0]));
         assert!((p[0] - 2.0).abs() < 1e-9 && (p[1] - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn trim_omits_spans_at_or_below_the_cutoff() {
+        let path = parse_path("M0 0 L100 0").unwrap();
+        for width in [1e-12, 1e-9] {
+            assert!(trim_stroke(&path, [0.0, width, 0.25]).unwrap().is_empty());
+        }
+        assert_eq!(
+            structure(&trim_stroke(&path, [0.0, 1e-6, 0.25]).unwrap()),
+            "ML"
+        );
     }
 
     #[test]

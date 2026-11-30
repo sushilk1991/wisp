@@ -300,7 +300,9 @@ struct Validator<'a> {
     diagnostics: Vec<Diagnostic>,
     palette: Option<&'a Object>,
     fonts: Option<&'a Object>,
+    components: Option<&'a Object>,
     templates: Vec<(String, Template)>,
+    mapping_exprs: Vec<(String, String)>,
     poses: Option<&'a Object>,
     clips: Option<&'a Object>,
     inputs: Option<&'a Object>,
@@ -314,6 +316,14 @@ struct Validator<'a> {
 
 fn kind(value: &Json) -> &str {
     value["type"].as_str().unwrap_or("")
+}
+
+#[derive(Clone, Copy, Default)]
+struct Expansion {
+    nodes: usize,
+    instances: usize,
+    tree_depth: usize,
+    instance_depth: usize,
 }
 fn shape_kind(kind: &str) -> bool {
     matches!(kind, "path" | "rect" | "ellipse" | "text")
@@ -387,6 +397,17 @@ impl<'a> Validator<'a> {
             }
         }
         let layers = &raw["machine"]["layers"];
+        let strings = objects(&raw["machine"]["inputs"])
+            .filter(|(_, input)| kind(input) == "string")
+            .count();
+        if self.exceeds(
+            "/machine/inputs",
+            "String input count",
+            strings,
+            limits::STRING_INPUTS,
+        ) {
+            return false;
+        }
         if self.exceeds(
             "/machine/layers",
             "Layer count",
@@ -412,6 +433,112 @@ impl<'a> Validator<'a> {
             }
         }
         true
+    }
+
+    fn expansion_limits(&mut self, raw: &Json, components: &Object) {
+        let mut cache = BTreeMap::new();
+        let mut active = Vec::new();
+        let Some(root) = self.expanded_scope(raw, "", components, &mut active, &mut cache) else {
+            return;
+        };
+        self.exceeds("/nodes", "Expanded node count", root.nodes, limits::NODES);
+        self.exceeds(
+            "/nodes",
+            "Expanded component instance count",
+            root.instances,
+            limits::INSTANCES,
+        );
+        self.exceeds(
+            "/nodes",
+            "Expanded tree depth",
+            root.tree_depth,
+            limits::TREE_DEPTH,
+        );
+        // Also validate definitions which have no path from the root.
+        for (name, component) in components {
+            if !cache.contains_key(name.as_str()) {
+                active.push(name);
+                let path = join("/components", name);
+                self.expanded_scope(component, &path, components, &mut active, &mut cache);
+                active.pop();
+            }
+        }
+    }
+
+    fn expanded_scope<'b>(
+        &mut self,
+        raw: &'b Json,
+        path: &str,
+        components: &'b Object,
+        active: &mut Vec<&'b str>,
+        cache: &mut BTreeMap<&'b str, Expansion>,
+    ) -> Option<Expansion> {
+        let nodes = join(path, "nodes");
+        let mut pending: Vec<_> = items(&raw["nodes"])
+            .enumerate()
+            .map(|(i, node)| (node, join(&nodes, i), 1))
+            .collect();
+        let mut total = Expansion::default();
+        while let Some((node, at, depth)) = pending.pop() {
+            total.nodes = total.nodes.saturating_add(1);
+            total.tree_depth = total.tree_depth.max(depth);
+            match kind(node) {
+                "group" => {
+                    let children = join(&at, "children");
+                    pending.extend(
+                        items(&node["children"])
+                            .enumerate()
+                            .map(|(i, child)| (child, join(&children, i), depth + 1)),
+                    );
+                }
+                "instance" => {
+                    let Some(name) = node["of"].as_str() else {
+                        continue;
+                    };
+                    let Some(component) = components.get(name) else {
+                        continue;
+                    };
+                    if active.contains(&name) || active.len() >= limits::INSTANCE_DEPTH {
+                        self.err("E191", &join(&at, "of"), format!("Placing {name:?} creates a component cycle or exceeds nesting depth four."), "Remove the cycle or reduce nesting to four instances.");
+                        return None;
+                    }
+                    let child = if let Some(&cached) = cache.get(name) {
+                        cached
+                    } else {
+                        active.push(name);
+                        let result = self.expanded_scope(
+                            component,
+                            &join("/components", name),
+                            components,
+                            active,
+                            cache,
+                        );
+                        active.pop();
+                        let expanded = result?;
+                        cache.insert(name, expanded);
+                        expanded
+                    };
+                    if active.len() + child.instance_depth + 1 > limits::INSTANCE_DEPTH {
+                        self.err(
+                            "E191",
+                            &join(&at, "of"),
+                            format!("Placing {name:?} exceeds component nesting depth four."),
+                            "Reduce nesting to four instances.",
+                        );
+                        return None;
+                    }
+                    total.nodes = total.nodes.saturating_add(child.nodes);
+                    total.instances = total
+                        .instances
+                        .saturating_add(1)
+                        .saturating_add(child.instances);
+                    total.tree_depth = total.tree_depth.max(depth + child.tree_depth);
+                    total.instance_depth = total.instance_depth.max(1 + child.instance_depth);
+                }
+                _ => {}
+            }
+        }
+        Some(total)
     }
 
     fn err(
@@ -529,7 +656,7 @@ impl<'a> Validator<'a> {
         if !self.scene_limits(raw) {
             return;
         }
-        self.object(raw,"","wisp:any name:!name description:s artboard:!o palette:o fonts:o nodes:!a poses:o clips:o machine:o bindings:a");
+        self.object(raw,"","wisp:any name:!name description:s artboard:!o palette:o fonts:o nodes:!a poses:o clips:o machine:o bindings:a components:o");
         if raw["wisp"].as_str() != Some("0.1") {
             self.err(
                 "E101",
@@ -540,21 +667,7 @@ impl<'a> Validator<'a> {
         }
         self.palette = raw["palette"].as_object();
         self.fonts = raw["fonts"].as_object();
-        self.poses = raw["poses"].as_object();
-        self.clips = raw["clips"].as_object();
-        self.inputs = raw["machine"]["inputs"].as_object();
-        for layer in items(&raw["machine"]["layers"]) {
-            if let Some(name) = layer["name"].as_str() {
-                if self.layers.insert(name, layer).is_some() {
-                    self.err(
-                        "E110",
-                        "/machine/layers",
-                        format!("Duplicate layer name {name:?}."),
-                        "Choose a unique layer name.",
-                    );
-                }
-            }
-        }
+        self.components = raw["components"].as_object();
         if raw["artboard"].is_object() {
             self.object(
                 &raw["artboard"],
@@ -571,11 +684,61 @@ impl<'a> Validator<'a> {
         for (name, value) in objects(&raw["fonts"]) {
             self.font(value, &join("/fonts", name));
         }
+        self.scope(raw);
+        for (name, value) in objects(&raw["components"]) {
+            let path = join("/components", name);
+            if !self.object(
+                value,
+                &path,
+                "nodes:!a poses:o clips:o machine:o bindings:a note:s",
+            ) {
+                continue;
+            }
+            let mut local = Validator {
+                palette: self.palette,
+                fonts: self.fonts,
+                components: self.components,
+                segments: self.segments,
+                ..Validator::default()
+            };
+            if local.scene_limits(value) {
+                local.scope(value);
+            }
+            self.segments = local.segments;
+            self.diagnostics
+                .extend(local.diagnostics.into_iter().map(|mut diagnostic| {
+                    diagnostic.path.insert_str(0, &path);
+                    diagnostic
+                }));
+        }
+        if let Some(components) = self.components.filter(|components| !components.is_empty()) {
+            self.expansion_limits(raw, components);
+        }
+    }
+
+    fn scope(&mut self, raw: &'a Json) {
+        self.poses = raw["poses"].as_object();
+        self.clips = raw["clips"].as_object();
+        self.inputs = raw["machine"]["inputs"].as_object();
+        for layer in items(&raw["machine"]["layers"]) {
+            if let Some(name) = layer["name"].as_str() {
+                if self.layers.insert(name, layer).is_some() {
+                    self.err(
+                        "E110",
+                        "/machine/layers",
+                        format!("Duplicate layer name {name:?}."),
+                        "Choose a unique layer name.",
+                    );
+                }
+            }
+        }
         for (i, value) in items(&raw["nodes"]).enumerate() {
             self.node(value, &join("/nodes", i), false);
         }
         for (id, path) in std::mem::take(&mut self.clips_to_shapes) {
-            if !self.nodes.get(id).is_some_and(|n| shape_kind(kind(n))) {
+            if id.contains('/') {
+                self.outside_scope(id, &path);
+            } else if !self.nodes.get(id).is_some_and(|n| shape_kind(kind(n))) {
                 self.err(
                     "E112",
                     &path,
@@ -607,6 +770,9 @@ impl<'a> Validator<'a> {
                     self.expression_node(&tree, &path, false, false, false);
                 }
             }
+        }
+        for (path, expression) in std::mem::take(&mut self.mapping_exprs) {
+            self.expression(Some(&Json::String(expression)), &path, false, false);
         }
     }
 
@@ -650,7 +816,10 @@ impl<'a> Validator<'a> {
         }
         if let Some(source) = value["text"].as_str() {
             let path = join(path, "text");
-            match Template::parse(source) {
+            match Template::parse(source, |name| {
+                let input = self.inputs?.get(name)?;
+                (kind(input) == "string").then_some(0)
+            }) {
                 Ok(template) => self.templates.push((path, template)),
                 Err(error) => self.err(
                     "E150",
@@ -699,6 +868,7 @@ impl<'a> Validator<'a> {
         let ty = kind(value);
         let fields = match ty {
             "group" if !particle => "children:!a",
+            "instance" if !particle => "of:!s inputs:o",
             "emitter" if !particle => "particle:!o rate:+ max:int life:!range@ speed:range@ angle:range@ spawnX:range@ spawnY:range@ gravity:pair@ drag:+ spin:range@ scaleOverLife:pair@ opacityOverLife:pair colors:a",
             "path" => "d:!s fillRule:s",
             "ellipse" => "cx:n@ cy:n@ rx:!+@ ry:!+@ fillRule:s",
@@ -740,6 +910,7 @@ impl<'a> Validator<'a> {
                     self.node(child, &join(&join(path, "children"), i), false);
                 }
             }
+            "instance" => self.instance(value, path),
             "emitter" => {
                 self.node(&value["particle"], &join(path, "particle"), true);
                 if value["colors"].as_array().is_some_and(Vec::is_empty) {
@@ -792,6 +963,56 @@ impl<'a> Validator<'a> {
                 }
             }
         }
+    }
+
+    fn instance(&mut self, value: &Json, path: &str) {
+        let Some(name) = value["of"].as_str() else {
+            return;
+        };
+        let Some(component) = self.components.and_then(|components| components.get(name)) else {
+            self.err(
+                "E190",
+                &join(path, "of"),
+                format!("Unknown component {name:?}."),
+                "Choose a component defined in components.",
+            );
+            return;
+        };
+        let inputs = &component["machine"]["inputs"];
+        for (name, mapping) in objects(&value["inputs"]) {
+            let path = join(&join(path, "inputs"), name);
+            match (kind(&inputs[name]), mapping) {
+                ("string", Json::String(source)) => {
+                    match Template::parse(source, |name| {
+                        (kind(self.inputs?.get(name)?) == "string").then_some(0)
+                    }) {
+                        Ok(template) => self.templates.push((path, template)),
+                        Err(error) => self.err("E150", &path, format!("Invalid string mapping: {error}."), "Use a valid text template."),
+                    }
+                }
+                ("number" | "bool" | "trigger", Json::String(_)) => {
+                    // Node references are checked after every node is indexed.
+                    self.mapping_exprs.push((path, mapping.as_str().unwrap().to_owned()));
+                }
+                ("number", Json::Number(_)) => self.field(mapping, &path, "n@"),
+                ("bool", Json::Bool(_)) => {}
+                (expected, _) => self.err(
+                    "E192", &path,
+                    if expected.is_empty() { format!("Unknown component input {name:?}.") }
+                    else { format!("Mapping for {name:?} must supply a {expected} value.") },
+                    "Map a declared input using a compatible constant, expression, or string template.",
+                ),
+            }
+        }
+    }
+
+    fn outside_scope(&mut self, name: &str, path: &str) {
+        self.err(
+            "E193",
+            path,
+            format!("{name:?} refers outside this scope."),
+            "Use the component's inputs as its interface.",
+        );
     }
 
     fn paint(&mut self, paint: &Json, path: &str) {
@@ -879,6 +1100,10 @@ impl<'a> Validator<'a> {
     }
 
     fn property(&mut self, name: &str, path: &str) -> Option<Property> {
+        if name.contains('/') {
+            self.outside_scope(name, path);
+            return None;
+        }
         let Some((id, property)) = path_parts(name) else {
             self.err(
                 "E120",
@@ -1237,7 +1462,23 @@ impl<'a> Validator<'a> {
                 "trigger" => {
                     self.object(def, &path, "type:!s note:s");
                 }
-                _ => self.type_error(&join(&path, "type"), "bool, number or trigger"),
+                "string" => {
+                    self.object(def, &path, "type:!s default:s maxLength:n note:s");
+                    if let Some(length) = def["maxLength"].as_f64() {
+                        let path = join(&path, "maxLength");
+                        if length < 1.0 || length.fract() != 0.0 {
+                            self.type_error(&path, "a positive integer");
+                        } else {
+                            self.exceeds(
+                                &path,
+                                "String input length",
+                                length as usize,
+                                limits::STRING_LENGTH,
+                            );
+                        }
+                    }
+                }
+                _ => self.type_error(&join(&path, "type"), "bool, number, trigger or string"),
             }
         }
         for (i, layer) in items(&value["layers"]).enumerate() {
@@ -1245,6 +1486,28 @@ impl<'a> Validator<'a> {
         }
         for (i, listener) in items(&value["listeners"]).enumerate() {
             let path = join("/machine/listeners", i);
+            if listener["on"] == "event" {
+                if !self.object(listener, &path, "on:!s from:s name:!name when:s do:!a") {
+                    continue;
+                }
+                if let Some(id) = listener["from"].as_str() {
+                    let at = join(&path, "from");
+                    match self.nodes.get(id).map(|node| kind(node)) {
+                        _ if id.contains('/') => self.outside_scope(id, &at),
+                        None => self.err(
+                            "E112",
+                            &at,
+                            format!("Unknown child instance {id:?}."),
+                            "Use a direct child instance id.",
+                        ),
+                        Some("instance") => {}
+                        Some(_) => self.type_error(&at, "an instance node id"),
+                    }
+                }
+                self.expression(listener.get("when"), &join(&path, "when"), false, false);
+                self.actions(&listener["do"], &join(&path, "do"));
+                continue;
+            }
             if !self.object(listener, &path, "on:!s target:s when:s do:!a pass:b") {
                 continue;
             }
@@ -1252,6 +1515,7 @@ impl<'a> Validator<'a> {
             if let Some(id) = listener["target"].as_str() {
                 let at = join(&path, "target");
                 match self.nodes.get(id) {
+                    _ if id.contains('/') => self.outside_scope(id, &at),
                     None => self.err(
                         "E112",
                         &at,
@@ -1498,14 +1762,50 @@ impl<'a> Validator<'a> {
     fn input(&mut self, name: &str, needed: Option<&str>, path: &str) -> Option<&'a str> {
         let def = self.inputs.and_then(|inputs| inputs.get(name));
         self.reference(self.inputs, name, "E143", "input", path);
-        let actual = def.map(kind)?;
+        self.input_type(name, needed, path, def?)
+    }
+
+    fn action_input(&mut self, name: &str, needed: Option<&str>, path: &str) -> Option<&'a str> {
+        if name.contains('/') {
+            self.outside_scope(name, path);
+            return None;
+        }
+        let Some((instance, input)) = path_parts(name) else {
+            return self.input(name, needed, path);
+        };
+        let def = self
+            .nodes
+            .get(instance)
+            .filter(|node| kind(node) == "instance")
+            .and_then(|node| node["of"].as_str())
+            .and_then(|component| self.components?.get(component))
+            .and_then(|component| component["machine"]["inputs"].get(input));
+        if let Some(def) = def {
+            self.input_type(name, needed, path, def)
+        } else {
+            self.outside_scope(name, path);
+            None
+        }
+    }
+
+    fn input_type(
+        &mut self,
+        name: &str,
+        needed: Option<&str>,
+        path: &str,
+        def: &'a Json,
+    ) -> Option<&'a str> {
+        let actual = kind(def);
         if needed.is_some_and(|needed| needed != actual) || needed.is_none() && actual == "trigger"
         {
             self.err(
                 "E144",
                 path,
                 format!("Input {name:?} has type {actual}."),
-                format!("Choose a {} input.", needed.unwrap_or("bool or number")),
+                format!(
+                    "Choose a {} input.",
+                    needed.unwrap_or("bool, number or string")
+                ),
             );
         }
         Some(actual)
@@ -1541,7 +1841,7 @@ impl<'a> Validator<'a> {
                     self.object(action, &at, &format!("{form}:!s"));
                     let path = join(&at, form);
                     if let Some(name) = action[form].as_str() {
-                        self.input(
+                        self.action_input(
                             name,
                             Some(if form == "fire" { "trigger" } else { "bool" }),
                             &path,
@@ -1555,11 +1855,12 @@ impl<'a> Validator<'a> {
                     self.object(action, &at, "set:!o");
                     for (name, value) in objects(&action["set"]) {
                         let path = join(&join(&at, "set"), name);
-                        let expected = self.input(name, None, &path);
-                        if value.is_string() {
+                        let expected = self.action_input(name, None, &path);
+                        if value.is_string() && expected != Some("string") {
                             self.expression(Some(value), &path, false, true);
                         } else if expected == Some("number") && !value.is_number()
                             || expected == Some("bool") && !value.is_boolean()
+                            || expected == Some("string") && !value.is_string()
                         {
                             self.err(
                                 "E144",
@@ -1614,7 +1915,18 @@ impl<'a> Validator<'a> {
             ),
             Kind::Text(_) => {}
             Kind::Name(name) => {
-                if !expr::GLOBALS.contains(&name.as_str())
+                if self
+                    .inputs
+                    .and_then(|inputs| inputs.get(name))
+                    .is_some_and(|def| kind(def) == "string")
+                {
+                    self.err(
+                        "E182",
+                        path,
+                        format!("String input {name:?} used in a numeric expression."),
+                        "Use the exact input name on its own in a text template.",
+                    );
+                } else if !expr::GLOBALS.contains(&name.as_str())
                     && !(state && expr::STATE_NAMES.contains(&name.as_str()))
                     && !self.inputs.is_some_and(|inputs| inputs.contains_key(name))
                 {
@@ -1690,6 +2002,11 @@ impl<'a> Validator<'a> {
                     return;
                 };
                 match name.as_str() {
+                    "prop" | "wx" | "wy" | "lookX" | "lookY" | "aimX" | "aimY"
+                        if first.contains('/') =>
+                    {
+                        self.outside_scope(first, path)
+                    }
                     "is" | "mix" => match self.layers.get(first) {
                         None => self.err(
                             "E142",
@@ -1864,6 +2181,7 @@ fn normalize_node(node: &mut Json) {
     }
     match kind(node) {
         "group" => each_array(node, "children", normalize_node),
+        "instance" => {}
         "emitter" => {
             for key in ["rate", "speed", "angle", "spawnX", "spawnY", "drag", "spin"] {
                 default(node, key, json!(0));
@@ -1916,6 +2234,11 @@ fn normalize_node(node: &mut Json) {
 
 fn normalize(doc: &mut Json) {
     default(&mut doc["artboard"], "background", Json::Null);
+    normalize_scope(doc);
+    each_entry(doc, "components", normalize_scope);
+}
+
+fn normalize_scope(doc: &mut Json) {
     each_array(doc, "nodes", normalize_node);
     each_entry(doc, "clips", |clip| {
         default(clip, "loop", json!("loop"));
@@ -1947,6 +2270,11 @@ fn normalize(doc: &mut Json) {
         each_entry(machine, "inputs", |input| match kind(input) {
             "number" => default(input, "default", json!(0)),
             "bool" => default(input, "default", json!(false)),
+            "string" => {
+                default(input, "default", json!(""));
+                let length = input["maxLength"].as_f64().map_or(256, |n| n as usize);
+                input["maxLength"] = json!(length);
+            }
             _ => {}
         });
         each_array(machine, "layers", |layer| {

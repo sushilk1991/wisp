@@ -2,7 +2,7 @@
 
 Every host reads the same `.wisp.json` document. API entries describe what the current wrappers expose. For verification status by platform, see the [README](../README.md#status).
 
-Both native wrappers use C ABI revision 3 (22 symbols). They forward touch cancellation without moving the pointer or synthesizing a click. Native playback verification used the iOS Simulator and Android emulator. Physical devices are untested. [Shared C header](../platforms/wisp.h) · [ABI verification](VERIFICATION.md#engines)
+Both native wrappers use C ABI revision 4 (24 symbols). They stop their frame callbacks while an animation is at rest and wake on the next input, pointer event or size change. They forward touch cancellation without moving the pointer or synthesizing a click. Native playback verification used the iOS Simulator and Android emulator. Physical devices are untested. [Shared C header](../platforms/wisp.h) · [ABI verification](VERIFICATION.md#engines)
 
 ## Web
 
@@ -14,17 +14,17 @@ The CLI and MCP server embed the full TypeScript core. The CLI parses and lints 
 
 ## iOS
 
-WispKit is a local Swift package for iOS 15+. The real XCFramework bundles the shared C header and static Rust libraries for arm64 iOS devices and arm64 Simulator. `WispView` owns the instance, advances it on the main actor and submits premultiplied CPU-raster frames to Core Animation. Use `WispPlayerView` for SwiftUI. Read `states`, subscribe with `events()` or use the callbacks. Load failures expose structured diagnostics. [Package and app setup](../platforms/ios/README.md) · [Swift player](../platforms/ios/WispKit/Sources/WispKit/WispView.swift)
+WispKit is a local Swift package for iOS 15+. The real XCFramework bundles the shared C header and static Rust libraries for arm64 iOS devices and arm64 Simulator. `WispView` owns the instance, advances it on the main actor and submits premultiplied CPU-raster frames to Core Animation. ABI revision 4 adds `setString` and `isSettled`. The display link pauses at rest and resumes on interaction while playback is requested. `framesRendered` and `frameCallbacksReceived` expose the counts separately. Use `WispPlayerView` for SwiftUI. Read `states`, subscribe with `events()` or use the callbacks. Load failures expose structured diagnostics. [Package and app setup](../platforms/ios/README.md) · [Swift player](../platforms/ios/WispKit/Sources/WispKit/WispView.swift)
 
 The [iOS quick start](../README.md#ios--wispkit) builds the XCFramework and compiles the demo for the generic Simulator destination. Passing a simulator UDID to the demo script selects a specific device for installation and launch.
 
-The final simulator demo averaged 4.84 ms/frame at 843 × 1185 for idle Baby and 15.44 ms/frame at 873 × 1144 for clear Weather. The real WispKit test suite passed 8/8. [Measurement and screenshots](VERIFICATION.md#ios)
+On an iPhone 18 Pro Simulator running iOS 27.2, the ABI 4 demo averaged 5.00 ms/frame over 180 frames at 843 × 1185 for idle Baby. The published ABI 3 baseline was 4.84 ms/frame. Toggle received zero frame callbacks in five seconds in both settled states, with a tap waking it and moving it from off to on. The real WispKit suite passed 11/11. [ABI 4 Baby](../platforms/ios/out/abi4-baby.png) · [Toggle off](../platforms/ios/out/abi4-toggle-off.png) · [Toggle on](../platforms/ios/out/abi4-toggle-on.png) · [Runtime text](../platforms/ios/out/abi4-text-after.png) · [ABI 3 baseline](VERIFICATION.md#ios)
 
 ## Android
 
-The `:wisp-android` library targets API 24 and later. Include the `arm64-v8a` and `x86_64` shared libraries under its `src/main/jniLibs/<abi>/`. Kotlin calls the shared C ABI through JNA. `WispView` loads an asset, raw resource or JSON text, advances on `Choreographer` and copies raster frames into a bitmap. The `:wisp-android-compose` module wraps that view with Compose lifecycle integration. Use `eventListener` and `statesListener` on the View or `onEvent` and `onStates` in Compose. [Gradle config](../platforms/android/wisp-android/build.gradle.kts) · [View](../platforms/android/wisp-android/src/main/java/ai/wisp/android/WispView.kt) · [Compose](../platforms/android/wisp-android-compose/src/main/java/ai/wisp/android/compose/Wisp.kt)
+The `:wisp-android` library targets API 24 and later. Include the `arm64-v8a` and `x86_64` shared libraries under its `src/main/jniLibs/<abi>/`. Kotlin calls C ABI revision 4 through JNA. `WispView` loads an asset, raw resource or JSON text, advances on `Choreographer` and copies raster frames into a bitmap. `setString` sends text inputs and `isSettled` reports engine rest. The view stops posting frame callbacks at rest. `framesRendered` and `frameCallbacksReceived` expose the counts separately. The `:wisp-android-compose` module wraps that view with Compose lifecycle integration. Use `eventListener` and `statesListener` on the View or `onEvent` and `onStates` in Compose. [Gradle config](../platforms/android/wisp-android/build.gradle.kts) · [View](../platforms/android/wisp-android/src/main/java/ai/wisp/android/WispView.kt) · [Compose](../platforms/android/wisp-android-compose/src/main/java/ai/wisp/android/compose/Wisp.kt)
 
-The final Android 14 emulator run averaged about 3.7 ms/frame for Baby and 10.7 ms/frame for Weather at 720 × 1232. Both APK libraries passed the 22-symbol ABI check. [Final run](VERIFICATION.md#android) · [Baby capture](../platforms/android/out/final-04-love.png) · [Weather capture](../platforms/android/out/final-07-weather.png)
+On an Android 14 arm64 emulator (API 34), the ABI 4 demo averaged 5.70 ms/frame over 180 frames at 720 × 1232 for idle Baby. An earlier ABI 4 run measured 5.39 ms/frame and the published ABI 3 baseline was about 3.7 ms/frame. Toggle received zero frame callbacks in five seconds in both settled states, with a tap waking it and moving it from off to on. All 27 wrapper unit tests and the native string instrumentation test passed. [ABI 4 Baby](../platforms/android/out/abi4-baby.png) · [Toggle off](../platforms/android/out/abi4-toggle-off.png) · [Toggle on](../platforms/android/out/abi4-toggle-on.png) · [Runtime text](../platforms/android/out/abi4-text-after.png) · [ABI 3 baseline](VERIFICATION.md#android)
 
 Install an Android NDK and set `ANDROID_NDK_HOME` to its directory. With Rust installed via rustup, run these from the repository root to produce the two libraries required by the [Android quick start](../README.md#android--wisp-android).
 
@@ -48,7 +48,7 @@ WISP_ENGINE=wasm pnpm exec vitest run test/conformance
 
 The `wasm` script builds `wisp-wasm` and generates JS and WASM files in `dist/core-wasm/`. A host calls `initWispWasm()` before using the adapter's synchronous `parse`, `lint` and `createInstance` methods. In Node, pass the WASM bytes during initialization. The host drives the clock and pointers, renders the returned display list with its renderer, and calls `dispose()` when finished. This engine adapter is separate from the standalone web player bundle. [Build script](../src/core-wasm/build.sh) · [Adapter](../src/core-wasm/index.ts)
 
-The frozen WASM build passes 263/263 shared conformance cases, including pointer cancellation and the text fill rule check. [Final freeze verification](VERIFICATION.md#engines)
+The WASM build passes 307/307 shared conformance cases. [Verification](VERIFICATION.md#engines)
 
 ## Native raster shadows
 
@@ -59,7 +59,7 @@ The CPU rasterizer uses one horizontal and vertical box-blur pass for shadows. C
 | Capability | Web player | Node TypeScript core | iOS WispKit | Android | Rust WASM adapter |
 | --- | --- | --- | --- | --- | --- |
 | Load and validate | `load` or slim `parse` | `parse`, `lint`, `createInstance` | `WispView` with diagnostics | `loadDocument` or `Wisp.create` | `parse`, `lint`, `createInstance` |
-| Boolean, number and trigger inputs | `set`, `fire` | `setInput`, `fire` | `setBool`, `setNumber`, `fire` | `setBool`, `setNumber`, `fire` | `setInput`, `fire` |
+| Boolean, number, string and trigger inputs | `set`, `fire` | `setInput`, `fire` | `setBool`, `setNumber`, `setString`, `fire` | `setBool`, `setNumber`, `setString`, `fire` | `setInput`, `fire` |
 | Step and pointer | Automatic with optional manual calls via `instance` | Caller supplies `advance` and pointer calls | Display link and UIKit touch | View handles frames and touch; `Wisp` supports manual calls | Caller supplies `advance` and pointer calls |
 | States and events | `instance.states()`, `on` | `states()`, `on` | `states`, callback or `AsyncStream` | `states()`, View callbacks or `drainEvents()` | `states()`, `on` |
 | Display list and property reads | Via `instance` | `displayList()`, `value()` | Via the C ABI for custom hosts | `displayListJson()`, `valueJson()` on `Wisp` | `displayList()`, `value()` |

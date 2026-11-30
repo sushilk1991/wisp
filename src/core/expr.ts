@@ -21,7 +21,7 @@ export type ExprNode =
   | { kind: "call"; name: string; args: ExprNode[]; pos: number };
 
 export interface ExprError {
-  code: "E150" | "E151" | "E152";
+  code: "E150" | "E151" | "E152" | "E182";
   column: number; // 1-based column
   message: string;
   hint: string;
@@ -533,6 +533,7 @@ export function parseExpr(source: string): ExprParseResult {
 
 export interface ExprValidateContext {
   inputs: Iterable<string>;
+  stringInputs?: Iterable<string>;
   allowStateVars?: boolean;
   allowRand?: boolean;
 }
@@ -540,6 +541,7 @@ export interface ExprValidateContext {
 export function validateExprAst(ast: ExprNode, ctx: ExprValidateContext): ExprError[] {
   const errors: ExprError[] = [];
   const inputSet = new Set(ctx.inputs);
+  const stringInputSet = new Set(ctx.stringInputs ?? []);
   const allValidNames = [
     ...inputSet,
     ...GLOBAL_NAMES,
@@ -562,6 +564,15 @@ export function validateExprAst(ast: ExprNode, ctx: ExprValidateContext): ExprEr
         }
         return;
       case "ident": {
+        if (stringInputSet.has(node.name)) {
+          errors.push({
+            code: "E182",
+            column: node.pos + 1,
+            message: `String input "${node.name}" cannot be used in a numeric expression (column ${node.pos + 1}).`,
+            hint: `String inputs are only usable directly as "\${${node.name}}" in a text node's template.`,
+          });
+          return;
+        }
         if (inputSet.has(node.name) || GLOBAL_NAME_SET.has(node.name)) return;
         if (TRANSITION_NAME_SET.has(node.name)) {
           if (ctx.allowStateVars) return;
@@ -683,6 +694,69 @@ export function walkExpr(ast: ExprNode, fn: (node: ExprNode) => void): void {
   }
 }
 
+const CLOCK_NAMES = [
+  "time",
+  "dt",
+  "state.time",
+  "noise()",
+  "pointer.idle",
+  "pointer.vx",
+  "pointer.vy",
+  "pointer.speed",
+] as const;
+
+/** Analyze an expression AST into an 8-bit SPEC §19 condition 7 bitmask. */
+export function analyzeExprClockMask(ast: ExprNode): number {
+  let mask = 0;
+  walkExpr(ast, (node) => {
+    if (node.kind === "ident") {
+      switch (node.name) {
+        case "time":
+          mask |= 1 << 0;
+          break;
+        case "dt":
+          mask |= 1 << 1;
+          break;
+        case "state.time":
+          mask |= 1 << 2;
+          break;
+        case "pointer.idle":
+          mask |= 1 << 4;
+          break;
+        case "pointer.vx":
+          mask |= 1 << 5;
+          break;
+        case "pointer.vy":
+          mask |= 1 << 6;
+          break;
+        case "pointer.speed":
+          mask |= 1 << 7;
+          break;
+      }
+    } else if (node.kind === "call" && node.name === "noise") {
+      mask |= 1 << 3;
+    }
+  });
+  return mask;
+}
+
+/** Return the first SPEC §19 condition 7 blocker for a clock mask at the given pointer velocity, or null. */
+export function clockMaskBlocker(
+  mask: number,
+  vx: number,
+  vy: number,
+  speed: number,
+): string | null {
+  if (mask === 0) return null;
+  for (let i = 0; i < 5; i++) {
+    if ((mask & (1 << i)) !== 0) return CLOCK_NAMES[i];
+  }
+  if ((mask & (1 << 5)) !== 0 && Math.abs(vx) > 1e-3) return CLOCK_NAMES[5];
+  if ((mask & (1 << 6)) !== 0 && Math.abs(vy) > 1e-3) return CLOCK_NAMES[6];
+  if ((mask & (1 << 7)) !== 0 && speed > 1e-3) return CLOCK_NAMES[7];
+  return null;
+}
+
 // ─────────────────────────── Evaluator ───────────────────────────
 
 export interface ExprEvalEnv {
@@ -701,6 +775,7 @@ export interface ExprEvalEnv {
   stateLoops?: number;
   stateDone?: boolean;
   getInput(name: string): number;
+  getStringInput?(name: string): string | undefined;
   isState(layer: string, state: string): number;
   mixState(layer: string, state: string): number;
   wx(nodeId: string): number;

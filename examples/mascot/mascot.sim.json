@@ -1,0 +1,161 @@
+{
+  "seed": 7,
+  "until": 16.0,
+  "steps": [
+    {
+      "at": 0.0,
+      "pointer": [240, 260]
+    },
+    {
+      "at": 0.4,
+      "pointer": [410, 170]
+    },
+    {
+      "at": 1.0,
+      "expect": {
+        "values": {
+          "kibo/irisL.x": { "gt": 3.0 },
+          "kibo/faceGroup.x": { "gt": 2.5 },
+          "kibo/bodyGroup.rotation": { "gt": 1.0 }
+        },
+        "drawn": ["kibo/torso", "kibo/eyeWhiteL", "kibo/eyeWhiteR"]
+      }
+    },
+    {
+      "at": 1.1,
+      "pointer": [70, 220]
+    },
+    {
+      "at": 1.8,
+      "expect": {
+        "values": {
+          "kibo/irisL.x": { "lt": -3.0 },
+          "kibo/faceGroup.x": { "lt": -2.5 }
+        }
+      }
+    },
+    {
+      "at": 2.0,
+      "pointer": [240, 286],
+      "click": [240, 286]
+    },
+    {
+      "at": 2.28,
+      "expect": {
+        "events": ["poked"],
+        "values": {
+          "kibo/pokeRig.y": { "lt": -10 },
+          "kibo/pokeRig.scaleY": { "gt": 1.04 }
+        }
+      }
+    },
+    {
+      "at": 3.0,
+      "set": { "mood": 1 }
+    },
+    {
+      "at": 3.8,
+      "expect": {
+        "events": ["mood"],
+        "values": {
+          "kibo/waveSparkle.opacity": { "gt": 0.9 },
+          "kibo/armR.rotation": { "lt": -55 }
+        }
+      }
+    },
+    {
+      "at": 4.6,
+      "set": { "mood": 2 }
+    },
+    {
+      "at": 5.4,
+      "expect": {
+        "values": {
+          "kibo/thinkGroup.opacity": { "gt": 0.9 },
+          "kibo/irisL.y": { "lt": -4.0 }
+        }
+      }
+    },
+    {
+      "at": 6.4,
+      "set": { "mood": 3 }
+    },
+    {
+      "at": 7.1,
+      "expect": {
+        "values": {
+          "kibo/eyesHappy.opacity": { "gt": 0.9 },
+          "kibo/confetti.rate": { "gt": 8 }
+        }
+      }
+    },
+    {
+      "at": 8.2,
+      "set": { "mood": 4 }
+    },
+    {
+      "at": 9.2,
+      "expect": {
+        "values": {
+          "kibo/sulkCloud.opacity": { "gt": 0.9 },
+          "kibo/earL.rotation": { "lt": -55 },
+          "kibo/rain.rate": { "gt": 5 }
+        }
+      }
+    },
+    {
+      "at": 10.2,
+      "set": { "mood": 5 }
+    },
+    {
+      "at": 11.4,
+      "expect": {
+        "values": {
+          "kibo/eyesSleep.opacity": { "gt": 0.9 },
+          "kibo/zzz.rate": { "gt": 1.0 }
+        }
+      }
+    },
+    {
+      "at": 12.2,
+      "set": { "mood": 6 }
+    },
+    {
+      "at": 12.9,
+      "expect": {
+        "values": {
+          "kibo/surpriseMarks.opacity": { "gt": 0.9 },
+          "kibo/pupilL.scaleX": { "lt": 0.7 },
+          "kibo/kiboRig.y": { "lt": -8 }
+        }
+      }
+    },
+    {
+      "at": 13.6,
+      "set": { "mood": 0, "followPointer": false, "lookX": -0.8, "lookY": 0.4 }
+    },
+    {
+      "at": 14.6,
+      "expect": {
+        "values": {
+          "kibo/irisL.x": { "lt": -4.0 },
+          "kibo/irisL.y": { "gt": 1.5 },
+          "kibo/surpriseMarks.opacity": { "lt": 0.05 }
+        }
+      }
+    },
+    {
+      "at": 15.0,
+      "fire": "poke"
+    },
+    {
+      "at": 15.28,
+      "expect": {
+        "events": ["poked"],
+        "values": {
+          "kibo/pokeRig.y": { "lt": -10 }
+        }
+      }
+    }
+  ]
+}
