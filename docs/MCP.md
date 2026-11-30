@@ -7,9 +7,9 @@ Unlike editor-bound MCP servers with dozens of granular UI commands, Wisp's serv
 ## Starting the Server
 
 ```sh
-# From a checkout of wisp/
-npx wisp mcp
-# or directly via the local binary
+# From a checkout of this repository
+./bin/wisp.mjs mcp
+# or from anywhere, with the full path
 node /path/to/wisp/bin/wisp.mjs mcp
 ```
 

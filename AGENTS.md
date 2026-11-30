@@ -24,7 +24,7 @@ printed by `pnpm wisp skill`. Read it before writing or editing any document.
 
 ## Commands
 
-Run the CLI directly (`./bin/wisp.mjs …`, or `npx wisp …` once linked) so failures print only
+Run the CLI directly (`./bin/wisp.mjs …`) so failures print only
 Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wisp` adds an
 `ELIFECYCLE` line under every failing check).
 

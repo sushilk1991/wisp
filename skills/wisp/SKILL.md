@@ -5,7 +5,7 @@ Wisp is vector art, clips, a layered state machine and pointer interactivity in 
 
 ## Quick start
 
-Run the CLI as `wisp` (`./bin/wisp.mjs` in this repository, `npx wisp` where the package is installed).
+Run the CLI as `./bin/wisp.mjs` from a checkout of the repository; the commands below write it as `wisp`. Do not run `npx wisp`: the npm package of that name is an unrelated project.
 
 ```sh
 wisp new pop                                # pop.wisp.json + pop.sim.json: a working start
