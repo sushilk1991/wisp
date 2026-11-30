@@ -19,7 +19,7 @@ use prefix::{Prefix, PrefixCache};
 const CLEAR: Rgba = [0.0; 4];
 const MAX_PIXELS: u64 = 32_768_000;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fit {
     Contain,
     Cover,
@@ -217,6 +217,18 @@ pub struct Rasterizer {
     stack: Vec<Option<Arc<Mask>>>,
     clips: Vec<CachedClip>,
     prefix: PrefixCache,
+    artboard_mask: Option<(ArtboardMaskKey, Arc<Mask>)>,
+}
+
+/// The fitted artboard clip only changes with the surface, the artboard and the
+/// view matrix, so an unchanged view can reuse its immutable mask instead of
+/// allocating and antialiasing a new full-surface coverage plane.
+#[derive(Clone, Copy, PartialEq)]
+struct ArtboardMaskKey {
+    width: u32,
+    height: u32,
+    artboard: Option<[u64; 4]>,
+    matrix: [u64; 6],
 }
 
 #[derive(PartialEq)]
@@ -394,6 +406,40 @@ impl Rasterizer {
             .retain(|_, entry| std::mem::take(&mut entry.used));
     }
 
+    fn fitted_artboard_mask(
+        &mut self,
+        pixels: &PixmapMut<'_>,
+        artboard: Option<Rect>,
+        view: View,
+    ) -> Arc<Mask> {
+        let key = ArtboardMaskKey {
+            width: pixels.width(),
+            height: pixels.height(),
+            artboard: artboard.map(|rect| {
+                [rect.left(), rect.top(), rect.width(), rect.height()]
+                    .map(|value| f64::from(value).to_bits())
+            }),
+            matrix: view.matrix.map(f64::to_bits),
+        };
+        if let Some((cached, mask)) = &self.artboard_mask {
+            if *cached == key {
+                return mask.clone();
+            }
+        }
+        let mut alpha = empty_mask(pixels);
+        if let Some(artboard) = artboard {
+            alpha.fill_path(
+                &PathBuilder::from_rect(artboard),
+                FillRule::Winding,
+                true,
+                transform(view.matrix),
+            );
+        }
+        let mask = Arc::new(alpha);
+        self.artboard_mask = Some((key, mask.clone()));
+        mask
+    }
+
     fn draw_frame<const PROFILE: bool>(
         &mut self,
         pixels: &mut PixmapMut<'_>,
@@ -408,6 +454,12 @@ impl Rasterizer {
             self.prefix.prepare(pixels, list, view)
         } else {
             Prefix::Draw
+        };
+        let restored = matches!(prefix, Prefix::Restore(_));
+        let (restored_clip, restored_stack) = if restored {
+            self.prefix.restored_state()
+        } else {
+            (None, Vec::new())
         };
         let skip = if let Prefix::Restore(count) = prefix {
             let started = PROFILE.then(Instant::now);
@@ -436,33 +488,31 @@ impl Rasterizer {
         };
         let artboard_clip = if view.clip_artboard {
             let started = PROFILE.then(Instant::now);
-            let mut alpha = empty_mask(pixels);
-            if let Some(artboard) = artboard {
-                alpha.fill_path(
-                    &PathBuilder::from_rect(artboard),
-                    FillRule::Winding,
-                    true,
-                    transform(view.matrix),
-                );
-            }
+            let mask = self.fitted_artboard_mask(pixels, artboard, view);
             profile.end(Clip, started);
-            Some(Arc::new(alpha))
+            Some(mask)
         } else {
+            // Nothing needs it in this view, so do not retain a megabyte.
+            self.artboard_mask = None;
             None
         };
 
-        let mut clip = artboard_clip.clone();
+        let mut clip = if restored {
+            restored_clip
+        } else {
+            artboard_clip.clone()
+        };
         let mut used_clips = 0;
         if self.clips.first().is_some_and(|entry| {
             entry.mask.width() != pixels.width() || entry.mask.height() != pixels.height()
         }) {
             self.clips.clear();
         }
-        self.stack.clear();
+        self.stack = restored_stack;
         for (index, op) in list.ops.iter().enumerate().skip(skip) {
             if capture == Some(index) {
                 let started = PROFILE.then(Instant::now);
-                self.prefix.capture(pixels);
+                self.prefix.capture(pixels, clip.as_ref(), &self.stack);
                 profile.end(PrefixCopy, started);
             }
             match op {
@@ -607,7 +657,7 @@ impl Rasterizer {
         }
         if capture == Some(list.ops.len()) {
             let started = PROFILE.then(Instant::now);
-            self.prefix.capture(pixels);
+            self.prefix.capture(pixels, clip.as_ref(), &self.stack);
             profile.end(PrefixCopy, started);
         }
         self.stack.clear();
@@ -1013,6 +1063,335 @@ mod tests {
                 .draw_rgba(&mut rgba, [width, height], &frame, view)
                 .unwrap();
             assert_eq!(&rgba[..reference.data().len()], reference.data());
+        }
+    }
+
+    fn stage_calls(profile: &RasterProfile, stage: &str) -> u64 {
+        profile
+            .samples()
+            .find(|(label, _, _)| *label == stage)
+            .map_or(0, |(_, _, calls)| calls)
+    }
+
+    fn shadow_document(radius: f64, width: f64) -> wisp_core::Document {
+        wisp_core::parse(&format!(
+            r##"{{
+                "wisp":"0.1","name":"shadow-prefix","artboard":{{"width":320,"height":320}},
+                "nodes":[{{"id":"card","type":"rect","cx":160,"cy":160,
+                    "width":{width},"height":{width},"radius":{radius},"fill":"#112233",
+                    "shadow":{{"color":"#00000066","blur":20,"x":0,"y":10}}}}]
+            }}"##
+        ))
+        .doc
+        .unwrap()
+    }
+
+    /// Draws one frame through both renderers and returns the cached profile.
+    fn compare(
+        renderer: &mut Rasterizer,
+        frame: &DisplayList,
+        view: View,
+        surface: &mut Pixmap,
+        reference: &mut Pixmap,
+    ) -> RasterProfile {
+        let mut profile = RasterProfile::default();
+        renderer.draw_profiled(surface, frame, view, &mut profile);
+        draw(reference, frame, view);
+        assert_eq!(
+            surface.data(),
+            reference.data(),
+            "cached render differs from the reference"
+        );
+        profile
+    }
+
+    #[test]
+    fn large_solid_shadow_prefix_reuses_and_invalidates() {
+        let document = shadow_document(0.0, 300.0);
+        let instance = wisp_core::Instance::new(&document, 1.0);
+        let mut frame = instance.display_list().clone();
+        let view = View::scaled(2.0);
+        let mut surface = new_pixmap(640, 640).unwrap();
+        let mut reference = new_pixmap(640, 640).unwrap();
+        let mut renderer = Rasterizer::default();
+
+        let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        assert_eq!(
+            stage_calls(&profile, "shadow"),
+            1,
+            "first frame paints the shadow"
+        );
+        let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        assert_eq!(
+            stage_calls(&profile, "prefixCopy"),
+            1,
+            "second frame captures the prefix"
+        );
+        let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        assert_eq!(
+            stage_calls(&profile, "prefixCopy"),
+            1,
+            "unchanged frame restores the prefix"
+        );
+        assert_eq!(
+            stage_calls(&profile, "shadow"),
+            0,
+            "restored prefix skips the shadow"
+        );
+
+        let mutate = |frame: &mut DisplayList, change: fn(&mut model::Shadow<Rgba>)| {
+            if let DrawOp::Path {
+                shadow: Some(shadow),
+                ..
+            } = &mut frame.ops[0]
+            {
+                change(shadow);
+            }
+        };
+        let cases: [(&str, fn(&mut model::Shadow<Rgba>)); 3] = [
+            ("offset", |shadow| shadow.y = 24.0),
+            ("blur", |shadow| shadow.blur = 32.0),
+            ("alpha", |shadow| shadow.color[3] *= 0.5),
+        ];
+        for (name, change) in cases {
+            mutate(&mut frame, change);
+            let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            assert!(
+                stage_calls(&profile, "shadow") >= 1,
+                "{name} change repaints the shadow"
+            );
+            compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            assert_eq!(
+                stage_calls(&profile, "shadow"),
+                0,
+                "{name} change settles into the prefix"
+            );
+        }
+
+        // An animated opacity before the capture point never restores stale pixels.
+        for opacity in [0.7, 0.4, 0.9, 0.2, 0.55] {
+            if let DrawOp::Path { opacity: value, .. } = &mut frame.ops[0] {
+                *value = opacity;
+            }
+            let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            assert!(stage_calls(&profile, "shadow") >= 1);
+        }
+
+        // A transformed prefix or a different viewport invalidates the snapshot.
+        if let DrawOp::Path { transform, .. } = &mut frame.ops[0] {
+            transform[0] *= 1.125;
+            transform[3] *= 1.125;
+        }
+        compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        let mut resized = new_pixmap(700, 700).unwrap();
+        let mut resized_reference = new_pixmap(700, 700).unwrap();
+        compare(
+            &mut renderer,
+            &frame,
+            View::scaled(700.0 / 320.0),
+            &mut resized,
+            &mut resized_reference,
+        );
+    }
+
+    fn clipped_document() -> wisp_core::Document {
+        let parsed = wisp_core::parse(
+            r##"{
+                "wisp":"0.1","name":"clip-prefix",
+                "artboard":{"width":320,"height":320,"background":"#0b0f19"},
+                "nodes":[
+                    {"id":"card","type":"rect","cx":160,"cy":160,"width":300,"height":300,"radius":20,"fill":"#101820"},
+                    {"id":"sky","type":"group","clip":"card","children":[
+                        {"id":"skyGrad","type":"rect","cx":160,"cy":160,"width":300,"height":300,
+                         "fill":{"type":"linear","x1":0,"y1":0,"x2":0,"y2":320,"stops":[
+                            {"offset":0,"color":"#88ccff"},{"offset":1,"color":"#113355"}
+                         ]}},
+                        {"id":"glow","type":"rect","cx":160,"cy":160,"width":200,"height":200,
+                         "fill":"#ffcc3366","blend":"screen"},
+                        {"id":"inner","type":"group","clip":"glow","children":[
+                            {"id":"innerFill","type":"rect","cx":160,"cy":160,"width":320,"height":320,
+                             "fill":"#22d3ee"}
+                        ]}
+                    ]},
+                    {"id":"rim","type":"rect","cx":160,"cy":160,"width":300,"height":300,"radius":20,
+                     "fill":"#ffffff00","stroke":{"color":"#ffffff22","width":2}}
+                ]
+            }"##,
+        );
+        parsed
+            .doc
+            .unwrap_or_else(|| panic!("{:?}", parsed.diagnostics))
+    }
+
+    fn path_op<'a>(frame: &'a mut DisplayList, id: &str) -> &'a mut DrawOp {
+        frame
+            .ops
+            .iter_mut()
+            .find(|op| matches!(op, DrawOp::Path { id: op_id, .. } if &**op_id == id))
+            .expect("the document draws that id")
+    }
+
+    #[test]
+    fn clipped_prefix_checkpoints_pixels_clip_and_stack() {
+        let document = clipped_document();
+        let instance = wisp_core::Instance::new(&document, 1.0);
+        let mut frame = instance.display_list().clone();
+        let view = View::scaled(2.0);
+        let mut surface = new_pixmap(640, 640).unwrap();
+        let mut reference = new_pixmap(640, 640).unwrap();
+        let mut renderer = Rasterizer::default();
+
+        // Settle on a whole-frame checkpoint, which is the easy case.
+        for _ in 0..3 {
+            compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        }
+
+        // Changing a mid-list op moves the checkpoint to just before it, so the
+        // suffix contains a save, a nested clip, both restores and the rim.
+        if let DrawOp::Path { opacity, .. } = path_op(&mut frame, "glow") {
+            *opacity = 0.5;
+        }
+        compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        for _ in 0..3 {
+            let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            assert_eq!(
+                stage_calls(&profile, "prefixCopy"),
+                1,
+                "restore replays from the snapshot"
+            );
+            assert_eq!(
+                stage_calls(&profile, "linear"),
+                0,
+                "the clipped gradient is not repainted"
+            );
+        }
+
+        // An animated gradient invalidates the checkpoint immediately.
+        if let DrawOp::Path {
+            fill: Some(fill), ..
+        } = path_op(&mut frame, "skyGrad")
+        {
+            if let ResolvedPaint::Linear { stops, .. } = fill {
+                let mut next = stops.to_vec();
+                next[0].color = [1.0, 0.0, 0.0, 1.0];
+                *stops = next.into();
+            }
+        }
+        for _ in 0..3 {
+            compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        }
+
+        // Moving earlier content, a transparent clear and a resize all keep the
+        // captured pixels consistent with a complete render.
+        if let DrawOp::Path { transform, .. } = path_op(&mut frame, "card") {
+            transform[4] += 6.0;
+        }
+        compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+        let transparent = View::fitted([320.0, 320.0], [700, 500], Fit::Contain, CLEAR).unwrap();
+        let mut resized = new_pixmap(700, 500).unwrap();
+        let mut resized_reference = new_pixmap(700, 500).unwrap();
+        for _ in 0..3 {
+            compare(
+                &mut renderer,
+                &frame,
+                transparent,
+                &mut resized,
+                &mut resized_reference,
+            );
+        }
+    }
+
+    #[test]
+    fn fitted_artboard_mask_is_retained_and_copy_on_write() {
+        let document = wisp_core::parse(
+            r##"{
+                "wisp":"0.1","name":"letterbox","artboard":{"width":200,"height":100},
+                "nodes":[
+                    {"id":"a","type":"rect","cx":100,"cy":50,"width":160,"height":80,"fill":"#e11d48"},
+                    {"id":"g","type":"group","clip":"a","children":[
+                        {"id":"c","type":"rect","cx":100,"cy":50,"width":400,"height":400,"fill":"#2563eb"}
+                    ]}
+                ]
+            }"##,
+        )
+        .doc
+        .unwrap();
+        let instance = wisp_core::Instance::new(&document, 1.0);
+        let frame = instance.display_list().clone();
+        let artboard = [200.0, 100.0];
+        let mut renderer = Rasterizer::default();
+
+        let mut surface = new_pixmap(900, 300).unwrap();
+        let mut reference = new_pixmap(900, 300).unwrap();
+        // 900x300 letterboxes left and right; the child clip intersects the
+        // root artboard mask, so it must be copied rather than mutated.
+        let view = View::fitted(artboard, [900, 300], Fit::Contain, CLEAR).unwrap();
+        assert!(view.clip_artboard);
+        renderer.draw(&mut surface, &frame, view);
+        draw(&mut reference, &frame, view);
+        assert_eq!(surface.data(), reference.data());
+        let (_, cached) = renderer.artboard_mask.as_ref().unwrap();
+        let pointer = cached.data().as_ptr();
+        let coverage = cached.data().to_vec();
+        for _ in 0..2 {
+            renderer.draw(&mut surface, &frame, view);
+            draw(&mut reference, &frame, view);
+            assert_eq!(surface.data(), reference.data());
+            let (_, cached) = renderer.artboard_mask.as_ref().unwrap();
+            assert_eq!(cached.data().as_ptr(), pointer, "the mask is reused");
+            assert_eq!(
+                cached.data(),
+                coverage.as_slice(),
+                "the mask stays immutable"
+            );
+        }
+
+        // Vertical bars: same artboard, a different fitted matrix.
+        let mut tall = new_pixmap(600, 600).unwrap();
+        let mut tall_reference = new_pixmap(600, 600).unwrap();
+        let view = View::fitted(artboard, [600, 600], Fit::Contain, CLEAR).unwrap();
+        assert!(view.clip_artboard);
+        renderer.draw(&mut tall, &frame, view);
+        draw(&mut tall_reference, &frame, view);
+        assert_eq!(tall.data(), tall_reference.data());
+        let (_, cached) = renderer.artboard_mask.as_ref().unwrap();
+        assert_ne!(
+            cached.data().as_ptr(),
+            pointer,
+            "a resize replaces the mask"
+        );
+
+        // Without letterboxing nothing needs the mask, so it is not retained.
+        let mut scaled = new_pixmap(200, 100).unwrap();
+        renderer.draw(&mut scaled, &frame, View::scaled(1.0));
+        assert!(renderer.artboard_mask.is_none());
+
+        // Cover fit never clips to the artboard.
+        let mut covered = new_pixmap(300, 300).unwrap();
+        let mut covered_reference = new_pixmap(300, 300).unwrap();
+        let view = View::fitted(artboard, [300, 300], Fit::Cover, CLEAR).unwrap();
+        assert!(!view.clip_artboard);
+        renderer.draw(&mut covered, &frame, view);
+        draw(&mut covered_reference, &frame, view);
+        assert_eq!(covered.data(), covered_reference.data());
+        assert!(renderer.artboard_mask.is_none());
+    }
+
+    #[test]
+    fn small_shadows_stay_uncached() {
+        // 40×40 device pixels is far below the quarter-surface admission bound.
+        let document = shadow_document(0.0, 40.0);
+        let instance = wisp_core::Instance::new(&document, 1.0);
+        let frame = instance.display_list().clone();
+        let view = View::scaled(2.0);
+        let mut surface = new_pixmap(640, 640).unwrap();
+        let mut reference = new_pixmap(640, 640).unwrap();
+        let mut renderer = Rasterizer::default();
+        for _ in 0..3 {
+            let profile = compare(&mut renderer, &frame, view, &mut surface, &mut reference);
+            assert_eq!(stage_calls(&profile, "prefixCopy"), 0);
+            assert_eq!(stage_calls(&profile, "shadow"), 1);
         }
     }
 }

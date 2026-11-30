@@ -1,0 +1,495 @@
+{
+ "seed": 1,
+ "until": 61,
+ "steps": [
+  {
+   "at": 3,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "7"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "2"
+     }
+    }
+   }
+  },
+  {
+   "at": 3.1,
+   "set": {
+    "books": 999
+   }
+  },
+  {
+   "at": 5.5,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "9"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "9"
+     },
+     "c0/hero/num/d2.text": {
+      "eq": "9"
+     },
+     "c0/pillText.text": {
+      "eq": "one every 0.4 days"
+     }
+    }
+   }
+  },
+  {
+   "at": 5.6,
+   "set": {
+    "books": 0
+   }
+  },
+  {
+   "at": 8,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c0/hero/num/d0.opacity": {
+      "gt": 0.9
+     },
+     "c0/hero/num/d1.opacity": {
+      "lt": 0.3
+     },
+     "c0/pillText.text": {
+      "eq": "one every 365.0 days"
+     }
+    }
+   }
+  },
+  {
+   "at": 8.1,
+   "set": {
+    "books": 5,
+    "card": 1
+   }
+  },
+  {
+   "at": 12,
+   "expect": {
+    "values": {
+     "c1/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c1/hero/num/d1.text": {
+      "eq": "4"
+     },
+     "c1/hero/num/d2.text": {
+      "eq": "6"
+     },
+     "c1/hero/num/d3.text": {
+      "eq": "9"
+     },
+     "c1/tower/s15/sq.opacity": {
+      "gt": 0.9
+     }
+    }
+   }
+  },
+  {
+   "at": 12.1,
+   "set": {
+    "pages": 999999
+   }
+  },
+  {
+   "at": 15.5,
+   "expect": {
+    "values": {
+     "c1/hero/num/d0.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/d1.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/d2.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/d3.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/d4.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/d5.text": {
+      "eq": "9"
+     },
+     "c1/tower/s17/sq.opacity": {
+      "gt": 0.9
+     }
+    }
+   }
+  },
+  {
+   "at": 15.6,
+   "set": {
+    "pages": 1
+   }
+  },
+  {
+   "at": 18.5,
+   "expect": {
+    "values": {
+     "c1/hero/num/d0.text": {
+      "eq": "1"
+     },
+     "c1/tower/s0/sq.opacity": {
+      "gt": 0.9
+     },
+     "c1/tower/s1/sq.opacity": {
+      "lt": 0.1
+     },
+     "c1/tower/s17/sq.opacity": {
+      "lt": 0.1
+     }
+    }
+   }
+  },
+  {
+   "at": 18.6,
+   "set": {
+    "pages": 4200,
+    "card": 2
+   }
+  },
+  {
+   "at": 22,
+   "expect": {
+    "values": {
+     "c2/mn6.opacity": {
+      "gt": 0.9
+     },
+     "c2/b6/body.height": {
+      "near": 300,
+      "tol": 12
+     }
+    }
+   }
+  },
+  {
+   "at": 22.1,
+   "set": {
+    "m6": 1,
+    "m2": 9
+   }
+  },
+  {
+   "at": 25,
+   "expect": {
+    "values": {
+     "c2/mn2.opacity": {
+      "gt": 0.9
+     },
+     "c2/mn6.opacity": {
+      "lt": 0.1
+     },
+     "c2/b2/body.height": {
+      "near": 300,
+      "tol": 12
+     },
+     "c2/b6/body.height": {
+      "near": 33,
+      "tol": 8
+     }
+    }
+   }
+  },
+  {
+   "at": 25.1,
+   "set": {
+    "m0": 0,
+    "m1": 0,
+    "m2": 0,
+    "m3": 0,
+    "m4": 0,
+    "m5": 0,
+    "m6": 0,
+    "m7": 0,
+    "m8": 0,
+    "m9": 0,
+    "m10": 0,
+    "m11": 0
+   }
+  },
+  {
+   "at": 28,
+   "expect": {
+    "values": {
+     "c2/mnNone.opacity": {
+      "gt": 0.9
+     },
+     "c2/mn2.opacity": {
+      "lt": 0.1
+     },
+     "c2/b2/body.height": {
+      "near": 9,
+      "tol": 2
+     }
+    }
+   }
+  },
+  {
+   "at": 28.1,
+   "set": {
+    "m0": 3,
+    "m1": 3,
+    "m2": 3,
+    "m3": 3,
+    "m4": 3,
+    "m5": 3,
+    "m6": 3,
+    "m7": 3,
+    "m8": 3,
+    "m9": 3,
+    "m10": 3,
+    "m11": 3,
+    "card": 3
+   }
+  },
+  {
+   "at": 31.5,
+   "expect": {
+    "values": {
+     "c3/hero/num/d0.text": {
+      "eq": "1"
+     },
+     "c3/hero/num/d1.text": {
+      "eq": "4"
+     },
+     "c3/streakRing/arc.stroke.trimEnd": {
+      "near": 0.6833333333333333,
+      "tol": 0.01
+     }
+    }
+   }
+  },
+  {
+   "at": 31.6,
+   "set": {
+    "streak": 7
+   }
+  },
+  {
+   "at": 34.5,
+   "expect": {
+    "values": {
+     "c3/hero/num/d0.text": {
+      "eq": "7"
+     },
+     "c3/streakRing/arc.stroke.trimEnd": {
+      "near": 1,
+      "tol": 0.01
+     },
+     "c3/mileHit.opacity": {
+      "gt": 0.9
+     },
+     "c3/mileNext.opacity": {
+      "lt": 0.1
+     }
+    }
+   }
+  },
+  {
+   "at": 34.6,
+   "set": {
+    "streak": 365
+   }
+  },
+  {
+   "at": 38,
+   "expect": {
+    "values": {
+     "c3/streakRing/arc.stroke.trimEnd": {
+      "near": 1,
+      "tol": 0.01
+     },
+     "c3/mileHit.opacity": {
+      "gt": 0.9
+     }
+    }
+   }
+  },
+  {
+   "at": 38.1,
+   "set": {
+    "streak": 9999
+   }
+  },
+  {
+   "at": 41.5,
+   "expect": {
+    "values": {
+     "c3/hero/num/d0.text": {
+      "eq": "9"
+     },
+     "c3/hero/num/d1.text": {
+      "eq": "9"
+     },
+     "c3/hero/num/d2.text": {
+      "eq": "9"
+     },
+     "c3/hero/num/d3.text": {
+      "eq": "9"
+     }
+    }
+   }
+  },
+  {
+   "at": 41.6,
+   "set": {
+    "streak": 41,
+    "card": 4
+   }
+  },
+  {
+   "at": 45,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Maya"
+     },
+     "c4/t2/num/d0.text": {
+      "eq": "1"
+     },
+     "c4/t2/num/d1.text": {
+      "eq": "4"
+     }
+    }
+   }
+  },
+  {
+   "at": 45.1,
+   "set": {
+    "name": "Åsa-Linnéa",
+    "title": "Ficciones",
+    "books": 12,
+    "pages": 5400,
+    "theme": 1
+   }
+  },
+  {
+   "at": 48,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Åsa-Linnéa"
+     },
+     "c4/plateTitle.text": {
+      "eq": "Ficciones"
+     },
+     "c4/t0/num/d0.text": {
+      "eq": "2"
+     },
+     "c4/t0/num/d1.text": {
+      "eq": "1"
+     },
+     "c4/t1/num/d0.text": {
+      "eq": "0"
+     },
+     "c4/t1/num/d1.text": {
+      "eq": "0"
+     },
+     "c4/t1/num/d2.text": {
+      "eq": "4"
+     },
+     "c4/t1/num/d3.text": {
+      "eq": "5"
+     }
+    }
+   }
+  },
+  {
+   "at": 48.1,
+   "set": {
+    "theme": 2
+   }
+  },
+  {
+   "at": 49,
+   "set": {
+    "theme": 0
+   }
+  },
+  {
+   "at": 49.5,
+   "set": {
+    "name": "Maya\u0007 Rose Elizabeth Anne-Marie"
+   }
+  },
+  {
+   "at": 50.2,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Maya Rose Elizabet"
+     }
+    }
+   }
+  },
+  {
+   "at": 51,
+   "set": {
+    "theme": 1
+   }
+  },
+  {
+   "at": 54.2,
+   "expect": {
+    "values": {
+     "c4/bg.fill": {
+      "eq": "#f4e2ec"
+     },
+     "c4/t0/num/d0.fill": {
+      "eq": "#1e2433"
+     }
+    }
+   }
+  },
+  {
+   "at": 54.3,
+   "set": {
+    "theme": 2
+   }
+  },
+  {
+   "at": 57.5,
+   "expect": {
+    "values": {
+     "c4/bg.fill": {
+      "eq": "#ff8db4"
+     },
+     "c4/t0/num/d0.fill": {
+      "eq": "#14213d"
+     }
+    }
+   }
+  },
+  {
+   "at": 57.6,
+   "set": {
+    "theme": 0
+   }
+  },
+  {
+   "at": 60.8,
+   "expect": {
+    "values": {
+     "c4/bg.fill": {
+      "eq": "#2a1445"
+     },
+     "c4/t0/num/d0.fill": {
+      "eq": "#fff4e6"
+     }
+    }
+   }
+  }
+ ]
+}

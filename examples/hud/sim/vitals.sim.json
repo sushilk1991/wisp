@@ -1,0 +1,19 @@
+{
+  "seed": 2, "until": 6.4,
+  "steps": [
+    { "at": 0.5, "expect": { "values": { "o2Fill.width": { "near": 160.7, "tol": 1 }, "hullFill.width": { "near": 196, "tol": 1 } }, "states": { "oxygen": "ok" }, "drawn": ["o2Fill", "hullFill", "o2Read"] } },
+    { "at": 0.6, "set": { "oxygen": 50 }, "fire": "hit" },
+    { "at": 0.8, "expect": { "states": { "damage": "hitA" }, "values": { "o2Fill.width": { "lt": 110 }, "o2Trail.width": { "gt": 125 }, "hitFlash.opacity": { "gt": 0.3 } } } },
+    { "at": 0.85, "fire": "hit" },
+    { "at": 0.95, "expect": { "states": { "damage": "hitB" } } },
+    { "at": 2.0, "expect": { "states": { "damage": "calm" }, "values": { "o2Trail.width": { "near": 98, "tol": 2 }, "hud.x": { "near": 0, "tol": 0.2 } } } },
+    { "at": 2.1, "set": { "oxygen": 20, "hull": 22 } },
+    { "at": 2.6, "expect": { "states": { "oxygen": "low" }, "values": { "warn.opacity": { "gt": 0.9 }, "lowVignette.opacity": { "gt": 0.3 } }, "events": ["lowOxygen"] } },
+    { "at": 3.0, "set": { "oxygen": 28 } },
+    { "at": 3.4, "expect": { "states": { "oxygen": "low" }, "values": { "crack.opacity": { "gt": 0.4 } } } },
+    { "at": 3.5, "set": { "oxygen": 64, "hull": 90 } },
+    { "at": 4.4, "expect": { "states": { "oxygen": "ok" }, "values": { "warn.opacity": { "lt": 0.05 }, "o2Fill.width": { "near": 125.4, "tol": 1.5 }, "crack.opacity": { "lt": 0.05 } } } },
+    { "at": 4.5, "set": { "oxygen": 0, "hull": 0 } },
+    { "at": 6.2, "expect": { "values": { "o2Fill.width": { "lt": 0.5 }, "hullTrail.width": { "lt": 4 } }, "states": { "oxygen": "low" } } }
+  ]
+}

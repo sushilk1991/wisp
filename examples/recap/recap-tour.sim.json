@@ -1,0 +1,328 @@
+{
+ "seed": 1,
+ "until": 21.4,
+ "steps": [
+  {
+   "at": 2.2,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "7"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "2"
+     }
+    }
+   }
+  },
+  {
+   "at": 2.4,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 2.48,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 5,
+   "expect": {
+    "values": {
+     "c1/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c1/hero/num/d1.text": {
+      "eq": "4"
+     },
+     "c1/hero/num/d2.text": {
+      "eq": "6"
+     },
+     "c1/hero/num/d3.text": {
+      "eq": "9"
+     }
+    }
+   }
+  },
+  {
+   "at": 5.1,
+   "down": [
+    330,
+    520
+   ]
+  },
+  {
+   "at": 5.176,
+   "pointer": [
+    300,
+    520
+   ]
+  },
+  {
+   "at": 5.221,
+   "pointer": [
+    270,
+    520
+   ]
+  },
+  {
+   "at": 5.267,
+   "pointer": [
+    240,
+    520
+   ]
+  },
+  {
+   "at": 5.313,
+   "pointer": [
+    210,
+    520
+   ]
+  },
+  {
+   "at": 5.359,
+   "pointer": [
+    180,
+    520
+   ]
+  },
+  {
+   "at": 5.404,
+   "pointer": [
+    150,
+    520
+   ]
+  },
+  {
+   "at": 5.45,
+   "pointer": [
+    120,
+    520
+   ]
+  },
+  {
+   "at": 5.48,
+   "up": [
+    120,
+    520
+   ]
+  },
+  {
+   "at": 7.5,
+   "expect": {
+    "values": {
+     "c2/mn6.opacity": {
+      "gt": 0.9
+     },
+     "c2/b6/body.height": {
+      "near": 300,
+      "tol": 12
+     }
+    }
+   }
+  },
+  {
+   "at": 7.6,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 7.68,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 10.1,
+   "expect": {
+    "values": {
+     "c3/streakRing/arc.stroke.trimEnd": {
+      "near": 0.6833333333333333,
+      "tol": 0.01
+     }
+    }
+   }
+  },
+  {
+   "at": 10.2,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 10.28,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 12.6,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Maya"
+     }
+    }
+   }
+  },
+  {
+   "at": 12.7,
+   "down": [
+    208,
+    802
+   ]
+  },
+  {
+   "at": 12.78,
+   "up": [
+    208,
+    802
+   ]
+  },
+  {
+   "at": 13.7,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 1
+     }
+    }
+   }
+  },
+  {
+   "at": 13.8,
+   "down": [
+    248,
+    802
+   ]
+  },
+  {
+   "at": 13.88,
+   "up": [
+    248,
+    802
+   ]
+  },
+  {
+   "at": 14.8,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 2
+     }
+    }
+   }
+  },
+  {
+   "at": 14.9,
+   "down": [
+    168,
+    802
+   ]
+  },
+  {
+   "at": 14.98,
+   "up": [
+    168,
+    802
+   ]
+  },
+  {
+   "at": 15.9,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 0
+     }
+    }
+   }
+  },
+  {
+   "at": 16,
+   "set": {
+    "name": "Alexandria",
+    "pages": 15200
+   }
+  },
+  {
+   "at": 17.9,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Alexandria"
+     },
+     "c4/t1/num/d0.text": {
+      "eq": "0"
+     },
+     "c4/t1/num/d1.text": {
+      "eq": "0"
+     },
+     "c4/t1/num/d2.text": {
+      "eq": "2"
+     },
+     "c4/t1/num/d3.text": {
+      "eq": "5"
+     },
+     "c4/t1/num/d4.text": {
+      "eq": "1"
+     }
+    }
+   }
+  },
+  {
+   "at": 18,
+   "down": [
+    195,
+    748
+   ]
+  },
+  {
+   "at": 18.08,
+   "up": [
+    195,
+    748
+   ]
+  },
+  {
+   "at": 18.1,
+   "set": {
+    "books": 64
+   }
+  },
+  {
+   "at": 18.5,
+   "expect": {
+    "values": {
+     "card": {
+      "eq": 0
+     }
+    }
+   }
+  },
+  {
+   "at": 21,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "4"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "6"
+     },
+     "c0/pillText.text": {
+      "eq": "one every 5.7 days"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,198 @@
+{
+ "seed": 3,
+ "until": 8.3,
+ "steps": [
+  {
+   "at": 0.2,
+   "pointer": [
+    560,
+    240
+   ]
+  },
+  {
+   "at": 0.5,
+   "set": {
+    "fire": true
+   }
+  },
+  {
+   "at": 0.56,
+   "expect": {
+    "states": {
+     "gun": "shot"
+    },
+    "values": {
+     "shotBolt.opacity": {
+      "gt": 0.05
+     }
+    },
+    "events": [
+     "shot"
+    ]
+   }
+  },
+  {
+   "at": 0.7,
+   "expect": {
+    "values": {
+     "ammo": {
+      "eq": 7
+     },
+     "drum.rotation": {
+      "gt": 20
+     }
+    }
+   }
+  },
+  {
+   "at": 1.2,
+   "set": {
+    "fire": false
+   }
+  },
+  {
+   "at": 1.6,
+   "expect": {
+    "states": {
+     "gun": "idle"
+    },
+    "values": {
+     "ammo": {
+      "lte": 6
+     }
+    }
+   }
+  },
+  {
+   "at": 1.7,
+   "set": {
+    "fire": true
+   }
+  },
+  {
+   "at": 3.9,
+   "expect": {
+    "states": {
+     "gun": "dry"
+    },
+    "values": {
+     "ammo": {
+      "eq": 0
+     },
+     "emptyCaption.opacity": {
+      "gt": 0.2
+     }
+    },
+    "events": [
+     "dry"
+    ]
+   }
+  },
+  {
+   "at": 4.0,
+   "set": {
+    "fire": false
+   },
+   "fire": "reload"
+  },
+  {
+   "at": 4.2,
+   "expect": {
+    "states": {
+     "mag": "unload"
+    },
+    "values": {
+     "reloadCaption.opacity": {
+      "gt": 0.2
+     }
+    }
+   }
+  },
+  {
+   "at": 4.5,
+   "expect": {
+    "states": {
+     "mag": "refill"
+    },
+    "values": {
+     "ammo": {
+      "eq": 8
+     },
+     "bolt8/bolt.opacity": {
+      "lt": 0.05
+     }
+    }
+   }
+  },
+  {
+   "at": 5.6,
+   "expect": {
+    "states": {
+     "mag": "ready"
+    },
+    "values": {
+     "bolt1/bolt.opacity": {
+      "gt": 0.99
+     },
+     "bolt8/bolt.opacity": {
+      "gt": 0.99
+     },
+     "drum.rotation": {
+      "near": 0,
+      "tol": 4
+     }
+    },
+    "events": [
+     "reloaded"
+    ]
+   }
+  },
+  {
+   "at": 6.0,
+   "set": {
+    "ammo": 3
+   }
+  },
+  {
+   "at": 6.9,
+   "expect": {
+    "values": {
+     "bolt4/bolt.opacity": {
+      "lt": 0.05
+     },
+     "bolt3/bolt.opacity": {
+      "gt": 0.99
+     },
+     "drum.rotation": {
+      "near": 225,
+      "tol": 8
+     }
+    },
+    "states": {
+     "mag": "ready",
+     "gun": "idle"
+    }
+   }
+  },
+  {
+   "at": 7.0,
+   "set": {
+    "ammo": 8
+   }
+  },
+  {
+   "at": 8.1,
+   "expect": {
+    "values": {
+     "bolt8/bolt.opacity": {
+      "gt": 0.99
+     },
+     "drum.rotation": {
+      "near": 0,
+      "tol": 6
+     }
+    }
+   }
+  }
+ ]
+}

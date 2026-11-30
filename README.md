@@ -142,6 +142,40 @@ never jump. Drag the throttle, click Eco, City or Boost, flick a turn signal, sw
 </tr>
 </table>
 
+### Game UI
+
+<table>
+<tr>
+<td><img src="docs/media/hud.gif" width="672" alt="A deep-sea game HUD in brass and glass: oxygen and hull bars, a harpoon drum, a radial tool wheel and a sonar, over an underwater scene"></td>
+</tr>
+<tr>
+<td>
+
+**[Tidepool](examples/hud/)** is the HUD of an imaginary deep-sea arcade game. Oxygen and hull bars leave
+a damage trail when you are hit, the harpoon drum ratchets one chamber per shot and reloads in a cascade,
+and pressing and dragging anywhere opens a tool wheel that follows the angle of your pointer. The game
+sets the numbers and fires the triggers.
+
+</td>
+</tr>
+</table>
+
+### A year in review, from your user's own numbers
+
+<table>
+<tr>
+<td width="270"><img src="docs/media/recap.gif" width="250" alt="Five story cards: books read, pages turned as a growing stack, a monthly bar chart, a streak ring and a closing card with the reader's name"></td>
+<td>
+
+**[Orbit](examples/recap/)** is a tap-through story in five cards: books read, pages as a growing stack,
+your best month, your longest streak and a closing card. Your app passes the numbers, the reader's name
+and the book title, and every card restages itself. It is built from reusable components and comes in
+three colour themes.
+
+</td>
+</tr>
+</table>
+
 ### Animation for your website
 
 <table>

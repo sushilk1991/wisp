@@ -1,0 +1,373 @@
+{
+ "seed": 1,
+ "until": 7.2,
+ "steps": [
+  {
+   "at": 0.0,
+   "pointer": [
+    700,
+    200
+   ]
+  },
+  {
+   "at": 0.6,
+   "expect": {
+    "values": {
+     "aim.x": {
+      "gt": 180
+     },
+     "aim.y": {
+      "lt": -40
+     }
+    },
+    "states": {
+     "wheel": "closed"
+    }
+   }
+  },
+  {
+   "at": 0.7,
+   "click": [
+    300,
+    300
+   ]
+  },
+  {
+   "at": 0.9,
+   "expect": {
+    "states": {
+     "wheel": "closed"
+    },
+    "values": {
+     "tool": {
+      "eq": 0
+     },
+     "wheel.opacity": {
+      "lt": 0.01
+     }
+    }
+   }
+  },
+  {
+   "at": 1.0,
+   "down": [
+    300,
+    300
+   ]
+  },
+  {
+   "at": 1.1,
+   "pointer": [
+    380,
+    296
+   ]
+  },
+  {
+   "at": 1.5,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    },
+    "values": {
+     "wheel.opacity": {
+      "gt": 0.95
+     },
+     "wheelIcon1.scale": {
+      "gt": 1.2
+     },
+     "hubNub.x": {
+      "gt": 8
+     },
+     "aim.x": {
+      "near": -180,
+      "tol": 4
+     },
+     "petal1/body.y": {
+      "lt": -6
+     },
+     "petal0/body.y": {
+      "near": 0,
+      "tol": 0.5
+     }
+    },
+    "drawn": [
+     "petal1/wedge",
+     "hubName1"
+    ],
+    "events": [
+     "wheelOpen"
+    ]
+   }
+  },
+  {
+   "at": 1.55,
+   "up": [
+    380,
+    296
+   ]
+  },
+  {
+   "at": 1.9,
+   "expect": {
+    "states": {
+     "wheel": "closed"
+    },
+    "values": {
+     "tool": {
+      "eq": 1
+     },
+     "lanternGlow.opacity": {
+      "gt": 0.6
+     },
+     "toolName1.opacity": {
+      "gt": 0.9
+     },
+     "petal1/rim.stroke.width": {
+      "gt": 5
+     }
+    },
+    "events": [
+     "tool"
+    ]
+   }
+  },
+  {
+   "at": 2.0,
+   "down": [
+    480,
+    200
+   ]
+  },
+  {
+   "at": 2.1,
+   "pointer": [
+    484,
+    320
+   ]
+  },
+  {
+   "at": 2.5,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    },
+    "values": {
+     "petal2/body.y": {
+      "lt": -6
+     }
+    }
+   }
+  },
+  {
+   "at": 2.55,
+   "up": [
+    484,
+    320
+   ]
+  },
+  {
+   "at": 2.9,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 2
+     },
+     "lanternGlow.opacity": {
+      "lt": 0.4
+     }
+    },
+    "states": {
+     "sonar": "on"
+    }
+   }
+  },
+  {
+   "at": 3.0,
+   "down": [
+    600,
+    300
+   ]
+  },
+  {
+   "at": 3.1,
+   "pointer": [
+    500,
+    310
+   ]
+  },
+  {
+   "at": 3.5,
+   "up": [
+    500,
+    310
+   ]
+  },
+  {
+   "at": 4.0,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 3
+     },
+     "reticleTicks.rotation": {
+      "near": 45,
+      "tol": 3
+     }
+    },
+    "states": {
+     "sonar": "off"
+    }
+   }
+  },
+  {
+   "at": 4.1,
+   "down": [
+    500,
+    300
+   ]
+  },
+  {
+   "at": 4.2,
+   "pointer": [
+    512,
+    306
+   ]
+  },
+  {
+   "at": 4.6,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    },
+    "values": {}
+   }
+  },
+  {
+   "at": 4.65,
+   "up": [
+    512,
+    306
+   ]
+  },
+  {
+   "at": 4.9,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 3
+     }
+    },
+    "states": {
+     "wheel": "closed"
+    }
+   }
+  },
+  {
+   "at": 5.0,
+   "down": [
+    500,
+    300
+   ]
+  },
+  {
+   "at": 5.1,
+   "pointer": [
+    500,
+    200
+   ]
+  },
+  {
+   "at": 5.4,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    },
+    "values": {
+     "petal0/body.y": {
+      "lt": -6
+     }
+    }
+   }
+  },
+  {
+   "at": 5.45,
+   "cancel": true
+  },
+  {
+   "at": 5.8,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 3
+     }
+    },
+    "states": {
+     "wheel": "closed"
+    }
+   }
+  },
+  {
+   "at": 5.9,
+   "down": [
+    500,
+    300
+   ]
+  },
+  {
+   "at": 6.0,
+   "pointer": [
+    500,
+    620
+   ]
+  },
+  {
+   "at": 6.3,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    },
+    "values": {}
+   }
+  },
+  {
+   "at": 6.35,
+   "up": [
+    500,
+    620
+   ]
+  },
+  {
+   "at": 6.7,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 3
+     }
+    },
+    "states": {
+     "wheel": "closed"
+    }
+   }
+  },
+  {
+   "at": 6.8,
+   "set": {
+    "tool": 0
+   }
+  },
+  {
+   "at": 7.2,
+   "expect": {
+    "values": {
+     "reticleTicks.rotation": {
+      "near": 0,
+      "tol": 3
+     },
+     "toolName0.opacity": {
+      "gt": 0.9
+     }
+    }
+   }
+  }
+ ]
+}

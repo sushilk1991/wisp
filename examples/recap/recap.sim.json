@@ -1,0 +1,337 @@
+{
+ "seed": 1,
+ "until": 28.4,
+ "steps": [
+  {
+   "at": 0.4,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c0/hero/num/d1.opacity": {
+      "lt": 0.3
+     }
+    }
+   }
+  },
+  {
+   "at": 3,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "7"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "2"
+     },
+     "c0/pillText.text": {
+      "eq": "one every 13.5 days"
+     }
+    },
+    "drawn": [
+     "c0/hero/num/d0",
+     "c0/hero/num/d1",
+     "c0/hiB"
+    ]
+   }
+  },
+  {
+   "at": 3.3,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 3.38,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 3.7,
+   "expect": {
+    "values": {
+     "w1.rx": {
+      "gt": 150
+     }
+    }
+   }
+  },
+  {
+   "at": 7,
+   "expect": {
+    "values": {
+     "c1/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c1/hero/num/d1.text": {
+      "eq": "4"
+     },
+     "c1/hero/num/d2.text": {
+      "eq": "6"
+     },
+     "c1/hero/num/d3.text": {
+      "eq": "9"
+     },
+     "c1/hero/num/comma.opacity": {
+      "gt": 0.9
+     },
+     "c1/tower/s15/sq.opacity": {
+      "gt": 0.9
+     },
+     "c1/tower/s16/sq.opacity": {
+      "lt": 0.1
+     },
+     "c1/tower/s17/sq.opacity": {
+      "lt": 0.1
+     }
+    }
+   }
+  },
+  {
+   "at": 7.2,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 7.28,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 10.5,
+   "expect": {
+    "values": {
+     "c2/mn6.opacity": {
+      "gt": 0.9
+     },
+     "c2/mn0.opacity": {
+      "lt": 0.1
+     },
+     "c2/b6/body.height": {
+      "near": 300,
+      "tol": 12
+     },
+     "c2/b0/body.height": {
+      "near": 120,
+      "tol": 12
+     },
+     "c2/b11/body.height": {
+      "near": 60,
+      "tol": 12
+     }
+    }
+   }
+  },
+  {
+   "at": 10.7,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 10.78,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 14.4,
+   "expect": {
+    "values": {
+     "c3/hero/num/d0.text": {
+      "eq": "1"
+     },
+     "c3/hero/num/d1.text": {
+      "eq": "4"
+     },
+     "c3/streakRing/arc.stroke.trimEnd": {
+      "near": 0.6833333333333333,
+      "tol": 0.01
+     },
+     "c3/mileNext.opacity": {
+      "gt": 0.9
+     },
+     "c3/mileHit.opacity": {
+      "lt": 0.1
+     }
+    }
+   }
+  },
+  {
+   "at": 14.6,
+   "down": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 14.68,
+   "up": [
+    300,
+    560
+   ]
+  },
+  {
+   "at": 19,
+   "expect": {
+    "values": {
+     "c4/tagName.text": {
+      "eq": "Maya"
+     },
+     "c4/plateTitle.text": {
+      "eq": "The Lighthouse Keeper’s Atlas"
+     },
+     "c4/t0/num/d0.text": {
+      "eq": "7"
+     },
+     "c4/t0/num/d1.text": {
+      "eq": "2"
+     },
+     "c4/t2/num/d0.text": {
+      "eq": "1"
+     },
+     "c4/t2/num/d1.text": {
+      "eq": "4"
+     }
+    },
+    "drawn": [
+     "c4/tagName",
+     "c4/plateTitle",
+     "c4/replayText"
+    ]
+   }
+  },
+  {
+   "at": 19.3,
+   "down": [
+    208,
+    802
+   ]
+  },
+  {
+   "at": 19.38,
+   "up": [
+    208,
+    802
+   ]
+  },
+  {
+   "at": 20.7,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 1
+     }
+    }
+   }
+  },
+  {
+   "at": 20.9,
+   "down": [
+    248,
+    802
+   ]
+  },
+  {
+   "at": 20.98,
+   "up": [
+    248,
+    802
+   ]
+  },
+  {
+   "at": 22.3,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 2
+     }
+    }
+   }
+  },
+  {
+   "at": 22.5,
+   "down": [
+    168,
+    802
+   ]
+  },
+  {
+   "at": 22.58,
+   "up": [
+    168,
+    802
+   ]
+  },
+  {
+   "at": 23.9,
+   "expect": {
+    "values": {
+     "theme": {
+      "eq": 0
+     }
+    }
+   }
+  },
+  {
+   "at": 24.1,
+   "down": [
+    195,
+    748
+   ]
+  },
+  {
+   "at": 24.18,
+   "up": [
+    195,
+    748
+   ]
+  },
+  {
+   "at": 24.3,
+   "expect": {
+    "values": {
+     "card": {
+      "eq": 0
+     }
+    }
+   }
+  },
+  {
+   "at": 24.6,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "0"
+     },
+     "c0/hero/num/d1.opacity": {
+      "lt": 0.3
+     }
+    }
+   }
+  },
+  {
+   "at": 28,
+   "expect": {
+    "values": {
+     "c0/hero/num/d0.text": {
+      "eq": "7"
+     },
+     "c0/hero/num/d1.text": {
+      "eq": "2"
+     }
+    }
+   }
+  }
+ ]
+}

@@ -53,6 +53,13 @@ The native renderer is a CPU rasterizer. On an Apple M4 Max, for the baby docume
 The benchmark is `crates/wisp-raster/examples/frame_bench.rs` (`cargo run --release -p wisp-raster --example frame_bench -- examples/baby/baby.wisp.json`).
 There is no GPU renderer yet, so heavier scenes cost more at phone resolution; see the phone numbers below.
 
+Since this revision the renderer keeps the unchanging start of a frame (a static shadow, a clipped
+background) between frames. On a 4-core Linux machine the weather widget's raster time at 873 × 1144 fell
+from 25.4 ms to 6.4 ms per frame; the baby (4.9 ms at 843 × 1185) and Mochi are unchanged. The cached
+output was compared with the uncached renderer over 37,320 frames of the baby, Mochi and the weather
+widget at three sizes and through resizes: no byte differs
+(`cargo run --release -p wisp-raster --example frame_bench -- --verify-cache <document>`).
+
 ## iOS
 
 - Device: iPhone 18 Pro Simulator, iOS 27.2, Release build of `platforms/ios/Demo`.

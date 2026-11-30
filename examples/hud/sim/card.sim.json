@@ -1,0 +1,279 @@
+{
+ "seed": 4,
+ "until": 13.5,
+ "steps": [
+  {
+   "at": 0.2,
+   "pointer": [
+    480,
+    300
+   ]
+  },
+  {
+   "at": 0.3,
+   "set": {
+    "pearls": 1
+   },
+   "fire": "complete"
+  },
+  {
+   "at": 0.5,
+   "expect": {
+    "states": {
+     "card": "drop"
+    },
+    "events": [
+     "diveComplete"
+    ]
+   }
+  },
+  {
+   "at": 1.6,
+   "expect": {
+    "states": {
+     "card": "r1"
+    },
+    "values": {
+     "card.y": {
+      "near": 0,
+      "tol": 1
+     }
+    },
+    "drawn": [
+     "cardTitleText",
+     "pearl1/pearlBody"
+    ]
+   }
+  },
+  {
+   "at": 2.8,
+   "expect": {
+    "states": {
+     "card": "hold"
+    },
+    "values": {
+     "pearl1/pearl.opacity": {
+      "gt": 0.95
+     },
+     "pearl2/pearl.opacity": {
+      "lt": 0.01
+     }
+    },
+    "notDrawn": [
+     "pearl3/pearlBody"
+    ]
+   }
+  },
+  {
+   "at": 3.0,
+   "down": [
+    480,
+    300
+   ]
+  },
+  {
+   "at": 3.1,
+   "pointer": [
+    480,
+    200
+   ]
+  },
+  {
+   "at": 3.3,
+   "expect": {
+    "states": {
+     "card": "leave",
+     "wheel": "closed"
+    },
+    "events": [
+     "surface"
+    ]
+   }
+  },
+  {
+   "at": 3.4,
+   "up": [
+    480,
+    200
+   ]
+  },
+  {
+   "at": 4.0,
+   "expect": {
+    "states": {
+     "card": "hidden",
+     "wheel": "closed"
+    },
+    "values": {
+     "card.opacity": {
+      "lt": 0.01
+     },
+     "tool": {
+      "eq": 0
+     }
+    }
+   }
+  },
+  {
+   "at": 4.1,
+   "set": {
+    "pearls": 3
+   },
+   "fire": "complete"
+  },
+  {
+   "at": 6.4,
+   "expect": {
+    "states": {
+     "card": "hold"
+    },
+    "values": {
+     "pearl1/pearl.opacity": {
+      "gt": 0.95
+     },
+     "pearl2/pearl.opacity": {
+      "gt": 0.95
+     },
+     "pearl3/pearl.opacity": {
+      "gt": 0.95
+     }
+    },
+    "events": [
+     "pearl"
+    ]
+   }
+  },
+  {
+   "at": 6.5,
+   "fire": "dismiss"
+  },
+  {
+   "at": 7.4,
+   "expect": {
+    "states": {
+     "card": "hidden"
+    },
+    "values": {
+     "cardDim.opacity": {
+      "lt": 0.01
+     },
+     "aim.opacity": {
+      "gt": 0.99
+     }
+    }
+   }
+  },
+  {
+   "at": 8.0,
+   "set": {
+    "pearls": 0
+   },
+   "fire": "complete"
+  },
+  {
+   "at": 10.5,
+   "expect": {
+    "states": {
+     "card": "hold"
+    },
+    "values": {
+     "pearl1/pearl.opacity": {
+      "lt": 0.01
+     },
+     "pearl2/pearl.opacity": {
+      "lt": 0.01
+     },
+     "pearl3/pearl.opacity": {
+      "lt": 0.01
+     }
+    },
+    "drawn": [
+     "cardCount",
+     "pearl1/ghost"
+    ]
+   }
+  },
+  {
+   "at": 10.6,
+   "down": [
+    600,
+    350
+   ]
+  },
+  {
+   "at": 11.8,
+   "pointer": [
+    600,
+    250
+   ]
+  },
+  {
+   "at": 12.2,
+   "expect": {
+    "states": {
+     "wheel": "closed",
+     "card": "hidden"
+    }
+   }
+  },
+  {
+   "at": 12.3,
+   "up": [
+    600,
+    250
+   ]
+  },
+  {
+   "at": 12.5,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 0
+     }
+    },
+    "states": {
+     "wheel": "closed"
+    }
+   }
+  },
+  {
+   "at": 12.6,
+   "down": [
+    600,
+    300
+   ]
+  },
+  {
+   "at": 12.7,
+   "pointer": [
+    700,
+    300
+   ]
+  },
+  {
+   "at": 13.0,
+   "expect": {
+    "states": {
+     "wheel": "open"
+    }
+   }
+  },
+  {
+   "at": 13.05,
+   "up": [
+    700,
+    300
+   ]
+  },
+  {
+   "at": 13.3,
+   "expect": {
+    "values": {
+     "tool": {
+      "eq": 1
+     }
+    }
+   }
+  }
+ ]
+}
