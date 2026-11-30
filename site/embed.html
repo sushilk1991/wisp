@@ -1,0 +1,238 @@
+<!doctype html>
+<!--
+  The embedding examples. In the dev server it lives at /site/embed.html; `pnpm build:site` moves it to the
+  site root beside the landing page (site/copy-site-assets.mjs), turning every "../" into "./".
+  Code blocks are written in at build time from site/embed-snippets.ts (site/embed-html.ts); site/embed.ts
+  runs those same strings beside them.
+-->
+<html lang="en" data-root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fff4e8" />
+    <title>Embedding examples · Wisp</title>
+    <meta name="description" content="How to put a Wisp animation in a product: one HTML tag, a few lines of JavaScript, a React component, a single self-contained HTML file, SwiftUI and Jetpack Compose. Each example shows its code and runs it beside it." />
+    <link rel="canonical" href="https://sushilk1991.github.io/wisp/embed.html" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Wisp" />
+    <meta property="og:title" content="Embedding examples · Wisp" />
+    <meta property="og:description" content="One tag, a few lines of JavaScript, React, one HTML file, SwiftUI and Compose: each example beside its code, running." />
+    <meta property="og:url" content="https://sushilk1991.github.io/wisp/embed.html" />
+    <meta property="og:image" content="https://sushilk1991.github.io/wisp/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./embed.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="../" aria-label="Wisp home">
+          <svg viewBox="0 0 32 32" aria-hidden="true" class="brand-mark"><use href="#kibo-mark" /></svg>
+          <span>Wisp</span>
+        </a>
+        <nav aria-label="Pages">
+          <a href="../">Home</a>
+          <a href="../#examples" class="nav-wide">Examples</a>
+          <a href="./embed.html" aria-current="page">Embed</a>
+          <a href="../studio/" class="nav-wide">Studio</a>
+        </nav>
+        <a class="gh" href="https://github.com/sushilk1991/wisp">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#gh-mark" /></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="intro wrap" aria-labelledby="page-title">
+        <p class="eyebrow">Embedding examples</p>
+        <h1 id="page-title">Put an animation in your product.</h1>
+        <p class="lede">Six ways in, from one HTML tag to a SwiftUI screen. Each example shows its code, and right beside it that same code is running: press things.</p>
+        <p class="get" id="get-player"><!--@get-player--></p>
+        <nav class="jump" aria-label="Examples on this page">
+          <a href="#tag"><b>1</b> One tag</a>
+          <a href="#script"><b>2</b> JavaScript</a>
+          <a href="#react"><b>3</b> React</a>
+          <a href="#export"><b>4</b> One HTML file</a>
+          <a href="#ios"><b>5</b> iOS</a>
+          <a href="#android"><b>6</b> Android</a>
+        </nav>
+      </section>
+
+      <!-- 1 ─────────────────────────────────────────────────────────────── -->
+      <section class="ex" id="tag" aria-labelledby="tag-title">
+        <div class="wrap">
+          <div class="ex-head">
+            <span class="ex-n" aria-hidden="true">1</span>
+            <div>
+              <p class="eyebrow">Web · HTML</p>
+              <h2 id="tag-title">One tag</h2>
+              <p class="sub"><code>&lt;wisp-player&gt;</code> takes <code>src</code>, <code>pointer</code>, <code>fit</code>, <code>seed</code>, <code>autoplay</code> and <code>rest</code>. It stops drawing when nothing moves.</p>
+            </div>
+          </div>
+          <div class="ex-grid">
+            <div class="copyable">
+              <div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="code-tag">Copy</button></div>
+              <pre class="code" id="code-tag"><!--@code-tag--></pre>
+            </div>
+            <div class="live">
+              <iframe class="live-frame" id="live-tag" title="The one-tag example, running" style="height: 260px"></iframe>
+              <p class="live-note">Running: click the heart.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 ─────────────────────────────────────────────────────────────── -->
+      <section class="ex alt" id="script" aria-labelledby="script-title">
+        <div class="wrap">
+          <div class="ex-head">
+            <span class="ex-n" aria-hidden="true">2</span>
+            <div>
+              <p class="eyebrow">Web · JavaScript</p>
+              <h2 id="script-title">Drive it from your page, and listen to it</h2>
+              <p class="sub"><code>load()</code> returns a player. <code>set</code> changes an input, <code>fire</code> sends a trigger and <code>on</code> tells you what the animation did.</p>
+            </div>
+          </div>
+          <div class="ex-grid">
+            <div class="copyable">
+              <div class="copy-head"><span>HTML and JavaScript</span><button type="button" class="copy" data-copy="code-script">Copy</button></div>
+              <pre class="code" id="code-script"><!--@code-script--></pre>
+            </div>
+            <div class="live">
+              <iframe class="live-frame" id="live-script" title="The JavaScript example, running" style="height: 420px"></iframe>
+              <p class="live-note">Running: drag the slider, press Warning, watch the line under it.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3 ─────────────────────────────────────────────────────────────── -->
+      <section class="ex" id="react" aria-labelledby="react-title">
+        <div class="wrap">
+          <div class="ex-head">
+            <span class="ex-n" aria-hidden="true">3</span>
+            <div>
+              <p class="eyebrow">Web · React</p>
+              <h2 id="react-title">A React component</h2>
+              <p class="sub">Twenty lines around the same player: it loads once per <code>src</code> and pushes your state into the animation's inputs.</p>
+            </div>
+          </div>
+          <div class="ex-grid">
+            <div class="copyable">
+              <div class="copy-head"><span>WispAnimation.jsx</span><button type="button" class="copy" data-copy="code-react">Copy</button></div>
+              <pre class="code" id="code-react"><!--@code-react--></pre>
+            </div>
+            <div class="live">
+              <div class="live-frame react-root" id="live-react"></div>
+              <p class="live-note">Running: this is <code>&lt;LampSwitch /&gt;</code> from the file on the left, rendered by React 19 on this page.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 ─────────────────────────────────────────────────────────────── -->
+      <section class="ex alt" id="export" aria-labelledby="export-title">
+        <div class="wrap">
+          <div class="ex-head">
+            <span class="ex-n" aria-hidden="true">4</span>
+            <div>
+              <p class="eyebrow">Anywhere · one file</p>
+              <h2 id="export-title">One self-contained HTML file</h2>
+              <p class="sub">The export holds the player and the document in a single file with nothing to fetch. Attach it to an email, drop it in a CMS, or put it in an <code>&lt;iframe&gt;</code>.</p>
+            </div>
+          </div>
+          <div class="ex-grid">
+            <div class="ex-stack">
+              <div class="copyable">
+                <div class="copy-head"><span>Terminal</span><button type="button" class="copy" data-copy="code-export-cmd">Copy</button></div>
+                <pre class="code" id="code-export-cmd"><!--@code-export-cmd--></pre>
+              </div>
+              <div class="copyable">
+                <div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="code-export-iframe">Copy</button></div>
+                <pre class="code" id="code-export-iframe"><!--@code-export-iframe--></pre>
+              </div>
+            </div>
+            <div class="live">
+              <div class="live-frame">
+                <!--@export-iframe-->
+              </div>
+              <p class="live-note">Running: the file this command wrote when this site was built. Click Kibo, or press its poke button.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5 and 6 ────────────────────────────────────────────────────────── -->
+      <section class="ex" id="phones" aria-labelledby="phones-title">
+        <div class="wrap">
+          <div class="ex-head">
+            <span class="ex-n" aria-hidden="true">5</span>
+            <div>
+              <p class="eyebrow">iOS and Android</p>
+              <h2 id="phones-title">The same file in a native app</h2>
+              <p class="sub" id="phone-today"><!--@phone-today--></p>
+            </div>
+          </div>
+          <div class="phone-grid">
+            <article class="phone-ex" id="ios" aria-labelledby="ios-title">
+              <div class="phone-code">
+                <h3 id="ios-title"><span class="ex-n small" aria-hidden="true">5</span> iOS, SwiftUI</h3>
+                <div class="copyable">
+                  <div class="copy-head"><span>OnboardingScreen.swift</span><button type="button" class="copy" data-copy="code-swiftui">Copy</button></div>
+                  <pre class="code" id="code-swiftui"><!--@code-swiftui--></pre>
+                </div>
+                <p class="aside">WispKit is a Swift package on the Rust core (<a href="https://github.com/sushilk1991/wisp/blob/main/platforms/ios/README.md">setup</a>).</p>
+              </div>
+              <!--@ios-recording-->
+            </article>
+            <article class="phone-ex" id="android" aria-labelledby="android-title">
+              <div class="phone-code">
+                <h3 id="android-title"><span class="ex-n small" aria-hidden="true">6</span> Android, Jetpack Compose</h3>
+                <div class="copyable">
+                  <div class="copy-head"><span>YearInReviewScreen.kt</span><button type="button" class="copy" data-copy="code-compose">Copy</button></div>
+                  <pre class="code" id="code-compose"><!--@code-compose--></pre>
+                </div>
+                <p class="aside">A Kotlin library with a Compose wrapper, on the same core (<a href="https://github.com/sushilk1991/wisp/blob/main/platforms/android/README.md">setup</a>).</p>
+              </div>
+              <!--@android-recording-->
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="next" aria-label="More">
+        <div class="wrap">
+          <nav class="link-grid" aria-label="More">
+            <a href="../"><b>Home</b><span>What Wisp is, with every example live</span></a>
+            <a href="../studio/"><b>Studio</b><span>Open any Wisp file in your browser</span></a>
+            <a href="../showcase.html"><b>All examples</b><span>The full gallery and UI kit</span></a>
+            <a href="https://github.com/sushilk1991/wisp#readme"><b>README</b><span>Install, the API, and the comparison</span></a>
+          </nav>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span>Wisp is free and open source under the <a href="https://github.com/sushilk1991/wisp/blob/main/LICENSE">MIT licence</a>.</span>
+        <span><a href="../">Home</a> · <a href="../showcase.html">Gallery</a></span>
+      </div>
+    </footer>
+
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="kibo-mark" viewBox="0 0 32 32">
+        <path fill="#f0643f" d="M9.2 2.6c1.9-.6 3.4 2.4 3.9 5.6.9-.2 1.9-.3 2.9-.3s2 .1 2.9.3c.5-3.2 2-6.2 3.9-5.6 2 .7 1.6 5 .4 8.3 2.8 2 4.3 5.3 4.3 9.3 0 6.6-5 9.8-11.5 9.8S4.5 26.8 4.5 20.2c0-4 1.5-7.3 4.3-9.3-1.2-3.3-1.6-7.6.4-8.3z"/>
+        <ellipse fill="#fde9cf" cx="16" cy="23.4" rx="6.3" ry="4.6"/>
+        <circle fill="#2a1a2e" cx="12.2" cy="15.6" r="2.1"/>
+        <circle fill="#2a1a2e" cx="19.8" cy="15.6" r="2.1"/>
+        <circle fill="#fff" cx="12.9" cy="14.9" r=".7"/>
+        <circle fill="#fff" cx="20.5" cy="14.9" r=".7"/>
+      </symbol>
+      <symbol id="gh-mark" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+    </svg>
+    <script type="module" src="./embed.ts"></script>
+  </body>
+</html>

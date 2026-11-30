@@ -497,6 +497,38 @@ async function startLamp(): Promise<void> {
   });
 }
 
+// ── where it runs: the live web device and the phone recordings ──────────
+/** Mounts the browser frame's <wisp-player> from its template: the same markup the Web card shows. */
+async function startWebDevice(): Promise<void> {
+  const screen = document.querySelector<HTMLElement>(".device-web .device-screen");
+  const template = document.getElementById("device-web") as HTMLTemplateElement | null;
+  if (!screen || !template) return;
+  const el = template.content.firstElementChild!.cloneNode(true) as HTMLElement & { player: WispPlayer | null };
+  // Resolve the snippet's site-relative src against wherever the site is hosted.
+  el.setAttribute("src", siteUrl(el.getAttribute("src")!.replace(/^\.\//, "")));
+  const ready = new Promise<WispPlayer>((resolve) => el.addEventListener("wisp-ready", (e) => resolve((e as CustomEvent).detail.player), { once: true }));
+  screen.append(el);
+  register("device-web", await ready, screen);
+  applyPlayback("device-web");
+}
+
+/** Phone recordings load and play only while on screen; with reduced motion they wait for a press. */
+function wireRecordings(): void {
+  const videos = [...document.querySelectorAll<HTMLVideoElement>(".device video")];
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const v = e.target as HTMLVideoElement;
+      if (e.isIntersecting && !v.src) v.src = v.dataset["src"]!;
+      if (e.isIntersecting && !reduced) void v.play().catch(() => {});
+      else if (!e.isIntersecting) v.pause();
+    }
+  }, { rootMargin: "200px 0px" });
+  for (const v of videos) {
+    if (reduced) v.controls = true;
+    seen.observe(v);
+  }
+}
+
 // ── copy buttons ─────────────────────────────────────────────────────────
 function wireCopyButtons(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
@@ -524,6 +556,9 @@ buildBento();
 wireCopyButtons();
 // The lamp is the first player below the hero section; create it lazily like the cards.
 mounts.set(document.getElementById("lamp-canvas")!.parentElement!, startLamp);
+const webDevice = document.querySelector(".device-web .device-screen");
+if (webDevice) mounts.set(webDevice, startWebDevice);
+wireRecordings();
 // The hero goes first; only then do the cards near the viewport start fetching their documents.
 void hero.then(() => { for (const el of mounts.keys()) mountObserver.observe(el); });
 // Absolute Studio links, resolved for wherever the site is hosted.

@@ -47,6 +47,7 @@
           <a href="#examples">Examples</a>
           <a href="#how">How it works</a>
           <a href="#compare">Compare</a>
+          <a href="../embed.html" class="nav-embed">Embed</a>
           <a href="../studio/" class="nav-studio">Studio</a>
           <a href="#start" class="nav-start">Get started</a>
         </nav>
@@ -142,7 +143,7 @@
               <span class="step-n" aria-hidden="true">2</span>
               <h3>It writes one file and checks it</h3>
               <p>The animation is one JSON file: artwork, clips, a state machine and pointer behaviour. No project file, no export step. Then the agent runs one command after every edit:</p>
-              <pre class="term" aria-label="Terminal: the command and its complete output"><span class="p">$</span> <!--@cli--> check examples/cookbook/toggle-lamp.wisp.json --sheet lamp.png
+              <pre class="term" aria-label="Terminal: the command and its complete output"><span class="p">$</span> <!--@cli--> check examples/cookbook/toggle-lamp.wisp.json <span class="nw">--sheet</span> lamp.png
 validate <span class="ok">ok</span>
 lint     <span class="ok">ok</span> · 1 info (fix, or justify each in one sentence)
   L211 /machine: Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.
@@ -188,15 +189,15 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
           <ul class="stats card-row" aria-label="Wisp next to Rive, in four numbers">
             <li class="stat">
               <p class="stat-fig"><b>34&nbsp;kB</b><span>vs 349&nbsp;kB</span></p>
-              <p>Wisp's whole web player, against Rive's smallest web runtime. What a browser downloads to play one animation.</p>
+              <p>What a browser downloads to play one animation. Wisp's whole web player is about ten times smaller than Rive's smallest web runtime, and twelve times smaller than dotLottie's.</p>
             </li>
             <li class="stat">
-              <p class="stat-fig"><b>10&times;</b><span>smaller</span></p>
-              <p>About ten times smaller than Rive's smallest web runtime, and twelve times smaller than dotLottie's.</p>
+              <p class="stat-fig"><b>~1&nbsp;MB</b><span>added to a phone app</span></p>
+              <p>0.9 MB on iOS and 1.1 MB on Android. Rive adds 2.3 MB and 3.3 MB, measured the same way.</p>
             </li>
             <li class="stat">
-              <p class="stat-fig"><b>Free</b><span>vs $9 a seat</span></p>
-              <p>MIT licence, no editor, no seats. Rive's paid plans start at $9 per seat a month, billed yearly.</p>
+              <p class="stat-fig"><b>Free</b><span>vs from $9 a seat</span></p>
+              <p>MIT licence, no editor, no seats. Rive has a free plan that adds a splash screen to exports; paid plans start at $9 per seat a month, billed yearly.</p>
             </li>
             <li class="stat">
               <p class="stat-fig"><b>Text</b><span>vs a binary</span></p>
@@ -212,7 +213,7 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
                 <tbody>
                   <tr><th scope="row">Who animates</th><td data-label="Wisp" class="us">Your coding agent, from a prompt</td><td data-label="Rive">A designer in the Rive editor, or text compiled with the <a href="https://rive.app/docs/cli/overview">Rive CLI</a></td><td data-label="Lottie and dotLottie">A designer in After Effects or Lottie Creator</td></tr>
                   <tr><th scope="row">The file you ship</th><td data-label="Wisp" class="us">The JSON the agent wrote. Text you can read and diff in a pull request</td><td data-label="Rive">A compiled binary <code>.riv</code>, exported from the editor or compiled from RML text (<a href="https://rive.app/docs/runtimes/advanced-topic/format">format</a>)</td><td data-label="Lottie and dotLottie">Lottie JSON, or a <code>.lottie</code> ZIP for interactivity (<a href="https://docs.lottiefiles.com/en/format">format</a>)</td></tr>
-                  <tr><th scope="row">Interactivity</th><td data-label="Wisp" class="us">State machine, pointer events, springs and expressions in the same file</td><td data-label="Rive">State machines</td><td data-label="Lottie and dotLottie">None in Lottie JSON; state machines in dotLottie (<a href="https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines">docs</a>)</td></tr>
+                  <tr><th scope="row">Interactivity</th><td data-label="Wisp" class="us">State machine, pointer events, springs and expressions in the same file</td><td data-label="Rive">State machines with listeners, plus data binding and scripting (<a href="https://rive.app/docs/feature-support">features</a>)</td><td data-label="Lottie and dotLottie">None in Lottie JSON; state machines in dotLottie (<a href="https://docs.lottiefiles.com/en/format/dotlottie/interactivity/state-machines">docs</a>)</td></tr>
                   <tr><th scope="row">Cost</th><td data-label="Wisp" class="us">Free and open source (MIT). No editor, no seats</td><td data-label="Rive">Paid plans from $9 per seat a month, billed yearly; the free plan adds a Rive splash screen to exports (<a href="https://rive.app/docs/account-admin/pricing">pricing</a>)</td><td data-label="Lottie and dotLottie">Open-source players; LottieFiles plans are per user (<a href="https://lottiefiles.com/pricing">pricing</a>)</td></tr>
                 </tbody>
               </table>
@@ -258,27 +259,35 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
       <section id="platforms" class="band band-cream" aria-labelledby="platforms-title">
         <div class="wrap">
           <div class="section-head">
-            <p class="eyebrow">Where it runs</p>
-            <h2 id="platforms-title">One file, three platforms.</h2>
+            <p class="eyebrow">Where it runs · Embed it</p>
+            <h2 id="platforms-title">One file, three platforms, a few lines each.</h2>
             <p class="sub">Two engines, one in TypeScript and one in Rust, are held to one shared test suite and compared frame by frame, so an animation behaves the same everywhere.</p>
           </div>
+<!--@devices-->
           <ul class="platform-cards">
             <li>
               <h3>Web</h3>
               <p>A standalone player, also a <code>&lt;wisp-player&gt;</code> element. Every animation on this page runs on it.</p>
+              <div class="copyable snip"><div class="copy-head"><span>HTML</span><button type="button" class="copy" data-copy="snip-web">Copy</button></div><pre class="code" id="snip-web"><!--@snip-web--></pre></div>
               <p class="measure"><b>34 kB</b> compressed, with no WebAssembly</p>
             </li>
             <li>
               <h3>iOS</h3>
               <p>A Swift package on the Rust core. A resting animation gets no frame callbacks at all.<!--@size-ios--></p>
+              <div class="copyable snip"><div class="copy-head"><span>SwiftUI</span><button type="button" class="copy" data-copy="snip-ios">Copy</button></div><pre class="code" id="snip-ios"><!--@snip-ios--></pre></div>
               <p class="measure"><b>5.0 ms</b> a frame for the <a href="../examples/baby/index.html">crying-baby demo</a>, on an iPhone simulator</p>
             </li>
             <li>
               <h3>Android</h3>
               <p>A Kotlin library with a Compose wrapper, on the same Rust core. It also stops drawing when nothing moves.<!--@size-android--></p>
+              <div class="copyable snip"><div class="copy-head"><span>Compose</span><button type="button" class="copy" data-copy="snip-android">Copy</button></div><pre class="code" id="snip-android"><!--@snip-android--></pre></div>
               <p class="measure"><b>5.7 ms</b> a frame for the <a href="../examples/baby/index.html">crying-baby demo</a>, on a two-core emulator</p>
             </li>
           </ul>
+          <div class="embed-more">
+            <a class="btn primary" href="../embed.html">See six embedding examples, each running beside its code</a>
+            <p><!--@phone-today--></p>
+          </div>
           <div class="caveats">
             <h3>Worth knowing before you build on it</h3>
             <ul>

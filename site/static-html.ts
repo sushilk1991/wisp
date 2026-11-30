@@ -3,9 +3,10 @@
  * they read the same with JavaScript off: the size bars, the lamp's test script and the start
  * commands. site/vite.config.ts replaces each `<!--@name-->` marker in site/index.html.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { NATIVE_SIZES, PACKAGE, PLAYER_SIZES, type NativeSize } from "./numbers.ts";
+import { COMPOSE_SHORT, PHONE_TODAY, SWIFTUI_SHORT, WEB_ELEMENT, WEB_SHORT } from "./embed-snippets.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -120,6 +121,32 @@ export function platformSizeLine(platform: NativeSize["platform"]): string {
   return p ? ` It adds about ${formatBytes(p.wisp.downloadBytes)} to an app's download (<a href="#compare">next to Rive</a>).` : "";
 }
 
+/**
+ * The same year-in-review file three ways: live on this page in a browser frame, and recorded full screen in
+ * an iPhone frame and an Android frame. A phone frame appears only once its recording is in site/media/
+ * (copied there from platforms/out/showcase); there is never a mock.
+ */
+export function devicesHtml(repoRoot: string): string {
+  const siteDir = path.join(repoRoot, "site");
+  const phone = (platform: "ios" | "android", frame: string, caption: string) => {
+    const video = `media/${platform}-recap.mp4`;
+    const poster = `media/${platform}-recap.jpg`;
+    if (!existsSync(path.join(siteDir, video))) return "";
+    return `
+            <figure class="device device-${platform}">
+              <div class="device-screen"><video data-src="./${video}"${existsSync(path.join(siteDir, poster)) ? ` poster="./${poster}"` : ""} muted loop playsinline preload="none" width="393" height="852" aria-label="${esc(`The year-in-review animation running full screen on ${frame}, recorded`)}"></video></div>
+              <figcaption><b>${esc(frame)}</b> ${esc(caption)}</figcaption>
+            </figure>`;
+  };
+  return `
+          <div class="devices">
+            <figure class="device device-web">
+              <div class="device-screen" data-slug="device-web"><template id="device-web">${WEB_ELEMENT}</template></div>
+              <figcaption><b>Web</b> live here: tap to go on</figcaption>
+            </figure>${phone("ios", "iOS", "recorded on the simulator")}${phone("android", "Android", "recorded on the emulator")}
+          </div>`;
+}
+
 /** The start commands. Never an npm command while the package is unpublished. */
 export const START_COMMANDS: readonly string[] = PACKAGE.published
   ? [`npm install ${PACKAGE.name}`]
@@ -133,8 +160,14 @@ export const START_COMMANDS: readonly string[] = PACKAGE.published
 /** How the page writes a CLI command: from a clone until the package is published. */
 export const CLI = PACKAGE.published ? `npx ${PACKAGE.name}` : "./bin/wisp.mjs";
 
+/**
+ * Keeps paths, URLs and flags whole in escaped code: any run without spaces that holds a "-" or "/" is
+ * wrapped so a line breaks only at spaces (browsers otherwise break after a hyphen or a slash).
+ */
+export const keepTokens = (html: string): string => html.replace(/[^\s<>]*[-/][^\s<>]*/g, (m) => `<span class="nw">${m}</span>`);
+
 export function installHtml(): string {
-  return esc(START_COMMANDS.join("\n"));
+  return keepTokens(esc(START_COMMANDS.join("\n")));
 }
 
 export function installAfterHtml(): string {
@@ -154,6 +187,11 @@ export function fillLandingHtml(html: string, repoRoot: string): string {
     cli: () => CLI,
     "native-sizes": () => nativeSizesHtml(),
     "size-ios": () => platformSizeLine("iOS"),
+    devices: () => devicesHtml(repoRoot),
+    "snip-web": () => keepTokens(esc(WEB_SHORT)),
+    "snip-ios": () => keepTokens(esc(SWIFTUI_SHORT)),
+    "snip-android": () => keepTokens(esc(COMPOSE_SHORT)),
+    "phone-today": () => esc(PHONE_TODAY),
     "size-android": () => platformSizeLine("Android"),
   };
   return html.replace(/<!--@([a-z-]+)-->/g, (_m, name: string) => {

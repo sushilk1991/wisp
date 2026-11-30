@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "dist", "site");
@@ -35,20 +36,34 @@ function copyTree(srcDir, relBase, keep) {
 
 copyTree(path.join(root, "examples"), "examples", (n) => n.endsWith(".wisp.json") || n.endsWith(".sim.json"));
 copyTree(path.join(root, "docs", "media"), "docs/media", () => true);
+// Phone recordings and posters. The landing page sets a <video>'s src only once it nears the viewport,
+// so these are addressed by URL at runtime rather than bundled.
+copyTree(path.join(root, "site", "media"), "media", (n) => /\.(mp4|jpg)$/.test(n));
 
 // The landing page is built from site/index.html, so Vite writes it to dist/site/site/index.html with
 // "../" in front of every site-relative URL. Move it to the root, one level up, and the gallery that
 // used to be the root page (index.html at the repository root) to showcase.html beside it. The gallery
 // stays in the same folder, so none of its relative URLs change.
-const landingSrc = path.join(out, "site", "index.html");
 const showcase = path.join(out, "showcase.html");
 fs.renameSync(path.join(out, "index.html"), showcase);
-const landing = fs.readFileSync(landingSrc, "utf8")
-  .replace(/(\s(?:href|src|content|data-root)=")\.\.\//g, "$1./");
-if (/\s(?:href|src)="\.\.\//.test(landing)) throw new Error("copy-site-assets: landing page still has a ../ URL");
-fs.writeFileSync(path.join(out, "index.html"), landing);
-fs.rmSync(landingSrc);
+// The embedding page moves the same way, to embed.html beside the landing page.
+for (const [from, to] of [["index.html", "index.html"], ["embed.html", "embed.html"]]) {
+  const src = path.join(out, "site", from);
+  const html = fs.readFileSync(src, "utf8").replace(/(\s(?:href|src|content|data-root|poster)=")\.\.\//g, "$1./");
+  if (/\s(?:href|src|poster)="\.\.\//.test(html)) throw new Error(`copy-site-assets: site/${from} still has a ../ URL`);
+  fs.writeFileSync(path.join(out, to), html);
+  fs.rmSync(src);
+}
 fs.rmdirSync(path.join(out, "site"));
+
+// The embedding page's web examples run their snippets verbatim, and the snippets load the player from
+// ./dist/wisp.player.min.js, as in a clone of the repository. Build it fresh and ship it at that path.
+// The single-file example is the real export command's output, written here at build time.
+execFileSync(process.execPath, [path.join(root, "build", "build-runtime.mjs")], { cwd: root, stdio: "inherit" });
+fs.mkdirSync(path.join(out, "dist"), { recursive: true });
+fs.copyFileSync(path.join(root, "dist", "wisp.player.min.js"), path.join(out, "dist", "wisp.player.min.js"));
+const exportJob = JSON.parse(fs.readFileSync(path.join(root, "site", "embed-export.json"), "utf8"));
+execFileSync(process.execPath, [path.join(root, "bin", "wisp.mjs"), "export", exportJob.doc, "--html", path.join(out, exportJob.html)], { cwd: root, stdio: "inherit" });
 // A fixed, unhashed name: social previews fetch it by absolute URL.
 fs.copyFileSync(path.join(root, "site", "og.png"), path.join(out, "og.png"));
 

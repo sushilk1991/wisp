@@ -23,7 +23,7 @@ If a client has no local files at all, `wisp_check`, `wisp_validate`, `wisp_lint
 
 ## Client Configuration
 
-Replace `/absolute/path/to/wisp` with the path to your local `wisp` checkout (or use `npx -y wisp mcp` once published), and set the working directory (`cwd`) to the project folder the agent should access.
+Replace `/absolute/path/to/wisp` with the path to your local `wisp` checkout, and set the working directory (`cwd`) to the project folder the agent should access.
 
 ### Claude Code
 

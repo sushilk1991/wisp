@@ -447,6 +447,90 @@ test("landing card rows: at 1280 and 1920 px every row of cards shares a top and
   }
 });
 
+/** Paths, URLs and flags that must never break across lines inside a code block. */
+const CODE_TOKENS = ["https://github.com/sushilk1991/wisp.git", "https://github.com/sushilk1991/wisp,", "examples/cookbook/toggle-lamp.wisp.json", "--sheet", "./examples/hello/toggle.wisp.json", "./dist/wisp.player.min.js", "--frozen-lockfile", "./examples/recap/recap.wisp.json"];
+/** Runs in the page: every occurrence of a token inside a visible <pre> whose box spans more than one line. */
+function tokensSplitAcrossLines(tokens: string[]): string[] {
+  const out: string[] = [];
+  for (const pre of document.querySelectorAll("pre")) {
+    if (!(pre as HTMLElement).offsetParent) continue;
+    const text = pre.textContent ?? "";
+    for (const t of tokens) {
+      for (let i = text.indexOf(t); i >= 0; i = text.indexOf(t, i + 1)) {
+        // Map the text offset to a DOM range across the pre's text nodes (tokens may span spans).
+        const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+        const r = document.createRange();
+        let pos = 0, started = false;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const len = n.textContent!.length;
+          if (!started && i < pos + len) { r.setStart(n, i - pos); started = true; }
+          if (started && i + t.length <= pos + len) { r.setEnd(n, i + t.length - pos); break; }
+          pos += len;
+        }
+        const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+        if (tops.size > 1) out.push(`${pre.id || pre.className}: ${t}`);
+      }
+    }
+  }
+  return out;
+}
+
+test("landing at 390 and 768 px: Copy buttons keep their size, the lamp stays near square, code never splits a token", async ({ page }) => {
+  await page.goto("./");
+  await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
+  for (const width of [390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await mountEverything(page);
+    const copies = await page.locator("button.copy").evaluateAll((bs) => bs.filter((b) => (b as HTMLElement).offsetParent)
+      .map((b) => { const r = b.getBoundingClientRect(); return { text: b.textContent, w: Math.round(r.width), h: Math.round(r.height) }; }));
+    for (const c of copies) expect(c.h, `${width}px Copy height`).toBeLessThanOrEqual(48);
+    const lamp = await page.locator(".lamp-stage").boundingBox();
+    expect(lamp!.width / lamp!.height, `${width}px lamp stage shape`).toBeGreaterThan(0.85);
+    expect(lamp!.width / lamp!.height, `${width}px lamp stage shape`).toBeLessThan(1.5);
+    // Each of these tokens is laid out on one line wherever it appears in a code block.
+    const split = await page.evaluate(tokensSplitAcrossLines, CODE_TOKENS);
+    expect(split, `${width}px tokens split across lines`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px page width`).toBeLessThanOrEqual(width);
+  }
+  // The embedding page's code blocks keep the same tokens whole.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("embed.html");
+  expect(await page.evaluate(tokensSplitAcrossLines, [...CODE_TOKENS, "embed-kibo.html", "examples/mascot/mascot.wisp.json"]), "embed.html at 390px").toEqual([]);
+});
+
+test("where it runs: the same file live in a browser frame and recorded on iOS and Android", async ({ page, browser }) => {
+  const problems = watchConsole(page);
+  await page.goto("./");
+  await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
+  // The web frame is the Web card's snippet, mounted as written.
+  const shown = await page.locator("#snip-web").textContent();
+  const element = await page.locator("template#device-web").evaluate((t: HTMLTemplateElement) => t.innerHTML);
+  // Only whitespace between attributes differs (the parser normalises it).
+  expect(shown!.replace(/\s+/g, " ")).toContain(element.replace(/\s+/g, " "));
+  await page.locator(".devices").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.players["device-web"], null, { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => (window as LandingWindow).__wisp!.players["device-web"]!.playing)).toBe(true);
+  expect(await page.locator(".device-web canvas").evaluate(canvasPainted)).toBe(true);
+  // Each phone shows its own platform's recording: muted, looping, inline, with a poster, loaded only near view.
+  for (const platform of ["ios", "android"]) {
+    const v = page.locator(`.device-${platform} video`);
+    await expect(v).toHaveAttribute("poster", new RegExp(`${platform}-recap[-\\w]*\\.jpg$`));
+    expect(await v.evaluate((el: HTMLVideoElement) => [el.muted, el.loop, el.playsInline, el.preload])).toEqual([true, true, true, "none"]);
+    await expect.poll(() => v.evaluate((el: HTMLVideoElement) => el.currentSrc)).toMatch(new RegExp(`media/${platform}-recap\\.mp4`));
+    await expect.poll(() => v.evaluate((el: HTMLVideoElement) => !el.paused)).toBe(true);
+  }
+  await expect(page.locator(".device figcaption")).toContainText(["Web", "iOS recorded on the simulator", "Android recorded on the emulator"]);
+  expect(problems).toEqual([]);
+  // With reduced motion the recordings wait, with controls, for a press.
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const calm = await context.newPage();
+  await calm.goto("./");
+  await calm.locator(".devices").scrollIntoViewIfNeeded();
+  await calm.waitForTimeout(800);
+  expect(await calm.locator(".device video").evaluateAll((vs) => vs.map((v) => [(v as HTMLVideoElement).paused, (v as HTMLVideoElement).controls]))).toEqual([[true, true], [true, true]]);
+  await context.close();
+});
+
 test("phone sizes next to Rive: worded from the numbers either way, with the required notes", async ({ page }) => {
   const { nativeSizesHtml } = await import("../../site/static-html.ts");
   expect(nativeSizesHtml(null)).toBe("");
@@ -607,4 +691,134 @@ test("Studio under /wisp/: opens a dropped file, pasted JSON, and ?doc=<url>", a
   await page.waitForTimeout(500);
   expect(await page.locator("#stage-canvas").evaluate(canvasPainted)).toBe(true);
   expect(problems).toEqual([]);
+});
+// ── the embedding page (site/embed.html) ─────────────────────────────────
+test.describe("embed page", () => {
+  /** A cheap fingerprint of a canvas's pixels, to prove the picture changed. */
+  const pixelHash = (canvas: HTMLCanvasElement): number => {
+    const ctx = canvas.getContext("2d")!;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let h = 0;
+    for (let i = 0; i < data.length; i += 4 * 13) h = (h * 31 + data[i]! + data[i + 1]! * 3 + data[i + 2]! * 7) | 0;
+    return h;
+  };
+  /** Scrolls to a live example and returns the frame its snippet runs in. */
+  async function liveFrame(page: Page, id: string) {
+    const el = page.locator(`#${id}`);
+    await el.scrollIntoViewIfNeeded();
+    await expect.poll(() => el.evaluate((f: HTMLIFrameElement) => f.srcdoc.length + (f.src ? 1 : 0))).toBeGreaterThan(0);
+    const frame = await (await el.elementHandle())!.contentFrame();
+    return frame!;
+  }
+  /** Scrolls through the page so every lazily started example starts. */
+  async function startEverything(page: Page): Promise<void> {
+    for (const id of ["live-tag", "live-script", "live-react", "live-export", "ios", "android"]) {
+      await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(150);
+    }
+  }
+
+  test("each example shows the code it runs, and the running code responds", async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watchConsole(page);
+    await page.goto("embed.html");
+    await expect(page.locator("h1")).toHaveText("Put an animation in your product.");
+    await expect(page.getByRole("link", { name: "Wisp home" })).toHaveAttribute("href", "./");
+    // Not published yet: no npm command, no npx and no CDN anywhere; one line says a package is coming.
+    const text = await page.locator("body").innerText();
+    expect(text).not.toMatch(/(^|[^p])npm (install|i) |npx |jsdelivr|unpkg|cdn\./mi);
+    expect(text).toContain("An npm package is on the way.");
+    expect(text).toContain("./dist/wisp.player.min.js");
+
+    // 1. One tag: the iframe runs exactly the text shown, and the heart takes a click.
+    const tagCode = (await page.locator("#code-tag").textContent())!;
+    expect(tagCode).toContain('<wisp-player src="./examples/ui-kit/like-button.wisp.json"');
+    const tag = await liveFrame(page, "live-tag");
+    expect(await page.locator("#live-tag").evaluate((f: HTMLIFrameElement) => f.srcdoc)).toContain(tagCode);
+    await tag.waitForFunction(() => !!(document.querySelector("wisp-player") as unknown as { instance: unknown } | null)?.instance, null, { timeout: 30_000 });
+    await page.waitForTimeout(300);
+    expect(await tag.locator("wisp-player canvas").evaluate(canvasPainted)).toBe(true);
+    await tag.locator("wisp-player canvas").click();
+    await expect.poll(() => tag.evaluate(() => (document.querySelector("wisp-player") as unknown as { instance: { getInput(n: string): unknown } }).instance.getInput("liked"))).toBe(true);
+
+    // 2. JavaScript: same text; the slider sets an input and Warning fires a trigger, and on() reports both.
+    const scriptCode = (await page.locator("#code-script").textContent())!;
+    expect(scriptCode).toContain('player.fire("warn")');
+    const script = await liveFrame(page, "live-script");
+    expect(await page.locator("#live-script").evaluate((f: HTMLIFrameElement) => f.srcdoc)).toContain(scriptCode);
+    await expect.poll(() => script.locator("#dash").evaluate(canvasPainted).catch(() => false), { timeout: 30_000 }).toBe(true);
+    await script.locator("#speed").fill("42");
+    await expect(script.locator("#log")).toHaveText("speed = 42");
+    await script.locator("#warn").click();
+    await expect(script.locator("#log")).toHaveText(/warning: alert|warn/);
+
+    // 3. React: the component shown is the file that runs; pressing its button changes the picture.
+    const reactCode = (await page.locator("#code-react").textContent())!;
+    expect(reactCode).toBe(readFileSync(join(process.cwd(), "site/embed/WispAnimation.jsx"), "utf8").trimEnd());
+    await page.locator("#live-react").scrollIntoViewIfNeeded();
+    const reactCanvas = page.locator("#live-react canvas");
+    await expect.poll(() => reactCanvas.evaluate(canvasPainted).catch(() => false), { timeout: 30_000 }).toBe(true);
+    await page.waitForTimeout(800);
+    const before = await reactCanvas.evaluate(pixelHash);
+    await page.locator("#live-react").getByRole("button", { name: "Turn it on" }).click();
+    await expect(page.locator("#live-react").getByRole("button", { name: "Turn it off" })).toBeVisible();
+    await expect.poll(() => reactCanvas.evaluate(pixelHash), { timeout: 5_000 }).not.toBe(before);
+
+    // 4. One HTML file: the command and the iframe shown are the ones used; the file runs and pokes.
+    const job = JSON.parse(readFileSync(join(process.cwd(), "site/embed-export.json"), "utf8")) as { doc: string; html: string };
+    await expect(page.locator("#code-export-cmd")).toHaveText(`./bin/wisp.mjs export ${job.doc} --html ${job.html}`);
+    await expect(page.locator("#code-export-iframe")).toContainText(`<iframe src="${job.html}"`);
+    expect(await page.locator("#live-export").getAttribute("src")).toBe(job.html);
+    const exported = await liveFrame(page, "live-export");
+    await exported.waitForFunction(() => !!(window as unknown as { __wisp?: unknown }).__wisp, null, { timeout: 30_000 });
+    expect(await exported.locator("canvas").evaluate(canvasPainted)).toBe(true);
+    await exported.evaluate(() => {
+      const w = window as unknown as { __wisp: { player: { on(t: string, cb: (e: { name: string }) => void): void } }; __events: string[] };
+      w.__events = [];
+      w.__wisp.player.on("event", (e) => w.__events.push(e.name));
+    });
+    await exported.getByRole("button", { name: "poke" }).click();
+    await expect.poll(() => exported.evaluate(() => (window as unknown as { __events: string[] }).__events.length)).toBeGreaterThan(0);
+
+    // 5 and 6. Phones: the snippets name the real APIs; a recording shows only where one exists.
+    await expect(page.locator("#code-swiftui")).toContainText('WispView(resource: "onboarding.wisp.json")');
+    await expect(page.locator("#code-compose")).toContainText('asset = "recap.wisp.json"');
+    await expect(page.locator("#phone-today")).toContainText("prebuilt packages are not published yet");
+    for (const v of await page.locator(".phone video").all()) {
+      const src = await v.evaluate((el: HTMLVideoElement) => el.currentSrc || el.src);
+      expect((await page.request.get(src)).ok(), src).toBe(true);
+      expect((await page.request.get((await v.getAttribute("poster"))!.replace(/^\.\//, ""))).ok()).toBe(true);
+    }
+    await expect(page.locator("#ios video")).toHaveCount(1);
+    await expect(page.locator("#android video")).toHaveCount(1);
+    expect(problems).toEqual([]);
+  });
+
+  test("embed page weight, and screenshots at 390, 768, 1280 and 1920 px", async ({ page }) => {
+    test.setTimeout(180_000);
+    const { brotliCompressSync, constants } = await import("node:zlib");
+    await page.goto("embed.html");
+    await startEverything(page);
+    await page.waitForTimeout(1500);
+    const urls = await page.evaluate(() => [location.href, ...(performance.getEntriesByType("resource") as PerformanceResourceTiming[]).map((r) => r.name)]);
+    let br = 0;
+    const rows: string[] = [];
+    for (const url of urls) {
+      const p = new URL(url).pathname;
+      if (url !== urls[0] && !/\.(js|css)$/.test(p)) continue;
+      const body = await (await page.request.get(url)).body();
+      const b = brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }).length;
+      br += b;
+      rows.push(`  ${p}: ${body.length} B raw, ${b} B Brotli`);
+    }
+    console.log(`EMBED WEIGHT (the page's own HTML+CSS+JS, React included, after every example started; the examples' iframes load the 34 kB player and their documents on top): ${(br / 1000).toFixed(1)} kB Brotli 11\n${rows.join("\n")}`);
+    for (const width of [390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: width < 800 ? 844 : 1000 });
+      await startEverything(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px: no sideways scroll`).toBeLessThanOrEqual(width);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(900);
+      await page.screenshot({ path: `${SHOTS}/embed-${width}-full.png`, fullPage: true });
+    }
+  });
 });
