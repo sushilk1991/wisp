@@ -34,7 +34,13 @@ function watchConsole(page: Page): string[] {
     problems.push(`${msg.type()}: ${msg.text()}`);
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
-  page.on("requestfailed", (req) => problems.push(`requestfailed: ${req.url()}`));
+  page.on("requestfailed", (req) => {
+    // A browser aborts a <video preload="metadata"> fetch once it has the metadata. Over a real
+    // network that is reported as a failed request although the file is there.
+    const error = req.failure()?.errorText ?? "unknown";
+    if (req.resourceType() === "media" && error === "net::ERR_ABORTED") return;
+    problems.push(`requestfailed: ${req.url()} (${error})`);
+  });
   return problems;
 }
 
