@@ -1,0 +1,139 @@
+{
+  "seed": 1,
+  "until": 5.0,
+  "steps": [
+    {
+      "at": 0.1,
+      "expect": {
+        "states": {
+          "battery": "ok"
+        },
+        "values": {
+          "chargeText.text": {
+            "eq": "82"
+          },
+          "rangeText.text": {
+            "eq": "64 km"
+          },
+          "regenText.text": {
+            "eq": "0.0"
+          },
+          "sparks.rate": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 0.2,
+      "set": {
+        "speed": 24,
+        "regen": 0.6
+      }
+    },
+    {
+      "at": 1.4,
+      "expect": {
+        "values": {
+          "regenText.text": {
+            "eq": "1.8"
+          },
+          "sparks.rate": {
+            "near": 46,
+            "tol": 0.01
+          },
+          "sparkArm.rotation": {
+            "near": -27,
+            "tol": 0.3
+          }
+        }
+      }
+    },
+    {
+      "at": 1.5,
+      "set": {
+        "charge": 16,
+        "range": 19
+      }
+    },
+    {
+      "at": 1.8,
+      "expect": {
+        "values": {
+          "chargeArc.stroke.trimEnd": {
+            "gt": 0.3
+          }
+        }
+      }
+    },
+    {
+      "at": 3.0,
+      "expect": {
+        "states": {
+          "battery": "low"
+        },
+        "events": [
+          "lowBattery"
+        ]
+      }
+    },
+    {
+      "at": 3.2,
+      "expect": {
+        "values": {
+          "chargeText.text": {
+            "eq": "16"
+          },
+          "rangeText.text": {
+            "eq": "19 km"
+          },
+          "chargeLow.opacity": {
+            "eq": 1
+          },
+          "chargeLow.stroke.trimEnd": {
+            "near": 0.16,
+            "tol": 0.002
+          }
+        }
+      }
+    },
+    {
+      "at": 3.3,
+      "set": {
+        "regen": 0,
+        "charge": 60
+      }
+    },
+    {
+      "at": 3.4,
+      "expect": {
+        "values": {
+          "sparks.rate": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 4.4,
+      "expect": {
+        "states": {
+          "battery": "ok"
+        }
+      }
+    },
+    {
+      "at": 4.9,
+      "expect": {
+        "values": {
+          "regenText.text": {
+            "eq": "0.0"
+          },
+          "chargeLow.opacity": {
+            "eq": 0
+          }
+        }
+      }
+    }
+  ]
+}

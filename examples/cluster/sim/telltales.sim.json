@@ -1,0 +1,188 @@
+{
+  "seed": 1,
+  "until": 7.0,
+  "steps": [
+    {
+      "at": 0.1,
+      "expect": {
+        "states": {
+          "lights": "off",
+          "warning": "idle",
+          "theme": "day"
+        },
+        "values": {
+          "sigL/arrowLit.opacity": {
+            "eq": 0
+          },
+          "sigR/arrowLit.opacity": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 0.2,
+      "set": {
+        "turn": -1
+      }
+    },
+    {
+      "at": 0.32,
+      "expect": {
+        "values": {
+          "sigL/arrowLit.opacity": {
+            "gt": 0.9
+          },
+          "sigR/arrowLit.opacity": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 0.88,
+      "expect": {
+        "values": {
+          "sigL/arrowLit.opacity": {
+            "lt": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 1.2,
+      "set": {
+        "turn": 1
+      }
+    },
+    {
+      "at": 1.5,
+      "expect": {
+        "values": {
+          "sigL/arrowLit.opacity": {
+            "lt": 0.01
+          },
+          "sigR/arrowLit.opacity": {
+            "gt": 0.5
+          }
+        }
+      }
+    },
+    {
+      "at": 2.0,
+      "set": {
+        "turn": 0,
+        "lights": true
+      }
+    },
+    {
+      "at": 2.5,
+      "expect": {
+        "states": {
+          "lights": "on"
+        },
+        "values": {
+          "lampBeams.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.001
+          },
+          "lampOn.opacity": {
+            "eq": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 2.6,
+      "fire": "warn"
+    },
+    {
+      "at": 2.7,
+      "expect": {
+        "states": {
+          "warning": "alert"
+        },
+        "events": [
+          "warning"
+        ]
+      }
+    },
+    {
+      "at": 3.4,
+      "expect": {
+        "values": {
+          "statusWarn.opacity": {
+            "eq": 1
+          },
+          "statusOk.opacity": {
+            "eq": 0
+          },
+          "statusBar.stroke.trimEnd": {
+            "gt": 0.95
+          }
+        }
+      }
+    },
+    {
+      "at": 3.0,
+      "set": {
+        "night": true
+      }
+    },
+    {
+      "at": 4.1,
+      "expect": {
+        "states": {
+          "theme": "night"
+        },
+        "values": {
+          "bg.fill": {
+            "eq": "#161311"
+          },
+          "speedText.fill": {
+            "eq": "#f0e6d4"
+          },
+          "sigL/arrowOff.stroke.color": {
+            "eq": "#4c433a"
+          },
+          "chipCity/chipLabel.fill": {
+            "eq": "#1a1715"
+          }
+        }
+      }
+    },
+    {
+      "at": 6.3,
+      "expect": {
+        "states": {
+          "warning": "idle"
+        },
+        "values": {
+          "statusOk.opacity": {
+            "near": 1,
+            "tol": 0.01
+          },
+          "warnLit.opacity": {
+            "lt": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 6.4,
+      "set": {
+        "night": false,
+        "lights": false
+      }
+    },
+    {
+      "at": 6.9,
+      "expect": {
+        "states": {
+          "theme": "day",
+          "lights": "off"
+        }
+      }
+    }
+  ]
+}

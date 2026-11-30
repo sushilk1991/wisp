@@ -1,5 +1,6 @@
 /** Differential runner and display-list/state/event comparator (reusing parity.ts rules). */
 import type { CoreApi, DisplayList, Node, WispDoc, WispEvent, WispInstance } from "../../src/core/types.ts";
+import { parseRuntime } from "../../src/core/runtime-parse.ts";
 
 export type DriveStep =
   | { kind: "advance"; dt: number }
@@ -244,10 +245,31 @@ export function runDifferentialCase(
   }
   if (!tsParsed.doc || !rustParsed.doc) return null;
 
+  // Slim browser player parser (parseRuntime) must accept every valid document and match TS's initial frame.
+  const rtParsed = parseRuntime(source);
+  if (!rtParsed.doc) {
+    return {
+      stepIndex: -1,
+      kind: "parse",
+      message: `parseRuntime rejected a valid document: ${JSON.stringify(rtParsed.diagnostics)}`,
+      maxAbsDelta: 0,
+      samples: [
+        {
+          path: "/parseRuntime",
+          reference: "ok",
+          rust: JSON.stringify(rtParsed.diagnostics),
+        },
+      ],
+      ts: rtParsed.diagnostics,
+    };
+  }
+
   let tsInst: WispInstance | undefined;
   let rustInst: WispInstance | undefined;
+  let rtInst: WispInstance | undefined;
   try {
     tsInst = tsCore.createInstance(tsParsed.doc, { seed: script.seed });
+    rtInst = tsCore.createInstance(rtParsed.doc, { seed: script.seed });
   } catch (e) {
     return {
       stepIndex: -1,
@@ -255,6 +277,16 @@ export function runDifferentialCase(
       message: `TS createInstance threw: ${e instanceof Error ? e.message : String(e)}`,
       maxAbsDelta: 0,
       samples: [],
+    };
+  }
+  const rtDlDiff = compareValues(tsInst.displayList(), rtInst.displayList(), tolerance);
+  if (rtDlDiff.structuralDifferences > 0 || rtDlDiff.numericDifferences > 0) {
+    return {
+      stepIndex: -1,
+      kind: "displayList",
+      message: `parseRuntime initial displayList() diverged from parse() (maxDelta=${rtDlDiff.maxAbsDelta})`,
+      maxAbsDelta: rtDlDiff.maxAbsDelta,
+      samples: rtDlDiff.samples,
     };
   }
   try {

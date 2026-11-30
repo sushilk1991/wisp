@@ -10,7 +10,7 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 513 / 513 | `pnpm exec vitest run` |
+| Unit and integration tests | 516 / 516 | `pnpm exec vitest run` |
 | Conformance, TypeScript engine | 307 / 307 | `pnpm exec vitest run test/conformance` |
 | Conformance, Rust core through WebAssembly | 307 / 307 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
 | Same frames from both engines | 27,908 / 27,908 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
@@ -29,12 +29,17 @@ Notes:
 - The fuzzer generates random valid documents and random input sequences, runs both engines and shrinks
   any disagreement to a minimal case. The 3,000 cases above are 500 at each feature level (0.1.7, 0.1.8,
   0.1.9, 0.2, 0.2.1, 0.2.2); another 500 malformed documents per level check that neither parser crashes.
+- The web player has its own small parser, and the first release of components shipped without teaching
+  it about component instances: the engine and the command-line tool accepted the mascot, the standalone
+  player rejected it. Every example is now also run through that parser, generated documents are checked
+  against it at every feature level, and a browser test loads a component document through the built
+  player file and through an exported HTML page.
 - Both phone libraries export the 24 symbols of C ABI revision 4 (`platforms/wisp.h`).
 
 ## Web runtime size
 
 `pnpm build:runtime` builds the standalone player and writes the sizes to `dist/SIZE.md`. The ESM bundle
-(player, canvas renderer and engine) is 35.2 KB with Brotli compression (36 kB in decimal units). It was
+(player, canvas renderer and engine) is 36.5 KB with Brotli compression (37 kB in decimal units). It was
 29.7 KB before components, runtime strings and rest detection were added. The npm package ships the same
 file.
 

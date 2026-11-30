@@ -1,0 +1,255 @@
+{
+  "seed": 1,
+  "until": 5.4,
+  "steps": [
+    {
+      "at": 0.1,
+      "pointer": [
+        880,
+        420
+      ]
+    },
+    {
+      "at": 0.2,
+      "down": [
+        900,
+        362
+      ]
+    },
+    {
+      "at": 0.25,
+      "expect": {
+        "states": {
+          "grip": "held"
+        },
+        "values": {
+          "dragging": {
+            "eq": true
+          },
+          "speed": {
+            "near": 0,
+            "tol": 0.01
+          }
+        },
+        "events": [
+          "throttle"
+        ]
+      }
+    },
+    {
+      "at": 0.3,
+      "pointer": [
+        902,
+        252
+      ]
+    },
+    {
+      "at": 0.5,
+      "expect": {
+        "values": {
+          "speed": {
+            "near": 30,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 0.6,
+      "pointer": [
+        944,
+        120
+      ]
+    },
+    {
+      "at": 0.7,
+      "expect": {
+        "values": {
+          "speed": {
+            "eq": 60
+          }
+        }
+      }
+    },
+    {
+      "at": 0.8,
+      "up": [
+        944,
+        120
+      ]
+    },
+    {
+      "at": 0.85,
+      "expect": {
+        "states": {
+          "grip": "free"
+        },
+        "values": {
+          "dragging": {
+            "eq": false
+          }
+        }
+      }
+    },
+    {
+      "at": 1.0,
+      "pointer": [
+        900,
+        330
+      ]
+    },
+    {
+      "at": 1.8,
+      "expect": {
+        "values": {
+          "speed": {
+            "eq": 60
+          },
+          "speedText.text": {
+            "eq": "60"
+          },
+          "grip.y": {
+            "near": -220,
+            "tol": 0.5
+          },
+          "throttleFill.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.003
+          }
+        }
+      }
+    },
+    {
+      "at": 2.0,
+      "down": [
+        900,
+        252
+      ]
+    },
+    {
+      "at": 2.1,
+      "pointer": [
+        900,
+        307
+      ]
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "values": {
+          "speed": {
+            "near": 15,
+            "tol": 0.01
+          },
+          "dragging": {
+            "eq": true
+          }
+        }
+      }
+    },
+    {
+      "at": 2.3,
+      "cancel": true
+    },
+    {
+      "at": 2.4,
+      "expect": {
+        "states": {
+          "grip": "free"
+        },
+        "values": {
+          "dragging": {
+            "eq": false
+          }
+        }
+      }
+    },
+    {
+      "at": 2.5,
+      "pointer": [
+        900,
+        200
+      ]
+    },
+    {
+      "at": 2.7,
+      "expect": {
+        "values": {
+          "speed": {
+            "near": 15,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 2.8,
+      "set": {
+        "speed": 45
+      }
+    },
+    {
+      "at": 4.1,
+      "expect": {
+        "values": {
+          "grip.y": {
+            "near": -165,
+            "tol": 0.5
+          },
+          "speedText.text": {
+            "eq": "45"
+          }
+        }
+      }
+    },
+    {
+      "at": 4.3,
+      "down": [
+        900,
+        252
+      ]
+    },
+    {
+      "at": 4.4,
+      "pointer": null
+    },
+    {
+      "at": 4.6,
+      "pointer": [
+        900,
+        362
+      ]
+    },
+    {
+      "at": 4.7,
+      "expect": {
+        "values": {
+          "speed": {
+            "near": 0,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 4.8,
+      "up": [
+        900,
+        362
+      ]
+    },
+    {
+      "at": 4.9,
+      "expect": {
+        "states": {
+          "grip": "free"
+        },
+        "values": {
+          "dragging": {
+            "eq": false
+          }
+        }
+      }
+    }
+  ]
+}

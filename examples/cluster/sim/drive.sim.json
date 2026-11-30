@@ -1,0 +1,126 @@
+{
+  "seed": 1,
+  "until": 7.0,
+  "steps": [
+    {
+      "at": 0.1,
+      "expect": {
+        "values": {
+          "speedText.text": {
+            "eq": "0"
+          },
+          "needle.rotation": {
+            "near": -120,
+            "tol": 0.01
+          },
+          "speedArc.stroke.trimEnd": {
+            "lt": 0.001
+          }
+        }
+      }
+    },
+    {
+      "at": 0.2,
+      "set": {
+        "speed": 40
+      }
+    },
+    {
+      "at": 0.45,
+      "expect": {
+        "values": {
+          "speedRoll.x": {
+            "gt": 20,
+            "lt": 39.5
+          },
+          "speedText.text": {
+            "eq": "34"
+          }
+        }
+      }
+    },
+    {
+      "at": 0.62,
+      "expect": {
+        "values": {
+          "needle.rotation": {
+            "gt": 41
+          }
+        }
+      }
+    },
+    {
+      "at": 1.6,
+      "expect": {
+        "values": {
+          "speedText.text": {
+            "eq": "40"
+          },
+          "needle.rotation": {
+            "near": 40,
+            "tol": 0.5
+          },
+          "speedArc.stroke.trimEnd": {
+            "near": 0.6667,
+            "tol": 0.003
+          }
+        }
+      }
+    },
+    {
+      "at": 1.7,
+      "set": {
+        "speed": 60
+      }
+    },
+    {
+      "at": 1.85,
+      "set": {
+        "speed": 12
+      }
+    },
+    {
+      "at": 3.3,
+      "expect": {
+        "values": {
+          "speedText.text": {
+            "eq": "12"
+          },
+          "needle.rotation": {
+            "near": -72,
+            "tol": 0.5
+          }
+        }
+      }
+    },
+    {
+      "at": 3.4,
+      "set": {
+        "speed": 0
+      }
+    },
+    {
+      "at": 4.9,
+      "expect": {
+        "values": {
+          "speedText.text": {
+            "eq": "0"
+          },
+          "needle.rotation": {
+            "near": -120,
+            "tol": 0.3
+          },
+          "speedArc.stroke.trimEnd": {
+            "lt": 0.002
+          }
+        }
+      }
+    },
+    {
+      "at": 6.9,
+      "expect": {
+        "settled": true
+      }
+    }
+  ]
+}

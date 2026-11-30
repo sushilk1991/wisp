@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { load as loadPlayer } from "../../src/player/index.ts";
+import { parse } from "../../src/core/index.ts";
+import { buildStandaloneHtml } from "../../src/cli/export.ts";
 
 test("custom element removed during load leaves no live player (review #2)", async ({ page }) => {
   const docText = readFileSync(join(process.cwd(), "examples/hello/ball.wisp.json"), "utf8");
@@ -109,4 +111,141 @@ test("pointercancel clears a press in window and canvas modes without a click or
       down: 1, cancelled: { down: 0, present: 1, events: [] }, staleUp: ["up"], finalEvents: ["up", "up", "click"],
     });
   }
+});
+
+test("built IIFE player bundle loads mascot-everywhere components, paints cleanly, and switches moods per instance", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.type() === "warning") problems.push(`${msg.type()}: ${msg.text()}`);
+  });
+  page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
+
+  const iifeCode = readFileSync(join(process.cwd(), "dist/wisp.player.iife.min.js"), "utf8");
+  const mascotJson = readFileSync(join(process.cwd(), "examples/mascot/mascot-everywhere.wisp.json"), "utf8");
+
+  await page.route("**/built-player-harness.html", async (route) => {
+    await route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><html><body style="margin:0"><canvas id="c" style="width:960px;height:540px;display:block"></canvas></body></html>`,
+    });
+  });
+  await page.route("**/wisp.player.iife.min.js", async (route) => {
+    await route.fulfill({ contentType: "application/javascript", body: iifeCode });
+  });
+  await page.route("**/mascot-everywhere.wisp.json", async (route) => {
+    await route.fulfill({ contentType: "application/json", body: mascotJson });
+  });
+
+  await page.goto("/built-player-harness.html");
+  await page.addScriptTag({ url: "/wisp.player.iife.min.js" });
+
+  const result = await page.evaluate(async () => {
+    const Wisp = (window as unknown as { Wisp: { load: typeof loadPlayer } }).Wisp;
+    const canvas = document.getElementById("c") as HTMLCanvasElement;
+    const player = await Wisp.load("/mascot-everywhere.wisp.json", canvas, { autoplay: false, pointer: "none" });
+    try {
+      const inst = player.instance;
+      // Switch all four instances to distinct moods: sulk (4), wave (1), think (2), sleep (5)
+      player.set("welcomeMood", 4);
+      player.set("loadingMood", 1);
+      player.set("successMood", 2);
+      player.set("offlineMood", 5);
+      for (let i = 0; i < 40; i++) inst.advance(1 / 60);
+      player.resize();
+
+      const ctx = canvas.getContext("2d")!;
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const colors = new Set<number>();
+      for (let i = 0; i < data.length; i += 4 * 97) {
+        colors.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+        if (colors.size >= 8) break;
+      }
+
+      const drawnIds = new Set(
+        inst.displayList().ops.filter((op) => op.op === "path").map((op) => (op as { id: string }).id),
+      );
+      return {
+        colorCount: colors.size,
+        welcomeSulk: drawnIds.has("welcomeMascot/cloudBody") && !drawnIds.has("welcomeMascot/waveStarBig"),
+        loadingWave: drawnIds.has("loadingMascot/waveStarBig") && !drawnIds.has("loadingMascot/thinkBubble"),
+        successThink: drawnIds.has("successMascot/thinkBubble"),
+        offlineSleep: drawnIds.has("offlineMascot/eyeSleepL") && !drawnIds.has("offlineMascot/cloudBody"),
+      };
+    } finally {
+      player.destroy();
+    }
+  });
+
+  expect(result.colorCount).toBeGreaterThanOrEqual(4);
+  expect(result).toMatchObject({
+    welcomeSulk: true,
+    loadingWave: true,
+    successThink: true,
+    offlineSleep: true,
+  });
+  expect(problems).toEqual([]);
+});
+
+test("exported standalone HTML loads mascot-everywhere components, paints cleanly, and switches moods per instance", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || msg.type() === "warning") problems.push(`${msg.type()}: ${msg.text()}`);
+  });
+  page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
+
+  const mascotText = readFileSync(join(process.cwd(), "examples/mascot/mascot-everywhere.wisp.json"), "utf8");
+  const parsed = parse(mascotText);
+  expect(parsed.doc).toBeDefined();
+  const html = buildStandaloneHtml(parsed.doc!);
+
+  await page.route("**/exported-mascot-everywhere.html", async (route) => {
+    await route.fulfill({ contentType: "text/html", body: html });
+  });
+
+  await page.goto("/exported-mascot-everywhere.html");
+  await page.waitForFunction(() => !!(window as unknown as { __wisp?: { player?: unknown } }).__wisp?.player, null, {
+    timeout: 15_000,
+  });
+
+  const result = await page.evaluate(() => {
+    const { player, instance } = (window as unknown as {
+      __wisp: { player: Awaited<ReturnType<typeof loadPlayer>>; instance: Awaited<ReturnType<typeof loadPlayer>>["instance"] };
+    }).__wisp;
+    player.pause();
+    player.set("welcomeMood", 4);
+    player.set("loadingMood", 1);
+    player.set("successMood", 2);
+    player.set("offlineMood", 5);
+    for (let i = 0; i < 40; i++) instance.advance(1 / 60);
+    player.resize();
+
+    const canvas = document.getElementById("wisp-canvas") as HTMLCanvasElement;
+    const ctx = canvas.getContext("2d")!;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const colors = new Set<number>();
+    for (let i = 0; i < data.length; i += 4 * 97) {
+      colors.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+      if (colors.size >= 8) break;
+    }
+
+    const drawnIds = new Set(
+      instance.displayList().ops.filter((op) => op.op === "path").map((op) => (op as { id: string }).id),
+    );
+    return {
+      colorCount: colors.size,
+      welcomeSulk: drawnIds.has("welcomeMascot/cloudBody") && !drawnIds.has("welcomeMascot/waveStarBig"),
+      loadingWave: drawnIds.has("loadingMascot/waveStarBig") && !drawnIds.has("loadingMascot/thinkBubble"),
+      successThink: drawnIds.has("successMascot/thinkBubble"),
+      offlineSleep: drawnIds.has("offlineMascot/eyeSleepL") && !drawnIds.has("offlineMascot/cloudBody"),
+    };
+  });
+
+  expect(result.colorCount).toBeGreaterThanOrEqual(4);
+  expect(result).toMatchObject({
+    welcomeSulk: true,
+    loadingWave: true,
+    successThink: true,
+    offlineSleep: true,
+  });
+  expect(problems).toEqual([]);
 });

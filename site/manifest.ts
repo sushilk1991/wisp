@@ -85,6 +85,9 @@ const proofSrcs = new Set(PROOF.map((e) => e.srcPath));
 
 const FEATURED: GalleryEntry[] = [
   entry("mochi/mochi", "Mochi the cat", { blurb: "Mochi watches and bats at the yarn. Click to pounce.", note: "Move your cursor to guide the ball of yarn." }),
+  entry("mascot/mascot-everywhere", "Kibo mascot (components)", { blurb: "Four independent instances of one reusable mascot component, each in its own mood.", note: "Move your cursor to steer all four; click a mascot to poke it." }),
+  entry("mascot/mascot", "Kibo mascot", { blurb: "One reusable mascot component with seven moods, gaze tracking and poke physics.", note: "Pick a mood or click Kibo to poke." }),
+  entry("cookbook/rating-stars", "Rating stars (components)"),
   entry("cookbook/check-draw", "Check draw (stroke trim)"),
   entry("cookbook/spinner", "Spinner (stroke trim)"),
   entry("cookbook/progress-ring-trim", "Progress ring (stroke trim)"),
