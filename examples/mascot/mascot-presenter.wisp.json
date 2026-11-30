@@ -1,0 +1,7554 @@
+{
+  "wisp": "0.1",
+  "name": "mascot-presenter",
+  "description": "Kibo the presenter: the Kibo mascot as a puppet a video editor or app drives while a narrator speaks. Transparent 480x480 artboard, Kibo standing on the bottom edge. Inputs: `talk` (number 0..1, the voice loudness, set every frame; smoothed internally; 0 = closed smile) opens the mouth through four cycling mouth shapes, bobs the body and flicks the ears; `mood` (number 0..3: 0 neutral, 1 delighted, 2 curious, 3 sheepish) blends brows, eyes, mouth width and posture; `lookX`/`lookY` (-1..1) aim the eyes and head when no pointer is present; `followPointer` (bool, default true) lets a present pointer win. Triggers (each a short bouncy one-shot that returns to the talking pose and is interrupted by the next): wave, pointLeft, pointRight (screen left/right), pointUp, nod, shrug, cheer, think, surprise. Emits `gesture` (data = gesture name) when one starts. Breathes and blinks on its own.",
+  "artboard": {
+    "width": 480,
+    "height": 480,
+    "background": null
+  },
+  "nodes": [
+    {
+      "id": "presenter",
+      "type": "group",
+      "x": 240,
+      "y": 316,
+      "scaleX": 1.3,
+      "scaleY": 1.3,
+      "children": [
+        {
+          "id": "groundShadow",
+          "type": "ellipse",
+          "origin": [
+            0,
+            104
+          ],
+          "cx": 0,
+          "cy": 104,
+          "rx": 76,
+          "ry": 14,
+          "fill": {
+            "type": "radial",
+            "cx": 0,
+            "cy": 104,
+            "r": 76,
+            "fx": 0,
+            "fy": 104,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "rgba(66, 38, 58, 0.28)"
+              },
+              {
+                "offset": 0.65,
+                "color": "rgba(66, 38, 58, 0.14)"
+              },
+              {
+                "offset": 1,
+                "color": "rgba(66, 38, 58, 0)"
+              }
+            ]
+          }
+        },
+        {
+          "id": "haloGlow",
+          "type": "ellipse",
+          "origin": [
+            0,
+            -4
+          ],
+          "cx": 0,
+          "cy": -4,
+          "rx": 122,
+          "ry": 116,
+          "opacity": 0,
+          "fill": {
+            "type": "radial",
+            "cx": 0,
+            "cy": -4,
+            "r": 122,
+            "fx": 0,
+            "fy": -4,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "rgba(255, 214, 102, 0.54)"
+              },
+              {
+                "offset": 0.55,
+                "color": "rgba(255, 166, 102, 0.20)"
+              },
+              {
+                "offset": 1,
+                "color": "rgba(255, 166, 102, 0)"
+              }
+            ]
+          }
+        },
+        {
+          "id": "pokeRig",
+          "type": "group",
+          "origin": [
+            0,
+            102
+          ],
+          "children": [
+            {
+              "id": "kiboRig",
+              "type": "group",
+              "origin": [
+                0,
+                102
+              ],
+              "children": [
+                {
+                  "id": "tailGroup",
+                  "type": "group",
+                  "origin": [
+                    46,
+                    66
+                  ],
+                  "children": [
+                    {
+                      "id": "tailBase",
+                      "type": "path",
+                      "d": "M 38 68 C 62 78, 94 68, 102 42 C 106 28, 94 18, 80 26 C 70 32, 60 46, 40 52 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": 82,
+                        "cy": 38,
+                        "r": 54,
+                        "fx": 82,
+                        "fy": 38,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FF9A72"
+                          },
+                          {
+                            "offset": 0.55,
+                            "color": "#F56845"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#C9412A"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "tailTip",
+                      "type": "path",
+                      "d": "M 78 30 C 86 20, 102 22, 102 38 C 100 47, 92 52, 83 48 C 78 44, 74 36, 78 30 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": 90,
+                        "cy": 34,
+                        "r": 20,
+                        "fx": 90,
+                        "fy": 34,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FFFDF8"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#F6DFC4"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "footL",
+                  "type": "group",
+                  "origin": [
+                    -32,
+                    88
+                  ],
+                  "children": [
+                    {
+                      "id": "footLShape",
+                      "type": "path",
+                      "d": "M -54 91 C -56 81, -40 76, -24 81 C -13 85, -12 95, -19 101 C -29 105, -52 103, -54 91 Z",
+                      "fill": {
+                        "type": "linear",
+                        "x1": -34,
+                        "y1": 78,
+                        "x2": -34,
+                        "y2": 104,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#D44B34"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#9E3124"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "footLShine",
+                      "type": "ellipse",
+                      "cx": -38,
+                      "cy": 88,
+                      "rx": 7.5,
+                      "ry": 3.5,
+                      "rotation": -10,
+                      "origin": [
+                        -38,
+                        88
+                      ],
+                      "fill": "#FF9E7B",
+                      "opacity": 0.35
+                    }
+                  ]
+                },
+                {
+                  "id": "footR",
+                  "type": "group",
+                  "origin": [
+                    32,
+                    88
+                  ],
+                  "children": [
+                    {
+                      "id": "footRShape",
+                      "type": "path",
+                      "d": "M 54 91 C 56 81, 40 76, 24 81 C 13 85, 12 95, 19 101 C 29 105, 52 103, 54 91 Z",
+                      "fill": {
+                        "type": "linear",
+                        "x1": 34,
+                        "y1": 78,
+                        "x2": 34,
+                        "y2": 104,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#D44B34"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#9E3124"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "footRShine",
+                      "type": "ellipse",
+                      "cx": 38,
+                      "cy": 88,
+                      "rx": 7.5,
+                      "ry": 3.5,
+                      "rotation": 10,
+                      "origin": [
+                        38,
+                        88
+                      ],
+                      "fill": "#FF9E7B",
+                      "opacity": 0.35
+                    }
+                  ]
+                },
+                {
+                  "id": "armL",
+                  "type": "group",
+                  "origin": [
+                    -62,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "id": "armLShape",
+                      "type": "path",
+                      "d": "M -52 12 C -72 10, -96 32, -94 52 C -92 65, -77 70, -64 60 C -52 50, -42 28, -52 12 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": -74,
+                        "cy": 30,
+                        "r": 48,
+                        "fx": -74,
+                        "fy": 30,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FF9B72"
+                          },
+                          {
+                            "offset": 0.55,
+                            "color": "#F56946"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#CC432C"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "pawTipL",
+                      "type": "path",
+                      "d": "M -90 47 C -93 56, -84 65, -74 61 C -68 57, -70 46, -79 44 C -84 43, -88 44, -90 47 Z",
+                      "fill": "#FFF6E8",
+                      "opacity": 0.94
+                    },
+                    {
+                      "id": "pointRaysL",
+                      "type": "group",
+                      "origin": [
+                        -91.1,
+                        74.5
+                      ],
+                      "opacity": 0,
+                      "children": [
+                        {
+                          "id": "pointRayL1",
+                          "type": "path",
+                          "d": "M -61.0 80.0 L -60.8 90.0",
+                          "stroke": {
+                            "color": "#FF7650",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "pointRayL2",
+                          "type": "path",
+                          "d": "M -92.1 76.2 L -98.8 88.5",
+                          "stroke": {
+                            "color": "#FFD166",
+                            "width": 5.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "pointRayL3",
+                          "type": "path",
+                          "d": "M -111.7 51.9 L -120.3 57.0",
+                          "stroke": {
+                            "color": "#FF7650",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "armR",
+                  "type": "group",
+                  "origin": [
+                    62,
+                    22
+                  ],
+                  "children": [
+                    {
+                      "id": "armRShape",
+                      "type": "path",
+                      "d": "M 52 12 C 72 10, 96 32, 94 52 C 92 65, 77 70, 64 60 C 52 50, 42 28, 52 12 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": 74,
+                        "cy": 30,
+                        "r": 48,
+                        "fx": 74,
+                        "fy": 30,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FF9B72"
+                          },
+                          {
+                            "offset": 0.55,
+                            "color": "#F56946"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#CC432C"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "pawTipR",
+                      "type": "path",
+                      "d": "M 90 47 C 93 56, 84 65, 74 61 C 68 57, 70 46, 79 44 C 84 43, 88 44, 90 47 Z",
+                      "fill": "#FFF6E8",
+                      "opacity": 0.94
+                    },
+                    {
+                      "id": "pointRaysR",
+                      "type": "group",
+                      "origin": [
+                        91.1,
+                        74.5
+                      ],
+                      "opacity": 0,
+                      "children": [
+                        {
+                          "id": "pointRayR1",
+                          "type": "path",
+                          "d": "M 111.7 51.9 L 120.3 57.0",
+                          "stroke": {
+                            "color": "#FF7650",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "pointRayR2",
+                          "type": "path",
+                          "d": "M 92.1 76.2 L 98.8 88.5",
+                          "stroke": {
+                            "color": "#FFD166",
+                            "width": 5.5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "pointRayR3",
+                          "type": "path",
+                          "d": "M 61.0 80.0 L 60.8 90.0",
+                          "stroke": {
+                            "color": "#FF7650",
+                            "width": 4.5,
+                            "cap": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "bodyGroup",
+                  "type": "group",
+                  "origin": [
+                    0,
+                    84
+                  ],
+                  "children": [
+                    {
+                      "id": "earL",
+                      "type": "group",
+                      "origin": [
+                        -40,
+                        -56
+                      ],
+                      "children": [
+                        {
+                          "id": "earLOuter",
+                          "type": "path",
+                          "d": "M -64 -48 C -76 -78, -82 -114, -64 -126 C -46 -136, -24 -106, -18 -56 C -16 -36, -54 -28, -64 -48 Z",
+                          "fill": {
+                            "type": "radial",
+                            "cx": -56,
+                            "cy": -98,
+                            "r": 72,
+                            "fx": -56,
+                            "fy": -98,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "#FFA47B"
+                              },
+                              {
+                                "offset": 0.55,
+                                "color": "#F76B47"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "#CF452E"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "id": "earLInner",
+                          "type": "path",
+                          "d": "M -56 -56 C -65 -78, -68 -104, -59 -112 C -49 -118, -34 -96, -29 -64 C -28 -49, -50 -45, -56 -56 Z",
+                          "fill": {
+                            "type": "linear",
+                            "x1": -56,
+                            "y1": -112,
+                            "x2": -38,
+                            "y2": -58,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "#FFD8C7"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "#FF9E8D"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "earR",
+                      "type": "group",
+                      "origin": [
+                        40,
+                        -56
+                      ],
+                      "children": [
+                        {
+                          "id": "earROuter",
+                          "type": "path",
+                          "d": "M 64 -48 C 76 -78, 82 -114, 64 -126 C 46 -136, 24 -106, 18 -56 C 16 -36, 54 -28, 64 -48 Z",
+                          "fill": {
+                            "type": "radial",
+                            "cx": 48,
+                            "cy": -98,
+                            "r": 72,
+                            "fx": 48,
+                            "fy": -98,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "#FFA47B"
+                              },
+                              {
+                                "offset": 0.55,
+                                "color": "#F76B47"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "#CF452E"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "id": "earRInner",
+                          "type": "path",
+                          "d": "M 56 -56 C 65 -78, 68 -104, 59 -112 C 49 -118, 34 -96, 29 -64 C 28 -49, 50 -45, 56 -56 Z",
+                          "fill": {
+                            "type": "linear",
+                            "x1": 56,
+                            "y1": -112,
+                            "x2": 38,
+                            "y2": -58,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "#FFD8C7"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "#FF9E8D"
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "headTuft",
+                      "type": "path",
+                      "origin": [
+                        0,
+                        -76
+                      ],
+                      "d": "M -11 -72 C -15 -92, -2 -106, 13 -101 C 6 -93, 7 -85, 17 -85 C 12 -76, 3 -70, -11 -72 Z",
+                      "fill": {
+                        "type": "linear",
+                        "x1": -4,
+                        "y1": -104,
+                        "x2": 6,
+                        "y2": -72,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FFB086"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#F06342"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "torso",
+                      "type": "path",
+                      "d": "M 0 -78 C 46 -78, 68 -50, 72 -8 C 76 26, 84 58, 64 80 C 48 95, 24 96, 0 96 C -24 96, -48 95, -64 80 C -84 58, -76 26, -72 -8 C -68 -50, -46 -78, 0 -78 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": -24,
+                        "cy": -36,
+                        "r": 152,
+                        "fx": -28,
+                        "fy": -42,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FFB88C"
+                          },
+                          {
+                            "offset": 0.44,
+                            "color": "#FF7851"
+                          },
+                          {
+                            "offset": 0.85,
+                            "color": "#E8563A"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#C83F2A"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "bodyHighlight",
+                      "type": "ellipse",
+                      "origin": [
+                        -24,
+                        -54
+                      ],
+                      "cx": -24,
+                      "cy": -54,
+                      "rx": 21,
+                      "ry": 9,
+                      "rotation": -18,
+                      "fill": "#FFF6EB",
+                      "opacity": 0.34
+                    },
+                    {
+                      "id": "bellyPatch",
+                      "type": "path",
+                      "d": "M 0 28 C 30 28, 51 44, 49 67 C 47 85, 28 92, 0 92 C -28 92, -47 85, -49 67 C -51 44, -30 28, 0 28 Z",
+                      "fill": {
+                        "type": "radial",
+                        "cx": -8,
+                        "cy": 46,
+                        "r": 58,
+                        "fx": -8,
+                        "fy": 46,
+                        "stops": [
+                          {
+                            "offset": 0,
+                            "color": "#FFFDF8"
+                          },
+                          {
+                            "offset": 0.72,
+                            "color": "#FAECD8"
+                          },
+                          {
+                            "offset": 1,
+                            "color": "#EED1B2"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "faceGroup",
+                      "type": "group",
+                      "origin": [
+                        0,
+                        -14
+                      ],
+                      "children": [
+                        {
+                          "id": "blushL",
+                          "type": "ellipse",
+                          "cx": -47,
+                          "cy": 4,
+                          "rx": 15.5,
+                          "ry": 9,
+                          "opacity": 0.65,
+                          "fill": {
+                            "type": "radial",
+                            "cx": -47,
+                            "cy": 4,
+                            "r": 15.5,
+                            "fx": -47,
+                            "fy": 4,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "rgba(255, 78, 108, 0.52)"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "rgba(255, 78, 108, 0)"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "id": "blushR",
+                          "type": "ellipse",
+                          "cx": 47,
+                          "cy": 4,
+                          "rx": 15.5,
+                          "ry": 9,
+                          "opacity": 0.65,
+                          "fill": {
+                            "type": "radial",
+                            "cx": 47,
+                            "cy": 4,
+                            "r": 15.5,
+                            "fx": 47,
+                            "fy": 4,
+                            "stops": [
+                              {
+                                "offset": 0,
+                                "color": "rgba(255, 78, 108, 0.52)"
+                              },
+                              {
+                                "offset": 1,
+                                "color": "rgba(255, 78, 108, 0)"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "id": "eyesOpen",
+                          "type": "group",
+                          "children": [
+                            {
+                              "id": "eyeL",
+                              "type": "group",
+                              "origin": [
+                                -27,
+                                -16
+                              ],
+                              "children": [
+                                {
+                                  "id": "eyeWhiteL",
+                                  "type": "ellipse",
+                                  "cx": -27,
+                                  "cy": -16,
+                                  "rx": 18.5,
+                                  "ry": 20.5,
+                                  "fill": {
+                                    "type": "radial",
+                                    "cx": -31,
+                                    "cy": -22,
+                                    "r": 25,
+                                    "fx": -31,
+                                    "fy": -22,
+                                    "stops": [
+                                      {
+                                        "offset": 0,
+                                        "color": "#FFFFFF"
+                                      },
+                                      {
+                                        "offset": 0.78,
+                                        "color": "#FDF9F6"
+                                      },
+                                      {
+                                        "offset": 1,
+                                        "color": "#EAE1EE"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "id": "irisL",
+                                  "type": "group",
+                                  "origin": [
+                                    -27,
+                                    -16
+                                  ],
+                                  "clip": "eyeWhiteL",
+                                  "children": [
+                                    {
+                                      "id": "irisBaseL",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        -27,
+                                        -15
+                                      ],
+                                      "cx": -27,
+                                      "cy": -15,
+                                      "rx": 13.2,
+                                      "ry": 14.8,
+                                      "fill": {
+                                        "type": "radial",
+                                        "cx": -27,
+                                        "cy": -9,
+                                        "r": 16,
+                                        "fx": -27,
+                                        "fy": -9,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#61396C"
+                                          },
+                                          {
+                                            "offset": 0.55,
+                                            "color": "#271734"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#170D21"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "pupilL",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        -27,
+                                        -15
+                                      ],
+                                      "cx": -27,
+                                      "cy": -15,
+                                      "rx": 7.6,
+                                      "ry": 8.6,
+                                      "fill": "#12091A"
+                                    },
+                                    {
+                                      "id": "catchBigL",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        -32,
+                                        -22
+                                      ],
+                                      "cx": -32,
+                                      "cy": -22,
+                                      "rx": 4.6,
+                                      "ry": 5.3,
+                                      "rotation": -16,
+                                      "fill": "#FFFFFF"
+                                    },
+                                    {
+                                      "id": "catchSmallL",
+                                      "type": "ellipse",
+                                      "cx": -21.5,
+                                      "cy": -9.5,
+                                      "rx": 2.2,
+                                      "ry": 2.2,
+                                      "fill": "#FFFFFF",
+                                      "opacity": 0.92
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "lidUpperL",
+                                  "type": "group",
+                                  "origin": [
+                                    -27,
+                                    -36
+                                  ],
+                                  "y": -48,
+                                  "clip": "eyeWhiteL",
+                                  "children": [
+                                    {
+                                      "id": "lidUpperFillL",
+                                      "type": "rect",
+                                      "cx": -27,
+                                      "cy": -18,
+                                      "width": 46,
+                                      "height": 46,
+                                      "fill": {
+                                        "type": "linear",
+                                        "x1": -27,
+                                        "y1": -41,
+                                        "x2": -27,
+                                        "y2": 5,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#FF8A61"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#F06342"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "lidUpperRimL",
+                                      "type": "path",
+                                      "d": "M -49 4 Q -27 8 -5 4",
+                                      "stroke": {
+                                        "color": "#261830",
+                                        "width": 3.4,
+                                        "cap": "round"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "lidLowerL",
+                                  "type": "group",
+                                  "origin": [
+                                    -27,
+                                    4
+                                  ],
+                                  "y": 30,
+                                  "clip": "eyeWhiteL",
+                                  "children": [
+                                    {
+                                      "id": "lidLowerFillL",
+                                      "type": "rect",
+                                      "cx": -27,
+                                      "cy": 0,
+                                      "width": 46,
+                                      "height": 28,
+                                      "fill": "#FF7D54"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "eyeArchL",
+                                  "type": "path",
+                                  "d": "M -45.5 -19 C -41 -37.5, -13 -37.5, -8.5 -19",
+                                  "stroke": {
+                                    "color": "#261830",
+                                    "width": 3.5,
+                                    "cap": "round"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "id": "eyeR",
+                              "type": "group",
+                              "origin": [
+                                27,
+                                -16
+                              ],
+                              "children": [
+                                {
+                                  "id": "eyeWhiteR",
+                                  "type": "ellipse",
+                                  "cx": 27,
+                                  "cy": -16,
+                                  "rx": 18.5,
+                                  "ry": 20.5,
+                                  "fill": {
+                                    "type": "radial",
+                                    "cx": 23,
+                                    "cy": -22,
+                                    "r": 25,
+                                    "fx": 23,
+                                    "fy": -22,
+                                    "stops": [
+                                      {
+                                        "offset": 0,
+                                        "color": "#FFFFFF"
+                                      },
+                                      {
+                                        "offset": 0.78,
+                                        "color": "#FDF9F6"
+                                      },
+                                      {
+                                        "offset": 1,
+                                        "color": "#EAE1EE"
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "id": "irisR",
+                                  "type": "group",
+                                  "origin": [
+                                    27,
+                                    -16
+                                  ],
+                                  "clip": "eyeWhiteR",
+                                  "children": [
+                                    {
+                                      "id": "irisBaseR",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        27,
+                                        -15
+                                      ],
+                                      "cx": 27,
+                                      "cy": -15,
+                                      "rx": 13.2,
+                                      "ry": 14.8,
+                                      "fill": {
+                                        "type": "radial",
+                                        "cx": 27,
+                                        "cy": -9,
+                                        "r": 16,
+                                        "fx": 27,
+                                        "fy": -9,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#61396C"
+                                          },
+                                          {
+                                            "offset": 0.55,
+                                            "color": "#271734"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#170D21"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "pupilR",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        27,
+                                        -15
+                                      ],
+                                      "cx": 27,
+                                      "cy": -15,
+                                      "rx": 7.6,
+                                      "ry": 8.6,
+                                      "fill": "#12091A"
+                                    },
+                                    {
+                                      "id": "catchBigR",
+                                      "type": "ellipse",
+                                      "origin": [
+                                        22,
+                                        -22
+                                      ],
+                                      "cx": 22,
+                                      "cy": -22,
+                                      "rx": 4.6,
+                                      "ry": 5.3,
+                                      "rotation": -16,
+                                      "fill": "#FFFFFF"
+                                    },
+                                    {
+                                      "id": "catchSmallR",
+                                      "type": "ellipse",
+                                      "cx": 32.5,
+                                      "cy": -9.5,
+                                      "rx": 2.2,
+                                      "ry": 2.2,
+                                      "fill": "#FFFFFF",
+                                      "opacity": 0.92
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "lidUpperR",
+                                  "type": "group",
+                                  "origin": [
+                                    27,
+                                    -36
+                                  ],
+                                  "y": -48,
+                                  "clip": "eyeWhiteR",
+                                  "children": [
+                                    {
+                                      "id": "lidUpperFillR",
+                                      "type": "rect",
+                                      "cx": 27,
+                                      "cy": -18,
+                                      "width": 46,
+                                      "height": 46,
+                                      "fill": {
+                                        "type": "linear",
+                                        "x1": 27,
+                                        "y1": -41,
+                                        "x2": 27,
+                                        "y2": 5,
+                                        "stops": [
+                                          {
+                                            "offset": 0,
+                                            "color": "#FF8A61"
+                                          },
+                                          {
+                                            "offset": 1,
+                                            "color": "#F06342"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "id": "lidUpperRimR",
+                                      "type": "path",
+                                      "d": "M 5 4 Q 27 8 49 4",
+                                      "stroke": {
+                                        "color": "#261830",
+                                        "width": 3.4,
+                                        "cap": "round"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "lidLowerR",
+                                  "type": "group",
+                                  "origin": [
+                                    27,
+                                    4
+                                  ],
+                                  "y": 30,
+                                  "clip": "eyeWhiteR",
+                                  "children": [
+                                    {
+                                      "id": "lidLowerFillR",
+                                      "type": "rect",
+                                      "cx": 27,
+                                      "cy": 0,
+                                      "width": 46,
+                                      "height": 28,
+                                      "fill": "#FF7D54"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "eyeArchR",
+                                  "type": "path",
+                                  "d": "M 8.5 -19 C 13 -37.5, 41 -37.5, 45.5 -19",
+                                  "stroke": {
+                                    "color": "#261830",
+                                    "width": 3.5,
+                                    "cap": "round"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "id": "eyesHappy",
+                          "type": "group",
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "eyeHappyL",
+                              "type": "path",
+                              "d": "M -42 -11 C -36 -26, -18 -26, -12 -11",
+                              "stroke": {
+                                "color": "#24172F",
+                                "width": 5.5,
+                                "cap": "round"
+                              }
+                            },
+                            {
+                              "id": "eyeHappyR",
+                              "type": "path",
+                              "d": "M 12 -11 C 18 -26, 36 -26, 42 -11",
+                              "stroke": {
+                                "color": "#24172F",
+                                "width": 5.5,
+                                "cap": "round"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "eyesSleep",
+                          "type": "group",
+                          "opacity": 0,
+                          "children": [
+                            {
+                              "id": "eyeSleepL",
+                              "type": "path",
+                              "d": "M -41 -16 C -35 -5, -19 -5, -13 -16",
+                              "stroke": {
+                                "color": "#24172F",
+                                "width": 4.8,
+                                "cap": "round"
+                              }
+                            },
+                            {
+                              "id": "eyeSleepR",
+                              "type": "path",
+                              "d": "M 13 -16 C 19 -5, 35 -5, 41 -16",
+                              "stroke": {
+                                "color": "#24172F",
+                                "width": 4.8,
+                                "cap": "round"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "id": "browL",
+                          "type": "path",
+                          "origin": [
+                            -27,
+                            -43
+                          ],
+                          "d": "M -39 -41 C -32 -47, -21 -47, -15 -42",
+                          "stroke": {
+                            "color": "#612324",
+                            "width": 5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "browR",
+                          "type": "path",
+                          "origin": [
+                            27,
+                            -43
+                          ],
+                          "d": "M 15 -42 C 21 -47, 32 -47, 39 -41",
+                          "stroke": {
+                            "color": "#612324",
+                            "width": 5,
+                            "cap": "round"
+                          }
+                        },
+                        {
+                          "id": "noseGroup",
+                          "type": "group",
+                          "children": [
+                            {
+                              "id": "nose",
+                              "type": "path",
+                              "d": "M -5 -3 C -3 -6, 3 -6, 5 -3 C 6 0, 3 4, 0 4 C -3 4, -6 0, -5 -3 Z",
+                              "fill": "#2B182E"
+                            },
+                            {
+                              "id": "noseShine",
+                              "type": "ellipse",
+                              "cx": -1.6,
+                              "cy": -3.2,
+                              "rx": 1.5,
+                              "ry": 0.9,
+                              "fill": "#9C7B9F"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "mouthGroup",
+                          "type": "group",
+                          "origin": [
+                            0,
+                            14
+                          ],
+                          "children": [
+                            {
+                              "id": "mouthPath",
+                              "type": "path",
+                              "d": "M -13 10 C -7 17, 7 17, 13 10 C 12.4 12.6, 7 16.2, 0 16.2 C -7 16.2, -12.4 12.6, -13 10 C -13 10, -13 10, -13 10 Z",
+                              "fill": "#5E1E31",
+                              "stroke": {
+                                "color": "#2B182E",
+                                "width": 3.4,
+                                "cap": "round",
+                                "join": "round"
+                              }
+                            },
+                            {
+                              "id": "mouthTongue",
+                              "type": "ellipse",
+                              "cx": 0,
+                              "cy": 25,
+                              "rx": 11.5,
+                              "ry": 7,
+                              "fill": "#FF7D92",
+                              "clip": "mouthPath"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "waveSparkle",
+          "type": "group",
+          "origin": [
+            116,
+            -42
+          ],
+          "opacity": 0,
+          "children": [
+            {
+              "id": "waveStarBig",
+              "type": "path",
+              "d": "M 116 -54 L 119 -45 L 128 -42 L 119 -39 L 116 -30 L 113 -39 L 104 -42 L 113 -45 Z",
+              "fill": "#FFD166"
+            },
+            {
+              "id": "waveStarDot",
+              "type": "ellipse",
+              "cx": 102,
+              "cy": -60,
+              "rx": 3.4,
+              "ry": 3.4,
+              "fill": "#FF9B72"
+            }
+          ]
+        },
+        {
+          "id": "thinkGroup",
+          "type": "group",
+          "origin": [
+            110,
+            -96
+          ],
+          "opacity": 0,
+          "children": [
+            {
+              "id": "thinkDot1",
+              "type": "ellipse",
+              "origin": [
+                84,
+                -46
+              ],
+              "cx": 84,
+              "cy": -46,
+              "rx": 4.5,
+              "ry": 4.5,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#E2D4C5",
+                "width": 2
+              }
+            },
+            {
+              "id": "thinkDot2",
+              "type": "ellipse",
+              "origin": [
+                100,
+                -68
+              ],
+              "cx": 100,
+              "cy": -68,
+              "rx": 7,
+              "ry": 7,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#E2D4C5",
+                "width": 2
+              }
+            },
+            {
+              "id": "thinkBubble",
+              "type": "ellipse",
+              "origin": [
+                122,
+                -102
+              ],
+              "cx": 122,
+              "cy": -102,
+              "rx": 24,
+              "ry": 24,
+              "fill": "#FFFDF9",
+              "stroke": {
+                "color": "#E2D4C5",
+                "width": 2.5
+              }
+            },
+            {
+              "id": "thinkTrack",
+              "type": "ellipse",
+              "cx": 122,
+              "cy": -102,
+              "rx": 12,
+              "ry": 12,
+              "stroke": {
+                "color": "#F0E3D6",
+                "width": 4
+              }
+            },
+            {
+              "id": "thinkSpinner",
+              "type": "path",
+              "d": "M 122 -114 A 12 12 0 1 1 121.99 -114 Z",
+              "stroke": {
+                "color": "#FF7650",
+                "width": 4,
+                "cap": "round",
+                "trimStart": 0,
+                "trimEnd": 0.34,
+                "trimOffset": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "surpriseMarks",
+          "type": "group",
+          "origin": [
+            0,
+            -124
+          ],
+          "opacity": 0,
+          "children": [
+            {
+              "id": "shockL",
+              "type": "path",
+              "d": "M -96 -112 L -114 -128",
+              "stroke": {
+                "color": "#FFD166",
+                "width": 6,
+                "cap": "round"
+              }
+            },
+            {
+              "id": "shockL2",
+              "type": "path",
+              "d": "M -104 -82 L -124 -86",
+              "stroke": {
+                "color": "#FF7650",
+                "width": 5,
+                "cap": "round"
+              }
+            },
+            {
+              "id": "shockTop",
+              "type": "path",
+              "d": "M 0 -146 L 0 -168",
+              "stroke": {
+                "color": "#FFD166",
+                "width": 6.5,
+                "cap": "round"
+              }
+            },
+            {
+              "id": "shockR",
+              "type": "path",
+              "d": "M 96 -112 L 114 -128",
+              "stroke": {
+                "color": "#FFD166",
+                "width": 6,
+                "cap": "round"
+              }
+            },
+            {
+              "id": "shockR2",
+              "type": "path",
+              "d": "M 104 -82 L 124 -86",
+              "stroke": {
+                "color": "#FF7650",
+                "width": 5,
+                "cap": "round"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confetti",
+          "type": "emitter",
+          "x": 0,
+          "y": -156,
+          "particle": {
+            "type": "rect",
+            "cx": 0,
+            "cy": 0,
+            "width": 8,
+            "height": 11,
+            "radius": 2,
+            "fill": "#FFD166"
+          },
+          "colors": [
+            "#FFD166",
+            "#FF5D8F",
+            "#32C7B2",
+            "#7E6BFF",
+            "#FF8E4B"
+          ],
+          "rate": 0,
+          "max": 60,
+          "life": [
+            0.85,
+            1.3
+          ],
+          "speed": [
+            60,
+            125
+          ],
+          "angle": [
+            210,
+            330
+          ],
+          "spawnX": [
+            -90,
+            90
+          ],
+          "gravity": [
+            0,
+            260
+          ],
+          "drag": 0.45,
+          "spin": [
+            -260,
+            260
+          ],
+          "scaleOverLife": [
+            1.05,
+            0.72
+          ],
+          "opacityOverLife": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "clips": {
+    "breathe": {
+      "duration": 4.2,
+      "loop": "loop",
+      "tracks": {
+        "bodyGroup.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.88,
+            "v": 1.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.98,
+            "v": 1.036,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "bodyGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.88,
+            "v": 0.98,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.98,
+            "v": 0.982,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "faceGroup.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.98,
+            "v": -2.2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.08,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "bodyGroup.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 1.05,
+            "v": 1.8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.15,
+            "v": -1.8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.98,
+            "v": -4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.08,
+            "v": -4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.98,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.1,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 3.08,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 4.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      "osc": {
+        "tailGroup.rotation": {
+          "wave": "sine",
+          "amp": 7,
+          "freq": 0.55,
+          "phase": 0.1
+        }
+      }
+    },
+    "moodDelighted": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "kiboRig.scaleY": 1.03,
+        "kiboRig.scaleX": 0.985,
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 10
+          },
+          {
+            "t": 1.2,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 10,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": -10
+          },
+          {
+            "t": 1.2,
+            "v": -14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": -10,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": -6,
+        "browR.y": -6,
+        "browL.rotation": -6,
+        "browR.rotation": 6,
+        "blushL.opacity": 1,
+        "blushR.opacity": 1,
+        "blushL.scale": 1.18,
+        "blushR.scale": 1.18,
+        "lidLowerL.y": 18,
+        "lidLowerR.y": 18,
+        "eyeL.scaleY": 0.95,
+        "eyeR.scaleY": 0.95,
+        "mouthGroup.scaleX": 1.28,
+        "mouthGroup.scaleY": 1.2,
+        "haloGlow.opacity": 0.22
+      },
+      "osc": {
+        "kiboRig.y": {
+          "wave": "sine",
+          "amp": 1.8,
+          "freq": 1.6,
+          "phase": 0.25
+        },
+        "kiboRig.rotation": {
+          "wave": "sine",
+          "amp": 2.2,
+          "freq": 0.8
+        },
+        "tailGroup.rotation": {
+          "wave": "sine",
+          "amp": 9,
+          "freq": 1.6
+        }
+      }
+    },
+    "moodCurious": {
+      "duration": 2.6,
+      "loop": "loop",
+      "tracks": {
+        "kiboRig.rotation": [
+          {
+            "t": 0,
+            "v": 6.5
+          },
+          {
+            "t": 1.3,
+            "v": 8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.6,
+            "v": 6.5,
+            "ease": "inOutSine"
+          }
+        ],
+        "kiboRig.scaleY": 0.99,
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": -20
+          },
+          {
+            "t": 1.3,
+            "v": -16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.6,
+            "v": -20,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": -4,
+        "eyeL.scaleX": 1.06,
+        "eyeL.scaleY": 1.08,
+        "eyeR.scaleX": 1.06,
+        "eyeR.scaleY": 1.08,
+        "pupilL.scale": 1.14,
+        "pupilR.scale": 1.14,
+        "browL.y": -1,
+        "browL.rotation": 5,
+        "browR.y": -9,
+        "browR.rotation": -9,
+        "mouthGroup.scaleX": 0.72,
+        "mouthGroup.scaleY": 1.08
+      }
+    },
+    "moodSheepish": {
+      "duration": 2.4,
+      "loop": "loop",
+      "tracks": {
+        "kiboRig.scaleY": 0.955,
+        "kiboRig.scaleX": 1.04,
+        "kiboRig.y": 2,
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": -34
+          },
+          {
+            "t": 1.2,
+            "v": -38,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": -34,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 34
+          },
+          {
+            "t": 1.2,
+            "v": 38,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2.4,
+            "v": 34,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.rotation": -14,
+        "armR.rotation": 14,
+        "tailGroup.rotation": 18,
+        "browL.y": 1,
+        "browL.rotation": -15,
+        "browR.y": 1,
+        "browR.rotation": 15,
+        "blushL.opacity": 1,
+        "blushR.opacity": 1,
+        "blushL.scale": 1.15,
+        "blushR.scale": 1.15,
+        "lidUpperL.y": -35,
+        "lidUpperR.y": -35,
+        "irisL.y": 2.5,
+        "irisR.y": 2.5,
+        "mouthGroup.scaleX": 0.82,
+        "mouthGroup.rotation": -7
+      },
+      "osc": {
+        "kiboRig.rotation": {
+          "wave": "sine",
+          "amp": 2.6,
+          "freq": 0.45
+        }
+      }
+    },
+    "mouth_closed": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "mouthPath.d": "M -13 10 C -7 17, 7 17, 13 10 C 12.4 12.6, 7 16.2, 0 16.2 C -7 16.2, -12.4 12.6, -13 10 C -13 10, -13 10, -13 10 Z",
+        "mouthTongue.cy": 25
+      }
+    },
+    "mouth_ah": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "mouthPath.d": "M -16 9 C -8 11.5, 8 11.5, 16 9 C 16 20, 10 30, 0 30 C -10 30, -16 20, -16 9 C -16 9, -16 9, -16 9 Z",
+        "mouthTongue.cy": 29
+      }
+    },
+    "mouth_ee": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "mouthPath.d": "M -19 9 C -10 12.5, 10 12.5, 19 9 C 17 15.5, 10 21, 0 21 C -10 21, -17 15.5, -19 9 C -19 9, -19 9, -19 9 Z",
+        "mouthTongue.cy": 24
+      }
+    },
+    "mouth_oh": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "mouthPath.d": "M -10 8 C -6 4.5, 6 4.5, 10 8 C 13.5 15, 9 27, 0 27 C -9 27, -13.5 15, -10 8 C -10 8, -10 8, -10 8 Z",
+        "mouthTongue.cy": 27
+      }
+    },
+    "mouth_eh": {
+      "duration": 1,
+      "loop": "loop",
+      "tracks": {
+        "mouthPath.d": "M -14 10 C -7 12.5, 7 12.5, 14 10 C 14 17, 9 23.5, 0 23.5 C -9 23.5, -14 17, -14 10 C -14 10, -14 10, -14 10 Z",
+        "mouthTongue.cy": 26.5
+      }
+    },
+    "gPointLeft": {
+      "duration": 1.5,
+      "loop": "once",
+      "tracks": {
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": 80,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.4,
+            "v": 64,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": 74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.64,
+            "v": 66,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": 68,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.04
+          },
+          {
+            "t": 0.28,
+            "v": 0.17,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.4,
+            "v": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": 0.15,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.64,
+            "v": 0.12
+          },
+          {
+            "t": 1.12,
+            "v": 0.12
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.28,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pointRaysL.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.1,
+            "v": 1
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": 0,
+            "ease": "inQuad"
+          }
+        ],
+        "pointRaysL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -0.6
+          },
+          {
+            "t": 0.36,
+            "v": 0.18,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": -0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.54,
+            "v": 0.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6599999999999999,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.1,
+            "v": 0
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": -0.5,
+            "ease": "inQuad"
+          }
+        ],
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.28,
+            "v": 8,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.12,
+            "v": 8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": -8,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -6
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 3
+          },
+          {
+            "t": 0.28,
+            "v": -3,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.05,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": -0.04,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0
+          }
+        ],
+        "irisL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -1.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -1.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -1.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -1.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "faceGroup.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -5,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -2
+          },
+          {
+            "t": 1.15,
+            "v": -2
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -10,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gPointRight": {
+      "duration": 1.5,
+      "loop": "once",
+      "tracks": {
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": -80,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.4,
+            "v": -64,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": -74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.64,
+            "v": -66,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -68,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.04
+          },
+          {
+            "t": 0.28,
+            "v": 0.17,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.4,
+            "v": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": 0.15,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.64,
+            "v": 0.12
+          },
+          {
+            "t": 1.12,
+            "v": 0.12
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.28,
+            "v": 6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": 5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pointRaysR.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.1,
+            "v": 1
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": 0,
+            "ease": "inQuad"
+          }
+        ],
+        "pointRaysR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -0.6
+          },
+          {
+            "t": 0.36,
+            "v": 0.18,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.45999999999999996,
+            "v": -0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.54,
+            "v": 0.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6599999999999999,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.1,
+            "v": 0
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": -0.5,
+            "ease": "inQuad"
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.28,
+            "v": -8,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.12,
+            "v": -8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.28,
+            "v": 8,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": 6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": 6
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -3
+          },
+          {
+            "t": 0.28,
+            "v": 3,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.05,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": -0.04,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0
+          }
+        ],
+        "irisL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": 6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": 6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -1.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -1.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -1.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -1.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "faceGroup.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": 5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -5,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -2
+          },
+          {
+            "t": 1.15,
+            "v": -2
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 10,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": 8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gPointUp": {
+      "duration": 1.5,
+      "loop": "once",
+      "tracks": {
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.3,
+            "v": -124,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": -106,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.56,
+            "v": -118,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.68,
+            "v": -112,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -112
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0.24,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": 0.16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.56,
+            "v": 0.22
+          },
+          {
+            "t": 0.68,
+            "v": 0.18
+          },
+          {
+            "t": 1.12,
+            "v": 0.18
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": 10
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -8,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": -7
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pointRaysR.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 0
+          },
+          {
+            "t": 0.34,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.1,
+            "v": 1
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": 0,
+            "ease": "inQuad"
+          }
+        ],
+        "pointRaysR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": -0.6
+          },
+          {
+            "t": 0.38,
+            "v": 0.18,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.48,
+            "v": -0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.56,
+            "v": 0.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6799999999999999,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.1,
+            "v": 0
+          },
+          {
+            "t": 1.2400000000000002,
+            "v": -0.5,
+            "ease": "inQuad"
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -8,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.12,
+            "v": -8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 3,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.3,
+            "v": -10,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.46,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.56,
+            "v": -2,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.68,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 0.09,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.46,
+            "v": -0.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.62,
+            "v": 0.03
+          },
+          {
+            "t": 1.12,
+            "v": 0.03
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.3,
+            "v": -0.07,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.46,
+            "v": 0.02,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.62,
+            "v": -0.02
+          },
+          {
+            "t": 1.12,
+            "v": -0.02
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -4,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.12,
+            "v": -3
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.15,
+            "v": -6.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 2.5
+          },
+          {
+            "t": 1.15,
+            "v": 2.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 2.5
+          },
+          {
+            "t": 1.15,
+            "v": 2.5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "faceGroup.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -4,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -3
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -5
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 10,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": 8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -10,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.15,
+            "v": -8
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gWave": {
+      "duration": 1.7,
+      "loop": "once",
+      "tracks": {
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 10,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": -112,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.52,
+            "v": -78,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.72,
+            "v": -114,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.92,
+            "v": -80,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -112,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.32,
+            "v": -92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 0.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": 0.12
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 10,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": 9
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": -5,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": -4
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 12,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.32,
+            "v": 12
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 3,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.26,
+            "v": -12,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.5,
+            "v": -2.5,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.6,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.24,
+            "v": 0.07,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": -0.05,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.56,
+            "v": 0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.24,
+            "v": -0.06,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 0.05,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.56,
+            "v": -0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.72,
+            "v": -4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.32,
+            "v": -5
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -4,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": -4
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -5,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": -5
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": -12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.72,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": -12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.32,
+            "v": 6
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "blushL.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0.3
+          },
+          {
+            "t": 1.32,
+            "v": 0.3
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "blushR.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0.3
+          },
+          {
+            "t": 1.32,
+            "v": 0.3
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "waveSparkle.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.3,
+            "v": 1
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "waveSparkle.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": -0.5
+          },
+          {
+            "t": 0.4,
+            "v": 0.2,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.72,
+            "v": -0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.04,
+            "v": 0.16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.3,
+            "v": 0
+          },
+          {
+            "t": 1.5,
+            "v": -0.4
+          },
+          {
+            "t": 1.7,
+            "v": 0
+          }
+        ],
+        "waveSparkle.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": -10
+          },
+          {
+            "t": 1.04,
+            "v": 16,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.7,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gNod": {
+      "duration": 1,
+      "loop": "once",
+      "tracks": {
+        "faceGroup.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -2.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.26,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": -1.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.76,
+            "v": -0.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "bodyGroup.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0.015
+          },
+          {
+            "t": 0.26,
+            "v": -0.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0.012,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": -0.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.76,
+            "v": 0.005,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "bodyGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 0.02,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": -0.006,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 0.015,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.76,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ],
+        "lidUpperL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ],
+        "lidUpperR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": 2.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.46,
+            "v": -3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.62,
+            "v": 6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.82,
+            "v": -1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.46,
+            "v": 3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.62,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.82,
+            "v": 1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -2
+          },
+          {
+            "t": 0.26,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 1.5
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -2
+          },
+          {
+            "t": 0.26,
+            "v": 2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.58,
+            "v": 1.5
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gShrug": {
+      "duration": 1.2,
+      "loop": "once",
+      "tracks": {
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": 80,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 66,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.68,
+            "v": 74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 70
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": -80,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": -66,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.68,
+            "v": -74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": -70
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": -5
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 6,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 5
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 3,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.32,
+            "v": -5,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": -2
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.05,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.32,
+            "v": -0.07,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": -0.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": -0.04
+          },
+          {
+            "t": 1.06,
+            "v": 0.015,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 0.05,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.32,
+            "v": 0.07,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.5,
+            "v": 0.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0.04
+          },
+          {
+            "t": 1.06,
+            "v": -0.01,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 6,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 5
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "faceGroup.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.32,
+            "v": 3,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 2.5
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -7,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": -6
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -7,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": -6
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -9,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": -8
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 9,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 8
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.34,
+            "v": -16,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": -13
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.34,
+            "v": 16,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 13
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 3
+          },
+          {
+            "t": 0.9,
+            "v": 3
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 3
+          },
+          {
+            "t": 0.9,
+            "v": 3
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -3
+          },
+          {
+            "t": 0.9,
+            "v": -3
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -3
+          },
+          {
+            "t": 0.9,
+            "v": -3
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "mouthGroup.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 8,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.86,
+            "v": 7
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "gCheer": {
+      "duration": 1.45,
+      "loop": "once",
+      "tracks": {
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 4,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.44,
+            "v": -46,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.76,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.92,
+            "v": -11,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.08,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": -0.17,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.15,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.5,
+            "v": 0.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.76,
+            "v": -0.16,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.86,
+            "v": 0.06,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.08,
+            "v": -0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.24,
+            "v": 0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 0.18,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.28,
+            "v": -0.12,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.5,
+            "v": -0.03,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.76,
+            "v": 0.17,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.86,
+            "v": -0.05,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.08,
+            "v": 0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.24,
+            "v": -0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 0.12,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.44,
+            "v": -0.42,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.76,
+            "v": 0.14,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.92,
+            "v": -0.12
+          },
+          {
+            "t": 1.08,
+            "v": 0.04
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.44,
+            "v": -0.55,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.76,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.92,
+            "v": -0.15
+          },
+          {
+            "t": 1.08,
+            "v": 0
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": -10,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": 116,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.76,
+            "v": 92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.98,
+            "v": 110,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.18,
+            "v": 100,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 10,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.42,
+            "v": -116,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.76,
+            "v": -92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.98,
+            "v": -110,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.18,
+            "v": -100,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": -12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": -10
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 12,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": 10
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": -5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": -5
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0.1,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": 0.08
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 0.1,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.18,
+            "v": 0.08
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "footL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.44,
+            "v": -16,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.76,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "footR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.44,
+            "v": 16,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.76,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": -6
+          },
+          {
+            "t": 0.44,
+            "v": 18,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.8,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.14,
+            "v": 6
+          },
+          {
+            "t": 0.44,
+            "v": -18,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.8,
+            "v": -4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "eyeL.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -0.85,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.18,
+            "v": -0.85
+          },
+          {
+            "t": 1.3,
+            "v": 0,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "eyeR.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": -0.85,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.18,
+            "v": -0.85
+          },
+          {
+            "t": 1.3,
+            "v": 0,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -7,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.16,
+            "v": -6
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -7,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.16,
+            "v": -6
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "blushL.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0.35
+          },
+          {
+            "t": 1.16,
+            "v": 0.35
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "blushR.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0.35
+          },
+          {
+            "t": 1.16,
+            "v": 0.35
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ],
+        "haloGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.44,
+            "v": 0.8,
+            "ease": "outSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "confetti.rate": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": 46,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.6,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.84,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.45,
+            "v": 0
+          }
+        ]
+      },
+      "osc": {
+        "tailGroup.rotation": {
+          "wave": "sine",
+          "amp": 16,
+          "freq": 2.6
+        }
+      },
+      "oscEnvelope": {
+        "in": 0.15,
+        "out": 0.35
+      }
+    },
+    "gThink": {
+      "duration": 2,
+      "loop": "once",
+      "tracks": {
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 8,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.36,
+            "v": -74,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -62,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.84,
+            "v": -74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.08,
+            "v": -62,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.32,
+            "v": -74,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.56,
+            "v": -66,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.4,
+            "v": 7,
+            "ease": "outBack"
+          },
+          {
+            "t": 1,
+            "v": 8.5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.56,
+            "v": 7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.04,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.36,
+            "v": 0.03,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.56,
+            "v": -0.02,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.56,
+            "v": -0.02
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": 0.04,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.36,
+            "v": -0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.56,
+            "v": 0.02,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.56,
+            "v": 0.02
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.6,
+            "v": 6.5
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 6.5,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.6,
+            "v": 6.5
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -6,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.6,
+            "v": -6
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -6,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.6,
+            "v": -6
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "lidUpperL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": 14
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "lidUpperR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 11,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": 11
+          },
+          {
+            "t": 1.9,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 2,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": 2
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 9,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": 9
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": -6
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -9,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": -9
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": -22,
+            "ease": "outBack"
+          },
+          {
+            "t": 1,
+            "v": -18,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": -22,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.36,
+            "v": -6,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": -8
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "mouthGroup.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -0.25,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": -0.25
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "mouthGroup.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 4,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.6,
+            "v": 4
+          },
+          {
+            "t": 2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "thinkGroup.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.6,
+            "v": 1
+          },
+          {
+            "t": 1.8,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 2,
+            "v": 0
+          }
+        ],
+        "thinkGroup.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": -0.6
+          },
+          {
+            "t": 0.52,
+            "v": 0.08,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": 0
+          },
+          {
+            "t": 1.8,
+            "v": -0.4,
+            "ease": "inQuad"
+          },
+          {
+            "t": 2,
+            "v": 0
+          }
+        ],
+        "thinkGroup.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.5,
+            "v": 0
+          },
+          {
+            "t": 1.1,
+            "v": -5,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.6,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0
+          }
+        ],
+        "thinkDot1.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.5,
+            "v": 0
+          },
+          {
+            "t": 0.75,
+            "v": 0.3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.25,
+            "v": 0.3,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.5,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0
+          }
+        ],
+        "thinkDot2.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.62,
+            "v": 0
+          },
+          {
+            "t": 0.87,
+            "v": 0.25,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.12,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.37,
+            "v": 0.25,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.62,
+            "v": 0,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 2,
+            "v": 0
+          }
+        ],
+        "thinkSpinner.stroke.trimOffset": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 0
+          },
+          {
+            "t": 1.8,
+            "v": 1.5,
+            "ease": "linear"
+          },
+          {
+            "t": 2,
+            "v": 1.5
+          }
+        ]
+      }
+    },
+    "gSurprise": {
+      "duration": 1.2,
+      "loop": "once",
+      "tracks": {
+        "pokeRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 2,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.2,
+            "v": -18,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -14,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.98,
+            "v": -2,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "pokeRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": -0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.2,
+            "v": 0.17,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": -0.1,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1,
+            "v": 0.03,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pokeRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.2,
+            "v": -0.12,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -0.08,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.86,
+            "v": 0.1,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1,
+            "v": -0.02,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "groundShadow.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -0.24,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -0.2
+          },
+          {
+            "t": 0.86,
+            "v": 0.06,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 64,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": 54,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "armR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -64,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -54,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.9,
+            "v": -20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earL.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 20,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": 15,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "earR.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": -20,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.6,
+            "v": -15,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "eyeL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0.16,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 0.13
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "eyeR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0.16,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": 0.13
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pupilL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": -0.36
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "pupilR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.4,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": -0.36
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisBaseL.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.2,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": -0.18
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "irisBaseR.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.12,
+            "v": -0.2,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": -0.18
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browL.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -11,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": -9
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "browR.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -11,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.7,
+            "v": -9
+          },
+          {
+            "t": 1.1,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "haloGlow.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 0.42,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": 0.3
+          },
+          {
+            "t": 1.2,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "surpriseMarks.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.7,
+            "v": 1
+          },
+          {
+            "t": 0.96,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ],
+        "surpriseMarks.scale": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -0.3
+          },
+          {
+            "t": 0.24,
+            "v": 0.15,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.44,
+            "v": -0.04,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.7,
+            "v": 0
+          },
+          {
+            "t": 0.96,
+            "v": -0.3,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.2,
+            "v": 0
+          }
+        ]
+      }
+    },
+    "gaspO": {
+      "duration": 1,
+      "loop": "once",
+      "tracks": {
+        "mouthPath.d": "M -9 9 C -5 4, 5 4, 9 9 C 12 16, 9 26, 0 26 C -9 26, -12 16, -9 9 C -9 9, -9 9, -9 9 Z",
+        "mouthTongue.cy": 26
+      }
+    },
+    "gaspGrin": {
+      "duration": 1.3,
+      "loop": "once",
+      "tracks": {
+        "mouthPath.d": "M -19 7 C -9 10, 9 10, 19 7 C 20 20, 13 30, 0 30 C -13 30, -20 20, -19 7 C -19 7, -19 7, -19 7 Z",
+        "mouthTongue.cy": 28,
+        "eyesOpen.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.16,
+            "v": 1
+          },
+          {
+            "t": 0.22,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.18,
+            "v": 0
+          },
+          {
+            "t": 1.24,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.3,
+            "v": 1
+          }
+        ],
+        "eyesHappy.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outQuad"
+          },
+          {
+            "t": 1.16,
+            "v": 1
+          },
+          {
+            "t": 1.24,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 1.3,
+            "v": 0
+          }
+        ]
+      }
+    },
+    "accentHop": {
+      "duration": 0.4,
+      "loop": "once",
+      "tracks": {
+        "kiboRig.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.05,
+            "v": 1.5,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.16,
+            "v": -7,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.34,
+            "v": -1,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.4,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "kiboRig.scaleY": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.05,
+            "v": -0.04,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.14,
+            "v": 0.04,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": -0.035,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.4,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "kiboRig.scaleX": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.05,
+            "v": 0.04,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.14,
+            "v": -0.03,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.28,
+            "v": 0.035,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.4,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ]
+      }
+    },
+    "blink": {
+      "duration": 0.24,
+      "loop": "once",
+      "tracks": {
+        "lidUpperL.y": [
+          {
+            "t": 0,
+            "v": -48
+          },
+          {
+            "t": 0.085,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.125,
+            "v": -2
+          },
+          {
+            "t": 0.24,
+            "v": -48,
+            "ease": "outSine"
+          }
+        ],
+        "lidUpperR.y": [
+          {
+            "t": 0,
+            "v": -48
+          },
+          {
+            "t": 0.085,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.125,
+            "v": -2
+          },
+          {
+            "t": 0.24,
+            "v": -48,
+            "ease": "outSine"
+          }
+        ],
+        "lidLowerL.y": [
+          {
+            "t": 0,
+            "v": 30
+          },
+          {
+            "t": 0.105,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.24,
+            "v": 30,
+            "ease": "outSine"
+          }
+        ],
+        "lidLowerR.y": [
+          {
+            "t": 0,
+            "v": 30
+          },
+          {
+            "t": 0.105,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.24,
+            "v": 30,
+            "ease": "outSine"
+          }
+        ]
+      }
+    },
+    "blinkDouble": {
+      "duration": 0.52,
+      "loop": "once",
+      "tracks": {
+        "lidUpperL.y": [
+          {
+            "t": 0,
+            "v": -48
+          },
+          {
+            "t": 0.085,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.125,
+            "v": -2
+          },
+          {
+            "t": 0.24,
+            "v": -48,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.36500000000000005,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.405,
+            "v": -2
+          },
+          {
+            "t": 0.52,
+            "v": -48,
+            "ease": "outSine"
+          }
+        ],
+        "lidUpperR.y": [
+          {
+            "t": 0,
+            "v": -48
+          },
+          {
+            "t": 0.085,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.125,
+            "v": -2
+          },
+          {
+            "t": 0.24,
+            "v": -48,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.36500000000000005,
+            "v": -2,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.405,
+            "v": -2
+          },
+          {
+            "t": 0.52,
+            "v": -48,
+            "ease": "outSine"
+          }
+        ],
+        "lidLowerL.y": [
+          {
+            "t": 0,
+            "v": 30
+          },
+          {
+            "t": 0.105,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.24,
+            "v": 30,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.385,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": 30,
+            "ease": "outSine"
+          }
+        ],
+        "lidLowerR.y": [
+          {
+            "t": 0,
+            "v": 30
+          },
+          {
+            "t": 0.105,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.24,
+            "v": 30,
+            "ease": "outSine"
+          },
+          {
+            "t": 0.385,
+            "v": 20,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.52,
+            "v": 30,
+            "ease": "outSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "talk": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "smooth": 0.045,
+        "note": "Voice loudness 0..1, set every frame (e.g. 30-60 Hz RMS of the narration). 0 = mouth closed in a small smile."
+      },
+      "mood": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 3,
+        "note": "0 neutral, 1 delighted, 2 curious, 3 sheepish (rounded; changes blend over ~0.45 s)"
+      },
+      "lookX": {
+        "type": "number",
+        "default": 0,
+        "min": -1,
+        "max": 1,
+        "note": "Gaze -1 (screen left) .. 1 (screen right) when no pointer is present"
+      },
+      "lookY": {
+        "type": "number",
+        "default": 0,
+        "min": -1,
+        "max": 1,
+        "note": "Gaze -1 (up) .. 1 (down) when no pointer is present"
+      },
+      "followPointer": {
+        "type": "bool",
+        "default": true,
+        "note": "When true and a pointer is present, eyes and head follow it instead of lookX/lookY"
+      },
+      "wave": {
+        "type": "trigger",
+        "note": "Play the wave gesture; interrupts any gesture in progress"
+      },
+      "pointLeft": {
+        "type": "trigger",
+        "note": "Play the pointLeft gesture; interrupts any gesture in progress"
+      },
+      "pointRight": {
+        "type": "trigger",
+        "note": "Play the pointRight gesture; interrupts any gesture in progress"
+      },
+      "pointUp": {
+        "type": "trigger",
+        "note": "Play the pointUp gesture; interrupts any gesture in progress"
+      },
+      "nod": {
+        "type": "trigger",
+        "note": "Play the nod gesture; interrupts any gesture in progress"
+      },
+      "shrug": {
+        "type": "trigger",
+        "note": "Play the shrug gesture; interrupts any gesture in progress"
+      },
+      "cheer": {
+        "type": "trigger",
+        "note": "Play the cheer gesture; interrupts any gesture in progress"
+      },
+      "think": {
+        "type": "trigger",
+        "note": "Play the think gesture; interrupts any gesture in progress"
+      },
+      "surprise": {
+        "type": "trigger",
+        "note": "Play the surprise gesture; interrupts any gesture in progress"
+      }
+    },
+    "layers": [
+      {
+        "name": "ambient",
+        "initial": "alive",
+        "states": {
+          "alive": {
+            "clip": "breathe"
+          }
+        },
+        "transitions": []
+      },
+      {
+        "name": "mood",
+        "initial": "neutral",
+        "states": {
+          "neutral": {},
+          "delighted": {
+            "clip": "moodDelighted"
+          },
+          "curious": {
+            "clip": "moodCurious"
+          },
+          "sheepish": {
+            "clip": "moodSheepish"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "neutral",
+            "when": "round(mood) == 0",
+            "duration": 0.45,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "delighted",
+            "when": "round(mood) == 1",
+            "duration": 0.4,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "curious",
+            "when": "round(mood) == 2",
+            "duration": 0.45,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "sheepish",
+            "when": "round(mood) == 3",
+            "duration": 0.5,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      {
+        "name": "viseme",
+        "initial": "ah",
+        "states": {
+          "ah": {
+            "blend": {
+              "input": "talk",
+              "clips": [
+                {
+                  "clip": "mouth_closed",
+                  "at": 0
+                },
+                {
+                  "clip": "mouth_ah",
+                  "at": 1
+                }
+              ]
+            }
+          },
+          "ee": {
+            "blend": {
+              "input": "talk",
+              "clips": [
+                {
+                  "clip": "mouth_closed",
+                  "at": 0
+                },
+                {
+                  "clip": "mouth_ee",
+                  "at": 1
+                }
+              ]
+            }
+          },
+          "oh": {
+            "blend": {
+              "input": "talk",
+              "clips": [
+                {
+                  "clip": "mouth_closed",
+                  "at": 0
+                },
+                {
+                  "clip": "mouth_oh",
+                  "at": 1
+                }
+              ]
+            }
+          },
+          "eh": {
+            "blend": {
+              "input": "talk",
+              "clips": [
+                {
+                  "clip": "mouth_closed",
+                  "at": 0
+                },
+                {
+                  "clip": "mouth_eh",
+                  "at": 1
+                }
+              ]
+            }
+          }
+        },
+        "transitions": [
+          {
+            "from": "ah",
+            "to": "ee",
+            "after": [
+              0.09,
+              0.22
+            ],
+            "duration": 0.09,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "ah",
+            "to": "oh",
+            "after": [
+              0.09,
+              0.24
+            ],
+            "duration": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "ee",
+            "to": "oh",
+            "after": [
+              0.09,
+              0.22
+            ],
+            "duration": 0.09,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "ee",
+            "to": "eh",
+            "after": [
+              0.09,
+              0.24
+            ],
+            "duration": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "oh",
+            "to": "eh",
+            "after": [
+              0.09,
+              0.22
+            ],
+            "duration": 0.09,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "oh",
+            "to": "ah",
+            "after": [
+              0.09,
+              0.24
+            ],
+            "duration": 0.1,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "eh",
+            "to": "ah",
+            "after": [
+              0.09,
+              0.22
+            ],
+            "duration": 0.09,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "eh",
+            "to": "ee",
+            "after": [
+              0.09,
+              0.24
+            ],
+            "duration": 0.1,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      {
+        "name": "gesture",
+        "mode": "add",
+        "initial": "none",
+        "states": {
+          "none": {},
+          "wave": {
+            "clip": "gWave",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "wave"
+              }
+            ]
+          },
+          "pointLeft": {
+            "clip": "gPointLeft",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "pointLeft"
+              }
+            ]
+          },
+          "pointRight": {
+            "clip": "gPointRight",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "pointRight"
+              }
+            ]
+          },
+          "pointUp": {
+            "clip": "gPointUp",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "pointUp"
+              }
+            ]
+          },
+          "nod": {
+            "clip": "gNod",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "nod"
+              }
+            ]
+          },
+          "shrug": {
+            "clip": "gShrug",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "shrug"
+              }
+            ]
+          },
+          "cheer": {
+            "clip": "gCheer",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "cheer"
+              }
+            ]
+          },
+          "think": {
+            "clip": "gThink",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "think"
+              }
+            ]
+          },
+          "surprise": {
+            "clip": "gSurprise",
+            "onEnter": [
+              {
+                "emit": "gesture",
+                "data": "surprise"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "wave",
+            "when": "wave",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "wave",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "pointLeft",
+            "when": "pointLeft",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "pointLeft",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "pointRight",
+            "when": "pointRight",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "pointRight",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "pointUp",
+            "when": "pointUp",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "pointUp",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "nod",
+            "when": "nod",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "nod",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "shrug",
+            "when": "shrug",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "shrug",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "cheer",
+            "when": "cheer",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "cheer",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "think",
+            "when": "think",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "think",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "*",
+            "to": "surprise",
+            "when": "surprise",
+            "duration": 0.12,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "surprise",
+            "to": "none",
+            "onDone": true,
+            "duration": 0.22,
+            "ease": "inOutSine"
+          }
+        ]
+      },
+      {
+        "name": "accent",
+        "mode": "add",
+        "initial": "rest",
+        "states": {
+          "rest": {},
+          "hop": {
+            "clip": "accentHop"
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "hop",
+            "when": "talk > 0.72 && is(\"gesture\", \"none\")",
+            "after": 0.8,
+            "duration": 0.05
+          },
+          {
+            "from": "hop",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.08
+          }
+        ]
+      },
+      {
+        "name": "gasp",
+        "initial": "none",
+        "states": {
+          "none": {},
+          "o": {
+            "clip": "gaspO"
+          },
+          "grin": {
+            "clip": "gaspGrin"
+          }
+        },
+        "transitions": [
+          {
+            "from": "*",
+            "to": "o",
+            "when": "surprise",
+            "duration": 0.08
+          },
+          {
+            "from": "*",
+            "to": "grin",
+            "when": "cheer",
+            "duration": 0.12
+          },
+          {
+            "from": [
+              "o",
+              "grin"
+            ],
+            "to": "none",
+            "onDone": true,
+            "duration": 0.18
+          },
+          {
+            "from": "o",
+            "to": "none",
+            "when": "wave || pointLeft || pointRight || pointUp || nod || shrug || cheer || think",
+            "duration": 0.14
+          },
+          {
+            "from": "grin",
+            "to": "none",
+            "when": "wave || pointLeft || pointRight || pointUp || nod || shrug || think || surprise",
+            "duration": 0.066
+          }
+        ]
+      },
+      {
+        "name": "blink",
+        "initial": "open",
+        "states": {
+          "open": {},
+          "blink": {
+            "clip": "blink"
+          },
+          "double": {
+            "clip": "blinkDouble"
+          }
+        },
+        "transitions": [
+          {
+            "from": "open",
+            "to": "blink",
+            "after": [
+              1.6,
+              4.4
+            ],
+            "when": "!is(\"gesture\", \"cheer\")",
+            "duration": 0.055
+          },
+          {
+            "from": "open",
+            "to": "double",
+            "after": [
+              5.5,
+              11
+            ],
+            "when": "!is(\"gesture\", \"cheer\")",
+            "duration": 0.055
+          },
+          {
+            "from": [
+              "blink",
+              "double"
+            ],
+            "to": "open",
+            "onDone": true,
+            "duration": 0.055
+          }
+        ]
+      }
+    ],
+    "listeners": []
+  },
+  "bindings": [
+    {
+      "mode": "add",
+      "target": "irisL.x",
+      "expr": "followPointer && pointer.present ? lookX(\"eyeL\", 7.5, 280) : clamp(lookX, -1, 1) * 7.5",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "mode": "add",
+      "target": "irisL.y",
+      "expr": "followPointer && pointer.present ? lookY(\"eyeL\", 6.5, 280) : clamp(lookY, -1, 1) * 6.5",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "mode": "add",
+      "target": "irisR.x",
+      "expr": "followPointer && pointer.present ? lookX(\"eyeR\", 7.5, 280) : clamp(lookX, -1, 1) * 7.5",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "mode": "add",
+      "target": "irisR.y",
+      "expr": "followPointer && pointer.present ? lookY(\"eyeR\", 6.5, 280) : clamp(lookY, -1, 1) * 6.5",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "mode": "add",
+      "target": "faceGroup.x",
+      "expr": "followPointer && pointer.present ? lookX(\"faceGroup\", 8, 320) : clamp(lookX, -1, 1) * 8",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.15
+      }
+    },
+    {
+      "mode": "add",
+      "target": "faceGroup.y",
+      "expr": "followPointer && pointer.present ? lookY(\"faceGroup\", 5, 320) : clamp(lookY, -1, 1) * 5",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.15
+      }
+    },
+    {
+      "mode": "add",
+      "target": "bodyGroup.rotation",
+      "expr": "(followPointer && pointer.present ? lookX(\"bodyGroup\", 9, 340) : clamp(lookX, -1, 1) * 9) * 0.6",
+      "weight": "clamp(1 - mix(\"gesture\", \"pointLeft\") - mix(\"gesture\", \"pointRight\") - mix(\"gesture\", \"pointUp\") - mix(\"gesture\", \"think\") - 0.5 * mix(\"gesture\", \"shrug\"), 0, 1)",
+      "spring": {
+        "smooth": 0.26
+      },
+      "clamp": [
+        -7,
+        7
+      ]
+    },
+    {
+      "mode": "add",
+      "target": "faceGroup.y",
+      "expr": "2.6 * talk",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "mode": "add",
+      "target": "bodyGroup.scaleY",
+      "expr": "0.03 * talk",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "mode": "add",
+      "target": "bodyGroup.scaleX",
+      "expr": "-0.014 * talk",
+      "spring": {
+        "smooth": 0.07
+      }
+    },
+    {
+      "mode": "add",
+      "target": "bodyGroup.rotation",
+      "expr": "talk * 3.2 * noise(time * 1.1)",
+      "spring": {
+        "smooth": 0.18
+      },
+      "clamp": [
+        -3.2,
+        3.2
+      ]
+    },
+    {
+      "mode": "add",
+      "target": "browL.y",
+      "expr": "-2.2 * talk",
+      "spring": {
+        "smooth": 0.08
+      }
+    },
+    {
+      "mode": "add",
+      "target": "browR.y",
+      "expr": "-2.2 * talk",
+      "spring": {
+        "smooth": 0.08
+      }
+    },
+    {
+      "mode": "add",
+      "target": "earL.rotation",
+      "expr": "prop(\"bodyGroup.rotation\")",
+      "spring": {
+        "stiffness": 105,
+        "damping": 8
+      },
+      "output": "lag",
+      "gain": 1.15
+    },
+    {
+      "mode": "add",
+      "target": "earR.rotation",
+      "expr": "prop(\"bodyGroup.rotation\")",
+      "spring": {
+        "stiffness": 100,
+        "damping": 7.8
+      },
+      "output": "lag",
+      "gain": 1.15
+    },
+    {
+      "mode": "add",
+      "target": "earL.rotation",
+      "expr": "-prop(\"faceGroup.y\") * 2.2",
+      "spring": {
+        "stiffness": 120,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 1
+    },
+    {
+      "mode": "add",
+      "target": "earR.rotation",
+      "expr": "prop(\"faceGroup.y\") * 2.2",
+      "spring": {
+        "stiffness": 112,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 1
+    },
+    {
+      "mode": "add",
+      "target": "earL.rotation",
+      "expr": "prop(\"pokeRig.y\") * 0.45",
+      "spring": {
+        "stiffness": 90,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 1,
+      "clamp": [
+        -30,
+        30
+      ]
+    },
+    {
+      "mode": "add",
+      "target": "earR.rotation",
+      "expr": "-prop(\"pokeRig.y\") * 0.45",
+      "spring": {
+        "stiffness": 86,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 1,
+      "clamp": [
+        -30,
+        30
+      ]
+    },
+    {
+      "mode": "add",
+      "target": "headTuft.rotation",
+      "expr": "prop(\"bodyGroup.rotation\") + prop(\"pokeRig.rotation\") + prop(\"faceGroup.y\") * 1.5",
+      "spring": {
+        "stiffness": 82,
+        "damping": 6.8
+      },
+      "output": "lag",
+      "gain": 1.6
+    },
+    {
+      "mode": "add",
+      "target": "tailGroup.rotation",
+      "expr": "prop(\"bodyGroup.rotation\") + prop(\"pokeRig.y\") * 0.4",
+      "spring": {
+        "stiffness": 76,
+        "damping": 7
+      },
+      "output": "lag",
+      "gain": 1.2
+    }
+  ]
+}

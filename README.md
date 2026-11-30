@@ -45,6 +45,20 @@ can use it. There is a [three-screen onboarding](examples/mascot/mascot-onboardi
 </tr>
 </table>
 
+<table>
+<tr>
+<td width="300"><img src="docs/media/mascot-presenter.gif" width="280" alt="The mascot talking, waving, pointing to the side and cheering"></td>
+<td>
+
+**Kibo can also host.** The [presenter](examples/mascot/mascot-presenter.wisp.json) version takes one
+number, `talk`, from 0 to 1. Feed it the loudness of any voice and the mouth, the body and the ears follow
+along. Nine gestures are triggers: wave, point left, right or up, nod, shrug, cheer, think and surprise.
+The artboard is transparent, so it sits on top of a product tour, a video or your own page.
+
+</td>
+</tr>
+</table>
+
 ### Onboarding for your app
 
 <table>

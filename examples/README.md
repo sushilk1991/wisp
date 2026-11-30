@@ -9,7 +9,7 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 
 ## Kibo, a mascot you create once (`examples/mascot/`)
 
-One mascot defined as a component with seven moods (idle, wave, think, cheer, sulk, sleep, surprise), eyes that follow the pointer and a poke reaction. `mascot.wisp.json` is the mascot on its own, `mascot-everywhere.wisp.json` places four independent copies on Welcome, Syncing, Complete and Offline cards, and `mascot-onboarding.wisp.json` uses it across a three-screen onboarding. Try the mood inputs, move the pointer, click a mascot. Shows components with input mappings and one state machine reused many times.
+One mascot defined as a component with seven moods (idle, wave, think, cheer, sulk, sleep, surprise), eyes that follow the pointer and a poke reaction. `mascot.wisp.json` is the mascot on its own, `mascot-everywhere.wisp.json` places four independent copies on Welcome, Syncing, Complete and Offline cards, and `mascot-onboarding.wisp.json` uses it across a three-screen onboarding. `mascot-presenter.wisp.json` is Kibo as a host: a `talk` input (0..1) that follows a voice's loudness, nine gesture triggers and a transparent artboard. Try the mood inputs, move the pointer, click a mascot. Shows components with input mappings and one state machine reused many times.
 
 ## Sparrow instrument cluster (`examples/cluster/cluster.wisp.json`)
 
