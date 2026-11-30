@@ -226,6 +226,13 @@ test("landing at 390 px: 44 px tap targets, stacked comparison, lamp test surviv
       .filter((t) => t.h < 44));
   expect(small, "tap targets under 44 px").toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // The comparison's display figures stay on one line inside their cards on a phone.
+  const figures = await page.locator(".stat-fig b").evaluateAll((els) => els.map((e) => {
+    const r = e.getBoundingClientRect(), card = e.closest(".stat")!.getBoundingClientRect();
+    return { text: e.textContent, lines: Math.round(r.height / parseFloat(getComputedStyle(e).lineHeight)), inside: r.right <= card.right - 8 && r.left >= card.left };
+  }));
+  expect(figures.length).toBe(4);
+  for (const f of figures) expect(f, String(f.text)).toMatchObject({ lines: 1, inside: true });
   // The comparison table is one card per row, with no sideways scroll.
   const table = page.locator(".table-scroll");
   await table.scrollIntoViewIfNeeded();
@@ -359,6 +366,83 @@ test("landing keyboard: the UI kit and the lamp take Enter and Space", async ({ 
   await lamp.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => input("lamp", "on")).toBe(true);
+});
+
+/**
+ * Rows of sibling cards. Each group lists the cards; cards whose tops are within 2 px form one row.
+ * `inner` names parts that must line up across a row (their top, or their bottom for `pin`).
+ */
+const CARD_ROWS: { name: string; cards: string; inner?: { sel: string; edge: "top" | "bottom" }[] }[] = [
+  { name: "steps", cards: ".steps > .step", inner: [{ sel: ":scope > h3", edge: "top" }] },
+  { name: "lamp", cards: ".lamp-layout > *" },
+  { name: "start", cards: ".start-grid > .start-card", inner: [{ sel: ":scope > h3", edge: "top" }, { sel: ":scope > .copyable", edge: "top" }] },
+  { name: "platforms", cards: ".platform-cards > li", inner: [{ sel: ":scope > h3", edge: "top" }, { sel: ".measure b", edge: "top" }] },
+  { name: "compare", cards: "#compare .compare > *" },
+  { name: "stats", cards: "#compare .stats > .stat", inner: [{ sel: ".stat-fig b", edge: "top" }, { sel: ":scope > p:last-child", edge: "top" }] },
+  { name: "examples", cards: "#bento > .tile", inner: [{ sel: "h3", edge: "top" }, { sel: ".tile-foot", edge: "bottom" }] },
+];
+
+test("landing card rows: at 1280 and 1920 px every row of cards shares a top and a bottom, with no holes", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("./");
+  await page.waitForFunction(() => !!(window as LandingWindow).__wisp?.player, null, { timeout: 30_000 });
+  for (const width of [1280, 1920]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await mountEverything(page);
+    await page.waitForTimeout(300);
+    const found = await page.evaluate((groups) => {
+      const problems: string[] = [];
+      const label = (el: Element) => (el.id || el.querySelector("h3")?.textContent || el.className || el.tagName).toString().trim().slice(0, 40);
+      // Vertical holes inside a card: the largest gap between consecutive in-flow children.
+      const biggestGap = (el: Element): number => {
+        const kids = [...el.children].filter((k) => (k as HTMLElement).offsetParent !== null && getComputedStyle(k).position !== "absolute");
+        let gap = 0;
+        const box = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        let y = box.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop);
+        for (const k of kids) {
+          const r = k.getBoundingClientRect();
+          gap = Math.max(gap, r.top - y);
+          y = Math.max(y, r.bottom);
+        }
+        return Math.max(gap, box.bottom - parseFloat(cs.borderBottomWidth) - parseFloat(cs.paddingBottom) - y);
+      };
+      for (const g of groups) {
+        const cards = [...document.querySelectorAll(g.cards)].filter((c) => (c as HTMLElement).offsetParent !== null);
+        if (cards.length < 2) problems.push(`${g.name}: ${cards.length} cards found for ${g.cards}`);
+        const rows: Element[][] = [];
+        for (const c of cards) {
+          const top = c.getBoundingClientRect().top;
+          const row = rows.find((r) => Math.abs(r[0]!.getBoundingClientRect().top - top) <= 2);
+          if (row) row.push(c); else rows.push([c]);
+        }
+        for (const row of rows) {
+          for (const c of row) {
+            const inside = c.querySelector(":scope > .tile-body") ?? c;
+            // Code blocks hold inline text, not boxes; their spare room is part of the code panel.
+            if (inside.tagName === "PRE") continue;
+            const gap = Math.round(biggestGap(inside));
+            if (gap > 48) problems.push(`${g.name}: "${label(c)}" has a ${gap} px hole`);
+          }
+          if (row.length < 2) continue;
+          const spread = (f: (e: Element) => number) => { const v = row.map(f); return Math.round(Math.max(...v) - Math.min(...v)); };
+          const names = row.map(label).join(" | ");
+          const tops = spread((c) => c.getBoundingClientRect().top);
+          const bottoms = spread((c) => c.getBoundingClientRect().bottom);
+          if (tops > 1) problems.push(`${g.name}: tops differ by ${tops} px in [${names}]`);
+          if (bottoms > 1) problems.push(`${g.name}: bottoms differ by ${bottoms} px in [${names}]`);
+          for (const part of g.inner ?? []) {
+            const els = row.map((c) => c.querySelector(part.sel));
+            if (els.some((e) => !e)) { problems.push(`${g.name}: "${part.sel}" missing in a card of [${names}]`); continue; }
+            const d = spread((c) => els[row.indexOf(c)]!.getBoundingClientRect()[part.edge]);
+            if (d > 1) problems.push(`${g.name}: ${part.sel} ${part.edge}s differ by ${d} px in [${names}]`);
+          }
+        }
+      }
+      return problems;
+    }, CARD_ROWS);
+    expect(found, `${width}px`).toEqual([]);
+  }
 });
 
 test("full-page screenshots at 390, 768, 1280 and 1920 px", async ({ page }) => {

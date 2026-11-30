@@ -50,12 +50,12 @@ code { white-space: nowrap; font-family: var(--mono); font-size: 0.88em; backgro
 .skip:focus { left: 12px; }
 
 .eyebrow {
-  margin: 0 0 0.7rem; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--kibo-deep);
+  margin: 0 0 0.9rem; font-size: 0.86rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--kibo-deep);
 }
 h1, h2, h3 { line-height: 1.08; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
-h2 { font-size: clamp(1.9rem, 4vw, 3rem); font-weight: 850; }
+h2 { font-size: clamp(2.2rem, 5.4vw, 4rem); font-weight: 900; letter-spacing: -0.035em; line-height: 1; }
 h3 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
-.sub { color: var(--ink-2); font-size: 1.08rem; max-width: 44rem; margin: 0.9rem 0 0; text-wrap: pretty; }
+.sub { color: var(--ink-2); font-size: clamp(1.08rem, 1.5vw, 1.25rem); max-width: 46rem; margin: 1.1rem 0 0; text-wrap: pretty; }
 
 /* ── buttons ─────────────────────────────────────────────────────────── */
 .btn {
@@ -133,41 +133,51 @@ h3 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; }
 
 /* ── bands and section heads ─────────────────────────────────────────── */
 section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
-.band { background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+/* Full-width bands with real contrast, so each section announces itself: white, cream, one dark ink
+   band for the comparison, and a coral band to finish on. */
+.band { background: var(--paper); }
+.band-white { background: #fff; }
+.band-cream { background: var(--cream); }
+.band-coral { background: var(--kibo-soft); }
+.band-dark { background: var(--ink); color: #fbeee2; }
+.band-white + .band-white, .band-cream + .band-cream { border-top: 1px solid var(--line); }
 .section-head { margin-bottom: clamp(28px, 4vw, 48px); }
 
 /* ── what you can ask for ────────────────────────────────────────────── */
-.bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; grid-auto-flow: row dense; }
+/* Rows hold like with like: the mascot across the full width, the two phone screens side by side, then
+   landscape pieces in pairs with equal 16:9 media boxes. Inside a card the body is two groups, what it is
+   at the top and how to drive it pinned to the bottom, so a row's controls and links share lines. */
+.bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .tile {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
   display: flex; flex-direction: column; box-shadow: var(--shadow-sm); min-width: 0;
 }
-.tile-wide { grid-column: span 2; }
-.tile-phone { grid-column: span 1; grid-row: span 2; }
-.tile-small { grid-column: span 1; }
-.tile-stage { position: relative; background: var(--cream); border-bottom: 1px solid var(--line); }
+.tile-feature { grid-column: 1 / -1; }
+.tile-stage { position: relative; background: var(--cream); aspect-ratio: 16 / 9; flex: 0 0 auto; }
 .tile-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The recap navigates on sideways swipes; vertical drags still scroll the page. */
 #piece-recap canvas { touch-action: pan-y; }
-/* A phone is sized from its width at every breakpoint, rounded on all four corners and centred in its
-   stage. The stage takes any spare height in the card (a phone spans two grid rows on wide screens);
-   the canvas box always has the artboard's ratio, so nothing is letterboxed inside the frame. */
-.tile-phone .tile-stage { background: #f3e6d8; padding: 24px 0; display: grid; place-items: center; flex: 1 1 auto; }
+/* A phone is sized from its width, rounded on all four corners and centred in its stage; the canvas box
+   has the artboard's ratio, so nothing is letterboxed inside the frame. */
+.tile-phone .tile-stage { aspect-ratio: auto; background: #f3e6d8; padding: 26px 30px; display: grid; place-items: center; }
 .tile-phone .tile-stage > canvas {
-  position: relative; inset: auto; width: min(86%, 280px); height: auto; aspect-ratio: 390 / 844;
+  position: relative; inset: auto; width: 220px; height: auto; aspect-ratio: 390 / 844;
   border-radius: 28px; box-shadow: 0 0 0 6px #2a1a14, 0 16px 28px -14px rgba(42, 26, 20, 0.55);
 }
-.tile-phone .tile-body { flex: 0 0 auto; }
-.tile-stage.kit { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; background: #f6f8fb; }
+.tile-stage.kit { display: grid; grid-template-columns: 1fr 1fr; background: #f6f8fb; }
 .kit-cell { position: relative; border-right: 1px solid #e5e9f0; border-bottom: 1px solid #e5e9f0; }
 .kit-cell:nth-child(2n) { border-right: 0; }
 .kit-cell:nth-child(n + 3) { border-bottom: 0; }
 .kit-cell canvas { position: absolute; inset: 8%; width: 84%; height: 84%; cursor: pointer; }
-.tile-body { padding: 18px 20px 18px; display: flex; flex-direction: column; gap: 0.7rem; flex: 1; }
+.tile-body { padding: 18px 20px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; flex: 1 1 auto; min-width: 0; }
+.tile-about, .tile-drive { display: flex; flex-direction: column; gap: 0.7rem; }
 .tile h3 { font-size: 1.2rem; }
 .ask-label { display: block; font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); font-weight: 800; margin-bottom: 0.3rem; }
 .blurb { margin: 0; color: var(--ink-2); font-size: 0.96rem; text-wrap: pretty; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-height: 40px; }
+/* A phone card's host calls: a small code panel that takes any spare height, so the card has no hole. */
+.tile-call { margin: 0; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.78rem; color: var(--ink-3); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.tile-call .code { font-size: 0.8rem; padding: 12px 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; min-height: 44px; }
 .tile:not(.ready) .controls::before { content: "Loading…"; color: var(--ink-3); font-size: 0.9rem; }
 .tile-kit .controls { display: none; }
 .seg { display: inline-flex; border: 1.5px solid var(--line-2); border-radius: 999px; padding: 2px; background: var(--card); }
@@ -179,7 +189,8 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
   font: inherit; font-size: 0.95rem; width: 9.5rem; padding: 0.5rem 0.75rem; border-radius: 12px;
   border: 1.5px solid var(--line-2); background: var(--paper); color: var(--ink);
 }
-.tile-foot { margin: auto 0 0; padding-top: 0.6rem; border-top: 1px dashed var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem 1rem; font-size: 0.86rem; }
+/* The hint, then the links on their own line, in every card, so a row's links share a line. */
+.tile-foot { margin: 0; padding-top: 0.6rem; border-top: 1px dashed var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; font-size: 0.86rem; }
 .tile-foot .hint { text-align: left; }
 .tile-links { display: inline-flex; gap: 0.25rem; font-weight: 700; }
 .tile-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.5rem; }
@@ -187,19 +198,27 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
 .err { color: var(--kibo-deep); font-weight: 700; margin: 0; }
 .more { margin: 28px 0 0; color: var(--ink-2); text-align: center; }
 
-@media (max-width: 1100px) {
-  .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tile-wide { grid-column: span 2; }
-  .tile-phone { grid-row: span 1; }
+/* Wide screens: the lead piece and the phones put their text beside the picture. */
+@media (min-width: 1101px) {
+  .tile-feature, .tile-phone { flex-direction: row; }
+  .tile-feature .tile-stage { width: 60%; }
+  .tile-feature .tile-body { padding: 26px 28px 20px; }
+  .tile-feature h3 { font-size: 1.5rem; }
+  .tile-phone .tile-stage { align-self: stretch; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .tile-phone { grid-column: 1 / -1; flex-direction: row; }
+  /* A phone alone in its row: a smaller frame keeps the card about as tall as its text. */
+  .tile-phone .tile-stage > canvas { width: 190px; }
 }
 @media (max-width: 640px) {
   .bento { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .tile-wide, .tile-phone, .tile-small { grid-column: span 1; }
   .tile-phone .tile-stage > canvas { width: min(62%, 240px); }
 }
 
 /* ── how it works ────────────────────────────────────────────────────── */
-.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+/* Cards in a row stretch to one height; the prompt and the terminal (each card's main picture) take the spare room. */
+.steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .step { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px 28px 26px; box-shadow: var(--shadow-sm); min-width: 0; }
 .step-wide { grid-column: 1 / -1; }
 .step-n { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--kibo-deep); color: #fff; font-weight: 900; margin-bottom: 14px; }
@@ -208,14 +227,16 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
 .step .aside { font-size: 0.92rem; color: var(--ink-3); }
 .step:not(.step-wide) { display: flex; flex-direction: column; }
 .step:not(.step-wide) > .step-n { align-self: flex-start; }
+.step > .term { flex: 1 1 auto; }
+.step:not(.step-wide) > .aside { margin-top: auto; padding-top: 0.4rem; }
 .reads { list-style: none; margin: 0.4rem 0 0.8rem; padding: 0; display: grid; gap: 0.45rem; }
 .reads li { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.6rem; align-items: baseline; font-size: 0.93rem; color: var(--ink-2); }
 .reads a { text-decoration: none; }
 .reads a code { color: var(--kibo-deep); }
-@media (max-width: 480px) { .reads li { grid-template-columns: 1fr; gap: 0.1rem; } }
-.prompt-box { position: relative; margin: 1rem 0; }
-.prompt-box .copy { position: absolute; right: 10px; bottom: 10px; }
-.prompt { margin: 0; padding: 16px 18px 60px; border-radius: 16px; background: var(--belly); color: var(--ink); font-size: 1.02rem; border-left: 4px solid var(--kibo); }
+@media (max-width: 480px) { .reads li { grid-template-columns: 1fr; gap: 0.1rem; } .prompt { padding: 16px 18px 64px; } .prompt-box .copy { top: auto; bottom: 10px; } }
+.prompt-box { position: relative; margin: 0.8rem 0 0; }
+.prompt-box .copy { position: absolute; right: 12px; top: 12px; }
+.prompt { margin: 0; padding: 16px 96px 16px 18px; min-height: 72px; border-radius: 16px; background: var(--belly); color: var(--ink); font-size: 1.02rem; border-left: 4px solid var(--kibo); }
 .prompt code { background: rgba(255, 255, 255, 0.7); }
 pre { margin: 0; }
 .term, .code {
@@ -225,10 +246,12 @@ pre { margin: 0; }
 .term .c { color: #a8928a; } .term .p { color: var(--kibo); } .term .ok { color: #7fe0b8; font-weight: 700; }
 .code .k { color: #ffb59b; } .code .s { color: #9fe3cf; } .code .n { color: #ffd479; }
 .term { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; }
-.lamp-layout { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 1rem; }
+/* The script and the lamp column share one height: the lamp's stage grows to fill it (its colour is the
+   lamp artboard's own, so the letterbox does not show). */
+.lamp-layout { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 24px; margin-top: 1rem; }
 .code.script { font-size: 0.8rem; overflow-x: visible; }
-.lamp-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.lamp-row .lamp-stage { max-width: 300px; }
+.lamp-row { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.lamp-row .lamp-stage { flex: 1 1 auto; aspect-ratio: auto; min-height: 260px; }
 @media (max-width: 760px) { .lamp-layout { grid-template-columns: minmax(0, 1fr); } }
 .lamp-box { display: grid; gap: 12px; justify-items: start; min-width: 0; }
 .lamp-stage { width: 100%; aspect-ratio: 300 / 260; background: #0f1116; border-radius: 16px; overflow: hidden; position: relative; }
@@ -244,7 +267,10 @@ pre { margin: 0; }
 }
 
 /* ── comparison ──────────────────────────────────────────────────────── */
-.compare { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.compare { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; }
+.compare > .table-scroll > table { height: 100%; }
+.bars { display: flex; flex-direction: column; }
+.bars ul { flex: 1 1 auto; align-content: space-evenly; }
 .table-scroll { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--line); background: var(--card); box-shadow: var(--shadow-sm); }
 table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 0.93rem; }
 th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
@@ -297,23 +323,30 @@ thead th.us { color: #b83c1a; background: #ffe8dc; }
 @media (max-width: 900px) { .studio-grid { grid-template-columns: 1fr; } }
 
 /* ── platforms ───────────────────────────────────────────────────────── */
+/* Each card spans three shared rows (heading, text, figure), so the figures sit on one line. */
 .platform-cards { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.platform-cards li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; }
+.platform-cards li { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm); display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; }
 .platform-cards p { color: var(--ink-2); margin: 0.6rem 0 0; }
-.platform-cards .measure { margin-top: auto; padding-top: 1rem; color: var(--ink-3); font-size: 0.9rem; }
+.platform-cards .measure { padding-top: 1rem; color: var(--ink-3); font-size: 0.9rem; }
 .platform-cards .measure b { display: block; font-size: 1.6rem; font-weight: 900; color: var(--ink); letter-spacing: -0.02em; }
 .caveats { margin-top: 24px; padding: 20px 24px; border-radius: var(--radius); border: 1.5px dashed var(--line-2); }
 .caveats h3 { font-size: 1rem; }
 .caveats ul { margin: 0.6rem 0; padding-left: 1.2rem; color: var(--ink-2); display: grid; gap: 0.25rem; }
 .caveats p { margin: 0; font-size: 0.92rem; font-weight: 700; }
-@media (max-width: 860px) { .platform-cards { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .platform-cards { grid-template-columns: 1fr; } .platform-cards li { grid-row: auto; grid-template-rows: none; } }
 
 /* ── get started ─────────────────────────────────────────────────────── */
-.start-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+/* Each card spans four shared rows (heading, line, code, note), so the code boxes start on one line and
+   the shorter one grows to the row's height. */
+.start-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .start-grid > :last-child { grid-column: 1 / -1; }
-.start-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); min-width: 0; }
+.start-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); min-width: 0;
+  display: grid; grid-row: span 4; grid-template-rows: subgrid; row-gap: 0.9rem; }
+.start-card > * { margin: 0; }
 .start-card p { color: var(--ink-2); }
 .start-card .aside { font-size: 0.92rem; color: var(--ink-3); margin-bottom: 0; }
+.start-card .copyable { display: flex; flex-direction: column; }
+.start-card .copyable .code { flex: 1 1 auto; }
 .copyable { background: var(--code-bg); border-radius: 14px; overflow: hidden; }
 .copy-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 0 18px; color: #a8928a; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .copyable .code { border-radius: 0; padding-top: 8px; }
@@ -337,7 +370,7 @@ thead th.us { color: #b83c1a; background: #ffe8dc; }
 .link-grid b { font-size: 1.05rem; }
 .link-grid b::after { content: " →"; color: var(--kibo); }
 .link-grid span { color: var(--ink-3); font-size: 0.9rem; }
-@media (max-width: 900px) { .start-grid { grid-template-columns: 1fr; } .link-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 900px) { .start-grid { grid-template-columns: 1fr; } .start-card { grid-row: auto; grid-template-rows: none; } .link-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .link-grid { grid-template-columns: 1fr; } }
 
 /* ── footer ──────────────────────────────────────────────────────────── */
@@ -356,3 +389,43 @@ canvas[role="button"]:focus-visible { outline: 3px solid var(--teal); outline-of
 .ahead { margin-top: 24px; padding: 22px 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .ahead h3 { font-size: 1.1rem; }
 .ahead p { margin: 0.6rem 0 0; color: var(--ink-2); max-width: 62rem; }
+
+/* ── the comparison: the boldest band on the page ────────────────────── */
+.band-dark .eyebrow { color: #ff9b78; }
+.band-dark h2 { color: #fff; }
+.band-dark .sub { color: #e9d6c6; }
+.band-dark a { color: #ffb59b; }
+.band-dark a:hover { color: #fff; }
+.band-dark :focus-visible { outline-color: #7fe0b8; }
+.stats { list-style: none; margin: 0 0 28px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.stat { display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 0.8rem; padding: 26px 24px 24px; border-radius: var(--radius); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); min-width: 0; }
+.stat p { margin: 0; color: #e9d6c6; font-size: 0.98rem; text-wrap: pretty; }
+.stat .stat-fig { display: grid; gap: 0.25rem; color: #fff; }
+.stat-fig b { font-size: clamp(2.8rem, 5.6vw, 4.6rem); font-weight: 900; letter-spacing: -0.045em; line-height: 0.95; color: #ff8a62; white-space: nowrap; }
+.stat-fig span { font-size: clamp(1.05rem, 1.6vw, 1.3rem); font-weight: 800; color: #fff; }
+.stat code { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.band-dark .table-scroll, .band-dark .bars, .band-dark .native-sizes .bars { border-color: transparent; box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.6); color: var(--ink); }
+.band-dark .bars a, .band-dark .table-scroll a { color: var(--kibo-deep); }
+.band-dark .bars a:hover, .band-dark .table-scroll a:hover { color: var(--ink); }
+.band-dark .ahead { background: none; border: 0; box-shadow: none; padding: 0; margin-top: 40px; }
+.band-dark .ahead h3 { color: #fff; font-size: 1.35rem; }
+.band-dark .ahead p { color: #e9d6c6; font-size: 1.06rem; }
+@media (max-width: 1000px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .band-dark tbody tr { box-shadow: none; }
+  .stats { gap: 12px; }
+  .stat { padding: 18px 16px; }
+}
+@media (max-width: 420px) { .stats { grid-template-columns: minmax(0, 1fr); } .stat { grid-row: auto; grid-template-rows: none; } }
+
+/* Phone sizes next to Rive (site/numbers.ts NATIVE_SIZES); absent until measured. */
+.native-sizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 24px; }
+.bars.native li { grid-template-areas: none; grid-template-columns: minmax(0, 1fr) auto; }
+.bars.native li > .bar-track, .bars.native li > .bar-sub { grid-area: auto; grid-column: 1 / -1; }
+.bar-sub { font-size: 0.8rem; color: var(--ink-3); font-weight: 700; }
+.native-note { margin: 14px 0 0; color: #e9d6c6; font-size: 0.95rem; max-width: 60rem; }
+@media (max-width: 860px) { .native-sizes { grid-template-columns: minmax(0, 1fr); } }
+.band-dark .bars .bar-name a { color: var(--ink); }
+.band-dark .bars li.us .bar-name a { color: var(--kibo-deep); }
+/* The Studio heading sits in a narrower column than the other section heads. */
+.studio-copy h2 { font-size: clamp(2.2rem, 4vw, 3.1rem); }

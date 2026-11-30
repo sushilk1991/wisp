@@ -109,7 +109,12 @@ interface Piece {
   src: string;
   /** Artboard size, known up front so the page does not shift when the player arrives. */
   w: number; h: number;
-  layout: "wide" | "phone" | "small";
+  /** feature: the full-width lead piece; phone: a portrait screen in a phone frame; wide: a landscape piece. */
+  layout: "feature" | "wide" | "phone";
+  /** The artboard's own background, painted behind the canvas so a box of another ratio shows no bands. */
+  bg: string;
+  /** For phone pieces: the calls a host app makes to drive it, shown under the blurb. */
+  calls?: string[];
   ask: string;
   blurb: string;
   hint: string;
@@ -127,7 +132,7 @@ const randomInt = (lo: number, hi: number) => lo + Math.floor(Math.random() * (h
 
 const PIECES: Piece[] = [
   {
-    slug: "mascot-everywhere", src: "examples/mascot/mascot-everywhere.wisp.json", w: 960, h: 540, layout: "wide",
+    slug: "mascot-everywhere", src: "examples/mascot/mascot-everywhere.wisp.json", w: 960, h: 540, layout: "feature", bg: "#FAF4EC",
     ask: "A mascot you make once and use everywhere",
     blurb: "One component placed four times: it waves on welcome, thinks while files sync, cheers when the build ships and sulks offline.",
     hint: "Move your pointer; click a mascot to poke it.", touchHint: "Tap a mascot to poke it; tap a card's button to change its mood.", pointer: "window",
@@ -137,14 +142,17 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "onboarding", src: "examples/onboarding/onboarding.wisp.json", w: 390, h: 844, layout: "phone",
-    ask: "Onboarding for your app",
-    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number to change the page.",
+    slug: "onboarding", src: "examples/onboarding/onboarding.wisp.json", w: 390, h: 844, layout: "phone", bg: "#f3e6d8",
+    ask: "Onboarding for your app", calls: [`player.set("page", 2)`, `player.on("event", start)`],
+    blurb: "Three screens, habits that tick themselves off and a celebration. Your app sets one number to change the page, and hears \u201cstarted\u201d when the person taps Get started.",
     hint: "Tap Next in the phone, or pick a page.", pointer: "canvas",
-    controls: [{ kind: "choice", label: "Page", input: "page", options: [["1", 0], ["2", 1], ["3", 2]] }],
+    controls: [
+      { kind: "choice", label: "Page", input: "page", options: [["1", 0], ["2", 1], ["3", 2]] },
+      { kind: "action", label: "Next page", run: bump("page", 3) },
+    ],
   },
   {
-    slug: "recap", src: "examples/recap/recap.wisp.json", w: 390, h: 844, layout: "phone",
+    slug: "recap", src: "examples/recap/recap.wisp.json", w: 390, h: 844, layout: "phone", bg: "#f3e6d8", calls: [`player.set("name", "Sam")`, `player.set("books", 27)`],
     ask: "A year in review from your users' numbers",
     blurb: "Five story cards that restage themselves from the numbers, name and book your app passes in.",
     hint: "Tap the right side to go on. Type your name.", pointer: "canvas",
@@ -155,7 +163,7 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "cluster", src: "examples/cluster/cluster.wisp.json", w: 960, h: 480, layout: "wide",
+    slug: "cluster", src: "examples/cluster/cluster.wisp.json", w: 960, h: 480, layout: "wide", bg: "#ECE3D1",
     ask: "A dashboard driven by live numbers",
     blurb: "The instrument cluster of an imaginary e-scooter. The needle settles like a real one and the digits never jump.",
     hint: "Drag the throttle on the right edge, or use the controls.", touchHint: "Use the controls below to drive it.", pointer: "canvas",
@@ -167,7 +175,7 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "tidepool", src: "examples/hud/tidepool.wisp.json", w: 960, h: 540, layout: "wide",
+    slug: "tidepool", src: "examples/hud/tidepool.wisp.json", w: 960, h: 540, layout: "wide", bg: "#051922",
     ask: "A HUD for your game",
     blurb: "Oxygen and hull bars with a damage trail, a harpoon drum that ratchets per shot and a radial tool wheel.",
     hint: "Press and drag on the scene to open the tool wheel.", touchHint: "Use the controls below; with a mouse, press and drag for the tool wheel.", pointer: "canvas",
@@ -179,7 +187,7 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "mochi", src: "examples/mochi/mochi.wisp.json", w: 720, h: 480, layout: "wide",
+    slug: "mochi", src: "examples/mochi/mochi.wisp.json", w: 720, h: 480, layout: "wide", bg: "#DCE6EE",
     ask: "A character that reacts",
     blurb: "Mochi watches the ball of yarn, which is your pointer. Bring it close and she bats at it. Leave her and she dozes off.",
     hint: "Move your pointer over the scene; click to pounce.", touchHint: "Tap the scene: the yarn jumps there and Mochi pounces.", pointer: "window",
@@ -189,7 +197,7 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "landing-hero", src: "examples/landing-hero/landing-hero.wisp.json", w: 640, h: 360, layout: "wide",
+    slug: "landing-hero", src: "examples/landing-hero/landing-hero.wisp.json", w: 640, h: 360, layout: "wide", bg: "#0E1328",
     ask: "A hero for your website",
     blurb: "A sky drifting from twilight to dawn, four layers of parallax that follow the pointer, and a shooting star.",
     hint: "Move your pointer; click the sky.", touchHint: "Tap the sky for a shooting star.", pointer: "window",
@@ -199,7 +207,7 @@ const PIECES: Piece[] = [
     ],
   },
   {
-    slug: "bar-chart", src: "examples/charts/bar-chart.wisp.json", w: 480, h: 300, layout: "small",
+    slug: "bar-chart", src: "examples/charts/bar-chart.wisp.json", w: 480, h: 300, layout: "wide", bg: "#0F1218",
     ask: "Charts that draw themselves",
     blurb: "Bars and live labels driven by five numbers from your app.",
     hint: "Click the chart to replay it.", pointer: "canvas",
@@ -225,35 +233,43 @@ function hintHtml(hint: string, touchHint?: string): string {
     : `<span class="hint">${esc(hint)}</span>`;
 }
 
-function cardShell(cls: string, ask: string, blurb: string, hint: string, links: string): HTMLElement {
+function cardShell(cls: string, ask: string, blurb: string, hint: string, links: string, calls?: string[]): HTMLElement {
   const card = document.createElement("article");
   card.className = `tile ${cls}`;
+  // The body is two groups: what it is (top) and how to drive it (pinned to the bottom), so the
+  // controls and links of cards in one row sit on the same lines.
   card.innerHTML = `
     <div class="tile-stage"></div>
     <div class="tile-body">
-      <h3><span class="ask-label">Ask for</span> ${esc(ask)}</h3>
-      <p class="blurb">${esc(blurb)}</p>
-      <div class="controls" role="group" aria-label="${esc(ask)} controls"></div>
-      <p class="tile-foot">${hint}${links}</p>
+      <div class="tile-about">
+        <h3><span class="ask-label">Ask for</span> ${esc(ask)}</h3>
+        <p class="blurb">${esc(blurb)}</p>
+        ${calls ? `<div class="tile-call"><span>Your app calls</span><pre class="code">${calls.map(esc).join("\n")}</pre></div>` : ""}
+      </div>
+      <div class="tile-drive">
+        <div class="controls" role="group" aria-label="${esc(ask)} controls"></div>
+        <p class="tile-foot">${hint}${links}</p>
+      </div>
     </div>`;
   return card;
 }
 
 function pieceCard(piece: Piece): HTMLElement {
   const links = `<span class="tile-links"><a href="${esc(studioUrl(piece.src))}">Open in Studio</a><a href="${esc(sourceUrl(piece.src))}">Source</a></span>`;
-  const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, hintHtml(piece.hint, piece.touchHint), links);
+  const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, hintHtml(piece.hint, piece.touchHint), links, piece.calls);
   card.id = `piece-${piece.slug}`;
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
   stage.innerHTML = `<canvas role="img" aria-label="${esc(piece.ask)}: live animation"></canvas>`;
-  // A phone's canvas carries its own ratio inside a padded frame; other stages take the artboard's.
+  // A phone's canvas carries its own ratio inside a padded frame. Landscape stages are all 16:9 so a row's
+  // media boxes match; the player letterboxes inside, over the artboard's own colour.
   if (piece.layout === "phone") stage.querySelector("canvas")!.style.aspectRatio = `${piece.w} / ${piece.h}`;
-  else stage.style.aspectRatio = `${piece.w} / ${piece.h}`;
+  else stage.style.background = piece.bg;
   return card;
 }
 
 function kitCard(): HTMLElement {
   const links = `<span class="tile-links"><a href="${esc(siteUrl("showcase.html#ui-kit"))}">All nine</a></span>`;
-  const card = cardShell("tile-small tile-kit", "Interactive components", "A like button, a toggle, a download button and a checkbox that draws its tick.", hintHtml("Click each one, or Tab to it and press Enter.", "Tap each one."), links);
+  const card = cardShell("tile-wide tile-kit", "Interactive components", "A like button, a toggle, a download button and a checkbox that draws its tick.", hintHtml("Click each one, or Tab to it and press Enter.", "Tap each one."), links);
   card.id = "piece-ui-kit";
   const stage = card.querySelector<HTMLElement>(".tile-stage")!;
   stage.classList.add("kit");
@@ -389,8 +405,8 @@ function buildBento(): void {
   const bento = document.getElementById("bento")!;
   const cards = new Map(PIECES.map((p) => [p.slug, pieceCard(p)]));
   const kit = kitCard();
-  // Reading order: the mascot and the two phone pieces, then the wide pieces, then the small ones.
-  const order = ["mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "ui-kit", "bar-chart"];
+  // Rows: the mascot across the full width, the two phone screens together, then landscape pieces in pairs.
+  const order = ["mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
   for (const slug of order) {
     const card = slug === "ui-kit" ? kit : cards.get(slug)!;
     bento.append(card);

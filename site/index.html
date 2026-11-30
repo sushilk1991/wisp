@@ -97,7 +97,7 @@
       </section>
 
       <!-- ── what you can ask for ─────────────────────────────────────────── -->
-      <section id="examples" class="band" aria-labelledby="examples-title">
+      <section id="examples" class="band band-white" aria-labelledby="examples-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">What you can ask for</p>
@@ -110,7 +110,7 @@
       </section>
 
       <!-- ── how it works ─────────────────────────────────────────────────── -->
-      <section id="how" aria-labelledby="how-title">
+      <section id="how" class="band band-cream" aria-labelledby="how-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">How it works</p>
@@ -121,10 +121,14 @@
             <li class="step">
               <span class="step-n" aria-hidden="true">1</span>
               <h3>You ask, in plain words</h3>
-              <p>Point any coding agent that can read files and run commands at the repository. A prompt this short is enough:</p>
+              <p>Point any coding agent that can read files and run commands at the repository. Prompts this short are enough:</p>
               <div class="prompt-box">
                 <blockquote class="prompt" id="step-prompt">Read AGENTS.md, then make me a loading animation for a coffee app: a cup that fills up as <code>progress</code> goes from 0 to 1 and puffs steam when it's done.</blockquote>
                 <button type="button" class="copy light" data-copy="step-prompt">Copy</button>
+              </div>
+              <div class="prompt-box">
+                <blockquote class="prompt" id="step-prompt-2">Read AGENTS.md, then make me a weather card: sun, cloud or rain from a <code>condition</code> input, and the temperature counting up whenever it changes.</blockquote>
+                <button type="button" class="copy light" data-copy="step-prompt-2">Copy</button>
               </div>
               <p>What it reads, in order:</p>
               <ul class="reads">
@@ -174,14 +178,32 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
       </section>
 
       <!-- ── comparison ───────────────────────────────────────────────────── -->
-      <section id="compare" class="band" aria-labelledby="compare-title">
+      <section id="compare" class="band band-dark" aria-labelledby="compare-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Next to Rive and Lottie</p>
             <h2 id="compare-title">Good tools, different job.</h2>
             <p class="sub">Rive and Lottie have years of work in them, and Rive has a text format, a command-line tool and an MCP server for agents too. If you have a motion designer and a workflow you like, keep it. Wisp is for when the one animating is your agent.</p>
           </div>
-          <div class="compare">
+          <ul class="stats card-row" aria-label="Wisp next to Rive, in four numbers">
+            <li class="stat">
+              <p class="stat-fig"><b>34&nbsp;kB</b><span>vs 349&nbsp;kB</span></p>
+              <p>Wisp's whole web player, against Rive's smallest web runtime. What a browser downloads to play one animation.</p>
+            </li>
+            <li class="stat">
+              <p class="stat-fig"><b>10&times;</b><span>smaller</span></p>
+              <p>About ten times smaller than Rive's smallest web runtime, and twelve times smaller than dotLottie's.</p>
+            </li>
+            <li class="stat">
+              <p class="stat-fig"><b>Free</b><span>vs $9 a seat</span></p>
+              <p>MIT licence, no editor, no seats. Rive's paid plans start at $9 per seat a month, billed yearly.</p>
+            </li>
+            <li class="stat">
+              <p class="stat-fig"><b>Text</b><span>vs a binary</span></p>
+              <p>You ship the JSON your agent wrote. Rive ships a compiled <code>.riv</code>, exported from its editor or compiled from RML.</p>
+            </li>
+          </ul>
+          <div class="compare card-row">
             <div class="table-scroll" tabindex="0" role="region" aria-label="Comparison table">
               <table>
                 <thead>
@@ -201,6 +223,7 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
               <p class="fine">Measured on 30 November 2026 from the published npm packages; the method and the caveats are in the <a href="https://github.com/sushilk1991/wisp#wisp-next-to-rive-and-lottie">README</a>.</p>
             </figure>
           </div>
+<!--@native-sizes-->
           <div class="ahead">
             <h3>Where they are ahead, plainly</h3>
             <p>Rive has a visual editor that many designers already know, a GPU renderer, meshes, text layout, data binding, scripting and audio, and official runtimes for Flutter, React Native and game engines (<a href="https://rive.app/docs/feature-support">features</a>, <a href="https://rive.app/docs/runtimes/getting-started">runtimes</a>). Lottie has the largest library of ready-made animations there is and a player for nearly every platform (<a href="https://docs.lottiefiles.com/en/runtimes">runtimes</a>). Wisp has none of that yet.</p>
@@ -209,7 +232,7 @@ sheet    wrote lamp.png (10 frames) — look at it: joints attached, states dist
       </section>
 
       <!-- ── studio ───────────────────────────────────────────────────────── -->
-      <section id="studio" aria-labelledby="studio-title">
+      <section id="studio" class="band band-white" aria-labelledby="studio-title">
         <div class="wrap studio-grid">
           <div class="studio-copy">
             <p class="eyebrow">Studio, for the people in the room</p>
@@ -232,7 +255,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
       </section>
 
       <!-- ── platforms ────────────────────────────────────────────────────── -->
-      <section id="platforms" class="band" aria-labelledby="platforms-title">
+      <section id="platforms" class="band band-cream" aria-labelledby="platforms-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Where it runs</p>
@@ -269,7 +292,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
       </section>
 
       <!-- ── get started ──────────────────────────────────────────────────── -->
-      <section id="start" aria-labelledby="start-title">
+      <section id="start" class="band band-coral" aria-labelledby="start-title">
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Get started</p>
@@ -283,6 +306,7 @@ Then run `wisp check rating-stars.wisp.json` and look at the sheet.</pre>
                 <div class="copy-head"><span>Prompt</span><button type="button" class="copy" data-copy="agent-prompt">Copy</button></div>
                 <pre class="code wrap-text" id="agent-prompt">Clone https://github.com/sushilk1991/wisp, read AGENTS.md, then make me a like button that bursts into hearts when tapped.</pre>
               </div>
+              <p class="aside">Swap the like button for whatever you want made. The agent finds the rest in <code>AGENTS.md</code>: the format, the commands, and when the work counts as done.</p>
             </div>
             <div class="start-card">
               <h3 id="install-title">Run it yourself</h3>

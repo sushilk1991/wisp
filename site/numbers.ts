@@ -30,3 +30,24 @@ export const PLAYER_SIZES: readonly { name: string; kb: number; note: string; hr
 export const PACKAGE = { name: "wisp-anim", published: false } as const;
 
 export const REPO_URL = "https://github.com/sushilk1991/wisp";
+
+/** One platform's size pair: what a store download grows by, and what the installed app grows by. */
+export interface NativeSize {
+  platform: "iOS" | "Android";
+  /** Bytes, measured on an empty app with one method for both runtimes. */
+  wisp: { downloadBytes: number; installedBytes: number; version: string };
+  rive: {
+    downloadBytes: number;
+    installedBytes: number;
+    version: string;
+    /** The figure Rive publishes for this platform, when it publishes one, with its source. */
+    published?: { bytes: number; what: string; href: string };
+  };
+}
+
+/**
+ * What Wisp and Rive each add to an empty iOS and Android app. `null` until the measurement is in: while
+ * it is null the page shows nothing about phone sizes (site/static-html.ts). When filled, the comparison
+ * shows one pair per platform, whichever way the numbers go.
+ */
+export const NATIVE_SIZES: { measured: string; methodHref: string; platforms: readonly NativeSize[] } | null = null;

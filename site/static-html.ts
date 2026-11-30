@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { PACKAGE, PLAYER_SIZES } from "./numbers.ts";
+import { NATIVE_SIZES, PACKAGE, PLAYER_SIZES, type NativeSize } from "./numbers.ts";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -60,6 +60,49 @@ export function barsHtml(): string {
                 </li>`).join("");
 }
 
+/** Decimal megabytes or kilobytes, as the size chart writes them. */
+export function formatBytes(n: number): string {
+  return n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.round(n / 1000)} kB`;
+}
+
+/**
+ * Phone sizes next to Rive, one card per platform in the size chart's visual language. Empty while
+ * `NATIVE_SIZES` is null. The bars are scaled per platform to the larger figure, so a platform where Wisp
+ * is larger reads that way as plainly as one where it is smaller.
+ */
+export function nativeSizesHtml(sizes: typeof NATIVE_SIZES = NATIVE_SIZES): string {
+  if (!sizes) return "";
+  const card = (p: NativeSize) => {
+    const rows = [
+      { name: "Wisp", us: true, d: p.wisp.downloadBytes, i: p.wisp.installedBytes, note: p.wisp.version },
+      { name: "Rive", us: false, d: p.rive.downloadBytes, i: p.rive.installedBytes, note: p.rive.version },
+    ];
+    const max = Math.max(...rows.flatMap((r) => [r.d, r.i]));
+    const bar = (v: number) => `<span class="bar-track"><span class="bar" style="--w:${((v / max) * 100).toFixed(2)}%"></span></span>`;
+    const ratio = p.wisp.downloadBytes <= p.rive.downloadBytes
+      ? `Wisp adds ${(p.rive.downloadBytes / p.wisp.downloadBytes).toFixed(1)}&times; less to the download`
+      : `Wisp adds ${(p.wisp.downloadBytes / p.rive.downloadBytes).toFixed(1)}&times; more to the download`;
+    return `
+            <figure class="bars native">
+              <figcaption><b>${esc(p.platform)}: what an empty app grows by</b> <span>${ratio}</span></figcaption>
+              <ul>${rows.map((r) => `
+                <li${r.us ? ' class="us"' : ""}>
+                  <span class="bar-name">${esc(r.name)}<small>${esc(r.note)} · download, then installed</small></span>
+                  <span class="bar-kb">${formatBytes(r.d)}</span>
+                  ${bar(r.d)}
+                  <span class="bar-sub">${formatBytes(r.i)} installed</span>
+                  ${bar(r.i)}
+                </li>`).join("")}
+              </ul>
+              ${p.rive.published ? `<p class="fine">Rive publishes ${formatBytes(p.rive.published.bytes)} for ${esc(p.rive.published.what)} (<a href="${esc(p.rive.published.href)}">source</a>).</p>` : ""}
+            </figure>`;
+  };
+  return `
+          <div class="native-sizes card-row">${sizes.platforms.map(card).join("")}
+          </div>
+          <p class="native-note">Measured ${esc(sizes.measured)} on an empty app, one method for both. Rive's runtime also brings text shaping, audio, layout and a GPU renderer; Wisp's does not. <a href="${esc(sizes.methodHref)}">How it was measured</a>.</p>`;
+}
+
 /** The start commands. Never an npm command while the package is unpublished. */
 export const START_COMMANDS: readonly string[] = PACKAGE.published
   ? [`npm install ${PACKAGE.name}`]
@@ -92,6 +135,7 @@ export function fillLandingHtml(html: string, repoRoot: string): string {
     "install-after": installAfterHtml,
     "start-count": () => String(START_COMMANDS.length === 1 ? "one command" : `${["zero", "one", "two", "three", "four", "five", "six", "seven"][START_COMMANDS.length] ?? START_COMMANDS.length} commands`),
     cli: () => CLI,
+    "native-sizes": () => nativeSizesHtml(),
   };
   return html.replace(/<!--@([a-z-]+)-->/g, (_m, name: string) => {
     const fill = parts[name];
