@@ -2,9 +2,10 @@ import type {
   Color,
   Diagnostic,
   DisplayList,
-  GradientPaint,
+  LinearGradient,
   Node,
   Paint,
+  RadialGradient,
   WispDoc,
   WispEvent,
   WispInstance,
@@ -35,6 +36,17 @@ import {
   type SimScript,
 } from "./scenario.ts";
 import { createScenarioPanel, type ScenarioSimOption } from "./scenario-panel.ts";
+import {
+  agentNote,
+  netChanges,
+  paletteUsage,
+  refusalMessage,
+  setJsonValue,
+  targetKey,
+  type EditTarget,
+  type NetChange,
+} from "./edit.ts";
+import { buildNodeEditor, renderTweaks, setFieldWarnings, type EditHost } from "./edit-ui.ts";
 import "./styles.css";
 
 declare global {
@@ -50,6 +62,14 @@ declare global {
       getScenarioTrace?: () => ScenarioTrace | null;
       openText?: (text: string, label?: string) => Promise<boolean>;
       docs?: () => string[];
+      /** The working (edited) document text, exactly what Download writes. */
+      editedText?: () => string;
+      /** The opened text that edits are measured against. */
+      baseText?: () => string;
+      agentNote?: () => string;
+      editCount?: () => number;
+      undo?: () => void;
+      redo?: () => void;
     };
   }
 }
@@ -121,9 +141,27 @@ const rightCol = $("right-col");
 const paneRightTop = $("pane-right-top");
 const tabInspector = $<HTMLButtonElement>("tab-inspector");
 const tabProblems = $<HTMLButtonElement>("tab-problems");
+const tabTweaks = $<HTMLButtonElement>("tab-tweaks");
 const problemsBadge = $("problems-badge");
 const panelInspector = $("panel-inspector");
 const panelProblems = $("panel-problems");
+const panelTweaks = $("panel-tweaks");
+
+const btnUndo = $<HTMLButtonElement>("btn-undo");
+const btnRedo = $<HTMLButtonElement>("btn-redo");
+const editPill = $("edit-pill");
+const editPillText = $("edit-pill-text");
+const btnRevert = $<HTMLButtonElement>("btn-revert");
+const btnExport = $<HTMLButtonElement>("btn-export");
+const exportMenu = $("export-menu");
+const miDownload = $<HTMLButtonElement>("mi-download");
+const miCopyJson = $<HTMLButtonElement>("mi-copy-json");
+const miCopyNote = $<HTMLButtonElement>("mi-copy-note");
+const choiceModal = $("choice-modal");
+const choiceTitle = $("choice-title");
+const choiceBody = $("choice-body");
+const choiceOptions = $("choice-options");
+const toastEl = $("toast");
 
 const tabMachine = $<HTMLButtonElement>("tab-machine");
 const tabEvents = $<HTMLButtonElement>("tab-events");
@@ -145,6 +183,7 @@ const btnCloseShortcuts = $<HTMLButtonElement>("btn-close-shortcuts");
 // ─────────────────────────── Studio State ───────────────────────────
 
 let currentDocPath: string | null = null;
+/** The working text: the opened document plus every applied edit. What Restart and Download use. */
 let currentSourceText = "";
 let currentDoc: WispDoc | null = null;
 let currentPlayer: WispPlayer | null = null;
@@ -191,7 +230,7 @@ let scenarioFrameAccum = 0;
 // Machine UI & Events
 let layerGraphs: { name: string; ctrl: LayerGraphController }[] = [];
 let triggerNames: string[] = [];
-const inputControlSyncers = new Map<string, (v: number | boolean) => void>();
+const inputControlSyncers = new Map<string, (v: number | boolean | string) => void>();
 const smoothedInputUpdaters: Array<(inst: WispInstance) => void> = [];
 let internalInputsEl: HTMLElement | null = null;
 let internalInputsList: [string, NonNullable<NonNullable<WispDoc["machine"]>["inputs"]>[string]][] = [];
@@ -266,15 +305,19 @@ btnTheme.addEventListener("click", () => {
 
 // ─────────────────────────── Tabs & Modals ───────────────────────────
 
-function setRightTopTab(tab: "inspector" | "problems"): void {
-  const isInsp = tab === "inspector";
-  tabInspector.classList.toggle("active", isInsp);
-  tabInspector.setAttribute("aria-selected", String(isInsp));
-  panelInspector.classList.toggle("hidden", !isInsp);
-
-  tabProblems.classList.toggle("active", !isInsp);
-  tabProblems.setAttribute("aria-selected", String(!isInsp));
-  panelProblems.classList.toggle("hidden", isInsp);
+function setRightTopTab(tab: "inspector" | "tweaks" | "problems"): void {
+  const tabs: [HTMLButtonElement, HTMLElement, string][] = [
+    [tabInspector, panelInspector, "inspector"],
+    [tabTweaks, panelTweaks, "tweaks"],
+    [tabProblems, panelProblems, "problems"],
+  ];
+  for (const [btn, panel, name] of tabs) {
+    const on = name === tab;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", String(on));
+    btn.tabIndex = on ? 0 : -1;
+    panel.classList.toggle("hidden", !on);
+  }
 }
 
 function setRightBottomTab(tab: "machine" | "events"): void {
@@ -290,7 +333,20 @@ function setRightBottomTab(tab: "machine" | "events"): void {
 }
 
 tabInspector.addEventListener("click", () => setRightTopTab("inspector"));
+tabTweaks.addEventListener("click", () => setRightTopTab("tweaks"));
 tabProblems.addEventListener("click", () => setRightTopTab("problems"));
+// Arrow keys move between the three tabs (WAI-ARIA tabs pattern).
+for (const btn of [tabInspector, tabTweaks, tabProblems]) {
+  btn.addEventListener("keydown", (ev) => {
+    if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+    const order = [tabInspector, tabTweaks, tabProblems];
+    const i = order.indexOf(btn);
+    const next = order[(i + (ev.key === "ArrowRight" ? 1 : order.length - 1)) % order.length]!;
+    ev.preventDefault();
+    next.click();
+    next.focus();
+  });
+}
 tabMachine.addEventListener("click", () => setRightBottomTab("machine"));
 tabEvents.addEventListener("click", () => setRightBottomTab("events"));
 
@@ -955,6 +1011,10 @@ function nodeTypeIconSvg(type: Node["type"]): string {
       return `<svg class="tree-icon" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="1.6"/><circle cx="4" cy="5" r="1.1"/><circle cx="12" cy="5.5" r="1.2"/><circle cx="5" cy="11.5" r="1"/><circle cx="11.5" cy="11" r="1.1"/></svg>`;
     case "text":
       return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5h9M8 3.5v9.5M5.8 13h4.4"/></svg>`;
+    case "instance":
+      return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/><path d="M6.5 13.5h6a1 1 0 0 0 1-1v-6"/></svg>`;
+    default:
+      return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="4.5"/></svg>`;
   }
 }
 
@@ -966,7 +1026,7 @@ function renderTree(): void {
     return;
   }
 
-  const flat = flattenTree(currentDoc.nodes);
+  const flat = flattenTree(currentDoc.nodes, currentDoc.components);
   treeCount.textContent = String(flat.length);
   const query = treeSearch.value.trim().toLowerCase();
   const liveInst = activeRenderInstance();
@@ -1147,7 +1207,9 @@ function colorLikeToCss(c: Color): string {
   return rgbaToCss([c[0], c[1], c[2], c[3] ?? 1]);
 }
 
-function isGradientPaint(p: Paint | undefined): p is GradientPaint {
+type GradientPaint = LinearGradient | RadialGradient;
+
+function isGradientPaint(p: Paint | null | undefined): p is GradientPaint {
   return !!p && typeof p === "object" && !Array.isArray(p) && (p.type === "linear" || p.type === "radial");
 }
 
@@ -1204,14 +1266,17 @@ function renderInspectorStructure(): void {
     meta.append(kEl, vEl);
     return vEl;
   };
-  const effOrigin =
-    node.origin ?? (node.type === "text" ? node.at : ([0, 0] as [number, number]));
+  const effOrigin: [number, number] =
+    node.origin ?? (node.type === "text" ? (node.at ?? [0, 0]) : [0, 0]);
   const originSuffix = !node.origin && node.type === "text" ? " (at)" : "";
   addMeta("origin", `[${effOrigin[0].toFixed(1)}, ${effOrigin[1].toFixed(1)}]${originSuffix}`);
   if (node.clip) addMeta("clip", node.clip);
   if (node.blend) addMeta("blend", node.blend);
   inspectorBoundsEl = addMeta("bounds", "—");
   wrap.appendChild(meta);
+
+  const editor = buildNodeEditor(editHost, node.id);
+  if (editor) wrap.appendChild(editor);
 
   // Specialized Card 1: Text node (template + live resolved string + typography)
   if (node.type === "text") {
@@ -1220,16 +1285,6 @@ function renderInspectorStructure(): void {
     const hdr = document.createElement("div");
     hdr.className = "insp-card-head";
     hdr.innerHTML = `<span>Text</span><span class="mono">${node.font} · ${node.align ?? "left"}</span>`;
-
-    const tplRow = document.createElement("div");
-    tplRow.className = "insp-text-row";
-    const tplLbl = document.createElement("span");
-    tplLbl.className = "insp-sub-label";
-    tplLbl.textContent = "Template";
-    const tplVal = document.createElement("code");
-    tplVal.className = "insp-text-box mono";
-    tplVal.textContent = node.text;
-    tplRow.append(tplLbl, tplVal);
 
     const resRow = document.createElement("div");
     resRow.className = "insp-text-row";
@@ -1243,9 +1298,11 @@ function renderInspectorStructure(): void {
 
     const typoRow = document.createElement("div");
     typoRow.className = "insp-kv-line mono";
-    typoRow.textContent = `at [${node.at[0]}, ${node.at[1]}] · lh ${(node.lineHeight ?? 1.2).toFixed(2)}`;
+    const at = node.at ?? [0, 0];
+    typoRow.textContent = `at [${at[0]}, ${at[1]}] · lh ${(node.lineHeight ?? 1.2).toFixed(2)}`;
 
-    card.append(hdr, tplRow, resRow, typoRow);
+    // The template itself is edited in the Edit card above; this card shows what it resolves to.
+    card.append(hdr, resRow, typoRow);
     wrap.appendChild(card);
 
     inspectorCardUpdaters.push((inst) => {
@@ -1255,7 +1312,7 @@ function renderInspectorStructure(): void {
       resVal.textContent = typeof liveText === "string" ? liveText : node.text;
       const sz = typeof liveSize === "number" ? liveSize.toFixed(1) : String(node.size);
       const ls = typeof liveSpacing === "number" ? liveSpacing.toFixed(1) : String(node.letterSpacing ?? 0);
-      typoRow.textContent = `at [${node.at[0]}, ${node.at[1]}] · size ${sz} · ls ${ls} · lh ${(node.lineHeight ?? 1.2).toFixed(2)}`;
+      typoRow.textContent = `at [${at[0]}, ${at[1]}] · size ${sz} · ls ${ls} · lh ${(node.lineHeight ?? 1.2).toFixed(2)}`;
     });
   }
 
@@ -1316,10 +1373,10 @@ function renderInspectorStructure(): void {
         // Fallback to authored gradient when node is currently hidden
         coordSpan.textContent =
           grad.type === "linear"
-            ? `(${grad.from[0]},${grad.from[1]}) → (${grad.to[0]},${grad.to[1]})`
-            : `c(${grad.center[0]},${grad.center[1]}) r=${grad.radius}`;
+            ? `(${grad.x1},${grad.y1}) → (${grad.x2},${grad.y2})`
+            : `c(${grad.cx},${grad.cy}) r=${grad.r}`;
         const cssStops = grad.stops
-          .map((s) => `${colorLikeToCss(s.color)} ${(s.at * 100).toFixed(1)}%`)
+          .map((s) => `${colorLikeToCss(s.color)} ${(s.offset * 100).toFixed(1)}%`)
           .join(", ");
         bar.style.background = `linear-gradient(90deg, ${cssStops})`;
         stopsList.innerHTML = "";
@@ -1334,7 +1391,7 @@ function renderInspectorStructure(): void {
           idxEl.textContent = `#${idx}`;
           const offEl = document.createElement("span");
           offEl.className = "insp-stop-off";
-          offEl.textContent = `${(s.at * 100).toFixed(1)}%`;
+          offEl.textContent = `${(s.offset * 100).toFixed(1)}%`;
           const colEl = document.createElement("span");
           colEl.className = "insp-stop-col";
           colEl.textContent = formatPropValue(s.color);
@@ -1925,17 +1982,513 @@ function hideStageState(): void {
   stageState.classList.add("hidden");
 }
 
+// ─────────────────────────── Editing: session, undo, take-away ───────────────────────────
+
+/**
+ * The edit session. `diskText` is the last version seen from the file (the live
+ * reload poll compares against it, never against the working text, or the poll
+ * would revert every edit). `history[0]` is the text as opened; each accepted
+ * edit appends the new working text; `historyIndex` points at the current one.
+ */
+let diskText = "";
+let history: string[] = [""];
+let historyIndex = 0;
+/** Every place edited this session, in first-edit order (the note and the count come from the net diff). */
+const editTargets = new Map<string, EditTarget>();
+let docFileName = "document.wisp.json";
+let choiceOpen = false;
+let rawCache: { text: string; raw: unknown } | null = null;
+
+function rawOf(text: string): unknown {
+  if (rawCache?.text !== text) rawCache = { text, raw: JSON.parse(text) as unknown };
+  return rawCache.raw;
+}
+
+function baseText(): string {
+  return history[0] ?? "";
+}
+
+function currentChanges(): NetChange[] {
+  if (editTargets.size === 0 || currentSourceText === baseText()) return [];
+  try {
+    return netChanges(JSON.parse(baseText()) as unknown, rawOf(currentSourceText), editTargets.values());
+  } catch {
+    return [];
+  }
+}
+
+function editCount(): number {
+  return currentChanges().length;
+}
+
+function resetEditSession(text: string, fromDisk: boolean, fileName: string): void {
+  setFieldWarnings(new Map());
+  history = [text];
+  historyIndex = 0;
+  editTargets.clear();
+  if (fromDisk) diskText = text;
+  docFileName = fileName;
+  syncEditBar();
+}
+
+function fileNameFor(sourceLabel: string, docPath: string | null, localName?: string): string {
+  const raw = localName ?? docPath ?? sourceLabel;
+  const name = raw.split("?")[0]!.split("/").filter(Boolean).at(-1) ?? "document.wisp.json";
+  return name.endsWith(".json") ? name : `${name}.wisp.json`;
+}
+
+function syncEditBar(): void {
+  const changes = currentChanges();
+  const n = changes.length;
+  editPill.classList.toggle("hidden", n === 0);
+  btnRevert.classList.toggle("hidden", n === 0);
+  editPillText.textContent = `Edited · ${n} change${n === 1 ? "" : "s"}`;
+  editPill.title = n > 0 ? agentNote(docFileName, changes) : "";
+  btnUndo.disabled = !currentDoc || historyIndex === 0;
+  btnRedo.disabled = !currentDoc || historyIndex >= history.length - 1;
+  btnExport.disabled = !currentDoc;
+  btnExport.classList.toggle("btn-primary", n > 0);
+  miCopyNote.disabled = n === 0;
+}
+
+// Transient previews (scrubbing, dragging in a colour picker): parse and swap
+// the instance once per frame, without touching the panels or the history.
+let previewText: string | null = null;
+let previewRaf = 0;
+let previewActive = false;
+
+function captureRuntime(inst: WispInstance | null, doc: WispDoc | null): { inputs: Map<string, number | boolean | string>; states: Record<string, string> } {
+  const inputs = new Map<string, number | boolean | string>();
+  if (inst && doc?.machine?.inputs) {
+    for (const [k, def] of Object.entries(doc.machine.inputs)) {
+      if (def.type === "trigger") continue;
+      const v = inst.getInput(k);
+      if (v !== undefined) inputs.set(k, v);
+    }
+  }
+  return { inputs, states: inst ? inst.states() : {} };
+}
+
+/** Put a fresh instance back where the old one was: same inputs, same layer states. */
+function restoreRuntime(
+  inst: WispInstance,
+  oldDoc: WispDoc | null,
+  doc: WispDoc,
+  saved: { inputs: Map<string, number | boolean | string>; states: Record<string, string> },
+): void {
+  const defs = doc.machine?.inputs ?? {};
+  const oldDefs = oldDoc?.machine?.inputs ?? {};
+  for (const [k, def] of Object.entries(defs)) {
+    if (def.type === "trigger") continue;
+    const oldDef = oldDefs[k];
+    const newDefault = "default" in def ? def.default : undefined;
+    const oldDefault = oldDef && "default" in oldDef ? oldDef.default : undefined;
+    // An edited default is what the person wants to see, so it beats the preserved live value.
+    if (oldDef && newDefault !== undefined && newDefault !== oldDefault) inst.setInput(k, newDefault);
+    else if (saved.inputs.has(k)) inst.setInput(k, saved.inputs.get(k)!);
+  }
+  inst.advance(0);
+  let forced = false;
+  for (const layer of doc.machine?.layers ?? []) {
+    const want = saved.states[layer.name];
+    if (want && layer.states[want] && inst.states()[layer.name] !== want) {
+      inst.forceState(layer.name, want);
+      forced = true;
+    }
+  }
+  if (forced) inst.advance(0);
+}
+
+/** The Events log and the Machine panel's input controls follow whichever instance is live. */
+function subscribeEvents(inst: WispInstance): void {
+  if (unsubscribeEvents) unsubscribeEvents();
+  unsubscribeEvents = inst.on("*", (ev) => {
+    eventsLog.push(ev);
+    if (eventsLog.length > 250) eventsLog.shift();
+    if (ev.type === "input") {
+      inputControlSyncers.get(ev.name)?.(ev.value);
+    }
+    renderEventsLog();
+  });
+}
+
+function swapInstanceForPreview(doc: WispDoc): void {
+  const saved = captureRuntime(currentInstance, currentDoc);
+  const inst = createInstance(doc, { seed: 1 });
+  restoreRuntime(inst, currentDoc, doc, saved);
+  subscribeEvents(inst);
+  currentDoc = doc;
+  currentInstance = inst;
+  previewActive = true;
+  drawStageFrame();
+  updateInspectorLiveValues();
+}
+
+function runPreview(): void {
+  previewRaf = 0;
+  const text = previewText;
+  previewText = null;
+  if (text === null) return;
+  const parsed = parse(text);
+  // An invalid intermediate value keeps the last good frame; the commit reports why.
+  if (parsed.doc) swapInstanceForPreview(parsed.doc);
+}
+
+function schedulePreview(text: string): void {
+  previewText = text;
+  if (!previewRaf) previewRaf = requestAnimationFrame(runPreview);
+}
+
+function dropScheduledPreview(): void {
+  if (previewRaf) cancelAnimationFrame(previewRaf);
+  previewRaf = 0;
+  previewText = null;
+}
+
+function cancelPreview(): void {
+  dropScheduledPreview();
+  if (!previewActive) return;
+  previewActive = false;
+  void commitWorkingText(currentSourceText);
+}
+
+function applyEdit(target: EditTarget, value: unknown, transient: boolean): string | null {
+  if (!currentDoc) return "No document is open.";
+  const text = setJsonValue(currentSourceText, target.path, value);
+  if (text === null) return "Studio could not find this value in the document's source.";
+  if (transient) {
+    schedulePreview(text);
+    return null;
+  }
+  dropScheduledPreview();
+  if (text === currentSourceText) {
+    if (previewActive) cancelPreview();
+    return null;
+  }
+  const parsed = parse(text);
+  if (!parsed.doc) {
+    if (previewActive) cancelPreview();
+    return refusalMessage(parsed.diagnostics, target.path);
+  }
+  const key = targetKey(target.path);
+  if (!editTargets.has(key)) editTargets.set(key, target);
+  // Valid but not necessarily good: show the lint findings this edit introduced on its field.
+  const seen = new Set(currentDiagnostics.map((d) => `${d.code}|${d.path}|${d.message}`));
+  const added = lint(parsed.doc).filter((d) => !seen.has(`${d.code}|${d.path}|${d.message}`));
+  setFieldWarnings(
+    target.fieldKey && added.length > 0 ? new Map([[target.fieldKey, added.map((d) => `${d.code}: ${d.message}`)]]) : new Map(),
+  );
+  history = history.slice(0, historyIndex + 1);
+  history.push(text);
+  historyIndex = history.length - 1;
+  void commitWorkingText(text);
+  return null;
+}
+
+/** Reload the stage from a working text, keeping inputs, layer states, selection, clip and focus. */
+async function commitWorkingText(text: string): Promise<void> {
+  previewActive = false;
+  await loadDocumentFromText(text, currentDocPath ?? docFileName, {
+    preserveState: true,
+    docPath: currentDocPath,
+    session: "edit",
+  });
+  syncEditBar();
+}
+
+function undoEdit(): void {
+  if (historyIndex === 0) return;
+  setFieldWarnings(new Map());
+  historyIndex--;
+  void commitWorkingText(history[historyIndex]!);
+  showToast("Undone");
+}
+
+function redoEdit(): void {
+  if (historyIndex >= history.length - 1) return;
+  setFieldWarnings(new Map());
+  historyIndex++;
+  void commitWorkingText(history[historyIndex]!);
+  showToast("Redone");
+}
+
+function revertAll(): void {
+  if (historyIndex === 0) return;
+  // A history step of its own, so Undo brings the edits back.
+  history = [...history.slice(0, historyIndex + 1), baseText()];
+  historyIndex = history.length - 1;
+  void commitWorkingText(baseText());
+  showToast("Reverted to the opened document");
+}
+
+const editHost: EditHost = {
+  doc: () => currentDoc!,
+  raw: () => rawOf(currentSourceText),
+  apply: applyEdit,
+  cancelPreview,
+  paletteUsage: (name) => paletteUsage(rawOf(currentSourceText), name),
+};
+
+let toastTimer = 0;
+function showToast(msg: string): void {
+  toastEl.textContent = msg;
+  toastEl.classList.remove("hidden");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toastEl.classList.add("hidden"), 1800);
+}
+
+async function copyText(text: string, what: string): Promise<void> {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;left:-9999px;top:0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      ok = document.execCommand("copy");
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+  }
+  showToast(ok ? `Copied ${what}` : `Could not reach the clipboard — ${what} not copied`);
+}
+
+function downloadEdited(): void {
+  const blob = new Blob([currentSourceText], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = docFileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Downloaded ${docFileName}`);
+}
+
+function setExportMenu(open: boolean): void {
+  exportMenu.classList.toggle("hidden", !open);
+  btnExport.setAttribute("aria-expanded", String(open));
+  if (open) exportMenu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+}
+
+btnExport.addEventListener("click", () => setExportMenu(exportMenu.classList.contains("hidden")));
+exportMenu.addEventListener("keydown", (ev) => {
+  const items = [...exportMenu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  const i = items.indexOf(document.activeElement as HTMLButtonElement);
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    ev.preventDefault();
+    const next = (i + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items[next]?.focus();
+  } else if (ev.key === "Escape") {
+    ev.stopPropagation();
+    setExportMenu(false);
+    btnExport.focus();
+  }
+});
+document.addEventListener("pointerdown", (ev) => {
+  if (!exportMenu.classList.contains("hidden") && !(ev.target as HTMLElement).closest(".menu-wrap")) setExportMenu(false);
+});
+miDownload.addEventListener("click", () => {
+  setExportMenu(false);
+  downloadEdited();
+});
+miCopyJson.addEventListener("click", () => {
+  setExportMenu(false);
+  void copyText(currentSourceText, "JSON");
+});
+miCopyNote.addEventListener("click", () => {
+  setExportMenu(false);
+  void copyText(agentNote(docFileName, currentChanges()), "the note for your agent");
+});
+btnUndo.addEventListener("click", () => undoEdit());
+btnRedo.addEventListener("click", () => redoEdit());
+btnRevert.addEventListener("click", () => revertAll());
+
+window.addEventListener("beforeunload", (ev) => {
+  if (editCount() > 0) {
+    ev.preventDefault();
+    ev.returnValue = "";
+  }
+});
+
+interface Choice {
+  label: string;
+  detail: string;
+  primary?: boolean;
+}
+
+/** A modal with spelled-out choices. Resolves to the chosen index; Escape picks `safeIndex`. */
+function askChoice(title: string, body: string, choices: Choice[], safeIndex: number): Promise<number> {
+  choiceOpen = true;
+  choiceTitle.textContent = title;
+  choiceBody.textContent = body;
+  choiceOptions.innerHTML = "";
+  const prevFocus = document.activeElement as HTMLElement | null;
+  return new Promise((resolve) => {
+    const done = (i: number): void => {
+      choiceModal.classList.add("hidden");
+      choiceModal.removeEventListener("keydown", onKey);
+      choiceOpen = false;
+      prevFocus?.focus?.();
+      resolve(i);
+    };
+    const onKey = (ev: KeyboardEvent): void => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        done(safeIndex);
+      }
+    };
+    choices.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = c.primary ? "choice-option is-primary" : "choice-option";
+      const l = document.createElement("span");
+      l.className = "choice-label";
+      l.textContent = c.label;
+      const d = document.createElement("span");
+      d.className = "choice-detail";
+      d.textContent = c.detail;
+      b.append(l, d);
+      b.addEventListener("click", () => done(i));
+      choiceOptions.appendChild(b);
+    });
+    choiceModal.addEventListener("keydown", onKey);
+    choiceModal.classList.remove("hidden");
+    choiceOptions.querySelector<HTMLButtonElement>(".choice-option")?.focus();
+  });
+}
+
+/** Before replacing the edited document with another one. Resolves true to go ahead. */
+async function confirmDiscardEdits(what: string): Promise<boolean> {
+  const n = editCount();
+  if (n === 0) return true;
+  const pick = await askChoice(
+    `Discard ${n} unsaved change${n === 1 ? "" : "s"}?`,
+    `Opening ${what} replaces ${docFileName}, which you changed in Studio. Use Export first to keep the changes.`,
+    [
+      { label: "Keep editing", detail: `Stay on ${docFileName} with your ${n} change${n === 1 ? "" : "s"}.`, primary: true },
+      { label: `Discard and open ${what}`, detail: "Your changes are lost." },
+    ],
+    0,
+  );
+  return pick === 1;
+}
+
+/** The file changed on disk while there are unsaved edits: never overwrite silently. */
+async function resolveDiskConflict(text: string, relPath: string): Promise<void> {
+  const n = editCount();
+  const pick = await askChoice(
+    "The file changed on disk",
+    `${relPath} was saved outside Studio while you have ${n} unsaved change${n === 1 ? "" : "s"} here.`,
+    [
+      {
+        label: `Keep my ${n} change${n === 1 ? "" : "s"}`,
+        detail: "Ignore the new version on disk. Export still gives you the edited file (it would replace the version on disk).",
+        primary: true,
+      },
+      { label: "Load the version on disk", detail: `Discard my ${n} change${n === 1 ? "" : "s"} and show the file as it is now.` },
+    ],
+    0,
+  );
+  diskText = text;
+  if (pick === 1) {
+    await loadDocumentFromText(text, relPath, { preserveState: true, docPath: relPath });
+  }
+}
+
+let loadSeq = 0;
+
+function editApi(): Partial<NonNullable<Window["__studio"]>> {
+  return {
+    editedText: () => currentSourceText,
+    baseText: () => baseText(),
+    agentNote: () => agentNote(docFileName, currentChanges()),
+    editCount: () => editCount(),
+    undo: () => undoEdit(),
+    redo: () => redoEdit(),
+  };
+}
+
+interface EditFocus {
+  key: string | null;
+  cls: string | null;
+  selStart: number | null;
+  selEnd: number | null;
+  scroll: [number, number];
+}
+
+/** Re-rendering the panels after an edit must not take the caret away from the person typing. */
+function captureEditFocus(): EditFocus {
+  const el = document.activeElement as HTMLElement | null;
+  const row = el?.closest<HTMLElement>("[data-edit-key]") ?? null;
+  const field = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el : null;
+  let selStart: number | null = null;
+  let selEnd: number | null = null;
+  try {
+    selStart = field?.selectionStart ?? null;
+    selEnd = field?.selectionEnd ?? null;
+  } catch {
+    // colour and checkbox inputs have no selection
+  }
+  return {
+    key: row?.dataset.editKey ?? null,
+    cls: el ? ([...el.classList].find((c) => c.startsWith("ed-") && c !== "ed-input") ?? null) : null,
+    selStart,
+    selEnd,
+    scroll: [panelInspector.scrollTop, panelTweaks.scrollTop],
+  };
+}
+
+function restoreEditFocus(f: EditFocus): void {
+  panelInspector.scrollTop = f.scroll[0];
+  panelTweaks.scrollTop = f.scroll[1];
+  if (!f.key) return;
+  const rows = document.querySelectorAll<HTMLElement>(`[data-edit-key="${CSS.escape(f.key)}"]`);
+  for (const row of rows) {
+    if (row.offsetParent === null) continue;
+    const el = f.cls ? row.querySelector<HTMLElement>(`.${f.cls}`) : row.querySelector<HTMLElement>("input, textarea");
+    if (!el) continue;
+    el.focus({ preventScroll: true });
+    if ((el instanceof HTMLInputElement && el.type === "text") || el instanceof HTMLTextAreaElement) {
+      if (f.selStart !== null && f.selEnd !== null) el.setSelectionRange(f.selStart, f.selEnd);
+    }
+    return;
+  }
+}
+
 // ─────────────────────────── Loading & Live Reload ───────────────────────────
 
 async function loadDocumentFromText(
   text: string,
   sourceLabel: string,
-  opts?: { preserveState?: boolean; docPath?: string | null; localName?: string },
+  opts?: {
+    preserveState?: boolean;
+    docPath?: string | null;
+    localName?: string;
+    /**
+     * "open" (default): a new document or a new version from disk; starts a fresh edit session.
+     * "edit": the working text after an edit, undo or redo; keeps the session, layer states, clip and focus.
+     * "restart": the working text again from time 0; keeps the session.
+     */
+    session?: "open" | "edit" | "restart";
+  },
 ): Promise<boolean> {
   const preserve = opts?.preserveState === true;
+  const session = opts?.session ?? "open";
+  const seq = ++loadSeq;
+  const savedRuntime = session === "edit" ? captureRuntime(currentInstance, currentDoc) : null;
+  const prevDoc = currentDoc;
+  const savedClip = session === "edit" ? timeline.getSelectedClip() : null;
 
   // Capture existing inputs & selected node if hot-reloading
-  const savedInputs = new Map<string, number | boolean>();
+  const savedInputs = new Map<string, number | boolean | string>();
   if (preserve && currentInstance && currentDoc?.machine?.inputs) {
     for (const [k, def] of Object.entries(currentDoc.machine.inputs)) {
       if (def.type === "trigger") continue;
@@ -1991,6 +2544,7 @@ async function loadDocumentFromText(
     renderInspectorStructure();
     renderMachinePanel();
     renderEventsLog();
+    panelTweaks.innerHTML = `<div class="empty-note">No document loaded.</div>`;
     timeline.setDoc(null);
     syncTransportEnabled();
 
@@ -2024,12 +2578,21 @@ async function loadDocumentFromText(
   }
 
   const doc = parsed.doc;
+  if (session === "open") {
+    resetEditSession(text, true, fileNameFor(sourceLabel, currentDocPath, opts?.localName));
+    if (!preserve) {
+      // Instances start folded: five stars are five copies of the same parts.
+      for (const item of flattenTree(doc.nodes, doc.components)) {
+        if (item.node.type === "instance") collapsedGroups.add(item.node.id);
+      }
+    }
+  }
   const lintDiags = lint(doc);
   currentDiagnostics = [...parsed.diagnostics, ...lintDiags];
   diagnosticsAreStale = false;
   currentDoc = doc;
 
-  const lookup = buildNodeLookup(doc.nodes);
+  const lookup = buildNodeLookup(doc.nodes, doc.components);
   nodeById = lookup.byId;
   parentById = lookup.parentById;
 
@@ -2047,11 +2610,21 @@ async function loadDocumentFromText(
     seed: 1,
     reducedMotion: "ignore",
   });
+  if (seq !== loadSeq) {
+    // A newer load (a quicker edit, an undo) started while this one awaited; it wins.
+    player.destroy();
+    return false;
+  }
   currentPlayer = player;
   currentInstance = player.instance;
   window.__studio = {
-    instance: currentInstance,
-    player: currentPlayer,
+    // Getters: a scrub preview swaps the instance without rebuilding this object.
+    get instance() {
+      return currentInstance;
+    },
+    get player() {
+      return currentPlayer;
+    },
     setBottomTab,
     loadScenarioScript(script: SimScript, label = "custom.sim.json") {
       const key = `local-sim:${label}`;
@@ -2078,10 +2651,13 @@ async function loadDocumentFromText(
     docs() {
       return [...docPicker.options].map((o) => o.value).filter((v) => !v.startsWith("local:"));
     },
+    ...editApi(),
   };
 
   // Restore inputs on live reload
-  if (preserve) {
+  if (savedRuntime) {
+    restoreRuntime(currentInstance, prevDoc, doc, savedRuntime);
+  } else if (preserve) {
     for (const [k, v] of savedInputs) {
       if (doc.machine?.inputs?.[k] && doc.machine.inputs[k].type !== "trigger") {
         currentInstance.setInput(k, v);
@@ -2093,20 +2669,13 @@ async function loadDocumentFromText(
     pinPos = [doc.artboard.width * 0.5, doc.artboard.height * 0.5];
   }
 
-  unsubscribeEvents = currentInstance.on("*", (ev) => {
-    eventsLog.push(ev);
-    if (eventsLog.length > 250) eventsLog.shift();
-    if (ev.type === "input") {
-      inputControlSyncers.get(ev.name)?.(ev.value);
-    }
-    renderEventsLog();
-  });
+  subscribeEvents(currentInstance);
 
   // Restore or pick a good default selected node
   if (savedSelectedNode && nodeById.has(savedSelectedNode)) {
     selectedNodeId = savedSelectedNode;
   } else {
-    const flat = flattenTree(doc.nodes);
+    const flat = flattenTree(doc.nodes, doc.components);
     selectedNodeId = flat[0]?.node.id ?? null;
   }
 
@@ -2115,18 +2684,26 @@ async function loadDocumentFromText(
   liveBadge.className = currentDocPath && IS_DEV_SERVER ? "status-pill status-live" : "status-pill status-local";
   liveText.textContent = currentDocPath ? (IS_DEV_SERVER ? "Live" : "Web example") : "Local file";
 
+  const focus = session === "edit" ? captureEditFocus() : null;
   layoutStageFrame();
   renderTree();
   renderInspectorStructure();
   renderProblems();
   renderMachinePanel();
   renderEventsLog();
+  renderTweaks(panelTweaks, editHost);
   timeline.setDoc(doc);
 
-  // If the first layer's initial state plays a clip, focus that clip on the timeline
-  const firstLayer = doc.machine?.layers[0];
-  const initClip = firstLayer?.states[firstLayer.initial]?.clip;
-  if (initClip) timeline.selectClip(initClip);
+  if (savedClip && doc.clips?.[savedClip]) {
+    timeline.selectClip(savedClip);
+  } else {
+    // If the first layer's initial state plays a clip, focus that clip on the timeline
+    const firstLayer = doc.machine?.layers[0];
+    const initClip = firstLayer?.states[firstLayer.initial]?.clip;
+    if (initClip) timeline.selectClip(initClip);
+  }
+  if (focus) restoreEditFocus(focus);
+  syncEditBar();
 
   drawStageFrame();
   updateInspectorLiveValues();
@@ -2173,7 +2750,19 @@ async function fetchAndLoadDoc(relPath: string, preserveState = false): Promise<
     if (contentType.includes("text/html") || text.trimStart().startsWith("<")) {
       throw new Error(`Document not found: ${clean} (the server returned a web page instead of JSON — check the path)`);
     }
-    if (preserveState && text === currentSourceText) return;
+    // Compare with the last version seen on disk, never with the working text:
+    // otherwise every edit would look like a change on disk and be reverted.
+    if (preserveState && text === diskText) return;
+    if (preserveState && choiceOpen) return;
+    if (preserveState && text === currentSourceText) {
+      // The edited text was saved over the file (Download, then replace): nothing is unsaved any more.
+      resetEditSession(text, true, docFileName);
+      return;
+    }
+    if (preserveState && editCount() > 0) {
+      await resolveDiskConflict(text, clean);
+      return;
+    }
     if (external) {
       const label = clean.split("/").filter(Boolean).at(-1)?.split("?")[0] || "remote document";
       await loadDocumentFromText(text, label, { preserveState, docPath: null, localName: label });
@@ -2351,7 +2940,7 @@ btnRestart.addEventListener("click", () => {
     return;
   }
   if (!currentSourceText) return;
-  void loadDocumentFromText(currentSourceText, currentDocPath ?? "local", { preserveState: false, docPath: currentDocPath });
+  void loadDocumentFromText(currentSourceText, currentDocPath ?? "local", { preserveState: false, docPath: currentDocPath, session: "restart" });
 });
 
 speedSelect.addEventListener("change", () => {
@@ -2409,9 +2998,14 @@ btnOverlay.addEventListener("click", () => {
 
 // ─────────────────────────── File Open & Drag-and-Drop ───────────────────────────
 
-docPicker.addEventListener("change", () => {
+docPicker.addEventListener("change", async () => {
   const path = docPicker.value;
   if (!path || path.startsWith("local:")) return;
+  if (!(await confirmDiscardEdits(path.replace(/^examples\//, "")))) {
+    const keep = currentDocPath ?? [...docPicker.options].find((o) => o.value.startsWith("local:"))?.value;
+    if (keep) docPicker.value = keep;
+    return;
+  }
   const url = new URL(window.location.href);
   url.searchParams.set("doc", path);
   window.history.replaceState(null, "", url.toString());
@@ -2423,8 +3017,9 @@ fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
   if (!file) return;
   const text = await file.text();
-  await loadDocumentFromText(text, file.name, { preserveState: false, docPath: null, localName: file.name });
   fileInput.value = "";
+  if (!(await confirmDiscardEdits(file.name))) return;
+  await loadDocumentFromText(text, file.name, { preserveState: false, docPath: null, localName: file.name });
 });
 
 let dragDepth = 0;
@@ -2472,6 +3067,7 @@ window.addEventListener("drop", async (ev) => {
     }
     return;
   }
+  if (!(await confirmDiscardEdits(file.name))) return;
   await loadDocumentFromText(text, file.name, { preserveState: false, docPath: null, localName: file.name });
 });
 
@@ -2499,6 +3095,7 @@ async function openPastedText(text: string, label = "pasted.wisp.json"): Promise
   } catch {
     // let the document parser report the JSON syntax error
   }
+  if (!(await confirmDiscardEdits(label))) return false;
   return loadDocumentFromText(trimmed, label, { preserveState: false, docPath: null, localName: label });
 }
 
@@ -2568,6 +3165,8 @@ document.querySelectorAll<HTMLElement>(".splitter").forEach((el) => {
 
 window.addEventListener("keydown", (ev) => {
   const target = ev.target as HTMLElement | null;
+  // A prompt or the Export menu owns the keyboard (Space must press its buttons, not play).
+  if (choiceOpen || target?.closest?.(".menu")) return;
   const isTyping =
     target &&
     (target.tagName === "INPUT" ||
@@ -2575,7 +3174,27 @@ window.addEventListener("keydown", (ev) => {
       target.tagName === "SELECT" ||
       target.isContentEditable);
 
+  const mod = ev.metaKey || ev.ctrlKey;
+  const key = ev.key.toLowerCase();
+  if (mod && !ev.altKey && (key === "z" || key === "y") && !choiceOpen) {
+    // Inside an edit field with typing not yet applied, let the field undo its own text.
+    const field = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement ? target : null;
+    const editField = field?.closest("[data-edit-key]") ? field : null;
+    const textual = editField && (editField instanceof HTMLTextAreaElement || editField.type === "text");
+    const fieldDirty = textual ? editField.value !== editField.defaultValue : false;
+    if (!isTyping || (editField && !fieldDirty)) {
+      ev.preventDefault();
+      if (key === "y" || ev.shiftKey) redoEdit();
+      else undoEdit();
+      return;
+    }
+  }
+
   if (ev.key === "Escape") {
+    if (!exportMenu.classList.contains("hidden")) {
+      setExportMenu(false);
+      return;
+    }
     if (!pasteModal.classList.contains("hidden")) {
       togglePasteModal(false);
       return;

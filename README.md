@@ -335,6 +335,23 @@ the moment it was checked.
   <img src="studio/out/12-scenario-fail-dark.png" width="760" alt="Wisp Studio replaying a test script, with a failed expectation highlighted in red">
 </p>
 
+You can change things too. Select a shape and edit its colour, size, position or text; open the Tweaks tab
+for the palette, the default inputs and how long each clip and transition takes. Every edit runs through
+the real validator, so a value the engine would reject is refused on the spot with the reason. When it
+looks right, download the edited file, or copy the changes as a short note for your agent and let it make
+the change in the source:
+
+```
+In rating-stars.wisp.json, make these 2 changes (tried in Wisp Studio):
+- set palette.gold to #ff8fa3 (was #ffc947)
+- set component "star" clip "pop" duration to 0.4 s (was 0.32 s)
+Then run `wisp check rating-stars.wisp.json` and look at the sheet.
+```
+
+<p align="center">
+  <img src="studio/out/19-tweaks-export-dark.png" width="760" alt="Wisp Studio with the Tweaks tab open, an edited palette colour, and the export menu offering Download, Copy JSON and Copy as a note for your agent">
+</p>
+
 ## Wisp next to Rive and Lottie
 
 Rive and Lottie are good tools with years of work in them. If you have a motion designer and a Rive or

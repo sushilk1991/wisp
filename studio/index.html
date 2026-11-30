@@ -39,6 +39,40 @@
         </div>
 
         <div class="topbar-right">
+          <div class="edit-bar" role="group" aria-label="Edits">
+            <button id="btn-undo" class="btn btn-ghost btn-icon" type="button" title="Undo edit (⌘Z / Ctrl+Z)" aria-label="Undo edit" disabled>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5.5 4 2.5 7l3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 7h6.5a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+            <button id="btn-redo" class="btn btn-ghost btn-icon" type="button" title="Redo edit (⇧⌘Z / Ctrl+Shift+Z)" aria-label="Redo edit" disabled>
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10.5 4l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 7H6.5a3.5 3.5 0 0 0 0 7H9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+            <span id="edit-pill" class="status-pill status-edited hidden" aria-live="polite">
+              <span class="dot"></span>
+              <span id="edit-pill-text">Edited · 0 changes</span>
+            </span>
+            <button id="btn-revert" class="btn btn-ghost btn-xs hidden" type="button" title="Go back to the document as it was opened (Undo brings the edits back)">Revert all</button>
+            <div class="menu-wrap">
+              <button id="btn-export" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" disabled>
+                Export
+                <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <div id="export-menu" class="menu hidden" role="menu" aria-label="Take the document away">
+                <button id="mi-download" class="menu-item" role="menuitem" type="button">
+                  <span class="menu-label">Download .wisp.json</span>
+                  <span class="menu-detail">The edited file, formatted like the original</span>
+                </button>
+                <button id="mi-copy-json" class="menu-item" role="menuitem" type="button">
+                  <span class="menu-label">Copy JSON</span>
+                  <span class="menu-detail">The whole edited document</span>
+                </button>
+                <button id="mi-copy-note" class="menu-item" role="menuitem" type="button">
+                  <span class="menu-label">Copy as a note for your agent</span>
+                  <span class="menu-detail">The changes in plain English, with exact ids and values</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="divider-v" aria-hidden="true"></div>
           <span id="doc-meta" class="meta-text mono"></span>
           <button id="btn-theme" class="btn btn-ghost" type="button" title="Toggle dark / light theme" aria-label="Toggle theme">
             <span id="theme-label">Light</span>
@@ -197,11 +231,15 @@
               <button id="tab-inspector" class="tab active" role="tab" aria-selected="true" aria-controls="panel-inspector" type="button">
                 Inspector
               </button>
-              <button id="tab-problems" class="tab" role="tab" aria-selected="false" aria-controls="panel-problems" type="button">
+              <button id="tab-tweaks" class="tab" role="tab" aria-selected="false" aria-controls="panel-tweaks" type="button" tabindex="-1" title="Palette, input defaults, clip and transition durations">
+                Tweaks
+              </button>
+              <button id="tab-problems" class="tab" role="tab" aria-selected="false" aria-controls="panel-problems" type="button" tabindex="-1">
                 Problems <span id="problems-badge" class="badge mono">0</span>
               </button>
             </div>
             <div id="panel-inspector" class="tab-panel" role="tabpanel" aria-labelledby="tab-inspector"></div>
+            <div id="panel-tweaks" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-tweaks"></div>
             <div id="panel-problems" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-problems"></div>
           </section>
 
@@ -265,9 +303,27 @@
           <div class="shortcut-row"><kbd>Esc</kbd><span>Close dialog / Exit clip scrub</span></div>
           <div class="shortcut-row"><kbd>?</kbd><span>Toggle this shortcuts sheet</span></div>
           <div class="shortcut-row"><kbd>Ctrl</kbd>+<kbd>V</kbd><span>Open a pasted .wisp.json document</span></div>
+          <div class="shortcut-row"><span><kbd>⌘</kbd>/<kbd>Ctrl</kbd>+<kbd>Z</kbd></span><span>Undo edit (add <kbd>Shift</kbd> to redo)</span></div>
+          <div class="shortcut-row"><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Step a number field (<kbd>Shift</kbd> ×10)</span></div>
+          <div class="shortcut-row"><span>Drag a label</span><span>Scrub its number</span></div>
         </div>
       </div>
     </div>
+
+    <!-- Two-choice prompt (unsaved edits vs. disk / another document) -->
+    <div id="choice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="choice-title" aria-describedby="choice-body">
+      <div class="modal-card choice-card">
+        <div class="modal-header">
+          <h2 id="choice-title"></h2>
+        </div>
+        <div class="choice-wrap">
+          <p id="choice-body" class="choice-body"></p>
+          <div id="choice-options" class="choice-options"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
     <script type="module" src="./main.ts"></script>
   </body>

@@ -1,4 +1,4 @@
-import type { Clip, GroupNode, Mat, Node, State, WispDoc, WispInstance } from "../src/core/types.ts";
+import type { Clip, Mat, Node, State, WispDoc, WispInstance } from "../src/core/types.ts";
 import { applyPoint, mul, nodeLocalMatrix } from "../src/core/mat.ts";
 import { animatablePropsForNode, getRestPropValue, parsePropPath } from "../src/core/props.ts";
 
@@ -15,33 +15,53 @@ export interface PropDriver {
   detail: string;
 }
 
-export function flattenTree(nodes: Node[]): FlatTreeNode[] {
+type Components = WispDoc["components"];
+
+/** SPEC §21 allows four levels of nesting; the cap also stops a cyclic (invalid) document from looping. */
+const MAX_INSTANCE_DEPTH = 5;
+
+/**
+ * Children shown under a node in the tree. A group's own children, or, for an
+ * instance, copies of its component's nodes with "/"-separated ids ("s1/body"):
+ * the same paths `value()`, `worldBounds()` and `hitTest()` use (SPEC §21).
+ */
+function treeChildren(n: Node, components: Components, depth: number): Node[] {
+  if (n.type === "group") return n.children;
+  if (n.type !== "instance" || depth >= MAX_INSTANCE_DEPTH) return [];
+  const def = components?.[n.of];
+  if (!def) return [];
+  const prefix = (list: Node[]): Node[] =>
+    list.map((c) =>
+      c.type === "group"
+        ? ({ ...c, id: `${n.id}/${c.id}`, children: prefix(c.children) } as Node)
+        : ({ ...c, id: `${n.id}/${c.id}` } as Node),
+    );
+  return prefix(def.nodes);
+}
+
+export function flattenTree(nodes: Node[], components?: Components): FlatTreeNode[] {
   const out: FlatTreeNode[] = [];
-  const walk = (list: Node[], depth: number, parentId: string | null): void => {
+  const walk = (list: Node[], depth: number, parentId: string | null, instDepth: number): void => {
     for (const n of list) {
-      const hasChildren = n.type === "group" && n.children.length > 0;
-      out.push({ node: n, depth, parentId, hasChildren });
-      if (n.type === "group") walk(n.children, depth + 1, n.id);
+      const children = treeChildren(n, components, instDepth);
+      out.push({ node: n, depth, parentId, hasChildren: children.length > 0 });
+      walk(children, depth + 1, n.id, instDepth + (n.type === "instance" ? 1 : 0));
     }
   };
-  walk(nodes, 0, null);
+  walk(nodes, 0, null, 0);
   return out;
 }
 
-export function buildNodeLookup(nodes: Node[]): {
+export function buildNodeLookup(nodes: Node[], components?: Components): {
   byId: Map<string, Node>;
   parentById: Map<string, string | null>;
 } {
   const byId = new Map<string, Node>();
   const parentById = new Map<string, string | null>();
-  const walk = (list: Node[], parentId: string | null): void => {
-    for (const n of list) {
-      byId.set(n.id, n);
-      parentById.set(n.id, parentId);
-      if (n.type === "group") walk((n as GroupNode).children, n.id);
-    }
-  };
-  walk(nodes, null);
+  for (const item of flattenTree(nodes, components)) {
+    byId.set(item.node.id, item.node);
+    parentById.set(item.node.id, item.parentId);
+  }
   return { byId, parentById };
 }
 
