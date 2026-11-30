@@ -1,8 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, relative } from "node:path";
+import { findSimScripts } from "../cli/check.ts";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import {
+  readWorkspaceFile,
   readWorkspaceFileUtf8,
   resolveWorkspacePath,
   WorkspacePathError,
@@ -100,6 +102,39 @@ export const WISP_TOOLS: Tool[] = [
         animatable: {
           type: "boolean",
           description: "If true, return only properties that can be animated by tracks, poses, or bindings.",
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "wisp_check",
+    description:
+      "The whole verification rule in one call: validate, lint, run every sim script that belongs to the document with the continuity (L210) check, and optionally render a states sheet returned as an inline PNG. For a workspace `file`, the scripts beside it (`<name>*.sim.json`, or `sim/*.sim.json`) are found automatically; pass `scriptFiles` or an inline `script` to choose. Returns one JSON object with every finding's part, code, path, script and hint. Run this after every edit.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...DOC_INPUT_PROPS,
+        scriptFiles: {
+          type: "array",
+          items: { type: "string" },
+          description: "Sim script paths inside the workspace. Default: the scripts that belong to `file`.",
+        },
+        script: {
+          oneOf: [{ type: "object" }, { type: "string" }],
+          description: "One inline sim script (JSON object or string), instead of `scriptFiles`.",
+        },
+        sheet: {
+          type: "boolean",
+          description: "If true, also render a states sheet (returned as an inline PNG image).",
+        },
+        sheetOut: {
+          type: "string",
+          description: "Optional workspace path to save the sheet PNG (implies `sheet`).",
+        },
+        strict: {
+          type: "boolean",
+          description: "If true, lint warnings fail the check.",
         },
       },
       additionalProperties: false,
@@ -262,7 +297,7 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_new",
     description:
-      "Scaffold a valid starter Wisp animation document (`<name>.wisp.json` or a custom `out` path inside the workspace) with an artboard, sample ellipse node, looping clip, and state machine so you can start iterating immediately.",
+      "Scaffold a working starter document (`<name>.wisp.json`, or `out` inside the workspace) and its sim script beside it (`<name>.sim.json`): an idle loop, a clicked one-shot state, a pointer binding and two expectations, so `wisp_check` passes from the start.",
     inputSchema: {
       type: "object",
       properties: {
@@ -326,7 +361,7 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_record",
     description:
-      "Deterministically simulate a Wisp document (file path or inline JSON) using a simulation script (inline or workspace file path), rasterize every frame, and encode an `.mp4`, `.gif`, or `.webm` video to `out` inside the workspace via ffmpeg (routed through Baton's encode lane when available). Supports `--scale`, `--fps` (30 or 60), and an optional visible cursor overlay (`showPointer`).",
+      "Deterministically simulate a Wisp document (file path or inline JSON) using a simulation script (inline or workspace file path), rasterize every frame, and encode an `.mp4`, `.gif`, or `.webm` video to `out` inside the workspace via ffmpeg. Supports `--scale`, `--fps` (30 or 60), and an optional visible cursor overlay (`showPointer`).",
     inputSchema: {
       type: "object",
       properties: {
@@ -357,6 +392,76 @@ export const WISP_TOOLS: Tool[] = [
         },
       },
       required: ["out"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "wisp_typegen",
+    description:
+      "Generate the TypeScript host contract of a Wisp document (file path or inline JSON): input names and types, triggers, layers and states, events, and component types. Returns the declarations as text; `out` also writes them into the workspace.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...DOC_INPUT_PROPS,
+        out: { type: "string", description: "Optional .d.ts path inside the workspace." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "wisp_diff",
+    description:
+      "Semantic difference between two Wisp documents (nodes, clips, states, inputs and bindings added, removed or changed). With `render: true`, also renders the states whose pixels changed side by side and returns that sheet as an inline PNG. `ok` is false when the documents differ.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        a: { type: "string", description: "Workspace path of the first (old) document. Provide `a` or `docA`." },
+        b: { type: "string", description: "Workspace path of the second (new) document. Provide `b` or `docB`." },
+        docA: { oneOf: [{ type: "object" }, { type: "string" }], description: "Inline first document." },
+        docB: { oneOf: [{ type: "object" }, { type: "string" }], description: "Inline second document." },
+        render: { type: "boolean", description: "If true, render changed states into a comparison sheet." },
+        out: { type: "string", description: "Optional workspace path for the comparison PNG (implies `render`)." },
+        scale: { type: "number", description: "Raster scale for the comparison sheet." },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "wisp_font_embed",
+    description:
+      "Subset a TrueType font from the workspace and embed it in a workspace document's `fonts` (for `text` nodes), editing the document in place and leaving the rest of the file byte-for-byte. By default keeps the characters the document's text nodes use plus digits and signs for numeric templates.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        file: { type: "string", description: "Workspace path of the .wisp.json document to edit." },
+        name: { type: "string", description: "Font key in the document's `fonts` map." },
+        fontFile: { type: "string", description: "Workspace path of the .ttf font." },
+        chars: { type: "string", description: "Extra literal characters to keep." },
+        range: { type: "string", enum: ["ascii", "latin1", "digits"], description: "A preset range to keep." },
+      },
+      required: ["file", "name", "fontFile"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "wisp_text",
+    description:
+      "Bake a string into glyph outlines with a workspace font and return a Wisp `group` node of `path` nodes, ready to paste into a document (for static titles that need no embedded font).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "The text to bake." },
+        fontFile: { type: "string", description: "Workspace path of a .ttf or .otf font." },
+        size: { type: "number", description: "Font size in pixels." },
+        id: { type: "string", description: "Node id (default derived from the text)." },
+        fill: { type: "string", description: "Fill color." },
+        align: { type: "string", enum: ["left", "center", "right"] },
+        x: { type: "number" },
+        y: { type: "number" },
+        letterSpacing: { type: "number" },
+        singlePath: { type: "boolean", description: "If true, one path for the whole string." },
+      },
+      required: ["text", "fontFile", "size"],
       additionalProperties: false,
     },
   },
@@ -637,10 +742,13 @@ export async function callWispTool(
           ? args.out
           : `${safeName}.wisp.json`;
         resolveWorkspacePath(rootDir, outTarget);
+        const scriptTarget = outTarget.replace(/(\.wisp)?\.json$/, "") + ".sim.json";
+        resolveWorkspacePath(rootDir, scriptTarget);
         const scratchOut = join(ensureScratch(), "new.wisp.json");
         const { code, payload } = await execCliJson(runCli, ["new", safeName, "-o", scratchOut]);
         if (code !== 0) return jsonResult(payload, true);
         payload.output = writeWorkspaceFile(rootDir, outTarget, readFileSync(scratchOut), { exclusive: true });
+        payload.script = writeWorkspaceFile(rootDir, scriptTarget, readFileSync(join(ensureScratch(), "new.sim.json")), { exclusive: true });
         return jsonResult(payload, false);
       }
 
@@ -709,6 +817,131 @@ export async function callWispTool(
         if (code !== 0) return jsonResult(payload, true);
         payload.output = writeWorkspaceFile(rootDir, args.out, readFileSync(scratchOut));
         return jsonResult(payload, false);
+      }
+
+      case "wisp_check": {
+        const docPath = resolveDocArg();
+        const scratch = ensureScratch();
+        // Scratch copies stand in for workspace files; map their paths back in the result.
+        const names = new Map<string, string>([[docPath, typeof args.file === "string" ? args.file : "(inline doc)"]]);
+        const scripts: string[] = [];
+        const addScript = (text: string, shown: string) => {
+          const p = join(scratch, `script-${scripts.length}.sim.json`);
+          writeFileSync(p, text, "utf8");
+          scripts.push(p);
+          names.set(p, shown);
+        };
+        if (Array.isArray(args.scriptFiles) && args.scriptFiles.length) {
+          for (const f of args.scriptFiles) addScript(readWorkspaceFileUtf8(rootDir, String(f)).text, String(f));
+        } else if (args.script !== undefined) {
+          addScript(serializeInlineJson(args.script, "script"), "(inline script)");
+        } else if (typeof args.file === "string") {
+          const abs = resolveWorkspacePath(rootDir, args.file);
+          const root = resolveWorkspacePath(rootDir, ".");
+          for (const found of findSimScripts(abs)) {
+            const rel = relative(root, found);
+            addScript(readWorkspaceFileUtf8(rootDir, rel).text, rel);
+          }
+        }
+        const sheetOut = typeof args.sheetOut === "string" && args.sheetOut.length > 0 ? args.sheetOut : null;
+        if (sheetOut) resolveWorkspacePath(rootDir, sheetOut);
+        const wantSheet = args.sheet === true || !!sheetOut;
+        const scratchSheet = join(scratch, "sheet.png");
+        const argv = ["check", docPath, ...scripts.flatMap((p) => ["--script", p])];
+        if (args.strict === true) argv.push("--strict");
+        if (wantSheet) argv.push("--sheet", scratchSheet);
+        const { code, payload } = await execCliJson(runCli, argv);
+        let text = JSON.stringify(payload);
+        for (const [from, to] of names) text = text.split(JSON.stringify(from).slice(1, -1)).join(JSON.stringify(to).slice(1, -1));
+        const mapped = JSON.parse(text) as Record<string, unknown>;
+        const content: McpContent[] = [];
+        const sheet = mapped.sheet as { ok?: boolean; output?: string } | undefined;
+        if (wantSheet && sheet?.ok) {
+          const png = readFileSync(scratchSheet);
+          if (sheetOut) sheet.output = writeWorkspaceFile(rootDir, sheetOut, png);
+          else delete sheet.output;
+          content.push({ type: "image", data: png.toString("base64"), mimeType: "image/png" });
+        }
+        return jsonResult(mapped, code !== 0, content);
+      }
+
+      case "wisp_typegen": {
+        const docPath = resolveDocArg();
+        const userOut = typeof args.out === "string" && args.out.length > 0 ? args.out : null;
+        if (userOut) resolveWorkspacePath(rootDir, userOut);
+        const scratchOut = join(ensureScratch(), "bindings.d.ts");
+        const { code, payload } = await execCliJson(runCli, ["typegen", docPath, "-o", scratchOut]);
+        if (code !== 0) return jsonResult(payload, true);
+        const declarations = readFileSync(scratchOut, "utf8");
+        if (userOut) payload.output = writeWorkspaceFile(rootDir, userOut, declarations);
+        else delete payload.output;
+        payload.declarations = declarations;
+        return jsonResult(payload, false);
+      }
+
+      case "wisp_diff": {
+        const scratch = ensureScratch();
+        const side = (fileKey: "a" | "b", docKey: "docA" | "docB"): string => {
+          const hasFile = typeof args[fileKey] === "string" && (args[fileKey] as string).length > 0;
+          const hasDoc = args[docKey] !== undefined;
+          if (hasFile === hasDoc) throw new Error(`Provide exactly one of "${fileKey}" (workspace path) or "${docKey}" (inline JSON).`);
+          const text = hasFile ? readWorkspaceFileUtf8(rootDir, args[fileKey] as string).text : serializeInlineJson(args[docKey], docKey);
+          const p = join(scratch, `${fileKey}.wisp.json`);
+          writeFileSync(p, text, "utf8");
+          return p;
+        };
+        const pathA = side("a", "docA"), pathB = side("b", "docB");
+        const userOut = typeof args.out === "string" && args.out.length > 0 ? args.out : null;
+        if (userOut) resolveWorkspacePath(rootDir, userOut);
+        const scratchOut = join(scratch, "diff.png");
+        const argv = ["diff", pathA, pathB];
+        if (args.render === true || userOut) argv.push("-o", scratchOut);
+        if (typeof args.scale === "number") argv.push("--scale", String(args.scale));
+        const { payload } = await execCliJson(runCli, argv);
+        payload.a = typeof args.a === "string" ? args.a : "(inline docA)";
+        payload.b = typeof args.b === "string" ? args.b : "(inline docB)";
+        const content: McpContent[] = [];
+        if (typeof payload.output === "string") {
+          const png = readFileSync(scratchOut);
+          if (userOut) payload.output = writeWorkspaceFile(rootDir, userOut, png);
+          else delete payload.output;
+          content.push({ type: "image", data: png.toString("base64"), mimeType: "image/png" });
+        }
+        // Different documents are an answer, not a failure: only a diagnostic is an error.
+        return jsonResult(payload, Array.isArray(payload.diagnostics), content);
+      }
+
+      case "wisp_font_embed": {
+        for (const k of ["file", "name", "fontFile"] as const) {
+          if (typeof args[k] !== "string" || !(args[k] as string).length) return errorResult(`wisp_font_embed requires "${k}".`, "USAGE");
+        }
+        const scratch = ensureScratch();
+        const docPath = join(scratch, "doc.wisp.json");
+        writeFileSync(docPath, readWorkspaceFileUtf8(rootDir, args.file as string).text, "utf8");
+        const fontPath = join(scratch, `font${extname(args.fontFile as string) || ".ttf"}`);
+        writeFileSync(fontPath, readWorkspaceFile(rootDir, args.fontFile as string).bytes);
+        const argv = ["font", "embed", docPath, "--name", args.name as string, "--file", fontPath];
+        if (typeof args.chars === "string" && args.chars.length) argv.push("--chars", args.chars);
+        if (typeof args.range === "string" && args.range.length) argv.push("--range", args.range);
+        const { code, payload } = await execCliJson(runCli, argv);
+        if (code !== 0) return jsonResult(payload, true);
+        payload.output = writeWorkspaceFile(rootDir, args.file as string, readFileSync(docPath));
+        return jsonResult(payload, false);
+      }
+
+      case "wisp_text": {
+        if (typeof args.text !== "string" || typeof args.fontFile !== "string" || typeof args.size !== "number") {
+          return errorResult('wisp_text requires "text", "fontFile" and "size".', "USAGE");
+        }
+        const fontPath = join(ensureScratch(), `font${extname(args.fontFile) || ".ttf"}`);
+        writeFileSync(fontPath, readWorkspaceFile(rootDir, args.fontFile).bytes);
+        const argv = ["text", args.text, "--font", fontPath, "--size", String(args.size)];
+        for (const [key, flagName] of [["id", "id"], ["fill", "fill"], ["align", "align"], ["x", "x"], ["y", "y"], ["letterSpacing", "letter-spacing"]] as const) {
+          if (args[key] !== undefined) argv.push(`--${flagName}`, String(args[key]));
+        }
+        if (args.singlePath === true) argv.push("--single-path");
+        const { code, payload } = await execCliJson(runCli, argv);
+        return jsonResult(payload, code !== 0);
       }
 
       default:

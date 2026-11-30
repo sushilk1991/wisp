@@ -4,7 +4,7 @@ WispKit supports iOS 15 and later and requires a Swift 6.1 or newer toolchain. I
 
 ## Add Wisp to your app
 
-1. From this directory, run `RUSTUP_TOOLCHAIN=1.93.0 scripts/build-xcframework.sh real`. The real build requires Xcode, Baton and the Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`. See the [iOS quick start](../../README.md#ios--wispkit) for the toolchain setup. For the standalone pipeline demo, run `scripts/build-stub.sh`.
+1. From this directory, run `RUSTUP_TOOLCHAIN=1.93.0 scripts/build-xcframework.sh real`. The real build requires Xcode and the Rust targets `aarch64-apple-ios` and `aarch64-apple-ios-sim`. See the [iOS quick start](../../README.md#ios--wispkit) for the toolchain setup. For the standalone pipeline demo, run `scripts/build-stub.sh`.
 2. In Xcode, add the local `WispKit` Swift package and link its `WispKit` product to your app target. Add your `.wisp.json` document to the target's bundle resources.
 3. Create a player on the main actor and retain it for the life of the scene. Use `WispPlayerView` in SwiftUI or add the same `WispView` to a UIKit hierarchy.
 
@@ -71,11 +71,11 @@ Run `scripts/run-on-simulator.sh --build-only` to compile for the generic Simula
 ```sh
 scripts/build-stub.sh
 cd WispKit
-baton run --lane build -- xcodebuild -scheme WispKit \
+xcodebuild -scheme WispKit \
   -destination 'platform=iOS Simulator,id=<owned-booted-simulator-UDID>' \
   -parallel-testing-enabled NO -derivedDataPath ../.build/kit-tests test
 ```
 
-Switch the installed library with `RUSTUP_TOOLCHAIN=1.93.0 scripts/build-xcframework.sh real` and rebuild the app. Run the same XCTest command against the real library. If you already have the device and simulator archives under a Cargo target directory, package them with `scripts/build-xcframework.sh real --prebuilt ../../target/apple`. The stub has an arm64 device slice and arm64/x86_64 simulator slices. The real package has arm64 for device and simulator. The script checks the public ABI symbols in each slice before installing it at `WispKit/Wisp.xcframework`.
+Switch the installed library with `RUSTUP_TOOLCHAIN=1.93.0 scripts/build-xcframework.sh real` and rebuild the app. Run the same XCTest command against the real library. If you already have the device and simulator archives under a Cargo target directory, package them with `scripts/build-xcframework.sh real --prebuilt ../../target/apple`. The stub has an arm64 device slice and arm64/x86_64 simulator slices. The real package has arm64 for device and simulator. The script checks the public ABI symbols in each slice before installing it at `WispKit/Wisp.xcframework`. On a shared machine, set `WISP_BUILD_WRAPPER` to a command prefix (such as a job queue's run command) and `build-xcframework.sh` and `run-on-simulator.sh` run their builds through it; unset or `off`, they build directly.
 
 The demo's timing line averages 180 frames after a 10-frame warm-up. It measures main-thread advance, raster, immutable frame copy and layer submission at the listed raster size. Display and compositor latency are outside that interval.

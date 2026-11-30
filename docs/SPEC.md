@@ -241,6 +241,7 @@ plus a custom element `<wisp-player src="…" pointer="window">` wrapping the sa
 
 | Command | Purpose |
 | --- | --- |
+| `check [--script s.json]… [--sheet out.png] [--strict] [--watch]` | The whole authoring rule in one call: validate, lint, run every sim script that belongs to the document with the continuity check (no snapshots), and optionally write a states sheet. One result; exit 1 if any part fails. A script belongs to the document whose file name is the longest prefix of its own (`name.sim.json`, `name-variant.sim.json`, `name.variant.sim.json`), beside it or in `sim/`; a script in `sim/` that names no document belongs to the document named like the folder. |
 | `validate` | Schema + semantic errors (`E…`). |
 | `lint` | Motion-quality findings (`L…`), see §11. |
 | `inspect [--state layer=state]… [--set name=value]… [--t s] [--pointer x,y]` | Text tree: nodes with world bounds, inputs, layers/states/transitions, clips, bindings. |
@@ -251,7 +252,7 @@ plus a custom element `<wisp-player src="…" pointer="window">` wrapping the sa
 | `schema [type] [--search text] [--animatable]` | The queryable authoring schema, generated from the same metadata the validator uses: every key with type, default, unit, range, whether it is animatable, accepted values (easings, events, functions), and all error and lint codes. `--json` output carries a `schemaVersion`. |
 | `typegen <file> -o bindings.d.ts` | TypeScript declarations for a document's host contract: input names and types, trigger names, layer and state names, event names. |
 | `import-svg in.svg -o out.wisp.json` | Convert layered SVG: `id` → node id, `data-pivot="x,y"` → `origin`, `display="none"` → `visible:false`, gradients and basic shapes mapped. |
-| `new <name>` | Scaffold a minimal valid document. |
+| `new <name>` | Scaffold a minimal valid document and its sim script (`<name>.sim.json`), so `check` passes from the start. |
 | `skill` | Print the authoring guide for agents (`skills/wisp/SKILL.md`). |
 | `dev <file> [--port n]` | Serve the studio with live reload. |
 | `diff a.wisp.json b.wisp.json` | Structural difference between two documents (nodes, clips, states, inputs, bindings added, removed or changed). |
@@ -284,7 +285,7 @@ Step keys: `pointer` (`[x,y]` move, `null` leave), `down`, `up`, `cancel` (`true
 
 Ordering: steps are applied in `at` order (stable for ties). The sim advances in 1/60 s frames; a step is applied once the simulation time has reached its `at` (steps with `at ≤ 0` before the first frame). Within one step object, `expect` and `snapshot` are evaluated first, against the state before that step's drives are applied; a drive takes effect in the following frame. Put an `expect` at least one frame after the drive it checks.
 
-`expect` keys: `states` (layer → state); `values` (property or input → `eq|gt|lt|gte|lte|near`+`tol`); `drawn` (list of node ids that must each emit at least one visible `path` op with non-zero area and opacity > 0.01; `"tears#*"` matches particles); `notDrawn` (ids that must emit none); `bounds` (node id → `{within: [x,y,w,h]}` and/or `{minWidth, minHeight}` on its world bounds); `events` (names that must have been emitted since the previous `expect`). A state-only test can pass while the face is missing: use `drawn`. `--check-continuity` records every animated numeric property each frame and fails when a per-frame change exceeds the limits in §11 `L210`. A script may declare deliberate fast motion: `"continuity": { "ignore": ["lidL.y", "lidR.y"], "limits": { "position": 40 }, "reason": "blinks close in 4 frames" }` — ignored properties are listed in the output so the exemption stays visible.
+`expect` keys: `states` (layer → state; a key `instance/layer`, or `tabs/t2/look` when nested, reads a layer inside a component instance, §21; a key that names no layer fails and lists the layers and instance paths that exist); `values` (property or input → `eq|gt|lt|gte|lte|near`+`tol`); `drawn` (list of node ids that must each emit at least one visible `path` op with non-zero area and opacity > 0.01; `"tears#*"` matches particles); `notDrawn` (ids that must emit none); `bounds` (node id → `{within: [x,y,w,h]}` and/or `{minWidth, minHeight}` on its world bounds); `events` (names that must have been emitted since the previous `expect`). A state-only test can pass while the face is missing: use `drawn`. `--check-continuity` records every animated numeric property each frame and fails when a per-frame change exceeds the limits in §11 `L210`. A script may declare deliberate fast motion: `"continuity": { "ignore": ["lidL.y", "lidR.y"], "limits": { "position": 40 }, "reason": "blinks close in 4 frames" }` — ignored properties are listed in the output so the exemption stays visible.
 
 ## 11. Lints
 

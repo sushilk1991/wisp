@@ -112,4 +112,39 @@ describe("0.2.2 CLI & MCP components tooling", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("sim expect.states addresses layers inside instances by path, and names what exists when wrong", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "wisp-comp-states-"));
+    try {
+      const docPath = join(dir, "comp.wisp.json");
+      writeFileSync(docPath, JSON.stringify(COMP_DOC));
+      const script = (states: Record<string, string>) => {
+        const p = join(dir, `s${Math.random().toString(36).slice(2)}.sim.json`);
+        writeFileSync(p, JSON.stringify({ seed: 1, until: 1, steps: [
+          { at: 0.5, expect: { states } },
+          { at: 0.6, set: { rating: 2 } },
+          { at: 0.9, expect: { states: { "s2/main": "on" } } },
+        ] }));
+        return p;
+      };
+      const ok = await cli(["sim", docPath, "--script", script({ "s1/main": "on", "s2/main": "off", root: "idle" }), "--json"]);
+      expect(ok.code).toBe(0);
+      expect(JSON.parse(ok.text).ok).toBe(true);
+
+      const badInstance = JSON.parse((await cli(["sim", docPath, "--script", script({ "s9/main": "on" }), "--json"])).text);
+      expect(badInstance.ok).toBe(false);
+      expect(badInstance.diagnostics[0].message).toContain('no component instance at "s9"');
+      expect(badInstance.diagnostics[0].hint).toContain("s1, s2");
+
+      const badLayer = JSON.parse((await cli(["sim", docPath, "--script", script({ "s1/look": "on" }), "--json"])).text);
+      expect(badLayer.diagnostics[0].message).toContain('instance "s1" (component "star") has no layer "look"');
+      expect(badLayer.diagnostics[0].hint).toContain("s1/main");
+
+      const badRoot = JSON.parse((await cli(["sim", docPath, "--script", script({ main: "on" }), "--json"])).text);
+      expect(badRoot.diagnostics[0].message).toContain('no layer "main" at the root');
+      expect(badRoot.diagnostics[0].hint).toContain('"s1/main"');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

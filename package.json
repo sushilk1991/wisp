@@ -26,11 +26,13 @@
     "build:site": "vite build --config site/vite.config.ts && node site/copy-site-assets.mjs",
     "build:runtime": "node build/build-runtime.mjs",
     "build:npm": "node build/npm/build.mjs",
+    "build:cli": "node build/build-cli.mjs",
+    "prepare": "node build/build-cli.mjs --if-possible",
     "dev": "vite",
     "studio": "vite --config studio/vite.config.ts",
     "wasm": "sh src/core-wasm/build.sh",
     "fuzz": "tsx test/fuzz/cli.ts",
-    "wisp": "tsx src/cli/main.ts"
+    "wisp": "node bin/wisp.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

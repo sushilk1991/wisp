@@ -283,7 +283,12 @@ The agent then runs the same loop every time. Here it is on a small lamp that yo
 
 # What does it look like?
 ./bin/wisp.mjs sheet examples/cookbook/toggle-lamp.wisp.json --states -o lamp.png
+
+# Or all four in one call
+./bin/wisp.mjs check examples/cookbook/toggle-lamp.wisp.json --sheet lamp.png
 ```
+
+Each command starts in about 40 ms, so the agent can afford to run `check` after every edit.
 
 The third command plays a test script. This is the lamp's, complete:
 
@@ -467,11 +472,12 @@ Worth knowing before you build on it:
 
 - No physical phone has been tested yet, only the iOS simulator and an Android emulator.
 - Native rendering runs on the CPU. Simple scenes are fast. A heavy one such as the weather widget takes
-  10 to 15 ms a frame at phone resolution. A much faster renderer is being tested.
+  about 6 ms a frame at phone resolution on a desktop CPU, and it has not been timed on a phone since it
+  got faster. A much faster renderer is being tested.
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
 - There are no images, bones or meshes.
 
-Being built now: the faster native renderer, a quicker command-line tool, and more examples.
+Being built now: the faster native renderer and a smaller web player.
 
 ## How Wisp was built
 

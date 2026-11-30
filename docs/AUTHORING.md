@@ -7,8 +7,12 @@ way they do, and how to design a rig, a layer stack and a state machine that sur
 The loop, once more, because it is the whole method:
 
 ```
-write → validate → lint → sim --script → sheet/render → look → fix
+write → wisp check <file> --sheet out.png → look → fix
 ```
+
+`wisp check` is validate, lint, every sim script beside the document (continuity on) and a states
+sheet in one call; `wisp check <file> --watch` re-runs it on every save. The single commands below
+are for a closer look at one part.
 
 ## 1. Start from artwork, not from JSON
 
@@ -306,4 +310,6 @@ Common debugging patterns:
   `pyftsubset` (`--range ascii|latin1|digits` embeds what a host may send; `pnpm wisp text` bakes
   static glyph paths), `pnpm wisp export <file>
   --html out.html` writes a self-contained page, and `pnpm wisp record <file> --script <s.json> -o
-  out.mp4` renders a sim script to video. `pnpm wisp --help` is the current command list.
+  out.mp4` renders a sim script to video (set `WISP_ENCODE_WRAPPER` to a command prefix, such as a
+  job queue's run command, to run ffmpeg through it; unset or `off` runs it directly). `pnpm wisp
+  --help` is the current command list.

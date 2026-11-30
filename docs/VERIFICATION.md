@@ -10,10 +10,10 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 516 / 516 | `pnpm exec vitest run` |
+| Unit and integration tests | 543 / 543 | `pnpm exec vitest run` |
 | Conformance, TypeScript engine | 307 / 307 | `pnpm exec vitest run test/conformance` |
 | Conformance, Rust core through WebAssembly | 307 / 307 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
-| Same frames from both engines | 27,908 / 27,908 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
+| Same frames from both engines | 45,619 / 45,619 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
 | Random documents through both engines | 3,000 / 3,000 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.2` |
 
 Notes:
@@ -21,7 +21,7 @@ Notes:
 - The frame comparison replays simulation scripts at 60 fps and compares every draw operation and every
   number in it, plus whether each engine says the animation is at rest. Run with no arguments it replays a
   default set of 20 scripts (13,304 frames). The figure above is every simulation script in `examples/`,
-  68 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
+  85 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
 - That replay is how two real disagreements were found before this revision shipped. One was a stroke
   trimmed to almost nothing, which one engine drew as a dot and the other skipped; the spec now says where
   the line is (revision 0.2.4). Neither had been caught by the conformance suite or the fuzzer, and the
@@ -35,6 +35,26 @@ Notes:
   against it at every feature level, and a browser test loads a component document through the built
   player file and through an exported HTML page.
 - Both phone libraries export the 24 symbols of C ABI revision 4 (`platforms/wisp.h`).
+
+## Command-line speed
+
+An agent runs the command-line tool after every edit, so its start-up time is part of the product. The
+tool now runs from a prebuilt bundle (`pnpm install` builds it, and `bin/wisp.mjs` rebuilds it when a
+source file is newer) and loads the renderer, fonts and the MCP server only for commands that use them.
+Median wall time on an Apple M4 Max laptop, before and after, same engine, the baby document:
+
+| Command | Before | After |
+| --- | --- | --- |
+| `validate` | 334 ms | 38 ms |
+| `lint` | 339 ms | 47 ms |
+| `schema --search trim` | 325 ms | 27 ms |
+| `sim` with the continuity check (one 20-step script) | 634 ms | 343 ms |
+| `render` one frame | 399 ms | 148 ms |
+| `sheet --states` | 1,607 ms | 839 ms |
+| `check`: validate, lint and all 12 scripts (91 expectations) | new | 621 ms |
+
+On a 4-core Linux machine `validate` takes 67 to 96 ms after a clean `pnpm install`. Run
+`node bench/cli.mjs` for every command on your own machine.
 
 ## Web runtime size
 

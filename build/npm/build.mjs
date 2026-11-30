@@ -6,7 +6,7 @@
  *   index.js / core.js / canvas.js / player.js   ESM bundles (+ .d.ts)
  *   dist/wisp.player.min.js                      ESM, minified
  *   dist/wisp.player.iife.min.js                 IIFE, minified, global `Wisp`
- *   lib/cli/wisp.js                              the CLI, plain Node ESM (no tsx)
+ *   lib/cli/wisp.mjs (+ lazy chunks)             the CLI, plain Node ESM (no tsx)
  *   skills/wisp/SKILL.md, docs/SPEC.md, README.md, LICENSE
  *   package.json with exports/types/bin/files/engines
  *
@@ -115,9 +115,15 @@ async function browserRuntimes() {
  */
 async function cli() {
   await build({
-    entryPoints: [join(PKG_ROOT, "src", "cli", "main.ts")],
-    outfile: join(OUT, "lib", "cli", "wisp.js"),
+    entryPoints: { wisp: join(PKG_ROOT, "src", "cli", "main.ts") },
+    outExtension: { ".js": ".mjs" },
+    outdir: join(OUT, "lib", "cli"),
     bundle: true,
+    // One chunk per lazily imported command module: `validate`, `lint` and `sim` never
+    // load the canvas binding, the MCP SDK or the font and SVG parsers. Chunks stay flat
+    // in lib/cli/ so `../..` from any of them is still the package root.
+    splitting: true,
+    chunkNames: "[name]-[hash]",
     format: "esm",
     platform: "node",
     target: ["node18"],
@@ -127,7 +133,7 @@ async function cli() {
     banner: { js: "#!/usr/bin/env node" },
     logLevel: "warning",
   });
-  log("lib/cli/wisp.js");
+  log("lib/cli/wisp.mjs (+ lazy chunks)");
 }
 
 /** Declarations for the four entry points, with `.ts` specifiers rewritten to `.js`. */
@@ -253,7 +259,7 @@ function manifest() {
     },
     main: "./index.js",
     types: "./types/index.d.ts",
-    bin: { wisp: "./lib/cli/wisp.js" },
+    bin: { wisp: "./lib/cli/wisp.mjs" },
     sideEffects: false,
     files: [
       "index.js",

@@ -5,11 +5,11 @@ matching sim script. Copy one and grow it; run its script to see the behaviour b
 
 ```
 cd wisp
-pnpm wisp validate examples/cookbook/<name>.wisp.json
-pnpm wisp lint     examples/cookbook/<name>.wisp.json
-pnpm wisp sim      examples/cookbook/<name>.wisp.json --script examples/cookbook/<name>.sim.json
-pnpm wisp sheet    examples/cookbook/<name>.wisp.json -o out/<name>.png --states
+./bin/wisp.mjs check examples/cookbook/<name>.wisp.json --sheet out/<name>.png
 ```
+
+`check` validates, lints, runs `<name>.sim.json` with the continuity check and writes the states
+sheet; run `sim`, `sheet --clip` or `render` on their own for a closer look.
 
 | Document | The idea it teaches | Drive it with | Look for on the sheet |
 |---|---|---|---|
@@ -56,7 +56,7 @@ groups carry `"clip": "eyeWhiteL"` so even an extreme value cannot leave the scl
 saccade; the head's `0.18` is the lag that makes the eyes lead. To look at something that is not the
 pointer — a text caret, another node — use `aimX("pupilL", tx, ty, 9, 260)`/`aimY(…)` with the same
 springs and clip (`lookX` is exactly `aimX` at `pointer.x, pointer.y`); the form-companion recipe
-(skill guide §4.15) switches between the two on a `typing` input.
+(skill guide §3.15) switches between the two on a `typing` input.
 
 ### `ghost-wave` — gesture layer + squash preserving volume
 
@@ -71,7 +71,7 @@ hearts spawn during the burst and keep living afterwards (their own lifetime is 
 250–290 degrees points them up-and-out (`90` is straight down in Wisp), and negative gravity makes them
 accelerate upward. For confetti in several colors, one emitter now suffices: add
 `"colors": ["#ff5f8f", "#ffc93c", "#5ec8b8"]` and each particle takes a seeded pick at spawn as its
-fill (skill guide §4.10).
+fill (skill guide §3.10).
 
 ### `tab-bar` — three states, one input
 

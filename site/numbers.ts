@@ -5,5 +5,5 @@ export const NUMBERS = {
   // Same figures as docs/VERIFICATION.md (conformance cases per engine; frames replayed through both
   // engines across every simulation script in examples/).
   conformanceTests: 307,
-  parityFrames: 27908,
+  parityFrames: 45619,
 };

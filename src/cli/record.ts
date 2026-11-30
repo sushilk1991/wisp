@@ -55,15 +55,18 @@ function resolveFfmpeg(): string | null {
   return null;
 }
 
-function resolveBaton(): string | null {
-  if (process.env.BATON === "off") return null;
-  const candidates = ["/opt/homebrew/bin/baton", "/usr/local/bin/baton", "baton"];
-  for (const cand of candidates) {
-    if (cand.startsWith("/") && !existsSync(cand)) continue;
-    const probe = spawnSync(cand, ["--version"], { stdio: "ignore" });
-    if (probe.status === 0) return cand;
-  }
-  return null;
+/**
+ * The command that runs the encoder. `WISP_ENCODE_WRAPPER` holds a command prefix — for
+ * example a local job queue's "run this command" form — that is placed in front of the
+ * ffmpeg command; unset, empty or `off` runs ffmpeg directly. Set it to `off` inside a job
+ * the queue already scheduled, or the encoder waits for a slot behind its own parent.
+ * The prefix is split on whitespace; single or double quotes keep a word together.
+ */
+export function encoderCommand(ffmpegBin: string, ffmpegArgs: string[], env: NodeJS.ProcessEnv = process.env): { cmd: string; args: string[] } {
+  const wrapper = (env.WISP_ENCODE_WRAPPER ?? "").trim();
+  if (!wrapper || wrapper === "off") return { cmd: ffmpegBin, args: ffmpegArgs };
+  const words = [...wrapper.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
+  return { cmd: words[0]!, args: [...words.slice(1), ffmpegBin, ...ffmpegArgs] };
 }
 
 function drawPointerOverlay(
@@ -111,7 +114,7 @@ function drawPointerOverlay(
 /**
  * Deterministically simulate a Wisp document according to a sim script,
  * rasterize every frame with the existing @napi-rs/canvas + src/canvas renderer,
- * and pipe raw RGBA frames to ffmpeg (via baton encode lane when available).
+ * and pipe raw RGBA frames to ffmpeg (through `WISP_ENCODE_WRAPPER` when it is set).
  */
 export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<RecordResult> {
   const ext = extname(opts.outPath).toLowerCase();
@@ -257,11 +260,9 @@ export async function recordVideo(doc: WispDoc, opts: RecordOptions): Promise<Re
     );
   }
 
-  const batonBin = resolveBaton();
-  const cmd = batonBin ?? ffmpegBin;
-  const cmdArgs = batonBin ? ["run", "--lane", "encode", "--", ffmpegBin, ...ffmpegArgs] : ffmpegArgs;
+  const encoder = encoderCommand(ffmpegBin, ffmpegArgs);
 
-  const proc = spawn(cmd, cmdArgs, { stdio: ["pipe", "ignore", "pipe"] });
+  const proc = spawn(encoder.cmd, encoder.args, { stdio: ["pipe", "ignore", "pipe"] });
   let stderrText = "";
   proc.stderr?.on("data", (chunk: Buffer) => {
     stderrText += chunk.toString("utf8");

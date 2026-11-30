@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +20,7 @@ const mainEntry = join(root, "src", "cli", "main.ts");
 const EXPECTED_TOOLS = [
   "wisp_skill",
   "wisp_schema",
+  "wisp_check",
   "wisp_validate",
   "wisp_lint",
   "wisp_inspect",
@@ -31,6 +32,10 @@ const EXPECTED_TOOLS = [
   "wisp_import_svg",
   "wisp_export_html",
   "wisp_record",
+  "wisp_typegen",
+  "wisp_diff",
+  "wisp_font_embed",
+  "wisp_text",
 ];
 
 let client: Client;
@@ -52,7 +57,7 @@ afterAll(async () => {
 });
 
 describe("wisp mcp (stdio)", () => {
-  it("lists all 13 wisp_* tools with schemas and descriptions", async () => {
+  it("lists all 18 wisp_* tools with schemas and descriptions", async () => {
     const res = await client.listTools();
     const names = res.tools.map((t) => t.name);
     expect(names).toEqual(EXPECTED_TOOLS);
@@ -186,6 +191,59 @@ describe("wisp mcp (stdio)", () => {
     const descJson = JSON.parse((descRes.content as { type: string; text?: string }[])[0]!.text!);
     expect(descJson.summary).toContain("stateDiagram-v2");
   });
+
+  const payloadOf = (res: Awaited<ReturnType<Client["callTool"]>>) =>
+    JSON.parse((res.content as { type: string; text?: string }[]).find((c) => c.type === "text")!.text!);
+  const imageOf = (res: Awaited<ReturnType<Client["callTool"]>>) =>
+    (res.content as { type: string; data?: string; mimeType?: string }[]).find((c) => c.type === "image");
+
+  it("wisp_check finds the document's scripts, maps paths back to the workspace and returns the sheet", async () => {
+    const res = await client.callTool({ name: "wisp_check", arguments: { file: "examples/ui-kit/toggle.wisp.json", sheet: true } });
+    expect(res.isError).toBeFalsy();
+    const payload = payloadOf(res);
+    expect(payload).toMatchObject({ ok: true, command: "check", file: "examples/ui-kit/toggle.wisp.json" });
+    expect(payload.sim.scripts.map((s: { script: string }) => s.script)).toEqual(["examples/ui-kit/sim/toggle.sim.json"]);
+    expect(imageOf(res)?.mimeType).toBe("image/png");
+    // An inline document with no script fails the rule, with the code and a hint.
+    const bare = await client.callTool({ name: "wisp_check", arguments: { doc: readFileSync(join(root, "examples/hello/ball.wisp.json"), "utf8") } });
+    expect(bare.isError).toBe(true);
+    expect(payloadOf(bare).diagnostics.find((d: { code: string }) => d.code === "CHECK_SIM")?.hint).toBeTruthy();
+  }, 30_000);
+
+  it("wisp_typegen, wisp_diff and wisp_text answer inline", async () => {
+    const types = payloadOf(await client.callTool({ name: "wisp_typegen", arguments: { file: "examples/cookbook/toggle-lamp.wisp.json" } }));
+    expect(types.declarations).toContain("export");
+    const a = JSON.parse(readFileSync(join(root, "examples/cookbook/pulse-button.wisp.json"), "utf8"));
+    const b = { ...a, artboard: { ...a.artboard, background: "#000000" } };
+    const same = await client.callTool({ name: "wisp_diff", arguments: { docA: a, docB: a } });
+    expect(payloadOf(same).ok).toBe(true);
+    const diff = await client.callTool({ name: "wisp_diff", arguments: { docA: a, docB: b } });
+    expect(diff.isError).toBeFalsy(); // a difference is an answer, not an error
+    expect(payloadOf(diff).ok).toBe(false);
+    expect(payloadOf(diff).changes.length).toBeGreaterThan(0);
+    const text = payloadOf(await client.callTool({ name: "wisp_text", arguments: { text: "Hi", fontFile: "test/fixtures/fonts/WispTestSans-Regular.ttf", size: 32 } }));
+    expect(text.ok).toBe(true);
+    expect(text.node.type).toBe("group");
+  }, 30_000);
+
+  it("wisp_new writes the document and its sim script; wisp_font_embed edits a workspace document", async () => {
+    const dir = join(root, "out", `mcp-test-${process.pid}`);
+    mkdirSync(dir, { recursive: true });
+    const rel = (f: string) => `out/mcp-test-${process.pid}/${f}`;
+    try {
+      const made = payloadOf(await client.callTool({ name: "wisp_new", arguments: { name: "pop", out: rel("pop.wisp.json") } }));
+      expect(made.ok).toBe(true);
+      expect(existsSync(join(dir, "pop.sim.json"))).toBe(true);
+      expect(payloadOf(await client.callTool({ name: "wisp_check", arguments: { file: rel("pop.wisp.json") } })).ok).toBe(true);
+      copyFileSync(join(root, "examples/cookbook/counter.wisp.json"), join(dir, "counter.wisp.json"));
+      const embedded = await client.callTool({ name: "wisp_font_embed", arguments: { file: rel("counter.wisp.json"), name: "counter", fontFile: "test/fixtures/fonts/WispTestSans-Regular.ttf", range: "digits" } });
+      expect(embedded.isError).toBeFalsy();
+      const doc = JSON.parse(readFileSync(join(dir, "counter.wisp.json"), "utf8"));
+      expect(doc.fonts.counter.data.length).toBeGreaterThan(100);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
 
   it("rejects file paths outside the server working directory", async () => {
     const traversal = await client.callTool({

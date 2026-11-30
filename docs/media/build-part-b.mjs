@@ -149,7 +149,8 @@ if (process.argv.includes("--sims-only")) {
 // Record & Encode all 8 Part B GIFs
 // ============================================================================
 const TMP = mkdtempSync(join(tmpdir(), "wisp-partb-"));
-const ENV = { ...process.env, BATON: "off" };
+// Run ffmpeg directly: run this whole script inside your job queue instead (WISP_ENCODE_WRAPPER).
+const ENV = { ...process.env, WISP_ENCODE_WRAPPER: "off" };
 
 function run(cmd, args, label) {
   console.log(`→ ${label}`);

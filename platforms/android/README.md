@@ -45,7 +45,7 @@ cd platforms/android
 . scripts/env.sh                 # macOS: SDK/NDK from Android Studio; Linux: /opt (scripts/setup-box.sh)
 
 bash scripts/use-core.sh         # cargo ndk → wisp-android/src/main/jniLibs/{arm64-v8a,x86_64}
-./gradlew :demo:assembleDebug    # or: baton run --lane build --mem 4G -- ./gradlew --no-daemon :demo:assembleDebug
+./gradlew :demo:assembleDebug    # on a shared machine: ./gradlew --no-daemon :demo:assembleDebug through your job queue
 bash scripts/build.sh            # copies the APK to out/wisp-demo-debug.apk
 ```
 

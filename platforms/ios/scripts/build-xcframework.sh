@@ -3,9 +3,14 @@ set -euo pipefail
 
 ios=$(cd "$(dirname "$0")/.." && pwd)
 wisp=$(cd "$ios/../.." && pwd)
-# Serialize both Rust and stub packaging with the other local build jobs.
+# WISP_BUILD_WRAPPER: an optional command prefix (for example a local job queue) that runs
+# this whole build, Rust and stub packaging alike; unset, empty or "off" builds directly.
 if [[ ${1:-} != --build ]]; then
-    exec baton run --lane build -- "$0" --build "$@"
+    if [[ -n ${WISP_BUILD_WRAPPER:-} && $WISP_BUILD_WRAPPER != off ]]; then
+        read -r -a wrapper <<< "$WISP_BUILD_WRAPPER"
+        exec "${wrapper[@]}" "$0" --build "$@"
+    fi
+    set -- --build "$@"
 fi
 shift
 mode=${1:-}

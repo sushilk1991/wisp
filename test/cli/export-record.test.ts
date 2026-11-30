@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { run } from "../../src/cli/main.ts";
+import { encoderCommand } from "../../src/cli/record.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -144,6 +145,44 @@ describe("cli: wisp export", () => {
 });
 
 describe("cli: wisp record", () => {
+  // The other tests check the encoder pipeline, not a host's job queue: run ffmpeg directly
+  // even when the machine running the suite routes encodes through a wrapper.
+  let savedWrapper: string | undefined;
+  beforeAll(() => { savedWrapper = process.env.WISP_ENCODE_WRAPPER; process.env.WISP_ENCODE_WRAPPER = "off"; });
+  afterAll(() => { if (savedWrapper === undefined) delete process.env.WISP_ENCODE_WRAPPER; else process.env.WISP_ENCODE_WRAPPER = savedWrapper; });
+
+  it("puts WISP_ENCODE_WRAPPER in front of ffmpeg when set, and runs ffmpeg directly when not", () => {
+    expect(encoderCommand("ffmpeg", ["-y", "out.gif"], {})).toEqual({ cmd: "ffmpeg", args: ["-y", "out.gif"] });
+    expect(encoderCommand("ffmpeg", ["-y"], { WISP_ENCODE_WRAPPER: "" })).toEqual({ cmd: "ffmpeg", args: ["-y"] });
+    expect(encoderCommand("ffmpeg", ["-y"], { WISP_ENCODE_WRAPPER: "off" })).toEqual({ cmd: "ffmpeg", args: ["-y"] });
+    expect(encoderCommand("/opt/ffmpeg", ["-y"], { WISP_ENCODE_WRAPPER: ' queue run --lane "encode jobs" -- ' }))
+      .toEqual({ cmd: "queue", args: ["run", "--lane", "encode jobs", "--", "/opt/ffmpeg", "-y"] });
+  });
+
+  it("records through the wrapper end to end", async () => {
+    const wrapper = join(tempDir, "wrap.sh");
+    const marker = join(tempDir, "wrapped.txt");
+    // Leaves a marker with its arguments, then runs the encoder it was handed (stdin passes through).
+    writeFileSync(wrapper, `#!/bin/sh\necho "$@" > "${marker}"\nexec "$@"\n`);
+    const scriptPath = join(tempDir, "wrap.sim.json");
+    writeFileSync(scriptPath, JSON.stringify({ seed: 1, until: 0.2, steps: [{ at: 0, pointer: [40, 80] }] }));
+    const record = (out: string) => cli(["record", eyesDoc, "--script", scriptPath, "-o", out, "--fps", "30", "--json"]);
+
+    process.env.WISP_ENCODE_WRAPPER = `sh ${wrapper}`;
+    const wrapped = await record(join(tempDir, "wrapped.gif"));
+    process.env.WISP_ENCODE_WRAPPER = "off";
+    expect(wrapped.code).toBe(0);
+    expect(readFileSync(marker, "utf8")).toMatch(/ffmpeg .*wrapped\.gif/);
+
+    rmSync(marker);
+    delete process.env.WISP_ENCODE_WRAPPER;
+    const direct = await record(join(tempDir, "direct.gif"));
+    process.env.WISP_ENCODE_WRAPPER = "off";
+    expect(direct.code).toBe(0);
+    expect(existsSync(marker)).toBe(false);
+    expect(existsSync(join(tempDir, "direct.gif"))).toBe(true);
+  }, 60_000);
+
   it("exits 2 when --script or -o is missing", async () => {
     const r1 = await cli(["record", pulseDoc, "-o", join(tempDir, "x.mp4"), "--json"]);
     expect(r1.code).toBe(2);

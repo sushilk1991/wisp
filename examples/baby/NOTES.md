@@ -66,7 +66,7 @@ Production interactive character animation built in Wisp 0.1 from the v2+elbow b
   - `examples/baby/sim/leave-cry.sim.json` — calls `pointer: null`, verifies `idle` through `4.5 s`, enters `cry` after `~5 s`, and calms `~1 s` after returning at `(750, 300)`.
   - `examples/baby/sim/phone-touch.sim.json` — single tummy tap (`click: [300, 410]`), then 8 s untouched → laughs, returns to `idle`, never cries.
   - `examples/baby/sim/tour.sim.json` — 41.6 s end-to-end showcase covering cursor wander, every click target, shake, pointer leave/return, stillness → `sleepy` (with nod & catch) → wake.
-- Recorded `examples/baby/out/baby-tour.mp4` (`1248 frames, 1200×1200 @ 30 fps`) via `baton run --lane encode` and inspected every beat on two full ffmpeg frame strips (`0–20 s` and `20–41.6 s`).
+- Recorded `examples/baby/out/baby-tour.mp4` (`1248 frames, 1200×1200 @ 30 fps`) through a local encode queue and inspected every beat on two full ffmpeg frame strips (`0–20 s` and `20–41.6 s`).
 - Visually inspected `elbow-pose-sheet.png`, `all-states.png`, `entry-04s.png`, and every `sheet-*.png` in `examples/baby/out/`.
 
 ## 5. Remaining Weakest Spot / Future Polish

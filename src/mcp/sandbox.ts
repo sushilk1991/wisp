@@ -79,6 +79,12 @@ export function resolveWorkspacePath(rootDir: string, userPath: string): string 
  * canonical verification at open time to close check-then-open races.
  */
 export function readWorkspaceFileUtf8(rootDir: string, userPath: string): { path: string; text: string } {
+  const { path, bytes } = readWorkspaceFile(rootDir, userPath);
+  return { path, text: bytes.toString("utf8") };
+}
+
+/** Bytes of a file inside `rootDir`, with the same `O_NOFOLLOW` guarantees (fonts, PNGs). */
+export function readWorkspaceFile(rootDir: string, userPath: string): { path: string; bytes: Buffer } {
   const safePath = resolveWorkspacePath(rootDir, userPath);
   const noFollow = fsConstants.O_NOFOLLOW ?? 0;
   let fd: number;
@@ -96,8 +102,7 @@ export function readWorkspaceFileUtf8(rootDir: string, userPath: string): { path
     if (!st.isFile()) {
       throw new WorkspacePathError(userPath, rootDir, `Path "${userPath}" is not a regular file.`);
     }
-    const text = readFileSync(fd, "utf8");
-    return { path: safePath, text };
+    return { path: safePath, bytes: readFileSync(fd) };
   } finally {
     closeSync(fd);
   }

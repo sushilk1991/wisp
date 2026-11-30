@@ -10,7 +10,8 @@ const WISP = resolve(ROOT, "bin/wisp.mjs");
 mkdirSync(OUT, { recursive: true });
 
 const TMP = mkdtempSync(join(tmpdir(), "wisp-media-"));
-const ENV = { ...process.env, BATON: "off" };
+// Run ffmpeg directly: run this whole script inside your job queue instead (WISP_ENCODE_WRAPPER).
+const ENV = { ...process.env, WISP_ENCODE_WRAPPER: "off" };
 
 function run(cmd, args, label) {
   console.log(`→ ${label}`);

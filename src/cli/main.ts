@@ -3,37 +3,24 @@
  * stdout). Exit codes: 0 ok, 1 errors/failed expectations, 2 usage.
  * Errors always carry code, path, message, hint.
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createCanvas, loadImage } from "@napi-rs/canvas";
-import type { ComponentDef, CoreApi, Diagnostic, DisplayList, Layer, ResolvedPaint, WispDoc, WispInstance } from "../core/types.ts";
+import type { ComponentDef, CoreApi, Diagnostic, DisplayList, Layer, WispDoc, WispInstance } from "../core/types.ts";
 import { parse, lint, createInstance } from "../core/index.ts";
 import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../core/instance.ts";
-import { pathBounds } from "../core/path.ts";
-import { importSvg } from "./import-svg.ts";
-import { buildSchema } from "./schema.ts";
 import { lintInvisible } from "./lint214.ts";
 import { checkInputDrive, checkTriggerFire } from "./inputs.ts";
-import { generateTypes } from "./typegen.ts";
-import { diffDocs, changedStateFrames, renderDiffSheet } from "./diff.ts";
-import { renderToCanvas, renderToPng, RasterLimitError, checkRasterSize, MAX_RASTER_DIM, MAX_RASTER_PIXELS } from "./raster.ts";
-import { textToNode } from "./text.ts";
-import { documentGlyphs, FontSubsetError, rangeGlyphs, subsetFont, updateEmbeddedFont } from "./font-embed.ts";
-import { exportHtmlFile } from "./export.ts";
-import { recordVideo, type RecordSimScript, type RecordSimStep } from "./record.ts";
-import { runDevCommand } from "./dev.ts";
-import { installSkill } from "./install-skill.ts";
-import { startWispMcpStdio } from "../mcp/server.ts";
-
-type Write = (s: string) => void;
-
-class CliError extends Error {
-  constructor(public diag: Diagnostic, public exit = 1) { super(diag.message); }
-}
-const diag = (code: string, path: string, message: string, hint: string, severity: Diagnostic["severity"] = "error"): Diagnostic =>
-  ({ severity, code, path, message, hint });
-const usage = (message: string, hint: string) => new CliError(diag("USAGE", "", message, hint), 2);
+import { RasterLimitError, checkRasterSize, MAX_RASTER_DIM, MAX_RASTER_PIXELS } from "./raster-limits.ts";
+import { CliError, diag, usage, readText, type Write } from "./common.ts";
+import { readSimScript, runSim, printSim, drawnIds } from "./sim.ts";
+import type { RecordSimScript } from "./record.ts";
+// Everything heavy is imported where it is used: the canvas binding (render, sheet,
+// diff, record, sim snapshots), the MCP SDK, the font and SVG parsers, Vite and the
+// schema tables. `validate`, `lint`, `sim` and `check` never load them; a test walks
+// the bundle's static import graph to keep it that way (test/cli/bundle.test.ts).
+const raster = () => import("./raster.ts");
+const canvasLib = () => import("@napi-rs/canvas");
 
 const CORE: CoreApi = { parse, lint, createInstance };
 async function loadCore(): Promise<CoreApi> {
@@ -41,8 +28,10 @@ async function loadCore(): Promise<CoreApi> {
 }
 
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
-const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter"]);
-const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake"]);
+/** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
+export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "help"] as const;
+export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet"]);
+export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
 
 function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -69,10 +58,6 @@ const flagNum = (a: Args, name: string, d: number): number => {
   return n;
 };
 
-function readText(file: string): string {
-  try { return readFileSync(file, "utf8"); }
-  catch { throw new CliError(diag("E100", file, `cannot read file "${file}"`, "check the path exists and is readable")); }
-}
 function readDocRaw(file: string, source = readText(file)): WispDoc {
   try { return JSON.parse(source) as WispDoc; }
   catch (e) { throw new CliError(diag("E100", file, `not valid JSON: ${(e as Error).message}`, "fix the JSON syntax, then run `wisp validate`")); }
@@ -171,6 +156,8 @@ function advanceSeconds(inst: WispInstance, t: number): void {
 }
 
 const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1 errors, 2 usage)
+  check <file> [--script s.json]... [--sheet out.png] [--strict] [--watch]
+                                      the whole rule: validate + lint + every sim script (continuity on) + sheet
   validate <file>                     schema + semantic errors
   lint <file>                         motion-quality findings
   inspect <file> [--state l=s] [--t s] [--pointer x,y] [--set n=v]... [--why-awake]
@@ -221,6 +208,7 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case undefined: case "--help": case "help":
         if (args.json) write(JSON.stringify({ ok: true, command: "help", help: HELP })); else write(HELP);
         return cmd === undefined ? 2 : 0;
+      case "check": needFile(cmd, file); return await checkCmd(file!, args, write);
       case "validate": {
         needFile(cmd, file);
         const core = await loadCore();
@@ -239,16 +227,16 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case "sim": needFile(cmd, file); return await sim(file!, args, write);
       case "export": needFile(cmd, file); return await exportCmd(file!, args, write);
       case "record": needFile(cmd, file); return await recordCmd(file!, args, write);
-      case "import-svg": needFile(cmd, file); return importSvgCmd(file!, args, write);
+      case "import-svg": needFile(cmd, file); return await importSvgCmd(file!, args, write);
       case "new": return newCmd(file, args, write);
-      case "schema": return schemaCmd(file, args, write);
+      case "schema": return await schemaCmd(file, args, write);
       case "typegen": needFile(cmd, file); return await typegenCmd(file!, args, write);
       case "diff": needFile(cmd, file); return await diffCmd(file!, args, write);
-      case "text": return textCmd(file, args, write);
-      case "font": return fontCmd(file, args, write);
-      case "dev": needFile(cmd, file); return await runDevCommand(file!, { port: flagNum(args, "port", 5173) }, write, args.json);
-      case "mcp": await startWispMcpStdio(process.cwd(), run); return 0;
-      case "install-skill": return installSkillCmd(args, write);
+      case "text": return await textCmd(file, args, write);
+      case "font": return await fontCmd(file, args, write);
+      case "dev": needFile(cmd, file); return await (await import("./dev.ts")).runDevCommand(file!, { port: flagNum(args, "port", 5173) }, write, args.json);
+      case "mcp": await (await import("../mcp/server.ts")).startWispMcpStdio(process.cwd(), run); return 0;
+      case "install-skill": return await installSkillCmd(args, write);
       case "skill": return skillCmd(args, write);
       default:
         throw usage(`unknown command "${cmd}"`, "run `wisp --help` for the command list");
@@ -282,7 +270,39 @@ function reportError(write: Write, json: boolean, e: unknown): number {
 function outFlag(args: Args, cmd: string): string {
   const o = flag(args, "out");
   if (!o) throw usage(`wisp ${cmd} needs -o <output>`, `pass e.g. -o /tmp/out.png`);
+  return outPath(o);
+}
+/** An output path whose folder exists: `-o out/states.png` works in a fresh checkout. */
+function outPath(o: string): string {
+  try { mkdirSync(dirname(resolve(o)), { recursive: true }); }
+  catch (e) { throw new CliError(diag("E100", o, `cannot create the folder for "${o}": ${(e as Error).message}`, "pass an output path in a writable folder")); }
   return o;
+}
+
+async function checkCmd(file: string, args: Args, write: Write): Promise<number> {
+  const { runCheck, printCheck, watchCheck } = await import("./check.ts");
+  const core = await loadCore();
+  const opts = { scripts: args.flags.get("script"), sheet: flag(args, "sheet"), strict: args.flags.has("strict") };
+  const deps = {
+    core,
+    extraLint: lintInvisible,
+    // A states sheet when the document has layers; otherwise a strip of its first clip.
+    sheet: async (docFile: string, out: string) => {
+      const { doc } = await parseDoc(docFile);
+      const flags = new Map<string, string[]>([["out", [out]], ["json", ["true"]]]);
+      if (doc.machine?.layers.length) flags.set("states", ["true"]);
+      else if (Object.keys(doc.clips ?? {}).length) flags.set("clip", [Object.keys(doc.clips!)[0]!]);
+      else flags.set("states", ["true"]);
+      const lines: string[] = [];
+      await sheet(docFile, { positional: ["sheet", docFile], flags, json: true }, (l) => lines.push(l));
+      return JSON.parse(lines.at(-1) ?? "{}") as Record<string, unknown>;
+    },
+  };
+  if (args.flags.has("watch")) { await watchCheck(file, opts, deps, write, args.json); return 0; }
+  const r = await runCheck(file, opts, deps);
+  if (args.json) write(JSON.stringify(r));
+  else printCheck(write, r);
+  return r.ok ? 0 : 1;
 }
 
 async function render(file: string, args: Args, write: Write): Promise<number> {
@@ -294,8 +314,9 @@ async function render(file: string, args: Args, write: Write): Promise<number> {
   advanceSeconds(inst, flagNum(args, "t", 0));
   const list = inst.displayList();
   const scale = flagNum(args, "scale", 1);
+  const { renderToCanvas, encodePng } = await raster();
   const canvas = renderToCanvas(list, { scale });
-  writeFileSync(out, canvas.toBuffer("image/png"));
+  writeFileSync(out, encodePng(canvas));
   const heldOut = held.length ? { held } : {};
 
   const comparePath = flag(args, "compare");
@@ -324,7 +345,8 @@ async function render(file: string, args: Args, write: Write): Promise<number> {
 }
 
 /** Pixel difference ratio vs a baseline PNG. A pixel differs when any channel differs by > 8/255. */
-async function compareWithBaseline(canvas: ReturnType<typeof renderToCanvas>, baselinePath: string): Promise<{ ratio: number; diffPixels: number; totalPixels: number; note?: string }> {
+async function compareWithBaseline(canvas: import("@napi-rs/canvas").Canvas, baselinePath: string): Promise<{ ratio: number; diffPixels: number; totalPixels: number; note?: string }> {
+  const { createCanvas, loadImage } = await canvasLib();
   let img: Awaited<ReturnType<typeof loadImage>>;
   try { img = await loadImage(readFileSync(baselinePath)); }
   catch { throw new CliError(diag("E100", baselinePath, `cannot read baseline PNG "${baselinePath}"`, "render or copy a baseline there first")); }
@@ -566,6 +588,8 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
   const size = geom(scale, rows.length, sheetNotes.length);
   checkRasterSize(size.width, size.height, limitHint(rows.length, sheetNotes.length));
   const { cw, ch } = size;
+  const { createCanvas } = await canvasLib();
+  const { renderToCanvas, encodePng } = await raster();
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#767676"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -591,7 +615,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
       }
     }
   }
-  writeFileSync(out, canvas.toBuffer("image/png"));
+  writeFileSync(out, encodePng(canvas));
   if (args.json) write(JSON.stringify({ ok: true, command: "sheet", output: out, frames: frames.map((f) => f.label), notes: sheetNotes, width: canvas.width, height: canvas.height, scale, ...(held.length ? { held } : {}) }));
   else {
     write(`wrote ${out} (${frames.length} frames, ${cols}×${rows.length}, scale ${scale})`);
@@ -601,346 +625,20 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
   return 0;
 }
 
-interface SimExpect {
-  states?: Record<string, string>;
-  values?: Record<string, Record<string, number | boolean | string>>;
-  drawn?: string[];
-  notDrawn?: string[];
-  bounds?: Record<string, { within?: [number, number, number, number]; minWidth?: number; minHeight?: number }>;
-  events?: string[];
-  settled?: boolean;
-}
-interface SimStep extends RecordSimStep { expect?: SimExpect; snapshot?: string }
-
-/** Visible drawn ids in a display list: path ops with opacity > 0.01 and nonzero painted bounds. */
-function drawnIds(list: DisplayList): Set<string> {
-  const ids = new Set<string>();
-  const visibleFill = (paint: ResolvedPaint | undefined): boolean => {
-    if (!paint) return false;
-    return paint.type === "solid" ? paint.color[3] > 0 : paint.stops.some((stop) => stop.color[3] > 0);
-  };
-  for (const op of list.ops) {
-    if (op.op !== "path" || op.opacity <= 0.01) continue;
-    if (visibleFill(op.fill)) {
-      const bounds = pathBounds(op.segs, op.transform);
-      if (bounds && bounds.width > 0 && bounds.height > 0) {
-        ids.add(op.id);
-        continue;
-      }
-    }
-    const stroke = op.stroke;
-    if (!stroke || stroke.width <= 0 || stroke.color[3] <= 0) continue;
-    const segs = op.strokeSegs ?? op.segs;
-    if (!segs.some(([command]) => command === "L" || command === "C")) continue;
-    const bounds = pathBounds(segs, op.transform);
-    if (!bounds || (bounds.width === 0 && bounds.height === 0)) continue;
-    const [a, b, c, d] = op.transform;
-    // Expand both sides by half the local stroke width projected onto each output axis.
-    const width = bounds.width + stroke.width * Math.hypot(a, c);
-    const height = bounds.height + stroke.width * Math.hypot(b, d);
-    if (width > 0 && height > 0) ids.add(op.id);
-  }
-  return ids;
-}
-const idMatches = (drawn: Set<string>, pattern: string): boolean =>
-  pattern.endsWith("*") ? [...drawn].some((id) => id.startsWith(pattern.slice(0, -1))) : drawn.has(pattern);
-
-function writeSnapshot(outDir: string, name: string, list: DisplayList, force: boolean): void {
-  const badPath = () => new CliError(diag("SNAPSHOT_PATH", name,
-    `snapshot "${name}" must resolve to a file inside ${outDir}`, "use a relative file name inside --out"));
-  const path = relative(outDir, resolve(outDir, name));
-  if (!path || isAbsolute(name) || isAbsolute(path) || path === ".." || path.startsWith(".." + sep)) throw badPath();
-
-  mkdirSync(outDir, { recursive: true });
-  const root = realpathSync(outDir);
-  const parts = path.split(sep);
-  if (parts.length > 1 && parts[0] === basename(outDir)) parts.shift();
-  const file = parts.pop()!;
-  let dir = root;
-  for (const part of parts) {
-    dir = join(dir, part);
-    if (!lstatSync(dir, { throwIfNoEntry: false })) mkdirSync(dir);
-    if (!lstatSync(dir).isDirectory()) throw badPath();
-  }
-  const dest = join(dir, file);
-  const exists = () => new CliError(diag("SNAPSHOT_EXISTS", dest,
-    `snapshot destination already exists: ${dest}`, "delete it or rerun with --force to overwrite"));
-  const entry = lstatSync(dest, { throwIfNoEntry: false });
-  if (entry && !force) throw exists();
-  if (entry && !entry.isFile()) throw badPath();
-
-  const png = renderToPng(list, { scale: 1 });
-  if (!force) {
-    try { writeFileSync(dest, png, { flag: "wx" }); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "EEXIST") throw exists();
-      throw error;
-    }
-    return;
-  }
-  // Replace the directory entry atomically so a linked target is never opened for writing.
-  const staging = mkdtempSync(join(dir, ".wisp-snapshot-"));
-  try {
-    const pending = join(staging, "frame.png");
-    writeFileSync(pending, png);
-    renameSync(pending, dest);
-  } finally { rmSync(staging, { recursive: true, force: true }); }
-}
-
 async function sim(file: string, args: Args, write: Write): Promise<number> {
   const scriptPath = flag(args, "script");
   if (!scriptPath) throw usage("sim needs --script <file.json>", "see SPEC §10 for the script format");
-  let script: { seed?: number; fps?: number; until?: number; steps?: SimStep[]; continuity?: { ignore?: string[]; limits?: { position?: number; rotation?: number; scale?: number; opacity?: number }; reason?: string } };
-  try { script = JSON.parse(readText(scriptPath)); }
-  catch (e) { throw new CliError(diag("E100", scriptPath, `script is not valid JSON: ${(e as Error).message}`, "fix the JSON syntax")); }
+  const script = readSimScript(scriptPath);
   const { core, doc } = await parseDoc(file);
-  const inst = core.createInstance(doc, { seed: script.seed ?? 1 });
-  const fps = 60; // fixed 1/60 stepping (errata 0.1.1 §10); script fps is advisory
-  if (script.fps && script.fps !== 60 && !args.json) write(`note: sim always steps at 60 fps (script asked for ${script.fps})`);
-  const allSteps = [...(script.steps ?? [])].sort((x, y) => x.at - y.at);
-  const MAX_SIM_SECONDS = 600;
-  const horizon = script.until ?? Math.max(5, allSteps.at(-1)?.at ?? 0);
-  if (!Number.isFinite(horizon) || horizon < 0 || horizon > MAX_SIM_SECONDS) {
-    throw new CliError(diag("LIMIT", scriptPath, `simulation horizon must be between 0 and ${MAX_SIM_SECONDS}s; got ${horizon}`, "adjust `until` (and step times) in the sim script"));
-  }
-  const totalFrames = script.until === undefined ? Math.ceil(horizon * fps) : Math.floor(horizon * fps + 1e-9);
-  const lastFrame = totalFrames / fps;
-  const steps = allSteps.filter((st) => st.at <= lastFrame + 1e-9);
-  const beyondHorizon = allSteps.filter((st) => st.at > lastFrame + 1e-9);
-  const trace: string[] = [];
-  const failures: Diagnostic[] = [];
-  for (const st of beyondHorizon) {
-    failures.push(diag("SIM_HORIZON", `/steps/${st.at}`,
-      `step at t=${st.at} is beyond the last simulated frame (t=${lastFrame}s, until=${horizon}s) and was not applied`,
-      "raise `until` in the script or move the step earlier — an expect past the horizon can never pass"));
-  }
-  const eventsSinceExpect: string[] = [];
-  inst.on("*", (e) => {
-    if (e.type === "statechange") trace.push(`t=${e.time.toFixed(2)} statechange ${e.layer}: ${e.from} -> ${e.to}`);
-    else if (e.type === "event") { trace.push(`t=${e.time.toFixed(2)} event ${e.name}`); eventsSinceExpect.push(e.name); }
-    else trace.push(`t=${e.time.toFixed(2)} input ${e.name}=${String(e.value)}`);
+  const r = await runSim(core, doc, script, scriptPath, {
+    checkContinuity: args.flags.has("check-continuity"),
+    snapshots: !args.flags.has("no-snapshots"),
+    force: args.flags.has("force"),
+    outDir: flag(args, "out"),
   });
-
-  const checkContinuity = args.flags.has("check-continuity");
-  const props = new Set<string>();
-  if (checkContinuity) {
-    for (const c of Object.values(doc.clips ?? {})) { Object.keys(c.tracks ?? {}).forEach((p) => props.add(p)); Object.keys(c.osc ?? {}).forEach((p) => props.add(p)); }
-    for (const p of Object.values(doc.poses ?? {})) Object.keys(p).filter((k) => k !== "$extends").forEach((k) => props.add(k));
-    for (const b of doc.bindings ?? []) props.add(b.target);
-  }
-  const contOverrides = script.continuity ?? {};
-  const contIgnored = new Set(contOverrides.ignore ?? []);
-  const contLimits = contOverrides.limits ?? {};
-  const limitFor = (p: string): number | null => {
-    if (contIgnored.has(p)) return null;
-    const seg = p.split(".");
-    const name = seg[seg.length - 1]!;
-    if (name === "rotation") return contLimits.rotation ?? 14;
-    if (name === "opacity") return contLimits.opacity ?? 0.4;
-    if (name === "scale" || name === "scaleX" || name === "scaleY") return contLimits.scale ?? 0.25;
-    if (["x", "y", "cx", "cy", "rx", "ry", "width", "height", "radius"].includes(name)) return contLimits.position ?? 16;
-    return null;
-  };
-  // SPEC §11 L210: a pop is a *burst* of one, two or three consecutive frames,
-  // each changing the property by more than its limit, whose smallest change is
-  // more than 2.5× the larger of the changes on the frame just before the burst
-  // and the frame just after it (a frame outside the script counts as no
-  // change). Bursts matter because a teleport smeared over two frames
-  // (0, 200, 200, 0) is invisible to a single-frame rule. Fast smooth motion — a
-  // page slide, an eased arrival, a four-frame blink — has neighbours of a
-  // similar size and passes.
-  const ABRUPT = 2.5;
-  const MAX_BURST = 3;
-  const samples = new Map<string, number[]>();
-  let frameIndex = 0;
-  const recordContinuity = () => {
-    for (const p of props) {
-      const v = inst.value(p);
-      let list = samples.get(p);
-      if (!list) { list = new Array<number>(frameIndex).fill(NaN); samples.set(p, list); }
-      list.push(typeof v === "number" && Number.isFinite(v) ? v : NaN);
-    }
-    frameIndex++;
-  };
-  const frameDelta = (values: number[], frame: number, rotation: boolean): number => {
-    if (frame <= 0 || frame >= values.length) return 0;
-    const a = values[frame]!;
-    const b = values[frame - 1]!;
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
-    const absolute = Math.abs(a - b);
-    if (!rotation) return absolute;
-    const turn = absolute % 360;
-    return Math.min(turn, 360 - turn);
-  };
-  const checkContinuityAll = () => {
-    let order = 0;
-    const pops: { at: number; seq: number; d: Diagnostic }[] = [];
-    for (const [p, values] of samples) {
-      const lim = limitFor(p);
-      if (lim === null || values.length < 2) continue;
-      const rotation = p.endsWith(".rotation");
-      const frames = values.length - 1;
-      const delta = (i: number) => (i >= 1 && i <= frames ? frameDelta(values, i, rotation) : 0);
-      for (let i = 1; i <= frames; ) {
-        if (delta(i) <= lim) { i++; continue; }
-        const runStart = i;
-        while (i <= frames && delta(i) > lim) i++;
-        const runEnd = i - 1;
-        // Try every burst of one to three frames inside this run; keep the one
-        // that clears the neighbours by the widest margin (earliest wins ties).
-        let best: { start: number; width: number; smallest: number; neighbour: number; ratio: number } | null = null;
-        for (let width = 1; width <= MAX_BURST; width++) {
-          for (let start = runStart; start + width - 1 <= runEnd; start++) {
-            let smallest = Infinity;
-            for (let f = start; f < start + width; f++) smallest = Math.min(smallest, delta(f));
-            const neighbour = Math.max(delta(start - 1), delta(start + width));
-            const ratio = neighbour > 0 ? smallest / neighbour : Infinity;
-            if (smallest > ABRUPT * neighbour && (!best || ratio > best.ratio)) {
-              best = { start, width, smallest, neighbour, ratio };
-            }
-          }
-        }
-        if (!best) continue;
-        const at = best.start / fps;
-        const span = best.width === 1
-          ? `one frame at t=${at.toFixed(2)}`
-          : `${best.width} frames from t=${at.toFixed(2)} to t=${((best.start + best.width - 1) / fps).toFixed(2)}`;
-        pops.push({
-          at,
-          seq: order++,
-          d: diag("L210", p,
-            `${p} popped ${best.smallest.toFixed(2)} over ${span} (limit ${lim}, neighbouring frames changed ${best.neighbour.toFixed(2)}; a burst of up to ${MAX_BURST} frames whose smallest change is more than ${ABRUPT}× the neighbours is a jump)`,
-            "make the change continuous (lengthen the transition, ease the keys, or step the host input with a spring) or declare the jump in the script",
-            "warning"),
-        });
-      }
-    }
-    pops.sort((a, b) => a.at - b.at || a.seq - b.seq);
-    for (const pop of pops) failures.push(pop.d);
-  };
-
-  // Script-supplied snapshot names are untrusted input: they are resolved
-  // inside an explicit output directory (default beside the script).
-  const snapOutDir = resolve(flag(args, "out") ?? join(dirname(resolve(scriptPath)), "out"));
-
-  // SPEC §10 ordering: within a step, expect and snapshot are evaluated
-  // FIRST against the pre-drive state; drives then apply and take effect
-  // in the following frame.
-  const applyStep = (s: SimStep) => {
-    const ex = s.expect;
-    if (s.snapshot !== undefined && !args.flags.has("no-snapshots")) {
-      try { writeSnapshot(snapOutDir, s.snapshot, inst.displayList(), args.flags.has("force")); }
-      catch (error) {
-        if (!(error instanceof CliError)) throw error;
-        failures.push(error.diag);
-      }
-    }
-    if (ex) {
-      if (ex.states) for (const [layer, want] of Object.entries(ex.states)) {
-        const got = inst.states()[layer];
-        if (got !== want) failures.push(diag("SIM_EXPECT", `/steps/${s.at}`, `at t=${s.at}: expected ${layer}=${want}, got ${got ?? "(unknown layer)"}`, "check the transitions into that state"));
-      }
-      if (ex.values) for (const [path, checks] of Object.entries(ex.values)) {
-        const v = inst.value(path) ?? inst.getInput(path);
-        for (const [op, want] of Object.entries(checks)) {
-          if (op === "tol") continue;
-          const tol = typeof checks["tol"] === "number" ? checks["tol"] : 0;
-          let ok = false;
-          if (op === "eq" && typeof want === "string") {
-            ok = v === want;
-          } else {
-            const num = typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : NaN;
-            const w = typeof want === "boolean" ? (want ? 1 : 0) : typeof want === "number" ? want : NaN;
-            ok = op === "eq" ? num === w : op === "gt" ? num > w : op === "lt" ? num < w : op === "gte" ? num >= w : op === "lte" ? num <= w : op === "near" ? Math.abs(num - w) <= tol : false;
-          }
-          if (!ok) failures.push(diag("SIM_EXPECT", path, `at t=${s.at}: expected ${path} ${op} ${String(want)}, got ${String(v)}`, "check what drives this property"));
-        }
-      }
-      if (ex.drawn || ex.notDrawn) {
-        const drawn = drawnIds(inst.displayList());
-        for (const id of ex.drawn ?? []) {
-          if (!idMatches(drawn, id)) failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected "${id}" to be drawn (visible op, non-zero area), but it emitted none`, "check visible/opacity, clip, and that a state or pose shows this node"));
-        }
-        for (const id of ex.notDrawn ?? []) {
-          if (idMatches(drawn, id)) failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected "${id}" NOT to be drawn, but it emitted a visible op`, "check which state/pose is showing this node"));
-        }
-      }
-      if (ex.bounds) for (const [id, check] of Object.entries(ex.bounds)) {
-        const b = inst.worldBounds(id);
-        if (!b) { failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected bounds for "${id}", but it has none (not drawn)`, "the node emits no fill geometry right now")); continue; }
-        if (check.within) {
-          const [wx, wy, ww, wh] = check.within;
-          const eps = 0.51;
-          if (b.x < wx - eps || b.y < wy - eps || b.x + b.width > wx + ww + eps || b.y + b.height > wy + wh + eps) {
-            failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected "${id}" within [${check.within.join(",")}], got [${[b.x, b.y, b.width, b.height].map((n) => Math.round(n * 10) / 10).join(",")}]`, "check what moves this node"));
-          }
-        }
-        if (check.minWidth !== undefined && b.width < check.minWidth) failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected "${id}" width >= ${check.minWidth}, got ${Math.round(b.width * 10) / 10}`, "check scale/geometry keys"));
-        if (check.minHeight !== undefined && b.height < check.minHeight) failures.push(diag("SIM_EXPECT", id, `at t=${s.at}: expected "${id}" height >= ${check.minHeight}, got ${Math.round(b.height * 10) / 10}`, "check scale/geometry keys"));
-      }
-      if (ex.events) {
-        for (const name of ex.events) {
-          if (!eventsSinceExpect.includes(name)) failures.push(diag("SIM_EXPECT", `/steps/${s.at}`, `at t=${s.at}: expected event "${name}" since the previous expect, saw [${eventsSinceExpect.join(", ") || "none"}]`, "check the clip event time or the emit action"));
-        }
-      }
-      if (ex.settled !== undefined && inst.settled !== ex.settled) {
-        failures.push(diag(
-          "SIM_EXPECT",
-          `/steps/${s.at}`,
-          `at t=${s.at}: expected settled=${String(ex.settled)}, got ${String(inst.settled)}${!inst.settled ? ` (${inst.awake().join("; ")})` : ""}`,
-          "run `wisp inspect --why-awake` to see what keeps the animation awake",
-        ));
-      }
-      eventsSinceExpect.length = 0;
-    }
-    if (s.pointer === null) inst.pointerLeave();
-    else if (s.pointer) inst.pointerMove(s.pointer[0], s.pointer[1]);
-    if (s.down) inst.pointerDown(s.down[0], s.down[1]);
-    if (s.up) inst.pointerUp(s.up[0], s.up[1]);
-    if (s.cancel === true) inst.pointerCancel();
-    if (s.click) { inst.pointerDown(s.click[0], s.click[1]); inst.pointerUp(s.click[0], s.click[1]); }
-    for (const [k, v] of Object.entries(s.set ?? {})) {
-      const problem = checkInputDrive(doc, k, v);
-      if (problem) failures.push({ ...problem, path: `/steps/${s.at}/set/${k}` });
-      else inst.setInput(k, v);
-    }
-    if (s.fire) {
-      const problem = checkTriggerFire(doc, s.fire);
-      if (problem) failures.push({ ...problem, path: `/steps/${s.at}/fire` });
-      else inst.fire(s.fire);
-    }
-  };
-
-  let idx = 0;
-  inst.advance(0);
-  while (idx < steps.length && steps[idx]!.at <= 0) applyStep(steps[idx++]!);
-  if (checkContinuity) recordContinuity();
-  for (let f = 1; f <= totalFrames; f++) {
-    inst.advance(1 / fps);
-    const t = f / fps;
-    if (checkContinuity) recordContinuity();
-    while (idx < steps.length && steps[idx]!.at <= t + 1e-9) applyStep(steps[idx++]!);
-  }
-  if (checkContinuity) checkContinuityAll();
-  const failed = failures.some((d) => d.code === "SIM_EXPECT" || d.severity === "error") || (checkContinuity && failures.length > 0);
-  const continuityInfo = checkContinuity
-    ? { ignored: [...contIgnored], limits: contLimits, ...(contOverrides.reason ? { reason: contOverrides.reason } : {}) }
-    : undefined;
-  if (args.json) write(JSON.stringify({ ok: !failed, command: "sim", trace, diagnostics: failures, states: inst.states(), time: inst.time, ...(continuityInfo ? { continuity: continuityInfo } : {}) }));
-  else {
-    trace.forEach((l) => write(l));
-    if (continuityInfo && (continuityInfo.ignored.length || contOverrides.reason)) {
-      write(`continuity: ignoring [${continuityInfo.ignored.join(", ") || "none"}]${Object.keys(contLimits).length ? `; limits ${JSON.stringify(contLimits)}` : ""}${contOverrides.reason ? ` (reason: ${contOverrides.reason})` : ""}`);
-    }
-    write(`states: ${JSON.stringify(inst.states())}  t=${inst.time.toFixed(2)}`);
-    for (const d of failures) { write(`${d.code} ${d.path}: ${d.message}`); if (d.hint) write(`  hint: ${d.hint}`); }
-    if (failures.some((d) => d.code === "L210")) {
-      write(`L210 limits (per frame at 60 fps): rotation ${contLimits.rotation ?? 14}°, position ${contLimits.position ?? 16}px, scale ${contLimits.scale ?? 0.25}, opacity ${contLimits.opacity ?? 0.4}`);
-      write(`deliberate jump? declare it in the script: "continuity": { "ignore": ["node.prop"], "limits": { "position": 40 }, "reason": "..." } (fast smooth motion never needs this)`);
-    }
-    write(failed ? "SIM FAILED" : "sim ok");
-  }
-  return failed ? 1 : 0;
+  if (args.json) write(JSON.stringify({ ok: r.ok, command: "sim", trace: r.trace, diagnostics: r.diagnostics, states: r.states, time: r.time, ...(r.continuity ? { continuity: r.continuity } : {}) }));
+  else printSim(write, r);
+  return r.ok ? 0 : 1;
 }
 
 function fmtBounds(b: { x: number; y: number; width: number; height: number } | null): string {
@@ -1288,9 +986,10 @@ function actionText(a: { fire?: string; set?: Record<string, unknown>; toggle?: 
   return "(action)";
 }
 
-function importSvgCmd(file: string, args: Args, write: Write): number {
+async function importSvgCmd(file: string, args: Args, write: Write): Promise<number> {
   const out = outFlag(args, "import-svg");
   const name = file.split("/").pop()?.replace(/\.svg$/i, "") ?? "imported";
+  const { importSvg } = await import("./import-svg.ts");
   const { doc, warnings } = importSvg(readText(file), name);
   writeFileSync(out, JSON.stringify(doc, null, 2) + "\n");
   const diags: Diagnostic[] = warnings.map((w) => diag("IMPORT", w.elementId ?? w.tag, w.message, "the element was kept without the unsupported feature, or dropped if it has no Wisp equivalent", "warning"));
@@ -1302,26 +1001,67 @@ function importSvgCmd(file: string, args: Args, write: Write): number {
   return 0;
 }
 
+/**
+ * `wisp new <name>`: a small document that shows every moving part — an idle loop, a
+ * one-shot state entered by a trigger and left by `onDone`, a click listener and a
+ * sprung pointer binding — plus its sim script, so `wisp check` passes from the start.
+ */
 function newCmd(name: string | undefined, args: Args, write: Write): number {
   if (!name) throw usage("wisp new needs a name", "pass e.g. wisp new my-anim");
-  const out = flag(args, "out") ?? `${name}.wisp.json`;
-  if (existsSync(out)) throw new CliError(diag("E100", out, `"${out}" already exists`, "choose another name or pass -o <path>"));
+  const out = outPath(flag(args, "out") ?? `${name}.wisp.json`);
+  const script = out.replace(/(\.wisp)?\.json$/, "") + ".sim.json";
+  for (const f of [out, script]) {
+    if (existsSync(f)) throw new CliError(diag("E100", f, `"${f}" already exists`, "choose another name or pass -o <path>"));
+  }
   const doc: WispDoc = {
     wisp: "0.1",
     name,
-    description: "A minimal Wisp animation. Edit me, then: wisp validate && wisp render -o out.png",
-    artboard: { width: 400, height: 300, background: "#fff6e8" },
+    description: "A ball that breathes, leans toward the pointer and pops when clicked. Host: fire `boop` to pop it; it emits `popped`.",
+    artboard: { width: 320, height: 240, background: "#fff6e8" },
     nodes: [
-      { type: "ellipse", id: "ball", cx: 200, cy: 150, rx: 40, ry: 40, fill: "#ff8a5c" },
+      { id: "ball", type: "group", origin: [160, 170], children: [
+        { id: "ballBody", type: "ellipse", cx: 160, cy: 130, rx: 40, ry: 40, fill: "#ff8a5c" },
+        { id: "ballShine", type: "ellipse", cx: 146, cy: 114, rx: 11, ry: 8, fill: "#ffffffaa" },
+      ] },
     ],
     clips: {
-      bob: { duration: 1.6, loop: "loop", tracks: { "ball.y": [{ t: 0, v: 0 }, { t: 0.8, v: -30 }, { t: 1.6, v: 0 }] } },
+      breathe: { duration: 2, loop: "loop", tracks: {
+        "ball.scaleY": [{ t: 0, v: 1 }, { t: 0.85, v: 1.04 }, { t: 2, v: 1 }],
+        "ball.scaleX": [{ t: 0, v: 1 }, { t: 0.85, v: 0.98 }, { t: 2, v: 1 }],
+      } },
+      pop: { duration: 0.5, loop: "once", tracks: {
+        "ball.scaleY": [{ t: 0, v: 1 }, { t: 0.1, v: 0.82, ease: "inQuad" }, { t: 0.26, v: 1.12, ease: "outBack" }, { t: 0.5, v: 1 }],
+        "ball.scaleX": [{ t: 0, v: 1 }, { t: 0.1, v: 1.22, ease: "inQuad" }, { t: 0.26, v: 0.9, ease: "outBack" }, { t: 0.5, v: 1 }],
+      }, events: [{ t: 0.1, name: "popped" }] },
     },
-    machine: { layers: [{ name: "main", initial: "bob", states: { bob: { clip: "bob" } } }] },
+    machine: {
+      inputs: { boop: { type: "trigger", note: "pop the ball" } },
+      layers: [{
+        name: "main", initial: "idle",
+        states: { idle: { clip: "breathe" }, pop: { clip: "pop" } },
+        transitions: [
+          { from: "idle", to: "pop", when: "boop", duration: 0.08 },
+          { from: "pop", to: "idle", onDone: true, duration: 0.3 },
+        ],
+      }],
+      listeners: [{ on: "click", target: "ballBody", do: [{ fire: "boop" }] }],
+    },
+    bindings: [{ target: "ball.x", expr: "lookX(\"ball\", 18, 240)", mode: "add", spring: { smooth: 0.18 } }],
+  } as WispDoc;
+  const sim = {
+    seed: 1, until: 2.5,
+    steps: [
+      { at: 0, pointer: [300, 130] },
+      { at: 0.6, expect: { states: { main: "idle" }, values: { "ball.x": { gt: 8 } }, drawn: ["ballBody"] } },
+      { at: 0.7, click: [160, 130] },
+      { at: 0.9, expect: { states: { main: "pop" }, events: ["popped"] } },
+      { at: 2.0, expect: { states: { main: "idle" } } },
+    ],
   };
   writeFileSync(out, JSON.stringify(doc, null, 2) + "\n");
-  if (args.json) write(JSON.stringify({ ok: true, command: "new", output: out }));
-  else write(`wrote ${out}`);
+  writeFileSync(script, JSON.stringify(sim, null, 2) + "\n");
+  if (args.json) write(JSON.stringify({ ok: true, command: "new", output: out, script }));
+  else write(`wrote ${out} and ${script} — next: wisp check ${out} --sheet ${out.replace(/(\.wisp)?\.json$/, "")}.png`);
   return 0;
 }
 
@@ -1337,7 +1077,8 @@ function skillCmd(args: Args, write: Write): number {
   return 0;
 }
 
-function schemaCmd(typeArg: string | undefined, args: Args, write: Write): number {
+async function schemaCmd(typeArg: string | undefined, args: Args, write: Write): Promise<number> {
+  const { buildSchema } = await import("./schema.ts");
   const schema = buildSchema({ type: typeArg, search: flag(args, "search"), animatableOnly: args.flags.has("animatable") });
   if (typeArg && schema.types.length === 0) {
     throw new CliError(diag("E102", typeArg, `unknown schema type "${typeArg}"`, "run `wisp schema --json` to list every type"), 1);
@@ -1373,6 +1114,7 @@ async function typegenCmd(file: string, args: Args, write: Write): Promise<numbe
   const { doc } = await parseDoc(file);
   // Name the source relative to the generated file, so the output is the same on every machine.
   const sourceName = relative(dirname(resolve(out)), resolve(file)).split(sep).join("/");
+  const { generateTypes } = await import("./typegen.ts");
   writeFileSync(out, generateTypes(doc, sourceName));
   if (args.json) write(JSON.stringify({ ok: true, command: "typegen", output: out }));
   else write(`wrote ${out}`);
@@ -1383,6 +1125,7 @@ async function exportCmd(file: string, args: Args, write: Write): Promise<number
   const htmlOut = flag(args, "html");
   if (!htmlOut) throw usage("wisp export needs --html <out.html>", "pass e.g. wisp export doc.wisp.json --html out.html");
   const { doc } = await parseDoc(file);
+  const { exportHtmlFile } = await import("./export.ts");
   const res = exportHtmlFile(doc, htmlOut);
   if (args.json) write(JSON.stringify({ ok: true, command: "export", ...res }));
   else write(`wrote ${res.output} (${res.bytes} B)`);
@@ -1410,6 +1153,7 @@ async function recordCmd(file: string, args: Args, write: Write): Promise<number
     }
   }
   const fpsVal = flag(args, "fps") !== undefined ? flagNum(args, "fps", 60) : undefined;
+  const { recordVideo } = await import("./record.ts");
   const res = await recordVideo(doc, {
     outPath: out,
     script,
@@ -1422,7 +1166,8 @@ async function recordCmd(file: string, args: Args, write: Write): Promise<number
   return 0;
 }
 
-function installSkillCmd(args: Args, write: Write): number {
+async function installSkillCmd(args: Args, write: Write): Promise<number> {
+  const { installSkill } = await import("./install-skill.ts");
   const res = installSkill({
     dir: flag(args, "dir"),
     dryRun: args.flags.has("dry-run"),
@@ -1444,10 +1189,12 @@ async function diffCmd(fileA: string, args: Args, write: Write): Promise<number>
   if (!fileB) throw usage("wisp diff needs two files", "pass e.g. wisp diff old.wisp.json new.wisp.json");
   // Authored JSON for the semantic diff; engine-parsed docs for rendering.
   const rawA = readDocRaw(fileA), rawB = readDocRaw(fileB);
+  const { diffDocs, changedStateFrames, renderDiffSheet } = await import("./diff.ts");
   const { changes } = diffDocs(rawA, rawB);
 
   let rendered: { layer: string; state: string; diffRatio: number }[] | undefined;
-  const out = flag(args, "out");
+  const outArg = flag(args, "out");
+  const out = outArg === undefined ? undefined : outPath(outArg);
   if (out) {
     const core = await loadCore();
     const mk = (raw: WispDoc, f: string) => {
@@ -1478,7 +1225,8 @@ async function diffCmd(fileA: string, args: Args, write: Write): Promise<number>
   return different ? 1 : 0;
 }
 
-function fontCmd(action: string | undefined, args: Args, write: Write): number {
+async function fontCmd(action: string | undefined, args: Args, write: Write): Promise<number> {
+  const { documentGlyphs, FontSubsetError, rangeGlyphs, subsetFont, updateEmbeddedFont } = await import("./font-embed.ts");
   const file = args.positional[2];
   const name = flag(args, "name");
   const font = flag(args, "file");
@@ -1552,7 +1300,8 @@ function fontCmd(action: string | undefined, args: Args, write: Write): number {
   return 0;
 }
 
-function textCmd(textArg: string | undefined, args: Args, write: Write): number {
+async function textCmd(textArg: string | undefined, args: Args, write: Write): Promise<number> {
+  const { textToNode } = await import("./text.ts");
   if (textArg === undefined) throw usage('wisp text needs a string', 'pass e.g. wisp text "Hello" --font path/to/font.ttf --size 48');
   const fontPath = flag(args, "font");
   if (!fontPath) throw usage("wisp text needs --font <file.ttf|otf>", "pass a font file from disk, e.g. --font /System/Library/Fonts/Supplemental/Arial.ttf (its license is your responsibility)");
@@ -1578,7 +1327,8 @@ function textCmd(textArg: string | undefined, args: Args, write: Write): number 
   } catch (e) {
     throw new CliError(diag("E100", fontPath, `could not parse font "${fontPath}": ${(e as Error).message}`, "use a TrueType/OpenType font file (.ttf/.otf)"));
   }
-  const out = flag(args, "out");
+  const outArg = flag(args, "out");
+  const out = outArg === undefined ? undefined : outPath(outArg);
   const meta = { glyphs: result.glyphs, width: result.width, warnings: result.warnings };
   if (out) {
     writeFileSync(out, JSON.stringify(result.node, null, 2) + "\n");

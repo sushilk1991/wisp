@@ -22,7 +22,9 @@ if [[ ! -f "$ios/WispKit/Wisp.xcframework/Info.plist" ]]; then
     "$ios/scripts/build-xcframework.sh"
 fi
 configuration=${WISP_IOS_CONFIGURATION:-Release}
-baton run --lane build -- xcodebuild \
+wrapper=()  # WISP_BUILD_WRAPPER: optional command prefix for xcodebuild; unset/empty/"off" = none
+if [[ -n ${WISP_BUILD_WRAPPER:-} && $WISP_BUILD_WRAPPER != off ]]; then read -r -a wrapper <<< "$WISP_BUILD_WRAPPER"; fi
+${wrapper[@]+"${wrapper[@]}"} xcodebuild \
     -project "$ios/Demo/WispDemo.xcodeproj" -scheme WispDemo \
     -configuration "$configuration" -destination "$destination" \
     -derivedDataPath "$ios/.build/demo" -jobs 2 "${architecture[@]}" CODE_SIGNING_ALLOWED=NO build

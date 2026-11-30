@@ -29,6 +29,9 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 `ELIFECYCLE` line under every failing check).
 
 ```
+./bin/wisp.mjs check <file> [--sheet out.png] [--script s.json]... [--strict] [--watch]
+                                          # the whole rule below in one call: validate, lint, every sim
+                                          # script beside the document or in sim/ (continuity on), a sheet
 ./bin/wisp.mjs validate <file>            # schema + semantic errors (E…)
 ./bin/wisp.mjs lint <file>                # motion-quality findings (L…)
 ./bin/wisp.mjs sim <file> --script <s.json> [--check-continuity] [--out dir] [--force] [--no-snapshots]
@@ -41,10 +44,10 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 ./bin/wisp.mjs diff <a> <b> [-o diff.png] [--scale n]  # semantic diff (exit 1 when different)
 ./bin/wisp.mjs export <file> --html out.html
 ./bin/wisp.mjs record <file> --script <s.json> -o out.mp4|out.gif|out.webm
-./bin/wisp.mjs import-svg in.svg -o out.wisp.json
-./bin/wisp.mjs text "Hello" --font f.ttf --size 48 -o out.json  # bake text into glyph paths
+./bin/wisp.mjs import-svg <in.svg> -o <out.wisp.json>
+./bin/wisp.mjs text "Hello" --font <f.ttf> --size 48 -o <out.json>  # bake text into glyph paths
 ./bin/wisp.mjs font embed <doc> --name ui --file f.ttf [--chars "…" | --from-doc]
-./bin/wisp.mjs new <name>
+./bin/wisp.mjs new <name>                 # a working document and its sim script
 ./bin/wisp.mjs skill                      # print the authoring guide
 ./bin/wisp.mjs install-skill [--dir path] # install the skill for other agents (dry-run by default)
 ./bin/wisp.mjs dev <file> [--port n]
@@ -52,14 +55,17 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 ```
 
 Every command accepts `--json` and prints one JSON object. Exit codes: 0 ok, 1 errors or failed
-expectations, 2 usage.
+expectations, 2 usage. `bin/wisp.mjs` runs an ahead-of-time bundle (`dist/cli/`, built by
+`pnpm install` or `pnpm build:cli`) and rebuilds it when a source is newer, so start-up is ~40 ms;
+`WISP_CLI=tsx` runs the TypeScript sources instead.
 
 Dev checks: `pnpm test` (all suites), `pnpm test:core`, `pnpm exec vitest run test/conformance`,
-`pnpm typecheck`.
+`pnpm typecheck`. `node bench/cli.mjs` measures every command's wall time.
 
 ## The rule
 
-**A change is not done until all five hold:**
+**A change is not done until all five hold.** `./bin/wisp.mjs check <file> --sheet out.png` runs the
+first four and writes the sheet for the fifth:
 
 1. `pnpm wisp validate <file>` reports no errors;
 2. `pnpm wisp lint <file>` reports nothing you cannot justify in one sentence;
