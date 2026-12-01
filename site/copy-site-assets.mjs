@@ -35,6 +35,9 @@ function copyTree(srcDir, relBase, keep) {
 }
 
 copyTree(path.join(root, "examples"), "examples", (n) => n.endsWith(".wisp.json") || n.endsWith(".sim.json"));
+// The synth's audio demo loads the copied player and its sibling document by relative URL.
+const synthDemo = "examples/synth/play.html";
+fs.copyFileSync(path.join(root, synthDemo), path.join(out, synthDemo));
 copyTree(path.join(root, "docs", "media"), "docs/media", () => true);
 // Phone recordings and posters. The landing page sets a <video>'s src only once it nears the viewport,
 // so these are addressed by URL at runtime rather than bundled.

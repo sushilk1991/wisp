@@ -1,0 +1,329 @@
+{
+  "wisp": "0.1",
+  "name": "icon-copy",
+  "description": "\"copy\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. One-shot. The top sheet ducks into the back one, slides out again as the copy, and an accent check draws on, holds, and draws off. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does). Event: `press` each time the move plays. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "back",
+              "type": "group",
+              "origin": [
+                14.5,
+                14.5
+              ],
+              "children": [
+                {
+                  "id": "backSheet",
+                  "type": "rect",
+                  "cx": 14.5,
+                  "cy": 14.5,
+                  "width": 11.6,
+                  "height": 11.6,
+                  "radius": 2.6,
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ],
+              "clip": "frontHole"
+            },
+            {
+              "id": "front",
+              "type": "group",
+              "origin": [
+                9.5,
+                9.5
+              ],
+              "children": [
+                {
+                  "id": "frontHole",
+                  "type": "path",
+                  "d": "M-4 -4 H28 V28 H-4 Z M2 4.6 C2 3.2 3.2 2 4.6 2 H14.4 C15.8 2 17 3.2 17 4.6 V14.4 C17 15.8 15.8 17 14.4 17 H4.6 C3.2 17 2 15.8 2 14.4 Z",
+                  "fill": "#000",
+                  "fillRule": "evenodd",
+                  "visible": false
+                },
+                {
+                  "id": "frontSheet",
+                  "type": "rect",
+                  "cx": 9.5,
+                  "cy": 9.5,
+                  "width": 11.6,
+                  "height": 11.6,
+                  "radius": 2.6,
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "check",
+                  "type": "path",
+                  "d": "M6.6 9.8 L8.7 11.9 L12.4 7.8",
+                  "stroke": {
+                    "color": "$accent",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round",
+                    "trimEnd": 0
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "peek": {
+      "front.x": -0.7,
+      "front.y": -0.7
+    }
+  },
+  "clips": {
+    "play": {
+      "duration": 0.72,
+      "loop": "once",
+      "tracks": {
+        "front.x": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 5,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.14,
+            "v": 5
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "front.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 5,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.14,
+            "v": 5
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "outBack"
+          }
+        ],
+        "check.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.24,
+            "v": 0
+          },
+          {
+            "t": 0.42,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "check.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.56,
+            "v": 0
+          },
+          {
+            "t": 0.72,
+            "v": 1,
+            "ease": "inCubic"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "plays the press move as a click does"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "rest",
+        "states": {
+          "rest": {
+            "note": "rest drawing"
+          },
+          "play": {
+            "clip": "play",
+            "onEnter": [
+              {
+                "emit": "press"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "play",
+            "when": "press",
+            "duration": 0.05
+          },
+          {
+            "from": "play",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.12
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peek": {
+            "pose": "peek"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peek",
+            "when": "hover && is(\"move\", \"rest\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peek",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"rest\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}

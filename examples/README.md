@@ -11,6 +11,22 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 
 [Tillo, Marn and Fenn](./lesson-cast/) share three greetings and react together to a quiz. Their component rigs have independent blink and breath cycles, four host-driven mouth shapes, automatic speech animation and four reactions. [Play the lesson and see how it was built](https://sushilk1991.github.io/wisp/lesson-cast.html).
 
+## Hum-8 (`examples/synth/`)
+
+[Hum-8](./synth/) is a pocket synth with thirteen keys, a tone knob with eleven detents, and a scope that morphs from sine to triangle to saw. Press or slide across the keys, or start a demo phrase. The keys emit `noteOn` and `noteOff`, and [the audio demo](https://sushilk1991.github.io/wisp/examples/synth/play.html) turns those events into sound.
+
+## Line icons (`examples/icons/`)
+
+[Twelve line icons](./icons/) share one 24-unit grid, each with its own state machine. Hover to preview a move, press to play it, or press a toggle again to reset it. Use the full set or any of the individual 64×64 documents.
+
+## Glasswater Aquarium (`examples/aquarium/`)
+
+[Glasswater Aquarium](./aquarium/) is a planted tank with five fish, each with its own temperament. Drop food or tap a fish to watch the school scatter, then switch to night and let the fish settle under the lamp.
+
+## Pip’s mood check-in (`examples/mood/`)
+
+Drag to check in with [Pip](./mood/), a little moss creature whose face, fronds and meadow change as you move through five moods. Save an awful day with a quiet nod or a great one with a hop and confetti.
+
 ## Kibo, a mascot you create once (`examples/mascot/`)
 
 One mascot defined as a component with seven moods (idle, wave, think, cheer, sulk, sleep, surprise), eyes that follow the pointer and a poke reaction. `mascot.wisp.json` is the mascot on its own, `mascot-everywhere.wisp.json` places four independent copies on Welcome, Syncing, Complete and Offline cards, and `mascot-onboarding.wisp.json` uses it across a three-screen onboarding. `mascot-presenter.wisp.json` is Kibo as a host: a `talk` input (0..1) that follows a voice's loudness, nine gesture triggers and a transparent artboard. Try the mood inputs, move the pointer, click a mascot. Shows components with input mappings and one state machine reused many times.

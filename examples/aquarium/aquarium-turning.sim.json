@@ -1,0 +1,24 @@
+{
+  "seed": 4,
+  "until": 16.4,
+  "steps": [
+    { "at": 0.45, "pointer": [370, 168] },
+    { "at": 1.31, "expect": { "states": { "pip/turn": "right" }, "values": { "pip/profile.scaleX": { "gt": 0.9 }, "pip.x": { "gt": 324 } } } },
+    { "at": 1.52, "pointer": [160, 173] },
+    { "at": 1.64, "expect": { "states": { "glass": "calm", "pip/turn": "left" }, "values": { "pip/profile.scaleX": { "gt": 0.05, "lt": 0.8 } } }, "snapshot": "turning.png" },
+    { "at": 2.31, "expect": { "states": { "pip/turn": "left" }, "values": { "pip/profile.scaleX": { "lt": -0.92 }, "pip.x": { "lt": 175 } }, "bounds": { "pip/body": { "minWidth": 66 } } } },
+    { "at": 2.47, "pointer": [-170, 145] },
+    { "at": 3.06, "expect": { "states": { "glass": "calm", "pip/swim": "cruise" }, "values": { "pip.x": { "gt": 245 } } } },
+    { "at": 3.14, "pointer": null },
+    { "at": 3.72, "pointer": [441, 208] },
+    { "at": 4.43, "expect": { "states": { "glass": "calm", "pip/swim": "inspect" }, "values": { "pip.x": { "gt": 388 } } } },
+    { "at": 5, "set": { "night": true } },
+    { "at": 5.04, "pointer": null },
+    { "at": 7.08, "expect": { "states": { "veil/swim": "sleep", "silverTwo/swim": "sleep" }, "drawn": ["veil/closedEye", "silverTwo/closedEye"], "notDrawn": ["veil/eye", "silverTwo/eye"] } },
+    { "at": 13.8, "expect": { "states": { "light": "night", "meal": "ready", "glass": "calm" }, "values": { "moss.y": { "near": 375, "tol": 0.01 } }, "settled": true } },
+    { "at": 14, "fire": "feed" },
+    { "at": 14.3, "expect": { "states": { "meal": "ready" }, "settled": true } },
+    { "at": 14.51, "set": { "night": false } },
+    { "at": 16.11, "expect": { "states": { "light": "day", "pip/swim": "cruise" }, "settled": false } }
+  ]
+}

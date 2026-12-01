@@ -1,0 +1,303 @@
+{
+  "wisp": "0.1",
+  "name": "icon-settings",
+  "description": "\"settings\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. One-shot. Each press turns the cog one tooth (60°) on an underdamped spring: one overshoot, then it locks. `notch` counts presses. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does). Event: `press` each time the move plays. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "cog",
+              "type": "group",
+              "origin": [
+                12,
+                12
+              ],
+              "children": [
+                {
+                  "id": "teeth",
+                  "type": "path",
+                  "d": "M8.45 5.851 C8.987 5.541 9.563 5.303 10.162 5.142 L10.596 2.604 C11.527 2.465 12.473 2.465 13.404 2.604 L13.838 5.142 C14.437 5.303 15.013 5.541 15.55 5.851 C16.087 6.161 16.582 6.541 17.02 6.98 L19.435 6.086 C20.021 6.823 20.494 7.642 20.839 8.518 L18.858 10.162 C19.019 10.762 19.1 11.38 19.1 12 C19.1 12.62 19.019 13.238 18.858 13.838 L20.839 15.482 C20.494 16.358 20.021 17.177 19.435 17.914 L17.02 17.02 C16.582 17.459 16.087 17.839 15.55 18.149 C15.013 18.459 14.437 18.697 13.838 18.858 L13.404 21.396 C12.473 21.535 11.527 21.535 10.596 21.396 L10.162 18.858 C9.563 18.697 8.987 18.459 8.45 18.149 C7.913 17.839 7.418 17.459 6.98 17.02 L4.565 17.914 C3.979 17.177 3.506 16.358 3.161 15.482 L5.142 13.838 C4.981 13.238 4.9 12.62 4.9 12 C4.9 11.38 4.981 10.762 5.142 10.162 L3.161 8.518 C3.506 7.642 3.979 6.823 4.565 6.086 L6.98 6.98 C7.418 6.541 7.913 6.161 8.45 5.851 Z",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "hub",
+                  "type": "ellipse",
+                  "cx": 12,
+                  "cy": 12,
+                  "rx": 2.9,
+                  "ry": 2.9,
+                  "origin": [
+                    12,
+                    12
+                  ],
+                  "stroke": {
+                    "color": "$accent",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "peek": {
+      "cog.rotation": 16
+    }
+  },
+  "clips": {
+    "play": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "cog.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.16,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "cog.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.16,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "hub.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.08,
+            "v": 0.7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.2,
+            "v": 1.12,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "plays the press move as a click does"
+      },
+      "notch": {
+        "type": "number",
+        "default": 0,
+        "note": "internal: presses so far; the cog rests at notch × 60°"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "rest",
+        "states": {
+          "rest": {
+            "note": "rest drawing"
+          },
+          "play": {
+            "clip": "play",
+            "onEnter": [
+              {
+                "set": {
+                  "notch": "notch + 1"
+                }
+              },
+              {
+                "emit": "press"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "play",
+            "when": "press",
+            "duration": 0.05
+          },
+          {
+            "from": "play",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.12
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peek": {
+            "pose": "peek"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peek",
+            "when": "hover && is(\"move\", \"rest\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peek",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"rest\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "cog.rotation",
+      "expr": "notch * 60",
+      "mode": "add",
+      "spring": {
+        "stiffness": 300,
+        "damping": 22
+      }
+    }
+  ]
+}

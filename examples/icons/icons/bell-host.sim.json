@@ -1,0 +1,39 @@
+{
+  "seed": 1,
+  "until": 2.4,
+  "steps": [
+    {
+      "at": 0.2,
+      "expect": {
+        "states": {
+          "move": "rest"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 0.3,
+      "fire": "press"
+    },
+    {
+      "at": 0.36,
+      "expect": {
+        "states": {
+          "move": "play"
+        },
+        "events": [
+          "press"
+        ]
+      }
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "states": {
+          "move": "rest"
+        },
+        "settled": true
+      }
+    }
+  ]
+}

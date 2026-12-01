@@ -1,0 +1,433 @@
+{
+  "wisp": "0.1",
+  "name": "icon-bookmark",
+  "description": "\"bookmark\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. Stateful (`saved`). Fills from the fold when saved, drains back into it when unsaved. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does); `saved` (bool, default false) — set it to drive the state, click toggles it. Events: `change` (data true/false) on every state change, from the pointer or the host. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "mark",
+              "type": "group",
+              "origin": [
+                12,
+                20.5
+              ],
+              "children": [
+                {
+                  "id": "markMask",
+                  "type": "path",
+                  "d": "M6.5 5 C6.5 4.2 7.2 3.5 8 3.5 H16 C16.8 3.5 17.5 4.2 17.5 5 V20.5 L12 16.6 L6.5 20.5 Z",
+                  "fill": "#000",
+                  "visible": false
+                },
+                {
+                  "id": "fillG",
+                  "type": "group",
+                  "origin": [
+                    12,
+                    16.6
+                  ],
+                  "children": [
+                    {
+                      "id": "fillDot",
+                      "type": "ellipse",
+                      "cx": 12,
+                      "cy": 16.6,
+                      "rx": 15,
+                      "ry": 15,
+                      "fill": "$accent",
+                      "origin": [
+                        12,
+                        16.6
+                      ],
+                      "scaleX": 0.01,
+                      "scaleY": 0.01
+                    }
+                  ],
+                  "clip": "markMask"
+                },
+                {
+                  "id": "outline",
+                  "type": "path",
+                  "d": "M6.5 5 C6.5 4.2 7.2 3.5 8 3.5 H16 C16.8 3.5 17.5 4.2 17.5 5 V20.5 L12 16.6 L6.5 20.5 Z",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "on": {
+      "fillDot.scale": 1,
+      "outline.stroke.color": "$accent"
+    },
+    "peekOff": {
+      "mark.y": -0.8,
+      "fillDot.scale": 0.16
+    },
+    "peekOn": {
+      "mark.y": -0.8
+    }
+  },
+  "clips": {
+    "turnOn": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "fillDot.scale": [
+          {
+            "t": 0,
+            "v": 0.01
+          },
+          {
+            "t": 0.04,
+            "v": 0.01
+          },
+          {
+            "t": 0.24,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "outline.stroke.color": [
+          {
+            "t": 0,
+            "v": "$ink"
+          },
+          {
+            "t": 0.16,
+            "v": "$accent"
+          }
+        ],
+        "mark.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.9,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "mark.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 1.06,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 0.97,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "turnOff": {
+      "duration": 0.26,
+      "loop": "once",
+      "tracks": {
+        "fillDot.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.2,
+            "v": 0.01,
+            "ease": "inCubic"
+          }
+        ],
+        "outline.stroke.color": [
+          {
+            "t": 0,
+            "v": "$accent"
+          },
+          {
+            "t": 0.08,
+            "v": "$accent"
+          },
+          {
+            "t": 0.22,
+            "v": "$ink"
+          }
+        ],
+        "mark.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.1,
+            "v": 1.04,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.26,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "toggles `saved` as a click does"
+      },
+      "saved": {
+        "type": "bool",
+        "default": false,
+        "note": "true = saved (filled from the fold)"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "off",
+        "states": {
+          "off": {
+            "note": "rest drawing"
+          },
+          "turnOn": {
+            "clip": "turnOn",
+            "onEnter": [
+              {
+                "set": {
+                  "saved": true
+                }
+              },
+              {
+                "emit": "change",
+                "data": true
+              }
+            ]
+          },
+          "on": {
+            "pose": "on",
+            "note": "held until pressed again"
+          },
+          "turnOff": {
+            "clip": "turnOff",
+            "onEnter": [
+              {
+                "set": {
+                  "saved": false
+                }
+              },
+              {
+                "emit": "change",
+                "data": false
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "off",
+            "to": "turnOn",
+            "when": "press || saved",
+            "duration": 0.05
+          },
+          {
+            "from": "on",
+            "to": "turnOff",
+            "when": "press || !saved",
+            "duration": 0.05
+          },
+          {
+            "from": "turnOn",
+            "to": "turnOff",
+            "when": "(press || !saved) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "turnOn",
+            "when": "(press || saved) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOn",
+            "to": "on",
+            "onDone": true,
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "off",
+            "onDone": true,
+            "duration": 0.08
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peekOff": {
+            "pose": "peekOff"
+          },
+          "peekOn": {
+            "pose": "peekOn"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peekOff",
+            "when": "hover && is(\"move\", \"off\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "idle",
+            "to": "peekOn",
+            "when": "hover && is(\"move\", \"on\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peekOff",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"off\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "peekOn",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"on\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}

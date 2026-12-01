@@ -1,0 +1,166 @@
+{
+  "seed": 1,
+  "until": 5.42,
+  "steps": [
+    {
+      "at": 0.2,
+      "expect": {
+        "settled": true
+      }
+    },
+    {
+      "at": 0.32,
+      "fire": "search"
+    },
+    {
+      "at": 0.44,
+      "fire": "bell"
+    },
+    {
+      "at": 0.56,
+      "fire": "mail"
+    },
+    {
+      "at": 0.68,
+      "fire": "send"
+    },
+    {
+      "at": 0.8,
+      "fire": "bookmark"
+    },
+    {
+      "at": 0.92,
+      "fire": "copy"
+    },
+    {
+      "at": 1.04,
+      "fire": "trash"
+    },
+    {
+      "at": 1.16,
+      "fire": "settings"
+    },
+    {
+      "at": 1.28,
+      "fire": "lock"
+    },
+    {
+      "at": 1.4,
+      "fire": "mic"
+    },
+    {
+      "at": 1.52,
+      "fire": "theme"
+    },
+    {
+      "at": 1.64,
+      "fire": "play"
+    },
+    {
+      "at": 1.68,
+      "set": {
+        "micLevel": 0.7
+      }
+    },
+    {
+      "at": 2.58,
+      "expect": {
+        "states": {
+          "searchIcon/move": "rest",
+          "bellIcon/move": "rest",
+          "mailIcon/move": "rest",
+          "sendIcon/move": "rest",
+          "bookmarkIcon/move": "on",
+          "copyIcon/move": "rest",
+          "trashIcon/move": "rest",
+          "settingsIcon/move": "rest",
+          "lockIcon/move": "on",
+          "micIcon/move": "on",
+          "themeIcon/move": "on",
+          "playIcon/move": "on"
+        },
+        "values": {
+          "micIcon/bar1.scaleX": {
+            "lt": 0.01
+          },
+          "micIcon/slash.stroke.trimEnd": {
+            "near": 1,
+            "tol": 0.01
+          },
+          "themeIcon/spark.scaleX": {
+            "near": 1,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 2.68,
+      "fire": "bookmark"
+    },
+    {
+      "at": 2.78,
+      "fire": "lock"
+    },
+    {
+      "at": 2.88,
+      "fire": "mic"
+    },
+    {
+      "at": 2.98,
+      "fire": "theme"
+    },
+    {
+      "at": 3.08,
+      "fire": "play"
+    },
+    {
+      "at": 3.68,
+      "expect": {
+        "values": {
+          "micIcon/bar1.scaleX": {
+            "gt": 0.95
+          },
+          "micIcon/bar2.scaleX": {
+            "gt": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 3.72,
+      "set": {
+        "micLevel": 0
+      }
+    },
+    {
+      "at": 5.32,
+      "expect": {
+        "settled": true,
+        "states": {
+          "searchIcon/move": "rest",
+          "bellIcon/move": "rest",
+          "mailIcon/move": "rest",
+          "sendIcon/move": "rest",
+          "bookmarkIcon/move": "off",
+          "copyIcon/move": "rest",
+          "trashIcon/move": "rest",
+          "settingsIcon/move": "rest",
+          "lockIcon/move": "off",
+          "micIcon/move": "off",
+          "themeIcon/move": "off",
+          "playIcon/move": "off"
+        },
+        "values": {
+          "micIcon/bar0.scaleX": {
+            "lt": 0.01
+          },
+          "settingsIcon/cog.rotation": {
+            "near": 60,
+            "tol": 0.05
+          }
+        }
+      }
+    }
+  ]
+}

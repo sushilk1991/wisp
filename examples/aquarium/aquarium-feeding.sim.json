@@ -1,0 +1,21 @@
+{
+  "seed": 8,
+  "until": 12,
+  "steps": [
+    { "at": 0.44, "expect": { "states": { "meal": "ready" }, "values": { "pip.x": { "lt": 220 } }, "notDrawn": ["foodGrain1", "foodGrain2", "foodGrain3"] } },
+    { "at": 0.5, "fire": "feed" },
+    { "at": 0.87, "expect": { "states": { "meal": "drop", "bite1": "shown" }, "values": { "pellet1.x": { "near": 344, "tol": 2 }, "pellet1.y": { "gte": 58, "lt": 75 } }, "drawn": ["foodGrain1"] } },
+    { "at": 1.2, "expect": { "states": { "pip/swim": "chase" }, "values": { "pip.x": { "gt": 275 }, "pip.y": { "lt": 170 }, "pellet1.y": { "gt": 102, "lt": 120 } } } },
+    { "at": 1.6, "expect": { "states": { "bite1": "eaten", "bite2": "eaten", "bite3": "eaten" }, "events": ["fed"] } },
+    { "at": 2.2, "expect": { "states": { "meal": "ready" }, "notDrawn": ["foodGrain1", "foodGrain2", "foodGrain3"] } },
+    { "at": 2.6, "pointer": [690, 108] },
+    { "at": 3.03, "click": [690, 108] },
+    { "at": 3.65, "expect": { "states": { "meal": "drop", "bite1": "shown", "bite2": "shown", "bite3": "shown" }, "values": { "_dropX": { "eq": 668 }, "pellet3.x": { "gt": 680, "lt": 700 } } } },
+    { "at": 7.09, "expect": { "states": { "bite3": "landed" }, "values": { "pellet3.y": { "near": 437, "tol": 1 } }, "drawn": ["foodGrain3"] }, "snapshot": "landed.png" },
+    { "at": 7.82, "expect": { "states": { "bite3": "faded" }, "notDrawn": ["foodGrain3"] } },
+    { "at": 8.12, "pointer": null },
+    { "at": 8.18, "expect": { "states": { "meal": "ready" } } },
+    { "at": 8.43, "fire": "feed" },
+    { "at": 8.49, "expect": { "states": { "meal": "drop" }, "values": { "_dropX": { "eq": 360 } } } }
+  ]
+}

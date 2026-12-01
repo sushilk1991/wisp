@@ -1,0 +1,338 @@
+{
+  "wisp": "0.1",
+  "name": "icon-mail",
+  "description": "\"mail\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. One-shot. The flap flips open, an accent letter rises out with one overshoot, holds a beat, and tucks back in. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does). Event: `press` each time the move plays. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "envG",
+              "type": "group",
+              "origin": [
+                12,
+                19
+              ],
+              "children": [
+                {
+                  "id": "flap",
+                  "type": "path",
+                  "d": "M3.8 7.6 L12 13.2 L20.2 7.6",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "letterG",
+                  "type": "group",
+                  "origin": [
+                    12,
+                    6.4
+                  ],
+                  "children": [
+                    {
+                      "id": "letterMask",
+                      "type": "path",
+                      "d": "M-2 -6 H26 V6.6 H-2 Z",
+                      "fill": "#000",
+                      "visible": false
+                    },
+                    {
+                      "id": "letter",
+                      "type": "group",
+                      "origin": [
+                        12,
+                        13
+                      ],
+                      "children": [
+                        {
+                          "id": "letterCard",
+                          "type": "rect",
+                          "cx": 12,
+                          "cy": 13.6,
+                          "width": 9.6,
+                          "height": 9.6,
+                          "radius": 1.4,
+                          "fill": "$accent"
+                        },
+                        {
+                          "id": "letterLines",
+                          "type": "path",
+                          "d": "M9.6 11.6 H14.4 M9.6 14.2 H12.8",
+                          "stroke": {
+                            "color": "$ink",
+                            "width": 1.3,
+                            "cap": "round",
+                            "join": "round"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "clip": "letterMask"
+                },
+                {
+                  "id": "env",
+                  "type": "rect",
+                  "cx": 12,
+                  "cy": 12.6,
+                  "width": 18,
+                  "height": 13,
+                  "radius": 2.6,
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "peek": {
+      "flap.y": -0.3,
+      "envG.y": -0.6
+    }
+  },
+  "clips": {
+    "play": {
+      "duration": 0.62,
+      "loop": "once",
+      "tracks": {
+        "flap.d": [
+          {
+            "t": 0,
+            "v": "M3.8 7.6 L12 13.2 L20.2 7.6"
+          },
+          {
+            "t": 0.12,
+            "v": "M3.8 7.6 L12 2.2 L20.2 7.6",
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.46,
+            "v": "M3.8 7.6 L12 2.2 L20.2 7.6"
+          },
+          {
+            "t": 0.62,
+            "v": "M3.8 7.6 L12 13.2 L20.2 7.6",
+            "ease": "inOutSine"
+          }
+        ],
+        "letter.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.07,
+            "v": 0
+          },
+          {
+            "t": 0.26,
+            "v": -10.6,
+            "ease": "outBack"
+          },
+          {
+            "t": 0.4,
+            "v": -10.6
+          },
+          {
+            "t": 0.54,
+            "v": 0,
+            "ease": "inCubic"
+          }
+        ],
+        "envG.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.95,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 1.02,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "plays the press move as a click does"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "rest",
+        "states": {
+          "rest": {
+            "note": "rest drawing"
+          },
+          "play": {
+            "clip": "play",
+            "onEnter": [
+              {
+                "emit": "press"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "play",
+            "when": "press",
+            "duration": 0.05
+          },
+          {
+            "from": "play",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.12
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peek": {
+            "pose": "peek"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peek",
+            "when": "hover && is(\"move\", \"rest\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peek",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"rest\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}

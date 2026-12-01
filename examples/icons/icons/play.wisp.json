@@ -1,0 +1,484 @@
+{
+  "wisp": "0.1",
+  "name": "icon-play",
+  "description": "\"play\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. Stateful (`playing`). The play triangle splits into two pause bars (a path morph) as an accent ring ripples out; and back. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does); `playing` (bool, default false) — set it to drive the state, click toggles it. Events: `play` / `pause` on every state change, from the pointer or the host. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "ripple",
+              "type": "ellipse",
+              "cx": 12,
+              "cy": 12,
+              "rx": 10,
+              "ry": 10,
+              "stroke": {
+                "color": "$accent",
+                "width": 1.5,
+                "cap": "round",
+                "join": "round"
+              },
+              "opacity": 0,
+              "origin": [
+                12,
+                12
+              ]
+            },
+            {
+              "id": "pp",
+              "type": "group",
+              "origin": [
+                12,
+                12
+              ],
+              "children": [
+                {
+                  "id": "halfL",
+                  "type": "path",
+                  "d": "M7.5 4.6 L13.2 8.1 L13.2 15.9 L7.5 19.4 Z",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  },
+                  "fill": "$ink"
+                },
+                {
+                  "id": "halfR",
+                  "type": "path",
+                  "d": "M13.2 8.1 L19.2 12 L19.2 12 L13.2 15.9 Z",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  },
+                  "fill": "$ink"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "on": {
+      "halfL.d": "M6.6 5 L10.4 5 L10.4 19 L6.6 19 Z",
+      "halfR.d": "M13.6 5 L17.4 5 L17.4 19 L13.6 19 Z"
+    },
+    "peekOff": {
+      "pp.x": 0.9,
+      "pp.scale": 0.05
+    },
+    "peekOn": {
+      "pp.scaleY": 0.07
+    }
+  },
+  "clips": {
+    "turnOn": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "halfL.d": [
+          {
+            "t": 0,
+            "v": "M7.5 4.6 L13.2 8.1 L13.2 15.9 L7.5 19.4 Z"
+          },
+          {
+            "t": 0.04,
+            "v": "M7.5 4.6 L13.2 8.1 L13.2 15.9 L7.5 19.4 Z"
+          },
+          {
+            "t": 0.2,
+            "v": "M6.6 5 L10.4 5 L10.4 19 L6.6 19 Z",
+            "ease": "outCubic"
+          }
+        ],
+        "halfR.d": [
+          {
+            "t": 0,
+            "v": "M13.2 8.1 L19.2 12 L19.2 12 L13.2 15.9 Z"
+          },
+          {
+            "t": 0.04,
+            "v": "M13.2 8.1 L19.2 12 L19.2 12 L13.2 15.9 Z"
+          },
+          {
+            "t": 0.2,
+            "v": "M13.6 5 L17.4 5 L17.4 19 L13.6 19 Z",
+            "ease": "outCubic"
+          }
+        ],
+        "pp.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.88,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ripple.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0.9
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "ripple.scale": [
+          {
+            "t": 0,
+            "v": 0.6
+          },
+          {
+            "t": 0.06,
+            "v": 0.62
+          },
+          {
+            "t": 0.3,
+            "v": 1.12,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    },
+    "turnOff": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "halfL.d": [
+          {
+            "t": 0,
+            "v": "M6.6 5 L10.4 5 L10.4 19 L6.6 19 Z"
+          },
+          {
+            "t": 0.04,
+            "v": "M6.6 5 L10.4 5 L10.4 19 L6.6 19 Z"
+          },
+          {
+            "t": 0.2,
+            "v": "M7.5 4.6 L13.2 8.1 L13.2 15.9 L7.5 19.4 Z",
+            "ease": "outCubic"
+          }
+        ],
+        "halfR.d": [
+          {
+            "t": 0,
+            "v": "M13.6 5 L17.4 5 L17.4 19 L13.6 19 Z"
+          },
+          {
+            "t": 0.04,
+            "v": "M13.6 5 L17.4 5 L17.4 19 L13.6 19 Z"
+          },
+          {
+            "t": 0.2,
+            "v": "M13.2 8.1 L19.2 12 L19.2 12 L13.2 15.9 Z",
+            "ease": "outCubic"
+          }
+        ],
+        "pp.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.88,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 1.05,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "ripple.opacity": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0.9
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "ripple.scale": [
+          {
+            "t": 0,
+            "v": 0.6
+          },
+          {
+            "t": 0.06,
+            "v": 0.62
+          },
+          {
+            "t": 0.3,
+            "v": 1.12,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "toggles `playing` as a click does"
+      },
+      "playing": {
+        "type": "bool",
+        "default": false,
+        "note": "true = playing (shows pause bars)"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "off",
+        "states": {
+          "off": {
+            "note": "rest drawing"
+          },
+          "turnOn": {
+            "clip": "turnOn",
+            "onEnter": [
+              {
+                "set": {
+                  "playing": true
+                }
+              },
+              {
+                "emit": "play"
+              }
+            ]
+          },
+          "on": {
+            "pose": "on",
+            "note": "held until pressed again"
+          },
+          "turnOff": {
+            "clip": "turnOff",
+            "onEnter": [
+              {
+                "set": {
+                  "playing": false
+                }
+              },
+              {
+                "emit": "pause"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "off",
+            "to": "turnOn",
+            "when": "press || playing",
+            "duration": 0.05
+          },
+          {
+            "from": "on",
+            "to": "turnOff",
+            "when": "press || !playing",
+            "duration": 0.05
+          },
+          {
+            "from": "turnOn",
+            "to": "turnOff",
+            "when": "(press || !playing) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "turnOn",
+            "when": "(press || playing) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOn",
+            "to": "on",
+            "onDone": true,
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "off",
+            "onDone": true,
+            "duration": 0.08
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peekOff": {
+            "pose": "peekOff"
+          },
+          "peekOn": {
+            "pose": "peekOn"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peekOff",
+            "when": "hover && is(\"move\", \"off\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "idle",
+            "to": "peekOn",
+            "when": "hover && is(\"move\", \"on\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peekOff",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"off\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "peekOn",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"on\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}

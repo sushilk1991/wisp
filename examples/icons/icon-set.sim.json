@@ -1,0 +1,826 @@
+{
+  "seed": 1,
+  "until": 25.64,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        592,
+        214
+      ]
+    },
+    {
+      "at": 0.4,
+      "expect": {
+        "settled": true,
+        "states": {
+          "searchIcon/move": "rest",
+          "bellIcon/move": "rest",
+          "mailIcon/move": "rest",
+          "sendIcon/move": "rest",
+          "bookmarkIcon/move": "off",
+          "copyIcon/move": "rest",
+          "trashIcon/move": "rest",
+          "settingsIcon/move": "rest",
+          "lockIcon/move": "off",
+          "micIcon/move": "off",
+          "themeIcon/move": "off",
+          "playIcon/move": "off"
+        }
+      }
+    },
+    {
+      "at": 0.5,
+      "pointer": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 0.8,
+      "down": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 0.9,
+      "expect": {
+        "values": {
+          "bookmarkIcon/icon.scaleX": {
+            "lt": 0.93
+          }
+        }
+      }
+    },
+    {
+      "at": 0.92,
+      "pointer": null
+    },
+    {
+      "at": 1.42,
+      "expect": {
+        "states": {
+          "bookmarkIcon/move": "off",
+          "bookmarkIcon/hover": "idle"
+        },
+        "values": {
+          "bookmarkIcon/icon.scaleX": {
+            "near": 1,
+            "tol": 0.01
+          },
+          "bookmarkIcon/tile.opacity": {
+            "lt": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 1.52,
+      "pointer": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 1.52,
+      "up": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 1.92,
+      "expect": {
+        "states": {
+          "bookmarkIcon/move": "off",
+          "bookmarkIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 1.94,
+      "pointer": [
+        592,
+        214
+      ]
+    },
+    {
+      "at": 2.34,
+      "pointer": [
+        70,
+        68
+      ]
+    },
+    {
+      "at": 2.72,
+      "expect": {
+        "states": {
+          "searchIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 2.74,
+      "down": [
+        78,
+        66
+      ]
+    },
+    {
+      "at": 2.86,
+      "up": [
+        78,
+        66
+      ]
+    },
+    {
+      "at": 2.91,
+      "expect": {
+        "states": {
+          "searchIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 3.55,
+      "expect": {
+        "states": {
+          "searchIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 3.65,
+      "pointer": [
+        202,
+        68
+      ]
+    },
+    {
+      "at": 4.03,
+      "expect": {
+        "states": {
+          "bellIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 4.05,
+      "down": [
+        210,
+        66
+      ]
+    },
+    {
+      "at": 4.17,
+      "up": [
+        210,
+        66
+      ]
+    },
+    {
+      "at": 4.22,
+      "expect": {
+        "states": {
+          "bellIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 4.86,
+      "expect": {
+        "states": {
+          "bellIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 4.96,
+      "pointer": [
+        334,
+        68
+      ]
+    },
+    {
+      "at": 5.34,
+      "expect": {
+        "states": {
+          "mailIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 5.36,
+      "down": [
+        342,
+        66
+      ]
+    },
+    {
+      "at": 5.48,
+      "up": [
+        342,
+        66
+      ]
+    },
+    {
+      "at": 5.53,
+      "expect": {
+        "states": {
+          "mailIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 6.47,
+      "expect": {
+        "states": {
+          "mailIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 6.57,
+      "pointer": [
+        466,
+        68
+      ]
+    },
+    {
+      "at": 6.95,
+      "expect": {
+        "states": {
+          "sendIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 6.97,
+      "down": [
+        474,
+        66
+      ]
+    },
+    {
+      "at": 7.09,
+      "up": [
+        474,
+        66
+      ]
+    },
+    {
+      "at": 7.14,
+      "expect": {
+        "states": {
+          "sendIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 7.78,
+      "expect": {
+        "states": {
+          "sendIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 7.88,
+      "pointer": [
+        70,
+        204
+      ]
+    },
+    {
+      "at": 8.26,
+      "expect": {
+        "states": {
+          "bookmarkIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 8.28,
+      "down": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 8.4,
+      "up": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 8.45,
+      "expect": {
+        "states": {
+          "bookmarkIcon/move": "turnOn"
+        }
+      }
+    },
+    {
+      "at": 9.15,
+      "expect": {
+        "states": {
+          "bookmarkIcon/move": "on"
+        }
+      }
+    },
+    {
+      "at": 9.2,
+      "click": [
+        78,
+        202
+      ]
+    },
+    {
+      "at": 9.25,
+      "expect": {
+        "states": {
+          "bookmarkIcon/move": "turnOff"
+        }
+      }
+    },
+    {
+      "at": 9.9,
+      "pointer": [
+        202,
+        204
+      ]
+    },
+    {
+      "at": 10.28,
+      "expect": {
+        "states": {
+          "copyIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 10.3,
+      "down": [
+        210,
+        202
+      ]
+    },
+    {
+      "at": 10.42,
+      "up": [
+        210,
+        202
+      ]
+    },
+    {
+      "at": 10.47,
+      "expect": {
+        "states": {
+          "copyIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 11.51,
+      "expect": {
+        "states": {
+          "copyIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 11.61,
+      "pointer": [
+        334,
+        204
+      ]
+    },
+    {
+      "at": 11.99,
+      "expect": {
+        "states": {
+          "trashIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 12.01,
+      "down": [
+        342,
+        202
+      ]
+    },
+    {
+      "at": 12.13,
+      "up": [
+        342,
+        202
+      ]
+    },
+    {
+      "at": 12.18,
+      "expect": {
+        "states": {
+          "trashIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 12.82,
+      "expect": {
+        "states": {
+          "trashIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 12.92,
+      "pointer": [
+        466,
+        204
+      ]
+    },
+    {
+      "at": 13.3,
+      "expect": {
+        "states": {
+          "settingsIcon/hover": "peek"
+        }
+      }
+    },
+    {
+      "at": 13.32,
+      "down": [
+        474,
+        202
+      ]
+    },
+    {
+      "at": 13.44,
+      "up": [
+        474,
+        202
+      ]
+    },
+    {
+      "at": 13.49,
+      "expect": {
+        "states": {
+          "settingsIcon/move": "play"
+        }
+      }
+    },
+    {
+      "at": 14.11,
+      "expect": {
+        "states": {
+          "settingsIcon/move": "rest"
+        }
+      }
+    },
+    {
+      "at": 14.21,
+      "pointer": [
+        70,
+        340
+      ]
+    },
+    {
+      "at": 14.59,
+      "expect": {
+        "states": {
+          "lockIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 14.61,
+      "down": [
+        78,
+        338
+      ]
+    },
+    {
+      "at": 14.73,
+      "up": [
+        78,
+        338
+      ]
+    },
+    {
+      "at": 14.78,
+      "expect": {
+        "states": {
+          "lockIcon/move": "turnOn"
+        }
+      }
+    },
+    {
+      "at": 15.48,
+      "expect": {
+        "states": {
+          "lockIcon/move": "on"
+        }
+      }
+    },
+    {
+      "at": 15.53,
+      "click": [
+        78,
+        338
+      ]
+    },
+    {
+      "at": 15.58,
+      "expect": {
+        "states": {
+          "lockIcon/move": "turnOff"
+        }
+      }
+    },
+    {
+      "at": 16.23,
+      "pointer": [
+        202,
+        340
+      ]
+    },
+    {
+      "at": 16.61,
+      "expect": {
+        "states": {
+          "micIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 16.63,
+      "down": [
+        210,
+        338
+      ]
+    },
+    {
+      "at": 16.75,
+      "up": [
+        210,
+        338
+      ]
+    },
+    {
+      "at": 16.8,
+      "expect": {
+        "states": {
+          "micIcon/move": "turnOn"
+        }
+      }
+    },
+    {
+      "at": 17.05,
+      "set": {
+        "micLevel": 0.4
+      }
+    },
+    {
+      "at": 17.25,
+      "set": {
+        "micLevel": 0.85
+      }
+    },
+    {
+      "at": 17.45,
+      "set": {
+        "micLevel": 0.6
+      }
+    },
+    {
+      "at": 17.65,
+      "set": {
+        "micLevel": 1
+      }
+    },
+    {
+      "at": 17.85,
+      "set": {
+        "micLevel": 0.3
+      }
+    },
+    {
+      "at": 18.1,
+      "set": {
+        "micLevel": 0
+      }
+    },
+    {
+      "at": 18.4,
+      "expect": {
+        "states": {
+          "micIcon/move": "on"
+        }
+      }
+    },
+    {
+      "at": 18.45,
+      "click": [
+        210,
+        338
+      ]
+    },
+    {
+      "at": 18.5,
+      "expect": {
+        "states": {
+          "micIcon/move": "turnOff"
+        }
+      }
+    },
+    {
+      "at": 18.8,
+      "set": {
+        "micLevel": 0.7
+      }
+    },
+    {
+      "at": 19,
+      "set": {
+        "micLevel": 1
+      }
+    },
+    {
+      "at": 19.2,
+      "set": {
+        "micLevel": 0.5
+      }
+    },
+    {
+      "at": 19.45,
+      "set": {
+        "micLevel": 0
+      }
+    },
+    {
+      "at": 20.1,
+      "pointer": [
+        334,
+        340
+      ]
+    },
+    {
+      "at": 20.48,
+      "expect": {
+        "states": {
+          "themeIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 20.5,
+      "down": [
+        342,
+        338
+      ]
+    },
+    {
+      "at": 20.62,
+      "up": [
+        342,
+        338
+      ]
+    },
+    {
+      "at": 20.67,
+      "expect": {
+        "states": {
+          "themeIcon/move": "turnOn"
+        }
+      }
+    },
+    {
+      "at": 21.37,
+      "expect": {
+        "states": {
+          "themeIcon/move": "on"
+        }
+      }
+    },
+    {
+      "at": 21.42,
+      "click": [
+        342,
+        338
+      ]
+    },
+    {
+      "at": 21.47,
+      "expect": {
+        "states": {
+          "themeIcon/move": "turnOff"
+        }
+      }
+    },
+    {
+      "at": 22.12,
+      "pointer": [
+        466,
+        340
+      ]
+    },
+    {
+      "at": 22.5,
+      "expect": {
+        "states": {
+          "playIcon/hover": "peekOff"
+        }
+      }
+    },
+    {
+      "at": 22.52,
+      "down": [
+        474,
+        338
+      ]
+    },
+    {
+      "at": 22.64,
+      "up": [
+        474,
+        338
+      ]
+    },
+    {
+      "at": 22.69,
+      "expect": {
+        "states": {
+          "playIcon/move": "turnOn"
+        }
+      }
+    },
+    {
+      "at": 23.39,
+      "expect": {
+        "states": {
+          "playIcon/move": "on"
+        }
+      }
+    },
+    {
+      "at": 23.44,
+      "click": [
+        474,
+        338
+      ]
+    },
+    {
+      "at": 23.49,
+      "expect": {
+        "states": {
+          "playIcon/move": "turnOff"
+        }
+      }
+    },
+    {
+      "at": 24.14,
+      "pointer": null
+    },
+    {
+      "at": 25.54,
+      "expect": {
+        "settled": true,
+        "states": {
+          "searchIcon/move": "rest",
+          "searchIcon/hover": "idle",
+          "bellIcon/move": "rest",
+          "bellIcon/hover": "idle",
+          "mailIcon/move": "rest",
+          "mailIcon/hover": "idle",
+          "sendIcon/move": "rest",
+          "sendIcon/hover": "idle",
+          "bookmarkIcon/move": "off",
+          "bookmarkIcon/hover": "idle",
+          "copyIcon/move": "rest",
+          "copyIcon/hover": "idle",
+          "trashIcon/move": "rest",
+          "trashIcon/hover": "idle",
+          "settingsIcon/move": "rest",
+          "settingsIcon/hover": "idle",
+          "lockIcon/move": "off",
+          "lockIcon/hover": "idle",
+          "micIcon/move": "off",
+          "micIcon/hover": "idle",
+          "themeIcon/move": "off",
+          "themeIcon/hover": "idle",
+          "playIcon/move": "off",
+          "playIcon/hover": "idle"
+        },
+        "values": {
+          "settingsIcon/cog.rotation": {
+            "near": 60,
+            "tol": 0.05
+          }
+        }
+      }
+    }
+  ]
+}

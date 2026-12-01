@@ -1,0 +1,126 @@
+{
+  "seed": 1,
+  "until": 4.6,
+  "steps": [
+    {
+      "at": 0.2,
+      "expect": {
+        "states": {
+          "move": "off"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 0.3,
+      "set": {
+        "muted": true
+      }
+    },
+    {
+      "at": 0.36,
+      "expect": {
+        "states": {
+          "move": "turnOn"
+        },
+        "events": [
+          "change"
+        ]
+      }
+    },
+    {
+      "at": 1,
+      "expect": {
+        "states": {
+          "move": "on"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 1.1,
+      "fire": "press"
+    },
+    {
+      "at": 1.16,
+      "expect": {
+        "states": {
+          "move": "turnOff"
+        },
+        "values": {
+          "muted": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 2,
+      "expect": {
+        "states": {
+          "move": "off"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 2.1,
+      "set": {
+        "level": 0.9
+      }
+    },
+    {
+      "at": 2.6,
+      "expect": {
+        "values": {
+          "bar0.scaleX": {
+            "gt": 0.95
+          },
+          "bar2.scaleX": {
+            "gt": 0.6
+          }
+        }
+      }
+    },
+    {
+      "at": 2.7,
+      "set": {
+        "muted": true
+      }
+    },
+    {
+      "at": 3.3,
+      "expect": {
+        "states": {
+          "move": "on"
+        },
+        "values": {
+          "bar2.scaleX": {
+            "lt": 0.05
+          }
+        }
+      }
+    },
+    {
+      "at": 3.4,
+      "set": {
+        "muted": false,
+        "level": 0
+      }
+    },
+    {
+      "at": 4.4,
+      "expect": {
+        "states": {
+          "move": "off"
+        },
+        "values": {
+          "bar0.scaleX": {
+            "lt": 0.01
+          }
+        },
+        "settled": true
+      }
+    }
+  ]
+}

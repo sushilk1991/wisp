@@ -1,0 +1,477 @@
+{
+  "wisp": "0.1",
+  "name": "icon-lock",
+  "description": "\"lock\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. Stateful (`locked`, default true). Unlocking turns the keyhole and lifts the shackle; locking drops it and the body squashes. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does); `locked` (bool, default true) — set it to drive the state, click toggles it. Events: `unlock` / `lock` on every state change, from the pointer or the host. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "shackleG",
+              "type": "group",
+              "origin": [
+                12,
+                10.6
+              ],
+              "children": [
+                {
+                  "id": "shackle",
+                  "type": "path",
+                  "d": "M8.5 10.6 V7.6 C8.5 5.7 10.1 4.1 12 4.1 C13.9 4.1 15.5 5.7 15.5 7.6 V10.6",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "bodyG",
+              "type": "group",
+              "origin": [
+                12,
+                20.6
+              ],
+              "children": [
+                {
+                  "id": "body",
+                  "type": "rect",
+                  "cx": 12,
+                  "cy": 15.6,
+                  "width": 14,
+                  "height": 10,
+                  "radius": 2.6,
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "keyhole",
+                  "type": "group",
+                  "origin": [
+                    12,
+                    15.4
+                  ],
+                  "children": [
+                    {
+                      "id": "keyDot",
+                      "type": "ellipse",
+                      "cx": 12,
+                      "cy": 14.7,
+                      "rx": 1.3,
+                      "ry": 1.3,
+                      "fill": "$accent"
+                    },
+                    {
+                      "id": "keyStem",
+                      "type": "path",
+                      "d": "M12 15.4 V17.4",
+                      "stroke": {
+                        "color": "$accent",
+                        "width": 1.6,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "on": {
+      "keyhole.rotation": -90,
+      "shackle.d": "M8.5 10.6 V5.3 C8.5 3.4 10.1 1.8 12 1.8 C13.9 1.8 15.5 3.4 15.5 5.3 V7.4"
+    },
+    "peekOff": {
+      "shackleG.y": -1.4
+    },
+    "peekOn": {
+      "shackleG.y": 0.8
+    }
+  },
+  "clips": {
+    "turnOn": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "keyhole.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.04,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": -90,
+            "ease": "outCubic"
+          }
+        ],
+        "shackleG.y": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0.7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": -0.6,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.3,
+            "v": 0,
+            "ease": "inOutSine"
+          }
+        ],
+        "shackle.d": [
+          {
+            "t": 0,
+            "v": "M8.5 10.6 V7.6 C8.5 5.7 10.1 4.1 12 4.1 C13.9 4.1 15.5 5.7 15.5 7.6 V10.6"
+          },
+          {
+            "t": 0.06,
+            "v": "M8.5 10.6 V7.6 C8.5 5.7 10.1 4.1 12 4.1 C13.9 4.1 15.5 5.7 15.5 7.6 V10.6"
+          },
+          {
+            "t": 0.2,
+            "v": "M8.5 10.6 V5.3 C8.5 3.4 10.1 1.8 12 1.8 C13.9 1.8 15.5 3.4 15.5 5.3 V7.4",
+            "ease": "outCubic"
+          }
+        ],
+        "bodyG.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.06,
+            "v": 0.95,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.18,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ]
+      }
+    },
+    "turnOff": {
+      "duration": 0.3,
+      "loop": "once",
+      "tracks": {
+        "shackle.d": [
+          {
+            "t": 0,
+            "v": "M8.5 10.6 V5.3 C8.5 3.4 10.1 1.8 12 1.8 C13.9 1.8 15.5 3.4 15.5 5.3 V7.4"
+          },
+          {
+            "t": 0.14,
+            "v": "M8.5 10.6 V7.6 C8.5 5.7 10.1 4.1 12 4.1 C13.9 4.1 15.5 5.7 15.5 7.6 V10.6",
+            "ease": "inQuad"
+          }
+        ],
+        "keyhole.rotation": [
+          {
+            "t": 0,
+            "v": -90
+          },
+          {
+            "t": 0.1,
+            "v": -90
+          },
+          {
+            "t": 0.24,
+            "v": 0,
+            "ease": "outCubic"
+          }
+        ],
+        "bodyG.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1
+          },
+          {
+            "t": 0.18,
+            "v": 0.9,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "outBack"
+          }
+        ],
+        "bodyG.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.14,
+            "v": 1
+          },
+          {
+            "t": 0.18,
+            "v": 1.06,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "outBack"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "toggles `locked` as a click does"
+      },
+      "locked": {
+        "type": "bool",
+        "default": true,
+        "note": "true = locked (shackle down); false = open"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "off",
+        "states": {
+          "off": {
+            "note": "rest drawing"
+          },
+          "turnOn": {
+            "clip": "turnOn",
+            "onEnter": [
+              {
+                "set": {
+                  "locked": false
+                }
+              },
+              {
+                "emit": "unlock"
+              }
+            ]
+          },
+          "on": {
+            "pose": "on",
+            "note": "held until pressed again"
+          },
+          "turnOff": {
+            "clip": "turnOff",
+            "onEnter": [
+              {
+                "set": {
+                  "locked": true
+                }
+              },
+              {
+                "emit": "lock"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "off",
+            "to": "turnOn",
+            "when": "press || !locked",
+            "duration": 0.05
+          },
+          {
+            "from": "on",
+            "to": "turnOff",
+            "when": "press || locked",
+            "duration": 0.05
+          },
+          {
+            "from": "turnOn",
+            "to": "turnOff",
+            "when": "(press || locked) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "turnOn",
+            "when": "(press || !locked) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOn",
+            "to": "on",
+            "onDone": true,
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "off",
+            "onDone": true,
+            "duration": 0.08
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peekOff": {
+            "pose": "peekOff"
+          },
+          "peekOn": {
+            "pose": "peekOn"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peekOff",
+            "when": "hover && is(\"move\", \"off\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "idle",
+            "to": "peekOn",
+            "when": "hover && is(\"move\", \"on\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peekOff",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"off\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "peekOn",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"on\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}

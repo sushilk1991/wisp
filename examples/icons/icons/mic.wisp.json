@@ -1,0 +1,546 @@
+{
+  "wisp": "0.1",
+  "name": "icon-mic",
+  "description": "\"mic\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. Stateful (`muted`) plus `level` 0..1: three accent bars climb the capsule with the level; muting draws a slash cut out of the mic and dims it. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does); `muted` (bool, default false) — set it to drive the state, click toggles it; `level` (number 0..1) lights the bars. Events: `change` (data true/false) on every state change, from the pointer or the host. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "micCut",
+              "type": "group",
+              "origin": [
+                12,
+                12
+              ],
+              "children": [
+                {
+                  "id": "cutMask",
+                  "type": "path",
+                  "d": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L2.793 4.676 L5.607 2.124 L5.607 2.124 Z",
+                  "fill": "#000",
+                  "fillRule": "evenodd",
+                  "visible": false
+                },
+                {
+                  "id": "micG",
+                  "type": "group",
+                  "origin": [
+                    12,
+                    21
+                  ],
+                  "children": [
+                    {
+                      "id": "capsule",
+                      "type": "rect",
+                      "cx": 12,
+                      "cy": 8.6,
+                      "width": 6.6,
+                      "height": 11.2,
+                      "radius": 3.3,
+                      "stroke": {
+                        "color": "$ink",
+                        "width": 1.75,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    },
+                    {
+                      "id": "bar0",
+                      "type": "rect",
+                      "cx": 12,
+                      "cy": 11.4,
+                      "width": 3.2,
+                      "height": 1.5,
+                      "radius": 0.75,
+                      "fill": "$accent",
+                      "origin": [
+                        12,
+                        11.4
+                      ],
+                      "scaleX": 0
+                    },
+                    {
+                      "id": "bar1",
+                      "type": "rect",
+                      "cx": 12,
+                      "cy": 8.8,
+                      "width": 3.2,
+                      "height": 1.5,
+                      "radius": 0.75,
+                      "fill": "$accent",
+                      "origin": [
+                        12,
+                        8.8
+                      ],
+                      "scaleX": 0
+                    },
+                    {
+                      "id": "bar2",
+                      "type": "rect",
+                      "cx": 12,
+                      "cy": 6.2,
+                      "width": 3.2,
+                      "height": 1.5,
+                      "radius": 0.75,
+                      "fill": "$accent",
+                      "origin": [
+                        12,
+                        6.2
+                      ],
+                      "scaleX": 0
+                    },
+                    {
+                      "id": "stand",
+                      "type": "path",
+                      "d": "M5.6 11.2 C5.6 14.8 8.5 17.6 12 17.6 C15.5 17.6 18.4 14.8 18.4 11.2",
+                      "stroke": {
+                        "color": "$ink",
+                        "width": 1.75,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    },
+                    {
+                      "id": "stem",
+                      "type": "path",
+                      "d": "M12 17.6 V20.8 M9 20.8 H15",
+                      "stroke": {
+                        "color": "$ink",
+                        "width": 1.75,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "clip": "cutMask"
+            },
+            {
+              "id": "slash",
+              "type": "path",
+              "d": "M4.2 3.4 L19.8 20.6",
+              "stroke": {
+                "color": "$accent",
+                "width": 1.75,
+                "cap": "round",
+                "join": "round",
+                "trimEnd": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "on": {
+      "slash.stroke.trimEnd": 1,
+      "cutMask.d": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L18.393 21.876 L21.207 19.324 L5.607 2.124 Z",
+      "micG.opacity": 0.5
+    },
+    "peekOff": {
+      "micG.y": -0.7,
+      "micG.rotation": -6
+    },
+    "peekOn": {
+      "micG.y": -0.7,
+      "micG.opacity": 0.2
+    }
+  },
+  "clips": {
+    "turnOn": {
+      "duration": 0.28,
+      "loop": "once",
+      "tracks": {
+        "slash.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.04,
+            "v": 0
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "cutMask.d": [
+          {
+            "t": 0,
+            "v": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L2.793 4.676 L5.607 2.124 L5.607 2.124 Z"
+          },
+          {
+            "t": 0.04,
+            "v": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L2.793 4.676 L5.607 2.124 L5.607 2.124 Z"
+          },
+          {
+            "t": 0.22,
+            "v": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L18.393 21.876 L21.207 19.324 L5.607 2.124 Z",
+            "ease": "outCubic"
+          }
+        ],
+        "micG.opacity": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.22,
+            "v": 0.5
+          }
+        ],
+        "micG.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.08,
+            "v": 0.92,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.2,
+            "v": 1.03,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.28,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    },
+    "turnOff": {
+      "duration": 0.26,
+      "loop": "once",
+      "tracks": {
+        "slash.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 1
+          }
+        ],
+        "slash.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.18,
+            "v": 1,
+            "ease": "inCubic"
+          }
+        ],
+        "cutMask.d": [
+          {
+            "t": 0,
+            "v": "M-4 -4 H28 V28 H-4 Z M2.793 4.676 L18.393 21.876 L21.207 19.324 L5.607 2.124 Z"
+          },
+          {
+            "t": 0.18,
+            "v": "M-4 -4 H28 V28 H-4 Z M18.393 21.876 L18.393 21.876 L21.207 19.324 L21.207 19.324 Z",
+            "ease": "inCubic"
+          }
+        ],
+        "micG.opacity": [
+          {
+            "t": 0,
+            "v": 0.5
+          },
+          {
+            "t": 0.06,
+            "v": 0.5
+          },
+          {
+            "t": 0.2,
+            "v": 1
+          }
+        ],
+        "micG.scale": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.12,
+            "v": 1.06,
+            "ease": "outCubic"
+          },
+          {
+            "t": 0.26,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "toggles `muted` as a click does"
+      },
+      "muted": {
+        "type": "bool",
+        "default": false,
+        "note": "true = muted (slashed, dimmed, bars off)"
+      },
+      "level": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "note": "input level 0..1; lights 0–3 bars, ignored while muted"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "off",
+        "states": {
+          "off": {
+            "note": "rest drawing"
+          },
+          "turnOn": {
+            "clip": "turnOn",
+            "onEnter": [
+              {
+                "set": {
+                  "muted": true
+                }
+              },
+              {
+                "emit": "change",
+                "data": true
+              }
+            ]
+          },
+          "on": {
+            "pose": "on",
+            "note": "held until pressed again"
+          },
+          "turnOff": {
+            "clip": "turnOff",
+            "onEnter": [
+              {
+                "set": {
+                  "muted": false
+                }
+              },
+              {
+                "emit": "change",
+                "data": false
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "off",
+            "to": "turnOn",
+            "when": "press || muted",
+            "duration": 0.05
+          },
+          {
+            "from": "on",
+            "to": "turnOff",
+            "when": "press || !muted",
+            "duration": 0.05
+          },
+          {
+            "from": "turnOn",
+            "to": "turnOff",
+            "when": "(press || !muted) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "turnOn",
+            "when": "(press || muted) && state.time > 0",
+            "duration": 0.08
+          },
+          {
+            "from": "turnOn",
+            "to": "on",
+            "onDone": true,
+            "duration": 0.08
+          },
+          {
+            "from": "turnOff",
+            "to": "off",
+            "onDone": true,
+            "duration": 0.08
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peekOff": {
+            "pose": "peekOff"
+          },
+          "peekOn": {
+            "pose": "peekOn"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peekOff",
+            "when": "hover && is(\"move\", \"off\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "idle",
+            "to": "peekOn",
+            "when": "hover && is(\"move\", \"on\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peekOff",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"off\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          },
+          {
+            "from": "peekOn",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"on\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "bar0.scaleX",
+      "expr": "muted ? 0 : clamp(level * 3 - 0, 0, 1)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "target": "bar1.scaleX",
+      "expr": "muted ? 0 : clamp(level * 3 - 1, 0, 1)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.075
+      }
+    },
+    {
+      "target": "bar2.scaleX",
+      "expr": "muted ? 0 : clamp(level * 3 - 2, 0, 1)",
+      "mode": "set",
+      "spring": {
+        "smooth": 0.09
+      }
+    }
+  ]
+}

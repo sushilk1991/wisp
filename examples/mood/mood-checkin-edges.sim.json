@@ -1,0 +1,323 @@
+{
+  "seed": 18,
+  "fps": 60,
+  "until": 7.7,
+  "steps": [
+    {
+      "at": 0.12,
+      "set": {
+        "mood": 1.25
+      }
+    },
+    {
+      "at": 0.64,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 1.25
+          },
+          "_label": {
+            "eq": "Low"
+          },
+          "thumb.x": {
+            "near": 83.75,
+            "tol": 0.2
+          },
+          "scene/posture.scaleY": {
+            "near": 0.933,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 0.67,
+      "down": [
+        149.75,
+        399
+      ]
+    },
+    {
+      "at": 0.78,
+      "expect": {
+        "values": {
+          "thumbSkin.scaleX": {
+            "lt": 0.93
+          }
+        },
+        "states": {
+          "slider": "dragging"
+        }
+      }
+    },
+    {
+      "at": 0.83,
+      "pointer": [
+        84.5,
+        -20
+      ]
+    },
+    {
+      "at": 1.12,
+      "expect": {
+        "values": {
+          "mood": {
+            "near": 0.276,
+            "tol": 0.02
+          },
+          "thumb.x": {
+            "near": 18.5,
+            "tol": 0.5
+          }
+        },
+        "states": {
+          "slider": "dragging"
+        }
+      }
+    },
+    {
+      "at": 1.22,
+      "pointer": [
+        228.5,
+        399
+      ]
+    },
+    {
+      "at": 1.53,
+      "expect": {
+        "values": {
+          "mood": {
+            "near": 2.425,
+            "tol": 0.025
+          },
+          "thumb.x": {
+            "near": 162.5,
+            "tol": 0.6
+          }
+        },
+        "states": {
+          "slider": "dragging"
+        }
+      }
+    },
+    {
+      "at": 1.62,
+      "up": [
+        352,
+        541
+      ]
+    },
+    {
+      "at": 2.12,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 4
+          },
+          "_label": {
+            "eq": "Great"
+          },
+          "thumb.x": {
+            "near": 268,
+            "tol": 0.3
+          }
+        },
+        "states": {
+          "slider": "ready"
+        }
+      }
+    },
+    {
+      "at": 2.22,
+      "down": [
+        329,
+        399
+      ]
+    },
+    {
+      "at": 2.41,
+      "pointer": [
+        269,
+        407
+      ]
+    },
+    {
+      "at": 2.54,
+      "cancel": true
+    },
+    {
+      "at": 2.89,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 3
+          },
+          "_label": {
+            "eq": "Good"
+          },
+          "thumbSkin.scaleX": {
+            "near": 1,
+            "tol": 0.04
+          }
+        },
+        "states": {
+          "slider": "ready"
+        }
+      }
+    },
+    {
+      "at": 2.99,
+      "down": [
+        262,
+        399
+      ]
+    },
+    {
+      "at": 3.13,
+      "pointer": [
+        150,
+        420
+      ]
+    },
+    {
+      "at": 3.35,
+      "pointer": null
+    },
+    {
+      "at": 3.75,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 1
+          },
+          "_label": {
+            "eq": "Low"
+          }
+        },
+        "states": {
+          "slider": "ready"
+        }
+      }
+    },
+    {
+      "at": 3.8,
+      "pointer": [
+        345,
+        140
+      ]
+    },
+    {
+      "at": 4.36,
+      "expect": {
+        "values": {
+          "scene/pupilR.x": {
+            "gt": 1.45
+          },
+          "mood": {
+            "eq": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 4.38,
+      "down": [
+        195,
+        479
+      ]
+    },
+    {
+      "at": 4.52,
+      "cancel": true
+    },
+    {
+      "at": 4.62,
+      "up": [
+        195,
+        479
+      ]
+    },
+    {
+      "at": 4.76,
+      "expect": {
+        "values": {
+          "savedLabel.opacity": {
+            "lt": 0.01
+          }
+        },
+        "states": {
+          "saveFeedback": "ready",
+          "scene/celebration": "rest"
+        }
+      }
+    },
+    {
+      "at": 4.95,
+      "set": {
+        "mood": 3.85
+      },
+      "fire": "save"
+    },
+    {
+      "at": 5.24,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 3.85
+          }
+        },
+        "events": [
+          "saved"
+        ],
+        "states": {
+          "saveFeedback": "great",
+          "scene/celebration": "confetti"
+        }
+      }
+    },
+    {
+      "at": 5.3,
+      "fire": "save"
+    },
+    {
+      "at": 5.7,
+      "expect": {
+        "values": {
+          "mood": {
+            "eq": 3.85
+          }
+        },
+        "events": [
+          "saved"
+        ],
+        "states": {
+          "saveFeedback": "great",
+          "scene/celebration": "confetti"
+        }
+      }
+    },
+    {
+      "at": 5.92,
+      "pointer": null
+    },
+    {
+      "at": 7.5,
+      "expect": {
+        "values": {
+          "scene/pupilR.x": {
+            "near": 0,
+            "tol": 0.01
+          }
+        },
+        "states": {
+          "saveFeedback": "ready",
+          "scene/celebration": "rest"
+        },
+        "notDrawn": [
+          "scene/confettiL#*",
+          "scene/confettiR#*"
+        ]
+      }
+    }
+  ]
+}

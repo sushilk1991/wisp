@@ -1,0 +1,205 @@
+<!doctype html>
+<!--
+  Hum-8 with real sound. One page, no dependencies: the Wisp web player draws the synth, and the
+  Web Audio API plays the notes it reports (noteOn / noteOff), with an oscillator and a low-pass
+  filter that follow the tone knob (toneChanged).
+
+  Serve it over HTTP from a clone (the page fetches ./synth.wisp.json), for example:
+    npx serve .        then open /examples/synth/play.html
+  It loads the player from ../../dist/wisp.player.min.js (written by `pnpm build:runtime`), or from
+  jsDelivr when that file is not there.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hum-8 · play the pocket synth · Wisp</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { color-scheme: light; --ink: #2a2c31; --muted: #6f6656; --accent: #d9481e; --bg: #d5dce2; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg);
+        font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+      main { width: min(760px, 100vw - 32px); padding: 24px 0 40px; }
+      h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: 0.01em; }
+      p { margin: 0; color: var(--muted); }
+      canvas { display: block; width: 100%; aspect-ratio: 640 / 420; margin: 16px 0 12px;
+        touch-action: none; border-radius: 12px; }
+      canvas:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      button { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+        border: 1.5px solid var(--ink); background: #f3ebdc; color: var(--ink); }
+      button[aria-pressed="false"] { background: transparent; color: var(--muted); border-color: var(--muted); }
+      button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+      kbd { font: 600 12px/1 ui-monospace, monospace; padding: 2px 5px; border-radius: 4px; background: #f3ebdc;
+        border: 1px solid #cbbc9f; color: var(--ink); }
+      output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 14ch; }
+      .err { color: #a3260b; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Hum-8</h1>
+      <p>Press the keys or slide across them, turn the knob from sine to saw, or press Demo.
+        On a keyboard: <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>T</kbd>
+        <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd> play C4 to C5,
+        <kbd>Space</kbd> plays the demo.</p>
+      <canvas id="synth" tabindex="0" aria-label="Hum-8 pocket synth: thirteen keys, a tone knob and a Demo button"></canvas>
+      <div class="bar">
+        <button id="sound" type="button" aria-pressed="true">Sound on</button>
+        <output id="log" aria-live="polite">Sound starts on your first press.</output>
+      </div>
+    </main>
+
+    <script type="module">
+      const LOCAL = "../../dist/wisp.player.min.js";
+      const CDN = "https://cdn.jsdelivr.net/npm/wisp-anim@0.2.5/dist/wisp.player.min.js";
+      const { load } = await import(LOCAL).catch(() => import(CDN));
+
+      const canvas = document.querySelector("#synth");
+      const log = document.querySelector("#log");
+      let player;
+      try {
+        // The motion here only answers the visitor's own presses, so it plays under reduced motion too;
+        // the player stops drawing whenever the synth is at rest.
+        player = await load("./synth.wisp.json", canvas, { pointer: "canvas", reducedMotion: "ignore" });
+      } catch (error) {
+        log.textContent = `Could not load the synth: ${error.message}. Serve this folder over HTTP.`;
+        log.className = "err";
+        throw error;
+      }
+
+      // ── Sound ────────────────────────────────────────────────────────────────────────────
+      // Created inside a real gesture (browsers only allow audio to start there). Wisp events arrive
+      // from the frame loop, after the gesture, so the context must already exist by then.
+      let ctx = null;
+      let master = null;
+      let soundOn = true;
+      const ensureAudio = () => {
+        if (!soundOn) return;
+        if (!ctx) {
+          ctx = new AudioContext();
+          master = ctx.createGain();
+          master.gain.value = 0.22;
+          master.connect(ctx.destination);
+        }
+        if (ctx.state === "suspended") ctx.resume();
+      };
+      window.addEventListener("pointerdown", ensureAudio, { capture: true });
+      window.addEventListener("keydown", ensureAudio, { capture: true });
+
+      // The same morph the screen draws: sine (0) to triangle (0.5) to saw (1), as Fourier series.
+      const HARMONICS = 40;
+      const waves = new Map();
+      function waveFor(tone) {
+        const key = Math.round(tone * 100);
+        if (waves.has(key)) return waves.get(key);
+        const real = new Float32Array(HARMONICS);
+        const imag = new Float32Array(HARMONICS);
+        for (let n = 1; n < HARMONICS; n++) {
+          const sine = n === 1 ? 1 : 0;
+          const tri = n % 2 ? (8 / (Math.PI * Math.PI * n * n)) * (((n - 1) / 2) % 2 ? -1 : 1) : 0;
+          const saw = (2 / (Math.PI * n)) * (n % 2 ? 1 : -1);
+          imag[n] = tone <= 0.5 ? sine + (tri - sine) * (tone / 0.5) : tri + (saw - tri) * ((tone - 0.5) / 0.5);
+        }
+        const wave = ctx.createPeriodicWave(real, imag);
+        waves.set(key, wave);
+        return wave;
+      }
+      const cutoff = (tone) => 650 * 2 ** (tone * 3.4); // 650 Hz dull sine .. ~6.9 kHz bright saw
+
+      const voices = new Map(); // midi -> { osc, filter, amp }
+      function noteOn(midi) {
+        if (!ctx || !soundOn) return;
+        noteOff(midi);
+        const tone = player.instance.getInput("tone");
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        osc.setPeriodicWave(waveFor(tone));
+        osc.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = cutoff(tone);
+        filter.Q.value = 1.2;
+        const amp = ctx.createGain();
+        amp.gain.setValueAtTime(0, t);
+        amp.gain.linearRampToValueAtTime(1, t + 0.008); // attack
+        amp.gain.setTargetAtTime(0.7, t + 0.008, 0.12); // decay to sustain
+        osc.connect(filter).connect(amp).connect(master);
+        osc.start(t);
+        voices.set(midi, { osc, filter, amp });
+      }
+      function noteOff(midi, fast = false) {
+        const v = voices.get(midi);
+        if (!v) return;
+        voices.delete(midi);
+        const t = ctx.currentTime;
+        v.amp.gain.cancelScheduledValues(t);
+        v.amp.gain.setValueAtTime(v.amp.gain.value, t);
+        v.amp.gain.setTargetAtTime(0, t, fast ? 0.01 : 0.07); // release
+        v.osc.stop(t + (fast ? 0.08 : 0.5));
+      }
+      const silence = () => { for (const midi of [...voices.keys()]) noteOff(midi, true); };
+      function retune() {
+        if (!ctx) return;
+        const tone = player.instance.getInput("tone");
+        for (const v of voices.values()) {
+          v.osc.setPeriodicWave(waveFor(tone));
+          v.filter.frequency.setTargetAtTime(cutoff(tone), ctx.currentTime, 0.03);
+        }
+      }
+
+      // ── What the synth tells the page ────────────────────────────────────────────────────
+      const NAMES = ["sine", "sine", "sine", "triangle", "triangle", "triangle", "triangle", "triangle", "saw", "saw", "saw"];
+      player.on("event", (e) => {
+        if (e.name === "noteOn") { noteOn(e.data.midi); log.textContent = `${e.data.key}`; }
+        else if (e.name === "noteOff") noteOff(e.data.midi);
+        else if (e.name === "toneChanged") {
+          retune();
+          const tone = player.instance.getInput("tone");
+          log.textContent = `tone ${tone.toFixed(1)} · ${NAMES[Math.round(tone * 10)]}`;
+        } else if (e.name === "demoStarted") log.textContent = "demo";
+        else if (e.name === "demoStopped") log.textContent = "demo stopped";
+      });
+
+      // ── Computer keyboard: hold a key input while the key is down ────────────────────────
+      const KEYMAP = { a: "c4", w: "cs4", s: "d4", e: "ds4", d: "e4", f: "f4", t: "fs4", g: "g4", y: "gs4", h: "a4", u: "as4", j: "b4", k: "c5" };
+      const held = new Set();
+      window.addEventListener("keydown", (ev) => {
+        if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.target.closest?.("button, input, textarea")) return;
+        if (ev.key === " ") {
+          ev.preventDefault();
+          if (!ev.repeat) player.set("demo", !player.instance.getInput("demo"));
+          return;
+        }
+        const input = KEYMAP[ev.key.toLowerCase()];
+        if (!input || ev.repeat) return;
+        held.add(input);
+        player.set(input, true);
+      });
+      window.addEventListener("keyup", (ev) => {
+        const input = KEYMAP[ev.key.toLowerCase()];
+        if (input && held.delete(input)) player.set(input, false);
+      });
+
+      // Nothing may keep sounding when the page is not in front: release the host keys, stop the
+      // demo and cut the voices (a hidden page stops the frame loop, so no noteOff would arrive).
+      function releaseAll() {
+        for (const input of held) player.set(input, false);
+        held.clear();
+        if (player.instance.getInput("demo")) player.set("demo", false);
+        if (ctx) silence();
+      }
+      window.addEventListener("blur", releaseAll);
+      document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+
+      const soundButton = document.querySelector("#sound");
+      soundButton.addEventListener("click", () => {
+        soundOn = !soundOn;
+        soundButton.setAttribute("aria-pressed", String(soundOn));
+        soundButton.textContent = soundOn ? "Sound on" : "Sound off";
+        if (!soundOn && ctx) silence();
+      });
+    </script>
+  </body>
+</html>

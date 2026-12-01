@@ -86,6 +86,17 @@ repository. It shipped what you see here. [How it went](examples/onboarding/READ
 
 <table>
 <tr>
+<td width="300"><img src="docs/media/aquarium.gif" width="280" alt="Five fish swim through a planted aquarium and follow food as the tank changes from day to night"></td>
+<td>
+
+**[Glasswater Aquarium](examples/aquarium/)** is a planted tank with five fish, each with its own temperament. Drop food, tap a fish to startle the school, or turn on the night lamp and watch them settle.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
 <td width="300"><img src="docs/media/lesson-cast.gif" width="280" alt="A bell, a postbox and a kite share greetings, wince at a wrong answer and jump at a correct one"></td>
 <td>
 
@@ -134,6 +145,28 @@ The baby at the top is [here](examples/baby/). It has eight moods.
 
 <table>
 <tr>
+<td width="50%"><img src="docs/media/icons.gif" width="380" alt="Twelve line icons preview their animations on hover and play them when pressed"></td>
+<td>
+
+**[Line icons](examples/icons/)** share one 24-unit grid and each have their own state machine. Hover to preview a move, press to play it, or press a toggle again to reset it. Use the full set or pick individual icons.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
+<td width="300"><img src="docs/media/mood.gif" width="280" alt="Pip slumps under a raincloud at Awful and hops with confetti when Great is saved"></td>
+<td>
+
+**[Pip’s mood check-in](examples/mood/)** lets you drag through five moods as a moss creature’s face, fronds and meadow change together. Save an awful day with a quiet nod or a great one with a hop and confetti.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
 <td width="50%"><img src="docs/media/ui-kit.gif" width="380" alt="Nine small interface components animating"></td>
 <td width="50%"><img src="docs/media/rating.gif" width="380" alt="Five stars filling in one by one"></td>
 </tr>
@@ -169,6 +202,19 @@ button, a slider you can drag, a tab bar, a bell, loaders and a menu toggle.
 </table>
 
 ### Dashboards and instruments
+
+<table>
+<tr>
+<td><img src="docs/media/synth.gif" width="640" alt="A pocket synth with thirteen keys, a tone knob, an LED ring and a waveform screen"></td>
+</tr>
+<tr>
+<td>
+
+**[Hum-8](examples/synth/)** is a pocket synth with thirteen keys you can slide across, a tone knob with eleven detents, and a scope that morphs from sine to triangle to saw. [Play it with sound](https://sushilk1991.github.io/wisp/examples/synth/play.html).
+
+</td>
+</tr>
+</table>
 
 <table>
 <tr>
@@ -575,7 +621,7 @@ Worth knowing before you build on it:
   about 6 ms a frame at phone resolution on a desktop CPU, and it has not been timed on a phone since it
   got faster. A much faster renderer is being tested.
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
-- There are no images, bones or meshes.
+- There are no images, bones or meshes; the full list of what is missing is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Being built now: the faster native renderer.
 

@@ -165,6 +165,14 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
   position: relative; inset: auto; width: 220px; height: auto; aspect-ratio: 390 / 844;
   border-radius: 28px; box-shadow: 0 0 0 6px #2a1a14, 0 16px 28px -14px rgba(42, 26, 20, 0.55);
 }
+#piece-mood { grid-column: 1 / -1; }
+#piece-mood .tile-stage { padding: 18px; }
+#piece-mood .tile-stage > canvas {
+  width: min(100%, 300px); border-radius: 14px; box-shadow: var(--shadow-sm); touch-action: pan-y;
+}
+#piece-icons .tile-stage, #piece-synth .tile-stage { aspect-ratio: 3 / 2; }
+/* Leave rotary and keybed drags on the instrument to the player. */
+#piece-synth canvas { touch-action: none; }
 .tile-stage.kit { display: grid; grid-template-columns: 1fr 1fr; background: #f6f8fb; }
 .kit-cell { position: relative; border-right: 1px solid #e5e9f0; border-bottom: 1px solid #e5e9f0; }
 .kit-cell:nth-child(2n) { border-right: 0; }
@@ -212,9 +220,18 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
   /* A phone alone in its row: a smaller frame keeps the card about as tall as its text. */
   .tile-phone .tile-stage > canvas { width: 190px; }
 }
+@media (min-width: 641px) {
+  #piece-mood .tile-stage { width: min(54%, 470px); }
+  #piece-mood .tile-body { align-self: center; gap: 24px; }
+}
+@media (min-width: 1101px) {
+  #piece-aquarium .tile-body { align-self: center; gap: 24px; }
+}
 @media (max-width: 640px) {
   .bento { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .tile-phone .tile-stage > canvas { width: min(62%, 240px); }
+  #piece-icons .tile-stage { aspect-ratio: 552 / 428; }
+  #piece-synth .tile-stage { aspect-ratio: 640 / 420; }
 }
 
 /* ── how it works ────────────────────────────────────────────────────── */

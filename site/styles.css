@@ -107,6 +107,7 @@ pre.code .k { color: #8fd8c7; } pre.code .s { color: #ffb3a0; } pre.code .n { co
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
 .card .stagebox { position: relative; width: 100%; aspect-ratio: 4 / 3; background: var(--bg); }
+.card[data-slug="icon-set"] .stagebox { background: #F7F6F2; }
 .card canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .card .body { padding: 0.85rem 1rem 1rem; display: grid; gap: 0.45rem; }
 .card h3 { margin: 0; font-size: 1rem; }

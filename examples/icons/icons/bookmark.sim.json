@@ -1,0 +1,146 @@
+{
+  "seed": 1,
+  "until": 4,
+  "steps": [
+    {
+      "at": 0,
+      "pointer": [
+        104,
+        32
+      ]
+    },
+    {
+      "at": 0.3,
+      "expect": {
+        "states": {
+          "move": "off",
+          "hover": "idle"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 0.4,
+      "pointer": [
+        32,
+        32
+      ]
+    },
+    {
+      "at": 0.7,
+      "expect": {
+        "states": {
+          "hover": "peekOff"
+        },
+        "values": {
+          "hover": {
+            "eq": 1
+          }
+        }
+      }
+    },
+    {
+      "at": 0.8,
+      "down": [
+        32,
+        32
+      ]
+    },
+    {
+      "at": 0.86,
+      "expect": {
+        "values": {
+          "icon.scaleX": {
+            "lt": 0.93
+          }
+        }
+      }
+    },
+    {
+      "at": 0.9,
+      "up": [
+        32,
+        32
+      ]
+    },
+    {
+      "at": 0.95,
+      "expect": {
+        "states": {
+          "move": "turnOn"
+        },
+        "events": [
+          "change"
+        ]
+      }
+    },
+    {
+      "at": 1.5,
+      "expect": {
+        "states": {
+          "move": "on",
+          "hover": "peekOn"
+        },
+        "values": {
+          "saved": {
+            "eq": 1
+          },
+          "icon.scaleX": {
+            "near": 1,
+            "tol": 0.01
+          }
+        }
+      }
+    },
+    {
+      "at": 1.6,
+      "click": [
+        32,
+        32
+      ]
+    },
+    {
+      "at": 1.65,
+      "expect": {
+        "states": {
+          "move": "turnOff"
+        },
+        "events": [
+          "change"
+        ]
+      }
+    },
+    {
+      "at": 2.2,
+      "expect": {
+        "states": {
+          "move": "off",
+          "hover": "peekOff"
+        },
+        "values": {
+          "saved": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 2.4,
+      "pointer": null
+    },
+    {
+      "at": 3.8,
+      "expect": {
+        "states": {
+          "hover": "idle"
+        },
+        "values": {
+          "hover": {
+            "eq": 0
+          }
+        },
+        "settled": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,6768 @@
+{
+ "wisp": "0.1",
+ "name": "hum-8-synth",
+ "description": "Hum-8, a pocket synth seen from the front (640x420): thirteen keys (C4 to C5), a big tone knob with an LED ring, a scope screen, a speaker, a level meter, a power light and a Demo button. It makes no sound itself: a host plays notes from its events. Pointer: press a key and it goes down and stays down while held; slide across the keys to play a run; it comes back with a small bounce on release, on leaving the artboard and on pointerCancel. Drag around the knob (it follows the angle of the drag, relative to where you grabbed it) to turn it through 11 detents, 7:30 to 4:30 o'clock. Click Demo to play a short phrase on the keys; click again to stop it. Inputs: tone (number 0..1, default 0.2: 0 sine, 0.5 triangle, 1 saw; the screen morphs between them; the knob sets it in steps of 0.1), demo (bool: true plays the phrase, false stops it; it turns itself off at the end), and one bool per key that holds it down from the host: c4 cs4 d4 ds4 e4 f4 fs4 g4 gs4 a4 as4 b4 c5. Events: noteOn and noteOff with data {key, midi, semitone} (e.g. {\"key\":\"E4\",\"midi\":64,\"semitone\":4}) for every key from any source (pointer, host input or demo), so a host plays sound from these two alone; toneChanged when a drag moves the knob to a new detent (read the value with getInput(\"tone\")); demoStarted and demoStopped. Inputs bed, turning, pa, knobRaw, detent, ticks, hits, lastKey, dk and demoPress are internal. Settles (stops drawing) when no key is held and the demo is off.",
+ "artboard": {
+  "width": 640,
+  "height": 420,
+  "background": "#D5DCE2"
+ },
+ "nodes": [
+  {
+   "id": "groundShadow",
+   "type": "ellipse",
+   "cx": 320,
+   "cy": 396,
+   "rx": 286,
+   "ry": 11,
+   "fill": "rgba(38,44,58,0.30)",
+   "shadow": {
+    "color": "rgba(38,44,58,0.35)",
+    "blur": 16
+   }
+  },
+  {
+   "id": "bodyBase",
+   "type": "rect",
+   "cx": 320,
+   "cy": 213,
+   "width": 584,
+   "height": 370,
+   "radius": 30,
+   "fill": {
+    "type": "linear",
+    "x1": 0,
+    "y1": 28,
+    "x2": 0,
+    "y2": 398,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#D9CBB0"
+     },
+     {
+      "offset": 1,
+      "color": "#BFAE8F"
+     }
+    ]
+   }
+  },
+  {
+   "id": "body",
+   "type": "rect",
+   "cx": 320,
+   "cy": 207,
+   "width": 584,
+   "height": 370,
+   "radius": 30,
+   "fill": {
+    "type": "linear",
+    "x1": 0,
+    "y1": 22,
+    "x2": 0,
+    "y2": 392,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#F7F1E5"
+     },
+     {
+      "offset": 0.55,
+      "color": "#F3EBDC"
+     },
+     {
+      "offset": 1,
+      "color": "#E6DAC5"
+     }
+    ]
+   },
+   "stroke": {
+    "color": "#CBBC9F",
+    "width": 1.2
+   }
+  },
+  {
+   "id": "bodySheen",
+   "type": "path",
+   "d": "M 58 25 H 582",
+   "stroke": {
+    "color": "rgba(255,255,255,0.85)",
+    "width": 2,
+    "cap": "round"
+   }
+  },
+  {
+   "id": "powerHousing",
+   "type": "ellipse",
+   "cx": 56,
+   "cy": 47,
+   "rx": 7.5,
+   "ry": 7.5,
+   "fill": "#3D4048"
+  },
+  {
+   "id": "powerGlow",
+   "type": "ellipse",
+   "cx": 56,
+   "cy": 47,
+   "rx": 9,
+   "ry": 9,
+   "fill": "#FF6A3D",
+   "opacity": 0.32,
+   "shadow": {
+    "color": "#FF6A3D",
+    "blur": 12
+   }
+  },
+  {
+   "id": "powerLed",
+   "type": "ellipse",
+   "cx": 56,
+   "cy": 47,
+   "rx": 4.4,
+   "ry": 4.4,
+   "fill": {
+    "type": "radial",
+    "cx": 56,
+    "cy": 47,
+    "r": 4.4,
+    "fx": 55,
+    "fy": 45.6,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#FFC2A6"
+     },
+     {
+      "offset": 0.55,
+      "color": "#FF6A3D"
+     },
+     {
+      "offset": 1,
+      "color": "#E2512A"
+     }
+    ]
+   }
+  },
+  {
+   "id": "powerSpec",
+   "type": "ellipse",
+   "cx": 54.7,
+   "cy": 45.5,
+   "rx": 1.3,
+   "ry": 1.3,
+   "fill": "rgba(255,255,255,0.85)"
+  },
+  {
+   "id": "wordmark",
+   "type": "text",
+   "text": "HUM-8",
+   "font": "ui",
+   "size": 15,
+   "at": [
+    72,
+    52.5
+   ],
+   "align": "left",
+   "fill": "#2A2C31",
+   "letterSpacing": 2.4
+  },
+  {
+   "id": "subtitle",
+   "type": "text",
+   "text": "POCKET SYNTH",
+   "font": "ui",
+   "size": 8.5,
+   "at": [
+    140,
+    52
+   ],
+   "align": "left",
+   "fill": "#9C907B",
+   "letterSpacing": 2.2
+  },
+  {
+   "id": "demoWell",
+   "type": "rect",
+   "cx": 548,
+   "cy": 50,
+   "width": 90,
+   "height": 30,
+   "radius": 15,
+   "fill": "#C9B999"
+  },
+  {
+   "id": "demoFace",
+   "type": "group",
+   "origin": [
+    548,
+    47
+   ],
+   "children": [
+    {
+     "id": "demoCap",
+     "type": "rect",
+     "cx": 548,
+     "cy": 47,
+     "width": 88,
+     "height": 28,
+     "radius": 14,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 33,
+      "x2": 0,
+      "y2": 61,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#4A4D56"
+       },
+       {
+        "offset": 1,
+        "color": "#2A2C31"
+       }
+      ]
+     }
+    },
+    {
+     "id": "demoSheen",
+     "type": "path",
+     "d": "M 518 34.5 H 578",
+     "stroke": {
+      "color": "rgba(255,255,255,0.16)",
+      "width": 1.4,
+      "cap": "round"
+     }
+    },
+    {
+     "id": "demoIcon",
+     "type": "path",
+     "d": "M 523 41 L 533 47 L 523 53 L 523 53 Z",
+     "fill": "#F3EBDC",
+     "stroke": {
+      "color": "#F3EBDC",
+      "width": 2,
+      "join": "round"
+     }
+    },
+    {
+     "id": "demoLabel",
+     "type": "text",
+     "text": "DEMO",
+     "font": "ui",
+     "size": 11,
+     "at": [
+      558,
+      51.2
+     ],
+     "align": "center",
+     "fill": "#F3EBDC",
+     "letterSpacing": 2.2
+    }
+   ]
+  },
+  {
+   "id": "ring1",
+   "type": "ellipse",
+   "cx": 112,
+   "cy": 152,
+   "rx": 64,
+   "ry": 64,
+   "fill": null,
+   "stroke": {
+    "color": "#FF6A3D",
+    "width": 2
+   },
+   "opacity": 0,
+   "origin": [
+    112,
+    152
+   ]
+  },
+  {
+   "id": "ring2",
+   "type": "ellipse",
+   "cx": 112,
+   "cy": 152,
+   "rx": 64,
+   "ry": 64,
+   "fill": null,
+   "stroke": {
+    "color": "#FF6A3D",
+    "width": 1.5
+   },
+   "opacity": 0,
+   "origin": [
+    112,
+    152
+   ]
+  },
+  {
+   "id": "speakerRim",
+   "type": "ellipse",
+   "cx": 112,
+   "cy": 152,
+   "rx": 64,
+   "ry": 64,
+   "fill": {
+    "type": "radial",
+    "cx": 112,
+    "cy": 152,
+    "r": 64,
+    "stops": [
+     {
+      "offset": 0.8,
+      "color": "#D3C4A8"
+     },
+     {
+      "offset": 1,
+      "color": "#EADFCB"
+     }
+    ]
+   },
+   "stroke": {
+    "color": "#CBBC9F",
+    "width": 1
+   }
+  },
+  {
+   "id": "speakerHole",
+   "type": "ellipse",
+   "cx": 112,
+   "cy": 152,
+   "rx": 57,
+   "ry": 57,
+   "fill": "#2A2C31"
+  },
+  {
+   "id": "cone",
+   "type": "group",
+   "origin": [
+    112,
+    152
+   ],
+   "children": [
+    {
+     "id": "coneBody",
+     "type": "ellipse",
+     "cx": 112,
+     "cy": 152,
+     "rx": 52,
+     "ry": 52,
+     "fill": {
+      "type": "radial",
+      "cx": 112,
+      "cy": 152,
+      "r": 52,
+      "fx": 100,
+      "fy": 138,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#5B606B"
+       },
+       {
+        "offset": 0.5,
+        "color": "#363940"
+       },
+       {
+        "offset": 1,
+        "color": "#202227"
+       }
+      ]
+     }
+    },
+    {
+     "id": "coneRing1",
+     "type": "ellipse",
+     "cx": 112,
+     "cy": 152,
+     "rx": 41,
+     "ry": 41,
+     "fill": null,
+     "stroke": {
+      "color": "rgba(255,255,255,0.07)",
+      "width": 1.5
+     }
+    },
+    {
+     "id": "coneRing2",
+     "type": "ellipse",
+     "cx": 112,
+     "cy": 152,
+     "rx": 29,
+     "ry": 29,
+     "fill": null,
+     "stroke": {
+      "color": "rgba(255,255,255,0.06)",
+      "width": 1.5
+     }
+    },
+    {
+     "id": "dustCap",
+     "type": "group",
+     "origin": [
+      112,
+      152
+     ],
+     "children": [
+      {
+       "id": "dustCapBody",
+       "type": "ellipse",
+       "cx": 112,
+       "cy": 152,
+       "rx": 17,
+       "ry": 17,
+       "fill": {
+        "type": "radial",
+        "cx": 112,
+        "cy": 152,
+        "r": 17,
+        "fx": 107,
+        "fy": 146,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#6E7380"
+         },
+         {
+          "offset": 1,
+          "color": "#2F3238"
+         }
+        ]
+       }
+      },
+      {
+       "id": "dustCapSpec",
+       "type": "ellipse",
+       "cx": 106,
+       "cy": 145,
+       "rx": 5.5,
+       "ry": 3.5,
+       "fill": "rgba(255,255,255,0.22)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "grille",
+   "type": "group",
+   "clip": "speakerHole",
+   "children": [
+    {
+     "id": "grilleBar0",
+     "type": "rect",
+     "cx": 112,
+     "cy": 110,
+     "width": 120,
+     "height": 6,
+     "radius": 3,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 107,
+      "x2": 0,
+      "y2": 113,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#F4ECDD"
+       },
+       {
+        "offset": 1,
+        "color": "#CFC0A3"
+       }
+      ]
+     },
+     "shadow": {
+      "color": "rgba(0,0,0,0.35)",
+      "blur": 3,
+      "y": 2
+     }
+    },
+    {
+     "id": "grilleBar1",
+     "type": "rect",
+     "cx": 112,
+     "cy": 131,
+     "width": 120,
+     "height": 6,
+     "radius": 3,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 128,
+      "x2": 0,
+      "y2": 134,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#F4ECDD"
+       },
+       {
+        "offset": 1,
+        "color": "#CFC0A3"
+       }
+      ]
+     },
+     "shadow": {
+      "color": "rgba(0,0,0,0.35)",
+      "blur": 3,
+      "y": 2
+     }
+    },
+    {
+     "id": "grilleBar2",
+     "type": "rect",
+     "cx": 112,
+     "cy": 152,
+     "width": 120,
+     "height": 6,
+     "radius": 3,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 149,
+      "x2": 0,
+      "y2": 155,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#F4ECDD"
+       },
+       {
+        "offset": 1,
+        "color": "#CFC0A3"
+       }
+      ]
+     },
+     "shadow": {
+      "color": "rgba(0,0,0,0.35)",
+      "blur": 3,
+      "y": 2
+     }
+    },
+    {
+     "id": "grilleBar3",
+     "type": "rect",
+     "cx": 112,
+     "cy": 173,
+     "width": 120,
+     "height": 6,
+     "radius": 3,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 170,
+      "x2": 0,
+      "y2": 176,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#F4ECDD"
+       },
+       {
+        "offset": 1,
+        "color": "#CFC0A3"
+       }
+      ]
+     },
+     "shadow": {
+      "color": "rgba(0,0,0,0.35)",
+      "blur": 3,
+      "y": 2
+     }
+    },
+    {
+     "id": "grilleBar4",
+     "type": "rect",
+     "cx": 112,
+     "cy": 194,
+     "width": 120,
+     "height": 6,
+     "radius": 3,
+     "fill": {
+      "type": "linear",
+      "x1": 0,
+      "y1": 191,
+      "x2": 0,
+      "y2": 197,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#F4ECDD"
+       },
+       {
+        "offset": 1,
+        "color": "#CFC0A3"
+       }
+      ]
+     },
+     "shadow": {
+      "color": "rgba(0,0,0,0.35)",
+      "blur": 3,
+      "y": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "meterDim",
+   "type": "group",
+   "children": [
+    {
+     "id": "meterSeg0",
+     "type": "rect",
+     "cx": 190,
+     "cy": 198,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg1",
+     "type": "rect",
+     "cx": 190,
+     "cy": 185,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg2",
+     "type": "rect",
+     "cx": 190,
+     "cy": 172,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg3",
+     "type": "rect",
+     "cx": 190,
+     "cy": 159,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg4",
+     "type": "rect",
+     "cx": 190,
+     "cy": 146,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg5",
+     "type": "rect",
+     "cx": 190,
+     "cy": 133,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg6",
+     "type": "rect",
+     "cx": 190,
+     "cy": 120,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    },
+    {
+     "id": "meterSeg7",
+     "type": "rect",
+     "cx": 190,
+     "cy": 107,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#D7C9AF"
+    }
+   ]
+  },
+  {
+   "id": "meterMask",
+   "type": "rect",
+   "cx": 190,
+   "cy": 152.5,
+   "width": 16,
+   "height": 101,
+   "opacity": 0,
+   "scaleY": 0.001,
+   "origin": [
+    190,
+    203
+   ]
+  },
+  {
+   "id": "meterLit",
+   "type": "group",
+   "clip": "meterMask",
+   "children": [
+    {
+     "id": "meterLit0",
+     "type": "rect",
+     "cx": 190,
+     "cy": 198,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit1",
+     "type": "rect",
+     "cx": 190,
+     "cy": 185,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit2",
+     "type": "rect",
+     "cx": 190,
+     "cy": 172,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit3",
+     "type": "rect",
+     "cx": 190,
+     "cy": 159,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit4",
+     "type": "rect",
+     "cx": 190,
+     "cy": 146,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit5",
+     "type": "rect",
+     "cx": 190,
+     "cy": 133,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF6A3D"
+    },
+    {
+     "id": "meterLit6",
+     "type": "rect",
+     "cx": 190,
+     "cy": 120,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF4B2B"
+    },
+    {
+     "id": "meterLit7",
+     "type": "rect",
+     "cx": 190,
+     "cy": 107,
+     "width": 12,
+     "height": 9,
+     "radius": 2.5,
+     "fill": "#FF4B2B"
+    }
+   ]
+  },
+  {
+   "id": "bezel",
+   "type": "rect",
+   "cx": 322,
+   "cy": 150,
+   "width": 232,
+   "height": 132,
+   "radius": 17,
+   "fill": {
+    "type": "linear",
+    "x1": 0,
+    "y1": 84,
+    "x2": 0,
+    "y2": 216,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#3A3D45"
+     },
+     {
+      "offset": 1,
+      "color": "#24262B"
+     }
+    ]
+   }
+  },
+  {
+   "id": "glass",
+   "type": "rect",
+   "cx": 322,
+   "cy": 150,
+   "width": 210,
+   "height": 110,
+   "radius": 9,
+   "fill": {
+    "type": "linear",
+    "x1": 0,
+    "y1": 95,
+    "x2": 0,
+    "y2": 205,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#1E2A2B"
+     },
+     {
+      "offset": 1,
+      "color": "#111718"
+     }
+    ]
+   }
+  },
+  {
+   "id": "screen",
+   "type": "group",
+   "clip": "glass",
+   "children": [
+    {
+     "id": "gridV",
+     "type": "path",
+     "d": "M 247 95 V 205 M 277 95 V 205 M 307 95 V 205 M 337 95 V 205 M 367 95 V 205 M 397 95 V 205",
+     "stroke": {
+      "color": "rgba(124,200,180,0.07)",
+      "width": 1
+     }
+    },
+    {
+     "id": "gridMid",
+     "type": "path",
+     "d": "M 217 162 H 427",
+     "stroke": {
+      "color": "rgba(124,200,180,0.12)",
+      "width": 1,
+      "dash": [
+       3,
+       4
+      ]
+     }
+    },
+    {
+     "id": "waveAmp",
+     "type": "group",
+     "origin": [
+      217,
+      162
+     ],
+     "children": [
+      {
+       "id": "waveGlow",
+       "type": "path",
+       "d": "M 217 162 L 220.83 159.67 L 224.67 157.5 L 228.5 155.64 L 232.33 154.21 L 236.17 153.31 L 240 153 L 243.83 153.31 L 247.67 154.21 L 251.5 155.64 L 255.33 157.5 L 259.17 159.67 L 261.85 161.29 L 264.15 162.71 L 266.83 164.33 L 270.67 166.5 L 274.5 168.36 L 278.33 169.79 L 282.17 170.69 L 286 171 L 289.83 170.69 L 293.67 169.79 L 297.5 168.36 L 301.33 166.5 L 305.17 164.33 L 309 162 L 312.83 159.67 L 316.67 157.5 L 320.5 155.64 L 324.33 154.21 L 328.17 153.31 L 332 153 L 335.83 153.31 L 339.67 154.21 L 343.5 155.64 L 347.33 157.5 L 351.17 159.67 L 353.85 161.29 L 356.15 162.71 L 358.83 164.33 L 362.67 166.5 L 366.5 168.36 L 370.33 169.79 L 374.17 170.69 L 378 171 L 381.83 170.69 L 385.67 169.79 L 389.5 168.36 L 393.33 166.5 L 397.17 164.33 L 401 162 L 404.83 159.67 L 408.67 157.5 L 412.5 155.64 L 416.33 154.21 L 420.17 153.31 L 424 153 L 427.83 153.31 L 431.67 154.21 L 435.5 155.64 L 439.33 157.5 L 443.17 159.67 L 445.85 161.29 L 448.15 162.71 L 450.83 164.33 L 454.67 166.5 L 458.5 168.36 L 462.33 169.79 L 466.17 170.69 L 470 171 L 473.83 170.69 L 477.67 169.79 L 481.5 168.36 L 485.33 166.5 L 489.17 164.33 L 493 162 L 496.83 159.67 L 500.67 157.5 L 504.5 155.64 L 508.33 154.21 L 512.17 153.31 L 516 153 L 519.83 153.31 L 523.67 154.21 L 527.5 155.64 L 531.33 157.5 L 535.17 159.67 L 537.85 161.29 L 540.15 162.71 L 542.83 164.33 L 546.67 166.5 L 550.5 168.36 L 554.33 169.79 L 558.17 170.69 L 562 171 L 565.83 170.69 L 569.67 169.79 L 573.5 168.36 L 577.33 166.5 L 581.17 164.33 L 585 162 L 588.83 159.67 L 592.67 157.5 L 596.5 155.64 L 600.33 154.21 L 604.17 153.31 L 608 153 L 611.83 153.31 L 615.67 154.21 L 619.5 155.64 L 623.33 157.5 L 627.17 159.67 L 629.85 161.29 L 632.15 162.71 L 634.83 164.33 L 638.67 166.5 L 642.5 168.36 L 646.33 169.79 L 650.17 170.69 L 654 171 L 657.83 170.69 L 661.67 169.79 L 665.5 168.36 L 669.33 166.5 L 673.17 164.33 L 677 162 L 680.83 159.67 L 684.67 157.5 L 688.5 155.64 L 692.33 154.21 L 696.17 153.31 L 700 153 L 703.83 153.31 L 707.67 154.21 L 711.5 155.64 L 715.33 157.5 L 719.17 159.67 L 721.85 161.29 L 724.15 162.71 L 726.83 164.33 L 730.67 166.5 L 734.5 168.36 L 738.33 169.79 L 742.17 170.69 L 746 171 L 749.83 170.69 L 753.67 169.79 L 757.5 168.36 L 761.33 166.5 L 765.17 164.33 L 769 162",
+       "fill": null,
+       "opacity": 0.2,
+       "stroke": {
+        "color": "#FF6A3D",
+        "width": 7,
+        "cap": "round",
+        "join": "round"
+       }
+      },
+      {
+       "id": "waveLine",
+       "type": "path",
+       "d": "M 217 162 L 220.83 159.67 L 224.67 157.5 L 228.5 155.64 L 232.33 154.21 L 236.17 153.31 L 240 153 L 243.83 153.31 L 247.67 154.21 L 251.5 155.64 L 255.33 157.5 L 259.17 159.67 L 261.85 161.29 L 264.15 162.71 L 266.83 164.33 L 270.67 166.5 L 274.5 168.36 L 278.33 169.79 L 282.17 170.69 L 286 171 L 289.83 170.69 L 293.67 169.79 L 297.5 168.36 L 301.33 166.5 L 305.17 164.33 L 309 162 L 312.83 159.67 L 316.67 157.5 L 320.5 155.64 L 324.33 154.21 L 328.17 153.31 L 332 153 L 335.83 153.31 L 339.67 154.21 L 343.5 155.64 L 347.33 157.5 L 351.17 159.67 L 353.85 161.29 L 356.15 162.71 L 358.83 164.33 L 362.67 166.5 L 366.5 168.36 L 370.33 169.79 L 374.17 170.69 L 378 171 L 381.83 170.69 L 385.67 169.79 L 389.5 168.36 L 393.33 166.5 L 397.17 164.33 L 401 162 L 404.83 159.67 L 408.67 157.5 L 412.5 155.64 L 416.33 154.21 L 420.17 153.31 L 424 153 L 427.83 153.31 L 431.67 154.21 L 435.5 155.64 L 439.33 157.5 L 443.17 159.67 L 445.85 161.29 L 448.15 162.71 L 450.83 164.33 L 454.67 166.5 L 458.5 168.36 L 462.33 169.79 L 466.17 170.69 L 470 171 L 473.83 170.69 L 477.67 169.79 L 481.5 168.36 L 485.33 166.5 L 489.17 164.33 L 493 162 L 496.83 159.67 L 500.67 157.5 L 504.5 155.64 L 508.33 154.21 L 512.17 153.31 L 516 153 L 519.83 153.31 L 523.67 154.21 L 527.5 155.64 L 531.33 157.5 L 535.17 159.67 L 537.85 161.29 L 540.15 162.71 L 542.83 164.33 L 546.67 166.5 L 550.5 168.36 L 554.33 169.79 L 558.17 170.69 L 562 171 L 565.83 170.69 L 569.67 169.79 L 573.5 168.36 L 577.33 166.5 L 581.17 164.33 L 585 162 L 588.83 159.67 L 592.67 157.5 L 596.5 155.64 L 600.33 154.21 L 604.17 153.31 L 608 153 L 611.83 153.31 L 615.67 154.21 L 619.5 155.64 L 623.33 157.5 L 627.17 159.67 L 629.85 161.29 L 632.15 162.71 L 634.83 164.33 L 638.67 166.5 L 642.5 168.36 L 646.33 169.79 L 650.17 170.69 L 654 171 L 657.83 170.69 L 661.67 169.79 L 665.5 168.36 L 669.33 166.5 L 673.17 164.33 L 677 162 L 680.83 159.67 L 684.67 157.5 L 688.5 155.64 L 692.33 154.21 L 696.17 153.31 L 700 153 L 703.83 153.31 L 707.67 154.21 L 711.5 155.64 L 715.33 157.5 L 719.17 159.67 L 721.85 161.29 L 724.15 162.71 L 726.83 164.33 L 730.67 166.5 L 734.5 168.36 L 738.33 169.79 L 742.17 170.69 L 746 171 L 749.83 170.69 L 753.67 169.79 L 757.5 168.36 L 761.33 166.5 L 765.17 164.33 L 769 162",
+       "fill": null,
+       "stroke": {
+        "color": "#FF8A5E",
+        "width": 2.4,
+        "cap": "round",
+        "join": "round"
+       }
+      }
+     ]
+    },
+    {
+     "id": "nameSine",
+     "type": "text",
+     "text": "SINE",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      229,
+      114
+     ],
+     "align": "left",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2
+    },
+    {
+     "id": "nameTri",
+     "type": "text",
+     "text": "TRIANGLE",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      229,
+      114
+     ],
+     "align": "left",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "nameSaw",
+     "type": "text",
+     "text": "SAW",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      229,
+      114
+     ],
+     "align": "left",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteNone",
+     "type": "text",
+     "text": "- -",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0.45
+    },
+    {
+     "id": "noteC4",
+     "type": "text",
+     "text": "C4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteCs4",
+     "type": "text",
+     "text": "C#4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteD4",
+     "type": "text",
+     "text": "D4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteDs4",
+     "type": "text",
+     "text": "D#4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteE4",
+     "type": "text",
+     "text": "E4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteF4",
+     "type": "text",
+     "text": "F4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteFs4",
+     "type": "text",
+     "text": "F#4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteG4",
+     "type": "text",
+     "text": "G4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteGs4",
+     "type": "text",
+     "text": "G#4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteA4",
+     "type": "text",
+     "text": "A4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteAs4",
+     "type": "text",
+     "text": "A#4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteB4",
+     "type": "text",
+     "text": "B4",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "noteC5",
+     "type": "text",
+     "text": "C5",
+     "font": "ui",
+     "size": 10,
+     "at": [
+      415,
+      114
+     ],
+     "align": "right",
+     "fill": "#FF6A3D",
+     "letterSpacing": 2,
+     "opacity": 0
+    },
+    {
+     "id": "glare",
+     "type": "path",
+     "d": "M 217 95 H 313 L 263 205 H 217 Z",
+     "fill": "rgba(255,255,255,0.035)"
+    }
+   ]
+  },
+  {
+   "id": "leds",
+   "type": "group",
+   "children": [
+    {
+     "id": "ledBase0",
+     "type": "ellipse",
+     "cx": 488.16,
+     "cy": 193.84,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led0",
+     "type": "ellipse",
+     "cx": 488.16,
+     "cy": 193.84,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 1,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase1",
+     "type": "ellipse",
+     "cx": 473.03,
+     "cy": 169.16,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led1",
+     "type": "ellipse",
+     "cx": 473.03,
+     "cy": 169.16,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 1,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase2",
+     "type": "ellipse",
+     "cx": 470.76,
+     "cy": 140.3,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led2",
+     "type": "ellipse",
+     "cx": 470.76,
+     "cy": 140.3,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 1,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase3",
+     "type": "ellipse",
+     "cx": 481.84,
+     "cy": 113.56,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led3",
+     "type": "ellipse",
+     "cx": 481.84,
+     "cy": 113.56,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase4",
+     "type": "ellipse",
+     "cx": 503.85,
+     "cy": 94.76,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led4",
+     "type": "ellipse",
+     "cx": 503.85,
+     "cy": 94.76,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase5",
+     "type": "ellipse",
+     "cx": 532,
+     "cy": 88,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led5",
+     "type": "ellipse",
+     "cx": 532,
+     "cy": 88,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase6",
+     "type": "ellipse",
+     "cx": 560.15,
+     "cy": 94.76,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led6",
+     "type": "ellipse",
+     "cx": 560.15,
+     "cy": 94.76,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase7",
+     "type": "ellipse",
+     "cx": 582.16,
+     "cy": 113.56,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led7",
+     "type": "ellipse",
+     "cx": 582.16,
+     "cy": 113.56,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase8",
+     "type": "ellipse",
+     "cx": 593.24,
+     "cy": 140.3,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led8",
+     "type": "ellipse",
+     "cx": 593.24,
+     "cy": 140.3,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF6A3D",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase9",
+     "type": "ellipse",
+     "cx": 590.97,
+     "cy": 169.16,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led9",
+     "type": "ellipse",
+     "cx": 590.97,
+     "cy": 169.16,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF4B2B",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    },
+    {
+     "id": "ledBase10",
+     "type": "ellipse",
+     "cx": 575.84,
+     "cy": 193.84,
+     "rx": 3.8,
+     "ry": 3.8,
+     "fill": "#D5C7AD",
+     "stroke": {
+      "color": "#BFAF92",
+      "width": 0.8
+     }
+    },
+    {
+     "id": "led10",
+     "type": "ellipse",
+     "cx": 575.84,
+     "cy": 193.84,
+     "rx": 3.6,
+     "ry": 3.6,
+     "fill": "#FF4B2B",
+     "opacity": 0,
+     "shadow": {
+      "color": "#FF6A3D",
+      "blur": 7
+     }
+    }
+   ]
+  },
+  {
+   "id": "labelSine",
+   "type": "text",
+   "text": "SINE",
+   "font": "ui",
+   "size": 7.5,
+   "at": [
+    484.16,
+    211.84
+   ],
+   "align": "center",
+   "fill": "#9C907B",
+   "letterSpacing": 1.4
+  },
+  {
+   "id": "labelSaw",
+   "type": "text",
+   "text": "SAW",
+   "font": "ui",
+   "size": 7.5,
+   "at": [
+    579.84,
+    211.84
+   ],
+   "align": "center",
+   "fill": "#9C907B",
+   "letterSpacing": 1.4
+  },
+  {
+   "id": "knobHalo",
+   "type": "ellipse",
+   "cx": 532,
+   "cy": 150,
+   "rx": 51,
+   "ry": 51,
+   "fill": null,
+   "stroke": {
+    "color": "#FF6A3D",
+    "width": 2
+   },
+   "opacity": 0
+  },
+  {
+   "id": "knobShadow",
+   "type": "ellipse",
+   "cx": 534,
+   "cy": 157,
+   "rx": 46,
+   "ry": 46,
+   "origin": [
+    532,
+    150
+   ],
+   "fill": "rgba(70,52,28,0.30)",
+   "shadow": {
+    "color": "rgba(70,52,28,0.35)",
+    "blur": 10
+   }
+  },
+  {
+   "id": "knobBody",
+   "type": "group",
+   "origin": [
+    532,
+    150
+   ],
+   "children": [
+    {
+     "id": "knobSkirt",
+     "type": "ellipse",
+     "cx": 532,
+     "cy": 150,
+     "rx": 46,
+     "ry": 46,
+     "fill": {
+      "type": "radial",
+      "cx": 532,
+      "cy": 150,
+      "r": 46,
+      "fx": 522,
+      "fy": 136,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#3F424A"
+       },
+       {
+        "offset": 1,
+        "color": "#1E2024"
+       }
+      ]
+     }
+    },
+    {
+     "id": "knobKnurl",
+     "type": "group",
+     "origin": [
+      532,
+      150
+     ],
+     "rotation": -81,
+     "children": [
+      {
+       "id": "knurlLines",
+       "type": "path",
+       "d": "M 532 109.5 L 532 104.5 M 539.03 110.12 L 539.9 105.19 M 545.85 111.94 L 547.56 107.24 M 552.25 114.93 L 554.75 110.6 M 558.03 118.98 L 561.25 115.14 M 563.02 123.97 L 566.86 120.75 M 567.07 129.75 L 571.4 127.25 M 570.06 136.15 L 574.76 134.44 M 571.88 142.97 L 576.81 142.1 M 572.5 150 L 577.5 150 M 571.88 157.03 L 576.81 157.9 M 570.06 163.85 L 574.76 165.56 M 567.07 170.25 L 571.4 172.75 M 563.02 176.03 L 566.86 179.25 M 558.03 181.02 L 561.25 184.86 M 552.25 185.07 L 554.75 189.4 M 545.85 188.06 L 547.56 192.76 M 539.03 189.88 L 539.9 194.81 M 532 190.5 L 532 195.5 M 524.97 189.88 L 524.1 194.81 M 518.15 188.06 L 516.44 192.76 M 511.75 185.07 L 509.25 189.4 M 505.97 181.02 L 502.75 184.86 M 500.98 176.03 L 497.14 179.25 M 496.93 170.25 L 492.6 172.75 M 493.94 163.85 L 489.24 165.56 M 492.12 157.03 L 487.19 157.9 M 491.5 150 L 486.5 150 M 492.12 142.97 L 487.19 142.1 M 493.94 136.15 L 489.24 134.44 M 496.93 129.75 L 492.6 127.25 M 500.98 123.97 L 497.14 120.75 M 505.97 118.98 L 502.75 115.14 M 511.75 114.93 L 509.25 110.6 M 518.15 111.94 L 516.44 107.24 M 524.97 110.12 L 524.1 105.19",
+       "stroke": {
+        "color": "#50545E",
+        "width": 1.6,
+        "cap": "round"
+       }
+      }
+     ]
+    },
+    {
+     "id": "knobCap",
+     "type": "ellipse",
+     "cx": 532,
+     "cy": 150,
+     "rx": 35,
+     "ry": 35,
+     "fill": {
+      "type": "radial",
+      "cx": 532,
+      "cy": 150,
+      "r": 35,
+      "fx": 523,
+      "fy": 138,
+      "stops": [
+       {
+        "offset": 0,
+        "color": "#5A5F69"
+       },
+       {
+        "offset": 1,
+        "color": "#2C2F35"
+       }
+      ]
+     },
+     "stroke": {
+      "color": "#1C1E22",
+      "width": 1
+     }
+    },
+    {
+     "id": "knobTurn",
+     "type": "group",
+     "origin": [
+      532,
+      150
+     ],
+     "rotation": -81,
+     "children": [
+      {
+       "id": "tickFlash",
+       "type": "ellipse",
+       "cx": 532,
+       "cy": 120,
+       "rx": 7,
+       "ry": 7,
+       "fill": "#FF6A3D",
+       "opacity": 0,
+       "shadow": {
+        "color": "#FF6A3D",
+        "blur": 10
+       }
+      },
+      {
+       "id": "knobPointer",
+       "type": "path",
+       "d": "M 532 137 L 532 120",
+       "stroke": {
+        "color": "#FF6A3D",
+        "width": 4.5,
+        "cap": "round"
+       }
+      }
+     ]
+    },
+    {
+     "id": "knobSheen",
+     "type": "ellipse",
+     "cx": 522,
+     "cy": 136,
+     "rx": 15,
+     "ry": 9,
+     "fill": "rgba(255,255,255,0.08)",
+     "rotation": -30,
+     "origin": [
+      522,
+      136
+     ]
+    }
+   ]
+  },
+  {
+   "id": "well",
+   "type": "rect",
+   "cx": 320,
+   "cy": 306,
+   "width": 550,
+   "height": 156,
+   "radius": 16,
+   "fill": {
+    "type": "linear",
+    "x1": 0,
+    "y1": 228,
+    "x2": 0,
+    "y2": 384,
+    "stops": [
+     {
+      "offset": 0,
+      "color": "#1F2125"
+     },
+     {
+      "offset": 1,
+      "color": "#2E3036"
+     }
+    ]
+   },
+   "stroke": {
+    "color": "#BFAF92",
+    "width": 1
+   }
+  },
+  {
+   "id": "keys",
+   "type": "group",
+   "children": [
+    {
+     "id": "keyC4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipC4",
+       "type": "path",
+       "d": "M 53.5 360 H 117.5 V 370 Q 117.5 376 111.5 376 H 59.5 Q 53.5 376 53.5 370 Z",
+       "origin": [
+        85.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceC4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topC4",
+         "type": "path",
+         "d": "M 53.5 234 H 117.5 V 357 Q 117.5 362 112.5 362 H 58.5 Q 53.5 362 53.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeC4",
+         "type": "rect",
+         "cx": 85.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelC4",
+         "type": "text",
+         "text": "C",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          85.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowC4",
+         "type": "rect",
+         "cx": 85.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyD4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipD4",
+       "type": "path",
+       "d": "M 120.5 360 H 184.5 V 370 Q 184.5 376 178.5 376 H 126.5 Q 120.5 376 120.5 370 Z",
+       "origin": [
+        152.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceD4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topD4",
+         "type": "path",
+         "d": "M 120.5 234 H 184.5 V 357 Q 184.5 362 179.5 362 H 125.5 Q 120.5 362 120.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeD4",
+         "type": "rect",
+         "cx": 152.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelD4",
+         "type": "text",
+         "text": "D",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          152.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowD4",
+         "type": "rect",
+         "cx": 152.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyE4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipE4",
+       "type": "path",
+       "d": "M 187.5 360 H 251.5 V 370 Q 251.5 376 245.5 376 H 193.5 Q 187.5 376 187.5 370 Z",
+       "origin": [
+        219.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceE4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topE4",
+         "type": "path",
+         "d": "M 187.5 234 H 251.5 V 357 Q 251.5 362 246.5 362 H 192.5 Q 187.5 362 187.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeE4",
+         "type": "rect",
+         "cx": 219.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelE4",
+         "type": "text",
+         "text": "E",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          219.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowE4",
+         "type": "rect",
+         "cx": 219.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyF4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipF4",
+       "type": "path",
+       "d": "M 254.5 360 H 318.5 V 370 Q 318.5 376 312.5 376 H 260.5 Q 254.5 376 254.5 370 Z",
+       "origin": [
+        286.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceF4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topF4",
+         "type": "path",
+         "d": "M 254.5 234 H 318.5 V 357 Q 318.5 362 313.5 362 H 259.5 Q 254.5 362 254.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeF4",
+         "type": "rect",
+         "cx": 286.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelF4",
+         "type": "text",
+         "text": "F",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          286.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowF4",
+         "type": "rect",
+         "cx": 286.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyG4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipG4",
+       "type": "path",
+       "d": "M 321.5 360 H 385.5 V 370 Q 385.5 376 379.5 376 H 327.5 Q 321.5 376 321.5 370 Z",
+       "origin": [
+        353.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceG4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topG4",
+         "type": "path",
+         "d": "M 321.5 234 H 385.5 V 357 Q 385.5 362 380.5 362 H 326.5 Q 321.5 362 321.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeG4",
+         "type": "rect",
+         "cx": 353.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelG4",
+         "type": "text",
+         "text": "G",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          353.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowG4",
+         "type": "rect",
+         "cx": 353.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyA4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipA4",
+       "type": "path",
+       "d": "M 388.5 360 H 452.5 V 370 Q 452.5 376 446.5 376 H 394.5 Q 388.5 376 388.5 370 Z",
+       "origin": [
+        420.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceA4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topA4",
+         "type": "path",
+         "d": "M 388.5 234 H 452.5 V 357 Q 452.5 362 447.5 362 H 393.5 Q 388.5 362 388.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeA4",
+         "type": "rect",
+         "cx": 420.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelA4",
+         "type": "text",
+         "text": "A",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          420.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowA4",
+         "type": "rect",
+         "cx": 420.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyB4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipB4",
+       "type": "path",
+       "d": "M 455.5 360 H 519.5 V 370 Q 519.5 376 513.5 376 H 461.5 Q 455.5 376 455.5 370 Z",
+       "origin": [
+        487.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceB4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topB4",
+         "type": "path",
+         "d": "M 455.5 234 H 519.5 V 357 Q 519.5 362 514.5 362 H 460.5 Q 455.5 362 455.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeB4",
+         "type": "rect",
+         "cx": 487.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelB4",
+         "type": "text",
+         "text": "B",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          487.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowB4",
+         "type": "rect",
+         "cx": 487.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyC5",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipC5",
+       "type": "path",
+       "d": "M 522.5 360 H 586.5 V 370 Q 586.5 376 580.5 376 H 528.5 Q 522.5 376 522.5 370 Z",
+       "origin": [
+        554.5,
+        376
+       ],
+       "fill": {
+        "type": "linear",
+        "x1": 0,
+        "y1": 362,
+        "x2": 0,
+        "y2": 376,
+        "stops": [
+         {
+          "offset": 0,
+          "color": "#E2D6C0"
+         },
+         {
+          "offset": 1,
+          "color": "#C9B999"
+         }
+        ]
+       }
+      },
+      {
+       "id": "faceC5",
+       "type": "group",
+       "children": [
+        {
+         "id": "topC5",
+         "type": "path",
+         "d": "M 522.5 234 H 586.5 V 357 Q 586.5 362 581.5 362 H 527.5 Q 522.5 362 522.5 357 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 362,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#F3EDE1"
+           },
+           {
+            "offset": 0.18,
+            "color": "#FDFAF4"
+           },
+           {
+            "offset": 1,
+            "color": "#F1EADC"
+           }
+          ]
+         }
+        },
+        {
+         "id": "shadeC5",
+         "type": "rect",
+         "cx": 554.5,
+         "cy": 243,
+         "width": 64,
+         "height": 18,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 252,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(42,44,49,0.30)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(42,44,49,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "labelC5",
+         "type": "text",
+         "text": "C",
+         "font": "ui",
+         "size": 11,
+         "at": [
+          554.5,
+          344
+         ],
+         "align": "center",
+         "fill": "#B2A68F",
+         "letterSpacing": 0.5
+        },
+        {
+         "id": "glowC5",
+         "type": "rect",
+         "cx": 554.5,
+         "cy": 353,
+         "width": 34,
+         "height": 4,
+         "radius": 2,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyCs4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipCs4",
+       "type": "path",
+       "d": "M 100 308 H 138 V 316 Q 138 320 134 320 H 104 Q 100 320 100 316 Z",
+       "origin": [
+        119,
+        320
+       ],
+       "fill": "#15161A",
+       "shadow": {
+        "color": "rgba(40,30,15,0.40)",
+        "blur": 7,
+        "y": 4
+       }
+      },
+      {
+       "id": "faceCs4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topCs4",
+         "type": "path",
+         "d": "M 100 234 H 138 V 306 Q 138 310 134 310 H 104 Q 100 310 100 306 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 310,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#1C1D21"
+           },
+           {
+            "offset": 0.75,
+            "color": "#34373E"
+           },
+           {
+            "offset": 0.92,
+            "color": "#41444C"
+           },
+           {
+            "offset": 1,
+            "color": "#2A2C31"
+           }
+          ]
+         },
+         "stroke": {
+          "color": "#121316",
+          "width": 1
+         }
+        },
+        {
+         "id": "sheenCs4",
+         "type": "path",
+         "d": "M 106 240 V 298",
+         "stroke": {
+          "color": "rgba(255,255,255,0.10)",
+          "width": 3,
+          "cap": "round"
+         }
+        },
+        {
+         "id": "shadeCs4",
+         "type": "rect",
+         "cx": 119,
+         "cy": 241,
+         "width": 38,
+         "height": 14,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 248,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(0,0,0,0.45)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(0,0,0,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "glowCs4",
+         "type": "rect",
+         "cx": 119,
+         "cy": 302,
+         "width": 18,
+         "height": 3,
+         "radius": 1.5,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyDs4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipDs4",
+       "type": "path",
+       "d": "M 167 308 H 205 V 316 Q 205 320 201 320 H 171 Q 167 320 167 316 Z",
+       "origin": [
+        186,
+        320
+       ],
+       "fill": "#15161A",
+       "shadow": {
+        "color": "rgba(40,30,15,0.40)",
+        "blur": 7,
+        "y": 4
+       }
+      },
+      {
+       "id": "faceDs4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topDs4",
+         "type": "path",
+         "d": "M 167 234 H 205 V 306 Q 205 310 201 310 H 171 Q 167 310 167 306 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 310,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#1C1D21"
+           },
+           {
+            "offset": 0.75,
+            "color": "#34373E"
+           },
+           {
+            "offset": 0.92,
+            "color": "#41444C"
+           },
+           {
+            "offset": 1,
+            "color": "#2A2C31"
+           }
+          ]
+         },
+         "stroke": {
+          "color": "#121316",
+          "width": 1
+         }
+        },
+        {
+         "id": "sheenDs4",
+         "type": "path",
+         "d": "M 173 240 V 298",
+         "stroke": {
+          "color": "rgba(255,255,255,0.10)",
+          "width": 3,
+          "cap": "round"
+         }
+        },
+        {
+         "id": "shadeDs4",
+         "type": "rect",
+         "cx": 186,
+         "cy": 241,
+         "width": 38,
+         "height": 14,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 248,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(0,0,0,0.45)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(0,0,0,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "glowDs4",
+         "type": "rect",
+         "cx": 186,
+         "cy": 302,
+         "width": 18,
+         "height": 3,
+         "radius": 1.5,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyFs4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipFs4",
+       "type": "path",
+       "d": "M 301 308 H 339 V 316 Q 339 320 335 320 H 305 Q 301 320 301 316 Z",
+       "origin": [
+        320,
+        320
+       ],
+       "fill": "#15161A",
+       "shadow": {
+        "color": "rgba(40,30,15,0.40)",
+        "blur": 7,
+        "y": 4
+       }
+      },
+      {
+       "id": "faceFs4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topFs4",
+         "type": "path",
+         "d": "M 301 234 H 339 V 306 Q 339 310 335 310 H 305 Q 301 310 301 306 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 310,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#1C1D21"
+           },
+           {
+            "offset": 0.75,
+            "color": "#34373E"
+           },
+           {
+            "offset": 0.92,
+            "color": "#41444C"
+           },
+           {
+            "offset": 1,
+            "color": "#2A2C31"
+           }
+          ]
+         },
+         "stroke": {
+          "color": "#121316",
+          "width": 1
+         }
+        },
+        {
+         "id": "sheenFs4",
+         "type": "path",
+         "d": "M 307 240 V 298",
+         "stroke": {
+          "color": "rgba(255,255,255,0.10)",
+          "width": 3,
+          "cap": "round"
+         }
+        },
+        {
+         "id": "shadeFs4",
+         "type": "rect",
+         "cx": 320,
+         "cy": 241,
+         "width": 38,
+         "height": 14,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 248,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(0,0,0,0.45)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(0,0,0,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "glowFs4",
+         "type": "rect",
+         "cx": 320,
+         "cy": 302,
+         "width": 18,
+         "height": 3,
+         "radius": 1.5,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyGs4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipGs4",
+       "type": "path",
+       "d": "M 368 308 H 406 V 316 Q 406 320 402 320 H 372 Q 368 320 368 316 Z",
+       "origin": [
+        387,
+        320
+       ],
+       "fill": "#15161A",
+       "shadow": {
+        "color": "rgba(40,30,15,0.40)",
+        "blur": 7,
+        "y": 4
+       }
+      },
+      {
+       "id": "faceGs4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topGs4",
+         "type": "path",
+         "d": "M 368 234 H 406 V 306 Q 406 310 402 310 H 372 Q 368 310 368 306 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 310,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#1C1D21"
+           },
+           {
+            "offset": 0.75,
+            "color": "#34373E"
+           },
+           {
+            "offset": 0.92,
+            "color": "#41444C"
+           },
+           {
+            "offset": 1,
+            "color": "#2A2C31"
+           }
+          ]
+         },
+         "stroke": {
+          "color": "#121316",
+          "width": 1
+         }
+        },
+        {
+         "id": "sheenGs4",
+         "type": "path",
+         "d": "M 374 240 V 298",
+         "stroke": {
+          "color": "rgba(255,255,255,0.10)",
+          "width": 3,
+          "cap": "round"
+         }
+        },
+        {
+         "id": "shadeGs4",
+         "type": "rect",
+         "cx": 387,
+         "cy": 241,
+         "width": 38,
+         "height": 14,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 248,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(0,0,0,0.45)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(0,0,0,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "glowGs4",
+         "type": "rect",
+         "cx": 387,
+         "cy": 302,
+         "width": 18,
+         "height": 3,
+         "radius": 1.5,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "keyAs4",
+     "type": "group",
+     "children": [
+      {
+       "id": "lipAs4",
+       "type": "path",
+       "d": "M 435 308 H 473 V 316 Q 473 320 469 320 H 439 Q 435 320 435 316 Z",
+       "origin": [
+        454,
+        320
+       ],
+       "fill": "#15161A",
+       "shadow": {
+        "color": "rgba(40,30,15,0.40)",
+        "blur": 7,
+        "y": 4
+       }
+      },
+      {
+       "id": "faceAs4",
+       "type": "group",
+       "children": [
+        {
+         "id": "topAs4",
+         "type": "path",
+         "d": "M 435 234 H 473 V 306 Q 473 310 469 310 H 439 Q 435 310 435 306 Z",
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 310,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "#1C1D21"
+           },
+           {
+            "offset": 0.75,
+            "color": "#34373E"
+           },
+           {
+            "offset": 0.92,
+            "color": "#41444C"
+           },
+           {
+            "offset": 1,
+            "color": "#2A2C31"
+           }
+          ]
+         },
+         "stroke": {
+          "color": "#121316",
+          "width": 1
+         }
+        },
+        {
+         "id": "sheenAs4",
+         "type": "path",
+         "d": "M 441 240 V 298",
+         "stroke": {
+          "color": "rgba(255,255,255,0.10)",
+          "width": 3,
+          "cap": "round"
+         }
+        },
+        {
+         "id": "shadeAs4",
+         "type": "rect",
+         "cx": 454,
+         "cy": 241,
+         "width": 38,
+         "height": 14,
+         "opacity": 0,
+         "fill": {
+          "type": "linear",
+          "x1": 0,
+          "y1": 234,
+          "x2": 0,
+          "y2": 248,
+          "stops": [
+           {
+            "offset": 0,
+            "color": "rgba(0,0,0,0.45)"
+           },
+           {
+            "offset": 1,
+            "color": "rgba(0,0,0,0)"
+           }
+          ]
+         }
+        },
+        {
+         "id": "glowAs4",
+         "type": "rect",
+         "cx": 454,
+         "cy": 302,
+         "width": 18,
+         "height": 3,
+         "radius": 1.5,
+         "fill": "#FF6A3D",
+         "opacity": 0,
+         "shadow": {
+          "color": "#FF6A3D",
+          "blur": 6
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wellLip",
+   "type": "path",
+   "d": "M 54 230.5 H 586",
+   "stroke": {
+    "color": "rgba(0,0,0,0.55)",
+    "width": 3,
+    "cap": "round"
+   }
+  }
+ ],
+ "poses": {
+  "knobHeld": {
+   "knobBody.scale": 0.965,
+   "knobHalo.opacity": 0.6,
+   "knobShadow.scale": 0.97
+  },
+  "demoOn": {
+   "demoIcon.d": "M 523 42 L 533 42 L 533 52 L 523 52 Z",
+   "demoIcon.fill": "#FF6A3D",
+   "demoIcon.stroke.color": "#FF6A3D",
+   "demoLabel.fill": "#FF6A3D"
+  }
+ },
+ "clips": {
+  "pressC4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceC4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeC4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowC4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseC4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceC4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeC4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowC4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressCs4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceCs4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 3.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 3
+     }
+    ],
+    "shadeCs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowCs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseCs4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceCs4.y": [
+     {
+      "t": 0,
+      "v": 3
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeCs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowCs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressD4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceD4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeD4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowD4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseD4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceD4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeD4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowD4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressDs4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceDs4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 3.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 3
+     }
+    ],
+    "shadeDs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowDs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseDs4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceDs4.y": [
+     {
+      "t": 0,
+      "v": 3
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeDs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowDs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressE4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceE4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeE4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowE4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseE4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceE4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeE4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowE4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressF4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceF4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeF4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowF4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseF4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceF4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeF4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowF4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressFs4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceFs4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 3.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 3
+     }
+    ],
+    "shadeFs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowFs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseFs4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceFs4.y": [
+     {
+      "t": 0,
+      "v": 3
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeFs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowFs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressG4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceG4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeG4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowG4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseG4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceG4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeG4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowG4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressGs4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceGs4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 3.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 3
+     }
+    ],
+    "shadeGs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowGs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseGs4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceGs4.y": [
+     {
+      "t": 0,
+      "v": 3
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeGs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowGs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressA4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceA4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeA4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowA4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseA4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceA4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeA4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowA4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressAs4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceAs4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 3.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 3
+     }
+    ],
+    "shadeAs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowAs4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseAs4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceAs4.y": [
+     {
+      "t": 0,
+      "v": 3
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeAs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowAs4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressB4": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceB4.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeB4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowB4.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseB4": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceB4.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeB4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowB4.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "pressC5": {
+   "duration": 0.09,
+   "loop": "once",
+   "tracks": {
+    "faceC5.y": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 4.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.09,
+      "v": 4
+     }
+    ],
+    "shadeC5.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ],
+    "glowC5.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 1,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "releaseC5": {
+   "duration": 0.32,
+   "loop": "once",
+   "tracks": {
+    "faceC5.y": [
+     {
+      "t": 0,
+      "v": 4
+     },
+     {
+      "t": 0.09,
+      "v": -1.3,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.2,
+      "v": 0.35
+     },
+     {
+      "t": 0.32,
+      "v": 0
+     }
+    ],
+    "shadeC5.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.12,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "glowC5.opacity": [
+     {
+      "t": 0,
+      "v": 1
+     },
+     {
+      "t": 0.24,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ]
+   }
+  },
+  "sing": {
+   "duration": 1,
+   "loop": "loop",
+   "tracks": {
+    "meterMask.scaleY": 0.68,
+    "powerGlow.opacity": 0.5
+   },
+   "osc": {
+    "meterMask.scaleY": [
+     {
+      "wave": "sine",
+      "amp": 0.05,
+      "freq": 5.3
+     },
+     {
+      "wave": "sine",
+      "amp": 0.03,
+      "freq": 8.7,
+      "phase": 0.3
+     }
+    ],
+    "cone.scale": {
+     "wave": "sine",
+     "amp": 0.006,
+     "freq": 12
+    }
+   }
+  },
+  "fade": {
+   "duration": 0.34,
+   "loop": "once",
+   "tracks": {
+    "meterMask.scaleY": [
+     {
+      "t": 0,
+      "v": 0.68
+     },
+     {
+      "t": 0.34,
+      "v": 0.001,
+      "ease": "outQuad"
+     }
+    ],
+    "powerGlow.opacity": [
+     {
+      "t": 0,
+      "v": 0.5
+     },
+     {
+      "t": 0.34,
+      "v": 0.32
+     }
+    ]
+   }
+  },
+  "thump": {
+   "duration": 0.55,
+   "loop": "once",
+   "tracks": {
+    "cone.scale": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 0.07,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.15,
+      "v": -0.025
+     },
+     {
+      "t": 0.3,
+      "v": 0.008
+     },
+     {
+      "t": 0.55,
+      "v": 0
+     }
+    ],
+    "dustCap.scale": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.05,
+      "v": 0.13,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.17,
+      "v": -0.04
+     },
+     {
+      "t": 0.33,
+      "v": 0.012
+     },
+     {
+      "t": 0.55,
+      "v": 0
+     }
+    ],
+    "ring1.scale": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.55,
+      "v": 0.3,
+      "ease": "outCubic"
+     }
+    ],
+    "ring1.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 0.7,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.55,
+      "v": 0,
+      "ease": "inOutSine"
+     }
+    ],
+    "ring2.scale": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.1,
+      "v": 0
+     },
+     {
+      "t": 0.55,
+      "v": 0.2,
+      "ease": "outCubic"
+     }
+    ],
+    "ring2.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.1,
+      "v": 0
+     },
+     {
+      "t": 0.14,
+      "v": 0.45
+     },
+     {
+      "t": 0.55,
+      "v": 0
+     }
+    ],
+    "meterMask.scaleY": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 0.24,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.32,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "powerGlow.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 0.35
+     },
+     {
+      "t": 0.3,
+      "v": 0
+     }
+    ]
+   }
+  },
+  "tick": {
+   "duration": 0.18,
+   "loop": "once",
+   "tracks": {
+    "knobBody.scale": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": -0.014,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.18,
+      "v": 0,
+      "ease": "outQuad"
+     }
+    ],
+    "tickFlash.opacity": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 0.04,
+      "v": 0.85,
+      "ease": "outQuad"
+     },
+     {
+      "t": 0.18,
+      "v": 0
+     }
+    ]
+   }
+  },
+  "sineLoud": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 154.24 L 224.67 147 L 228.5 140.79 L 232.33 136.02 L 236.17 133.02 L 240 132 L 243.83 133.02 L 247.67 136.02 L 251.5 140.79 L 255.33 147 L 259.17 154.24 L 261.85 159.65 L 264.15 164.35 L 266.83 169.76 L 270.67 177 L 274.5 183.21 L 278.33 187.98 L 282.17 190.98 L 286 192 L 289.83 190.98 L 293.67 187.98 L 297.5 183.21 L 301.33 177 L 305.17 169.76 L 309 162 L 312.83 154.24 L 316.67 147 L 320.5 140.79 L 324.33 136.02 L 328.17 133.02 L 332 132 L 335.83 133.02 L 339.67 136.02 L 343.5 140.79 L 347.33 147 L 351.17 154.24 L 353.85 159.65 L 356.15 164.35 L 358.83 169.76 L 362.67 177 L 366.5 183.21 L 370.33 187.98 L 374.17 190.98 L 378 192 L 381.83 190.98 L 385.67 187.98 L 389.5 183.21 L 393.33 177 L 397.17 169.76 L 401 162 L 404.83 154.24 L 408.67 147 L 412.5 140.79 L 416.33 136.02 L 420.17 133.02 L 424 132 L 427.83 133.02 L 431.67 136.02 L 435.5 140.79 L 439.33 147 L 443.17 154.24 L 445.85 159.65 L 448.15 164.35 L 450.83 169.76 L 454.67 177 L 458.5 183.21 L 462.33 187.98 L 466.17 190.98 L 470 192 L 473.83 190.98 L 477.67 187.98 L 481.5 183.21 L 485.33 177 L 489.17 169.76 L 493 162 L 496.83 154.24 L 500.67 147 L 504.5 140.79 L 508.33 136.02 L 512.17 133.02 L 516 132 L 519.83 133.02 L 523.67 136.02 L 527.5 140.79 L 531.33 147 L 535.17 154.24 L 537.85 159.65 L 540.15 164.35 L 542.83 169.76 L 546.67 177 L 550.5 183.21 L 554.33 187.98 L 558.17 190.98 L 562 192 L 565.83 190.98 L 569.67 187.98 L 573.5 183.21 L 577.33 177 L 581.17 169.76 L 585 162 L 588.83 154.24 L 592.67 147 L 596.5 140.79 L 600.33 136.02 L 604.17 133.02 L 608 132 L 611.83 133.02 L 615.67 136.02 L 619.5 140.79 L 623.33 147 L 627.17 154.24 L 629.85 159.65 L 632.15 164.35 L 634.83 169.76 L 638.67 177 L 642.5 183.21 L 646.33 187.98 L 650.17 190.98 L 654 192 L 657.83 190.98 L 661.67 187.98 L 665.5 183.21 L 669.33 177 L 673.17 169.76 L 677 162 L 680.83 154.24 L 684.67 147 L 688.5 140.79 L 692.33 136.02 L 696.17 133.02 L 700 132 L 703.83 133.02 L 707.67 136.02 L 711.5 140.79 L 715.33 147 L 719.17 154.24 L 721.85 159.65 L 724.15 164.35 L 726.83 169.76 L 730.67 177 L 734.5 183.21 L 738.33 187.98 L 742.17 190.98 L 746 192 L 749.83 190.98 L 753.67 187.98 L 757.5 183.21 L 761.33 177 L 765.17 169.76 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 154.24 L 224.67 147 L 228.5 140.79 L 232.33 136.02 L 236.17 133.02 L 240 132 L 243.83 133.02 L 247.67 136.02 L 251.5 140.79 L 255.33 147 L 259.17 154.24 L 261.85 159.65 L 264.15 164.35 L 266.83 169.76 L 270.67 177 L 274.5 183.21 L 278.33 187.98 L 282.17 190.98 L 286 192 L 289.83 190.98 L 293.67 187.98 L 297.5 183.21 L 301.33 177 L 305.17 169.76 L 309 162 L 312.83 154.24 L 316.67 147 L 320.5 140.79 L 324.33 136.02 L 328.17 133.02 L 332 132 L 335.83 133.02 L 339.67 136.02 L 343.5 140.79 L 347.33 147 L 351.17 154.24 L 353.85 159.65 L 356.15 164.35 L 358.83 169.76 L 362.67 177 L 366.5 183.21 L 370.33 187.98 L 374.17 190.98 L 378 192 L 381.83 190.98 L 385.67 187.98 L 389.5 183.21 L 393.33 177 L 397.17 169.76 L 401 162 L 404.83 154.24 L 408.67 147 L 412.5 140.79 L 416.33 136.02 L 420.17 133.02 L 424 132 L 427.83 133.02 L 431.67 136.02 L 435.5 140.79 L 439.33 147 L 443.17 154.24 L 445.85 159.65 L 448.15 164.35 L 450.83 169.76 L 454.67 177 L 458.5 183.21 L 462.33 187.98 L 466.17 190.98 L 470 192 L 473.83 190.98 L 477.67 187.98 L 481.5 183.21 L 485.33 177 L 489.17 169.76 L 493 162 L 496.83 154.24 L 500.67 147 L 504.5 140.79 L 508.33 136.02 L 512.17 133.02 L 516 132 L 519.83 133.02 L 523.67 136.02 L 527.5 140.79 L 531.33 147 L 535.17 154.24 L 537.85 159.65 L 540.15 164.35 L 542.83 169.76 L 546.67 177 L 550.5 183.21 L 554.33 187.98 L 558.17 190.98 L 562 192 L 565.83 190.98 L 569.67 187.98 L 573.5 183.21 L 577.33 177 L 581.17 169.76 L 585 162 L 588.83 154.24 L 592.67 147 L 596.5 140.79 L 600.33 136.02 L 604.17 133.02 L 608 132 L 611.83 133.02 L 615.67 136.02 L 619.5 140.79 L 623.33 147 L 627.17 154.24 L 629.85 159.65 L 632.15 164.35 L 634.83 169.76 L 638.67 177 L 642.5 183.21 L 646.33 187.98 L 650.17 190.98 L 654 192 L 657.83 190.98 L 661.67 187.98 L 665.5 183.21 L 669.33 177 L 673.17 169.76 L 677 162 L 680.83 154.24 L 684.67 147 L 688.5 140.79 L 692.33 136.02 L 696.17 133.02 L 700 132 L 703.83 133.02 L 707.67 136.02 L 711.5 140.79 L 715.33 147 L 719.17 154.24 L 721.85 159.65 L 724.15 164.35 L 726.83 169.76 L 730.67 177 L 734.5 183.21 L 738.33 187.98 L 742.17 190.98 L 746 192 L 749.83 190.98 L 753.67 187.98 L 757.5 183.21 L 761.33 177 L 765.17 169.76 L 769 162",
+    "waveGlow.opacity": 0.32
+   }
+  },
+  "sineQuiet": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 159.67 L 224.67 157.5 L 228.5 155.64 L 232.33 154.21 L 236.17 153.31 L 240 153 L 243.83 153.31 L 247.67 154.21 L 251.5 155.64 L 255.33 157.5 L 259.17 159.67 L 261.85 161.29 L 264.15 162.71 L 266.83 164.33 L 270.67 166.5 L 274.5 168.36 L 278.33 169.79 L 282.17 170.69 L 286 171 L 289.83 170.69 L 293.67 169.79 L 297.5 168.36 L 301.33 166.5 L 305.17 164.33 L 309 162 L 312.83 159.67 L 316.67 157.5 L 320.5 155.64 L 324.33 154.21 L 328.17 153.31 L 332 153 L 335.83 153.31 L 339.67 154.21 L 343.5 155.64 L 347.33 157.5 L 351.17 159.67 L 353.85 161.29 L 356.15 162.71 L 358.83 164.33 L 362.67 166.5 L 366.5 168.36 L 370.33 169.79 L 374.17 170.69 L 378 171 L 381.83 170.69 L 385.67 169.79 L 389.5 168.36 L 393.33 166.5 L 397.17 164.33 L 401 162 L 404.83 159.67 L 408.67 157.5 L 412.5 155.64 L 416.33 154.21 L 420.17 153.31 L 424 153 L 427.83 153.31 L 431.67 154.21 L 435.5 155.64 L 439.33 157.5 L 443.17 159.67 L 445.85 161.29 L 448.15 162.71 L 450.83 164.33 L 454.67 166.5 L 458.5 168.36 L 462.33 169.79 L 466.17 170.69 L 470 171 L 473.83 170.69 L 477.67 169.79 L 481.5 168.36 L 485.33 166.5 L 489.17 164.33 L 493 162 L 496.83 159.67 L 500.67 157.5 L 504.5 155.64 L 508.33 154.21 L 512.17 153.31 L 516 153 L 519.83 153.31 L 523.67 154.21 L 527.5 155.64 L 531.33 157.5 L 535.17 159.67 L 537.85 161.29 L 540.15 162.71 L 542.83 164.33 L 546.67 166.5 L 550.5 168.36 L 554.33 169.79 L 558.17 170.69 L 562 171 L 565.83 170.69 L 569.67 169.79 L 573.5 168.36 L 577.33 166.5 L 581.17 164.33 L 585 162 L 588.83 159.67 L 592.67 157.5 L 596.5 155.64 L 600.33 154.21 L 604.17 153.31 L 608 153 L 611.83 153.31 L 615.67 154.21 L 619.5 155.64 L 623.33 157.5 L 627.17 159.67 L 629.85 161.29 L 632.15 162.71 L 634.83 164.33 L 638.67 166.5 L 642.5 168.36 L 646.33 169.79 L 650.17 170.69 L 654 171 L 657.83 170.69 L 661.67 169.79 L 665.5 168.36 L 669.33 166.5 L 673.17 164.33 L 677 162 L 680.83 159.67 L 684.67 157.5 L 688.5 155.64 L 692.33 154.21 L 696.17 153.31 L 700 153 L 703.83 153.31 L 707.67 154.21 L 711.5 155.64 L 715.33 157.5 L 719.17 159.67 L 721.85 161.29 L 724.15 162.71 L 726.83 164.33 L 730.67 166.5 L 734.5 168.36 L 738.33 169.79 L 742.17 170.69 L 746 171 L 749.83 170.69 L 753.67 169.79 L 757.5 168.36 L 761.33 166.5 L 765.17 164.33 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 159.67 L 224.67 157.5 L 228.5 155.64 L 232.33 154.21 L 236.17 153.31 L 240 153 L 243.83 153.31 L 247.67 154.21 L 251.5 155.64 L 255.33 157.5 L 259.17 159.67 L 261.85 161.29 L 264.15 162.71 L 266.83 164.33 L 270.67 166.5 L 274.5 168.36 L 278.33 169.79 L 282.17 170.69 L 286 171 L 289.83 170.69 L 293.67 169.79 L 297.5 168.36 L 301.33 166.5 L 305.17 164.33 L 309 162 L 312.83 159.67 L 316.67 157.5 L 320.5 155.64 L 324.33 154.21 L 328.17 153.31 L 332 153 L 335.83 153.31 L 339.67 154.21 L 343.5 155.64 L 347.33 157.5 L 351.17 159.67 L 353.85 161.29 L 356.15 162.71 L 358.83 164.33 L 362.67 166.5 L 366.5 168.36 L 370.33 169.79 L 374.17 170.69 L 378 171 L 381.83 170.69 L 385.67 169.79 L 389.5 168.36 L 393.33 166.5 L 397.17 164.33 L 401 162 L 404.83 159.67 L 408.67 157.5 L 412.5 155.64 L 416.33 154.21 L 420.17 153.31 L 424 153 L 427.83 153.31 L 431.67 154.21 L 435.5 155.64 L 439.33 157.5 L 443.17 159.67 L 445.85 161.29 L 448.15 162.71 L 450.83 164.33 L 454.67 166.5 L 458.5 168.36 L 462.33 169.79 L 466.17 170.69 L 470 171 L 473.83 170.69 L 477.67 169.79 L 481.5 168.36 L 485.33 166.5 L 489.17 164.33 L 493 162 L 496.83 159.67 L 500.67 157.5 L 504.5 155.64 L 508.33 154.21 L 512.17 153.31 L 516 153 L 519.83 153.31 L 523.67 154.21 L 527.5 155.64 L 531.33 157.5 L 535.17 159.67 L 537.85 161.29 L 540.15 162.71 L 542.83 164.33 L 546.67 166.5 L 550.5 168.36 L 554.33 169.79 L 558.17 170.69 L 562 171 L 565.83 170.69 L 569.67 169.79 L 573.5 168.36 L 577.33 166.5 L 581.17 164.33 L 585 162 L 588.83 159.67 L 592.67 157.5 L 596.5 155.64 L 600.33 154.21 L 604.17 153.31 L 608 153 L 611.83 153.31 L 615.67 154.21 L 619.5 155.64 L 623.33 157.5 L 627.17 159.67 L 629.85 161.29 L 632.15 162.71 L 634.83 164.33 L 638.67 166.5 L 642.5 168.36 L 646.33 169.79 L 650.17 170.69 L 654 171 L 657.83 170.69 L 661.67 169.79 L 665.5 168.36 L 669.33 166.5 L 673.17 164.33 L 677 162 L 680.83 159.67 L 684.67 157.5 L 688.5 155.64 L 692.33 154.21 L 696.17 153.31 L 700 153 L 703.83 153.31 L 707.67 154.21 L 711.5 155.64 L 715.33 157.5 L 719.17 159.67 L 721.85 161.29 L 724.15 162.71 L 726.83 164.33 L 730.67 166.5 L 734.5 168.36 L 738.33 169.79 L 742.17 170.69 L 746 171 L 749.83 170.69 L 753.67 169.79 L 757.5 168.36 L 761.33 166.5 L 765.17 164.33 L 769 162",
+    "waveGlow.opacity": 0.2
+   }
+  },
+  "triLoud": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 157 L 224.67 152 L 228.5 147 L 232.33 142 L 236.17 137 L 240 132 L 243.83 137 L 247.67 142 L 251.5 147 L 255.33 152 L 259.17 157 L 261.85 160.5 L 264.15 163.5 L 266.83 167 L 270.67 172 L 274.5 177 L 278.33 182 L 282.17 187 L 286 192 L 289.83 187 L 293.67 182 L 297.5 177 L 301.33 172 L 305.17 167 L 309 162 L 312.83 157 L 316.67 152 L 320.5 147 L 324.33 142 L 328.17 137 L 332 132 L 335.83 137 L 339.67 142 L 343.5 147 L 347.33 152 L 351.17 157 L 353.85 160.5 L 356.15 163.5 L 358.83 167 L 362.67 172 L 366.5 177 L 370.33 182 L 374.17 187 L 378 192 L 381.83 187 L 385.67 182 L 389.5 177 L 393.33 172 L 397.17 167 L 401 162 L 404.83 157 L 408.67 152 L 412.5 147 L 416.33 142 L 420.17 137 L 424 132 L 427.83 137 L 431.67 142 L 435.5 147 L 439.33 152 L 443.17 157 L 445.85 160.5 L 448.15 163.5 L 450.83 167 L 454.67 172 L 458.5 177 L 462.33 182 L 466.17 187 L 470 192 L 473.83 187 L 477.67 182 L 481.5 177 L 485.33 172 L 489.17 167 L 493 162 L 496.83 157 L 500.67 152 L 504.5 147 L 508.33 142 L 512.17 137 L 516 132 L 519.83 137 L 523.67 142 L 527.5 147 L 531.33 152 L 535.17 157 L 537.85 160.5 L 540.15 163.5 L 542.83 167 L 546.67 172 L 550.5 177 L 554.33 182 L 558.17 187 L 562 192 L 565.83 187 L 569.67 182 L 573.5 177 L 577.33 172 L 581.17 167 L 585 162 L 588.83 157 L 592.67 152 L 596.5 147 L 600.33 142 L 604.17 137 L 608 132 L 611.83 137 L 615.67 142 L 619.5 147 L 623.33 152 L 627.17 157 L 629.85 160.5 L 632.15 163.5 L 634.83 167 L 638.67 172 L 642.5 177 L 646.33 182 L 650.17 187 L 654 192 L 657.83 187 L 661.67 182 L 665.5 177 L 669.33 172 L 673.17 167 L 677 162 L 680.83 157 L 684.67 152 L 688.5 147 L 692.33 142 L 696.17 137 L 700 132 L 703.83 137 L 707.67 142 L 711.5 147 L 715.33 152 L 719.17 157 L 721.85 160.5 L 724.15 163.5 L 726.83 167 L 730.67 172 L 734.5 177 L 738.33 182 L 742.17 187 L 746 192 L 749.83 187 L 753.67 182 L 757.5 177 L 761.33 172 L 765.17 167 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 157 L 224.67 152 L 228.5 147 L 232.33 142 L 236.17 137 L 240 132 L 243.83 137 L 247.67 142 L 251.5 147 L 255.33 152 L 259.17 157 L 261.85 160.5 L 264.15 163.5 L 266.83 167 L 270.67 172 L 274.5 177 L 278.33 182 L 282.17 187 L 286 192 L 289.83 187 L 293.67 182 L 297.5 177 L 301.33 172 L 305.17 167 L 309 162 L 312.83 157 L 316.67 152 L 320.5 147 L 324.33 142 L 328.17 137 L 332 132 L 335.83 137 L 339.67 142 L 343.5 147 L 347.33 152 L 351.17 157 L 353.85 160.5 L 356.15 163.5 L 358.83 167 L 362.67 172 L 366.5 177 L 370.33 182 L 374.17 187 L 378 192 L 381.83 187 L 385.67 182 L 389.5 177 L 393.33 172 L 397.17 167 L 401 162 L 404.83 157 L 408.67 152 L 412.5 147 L 416.33 142 L 420.17 137 L 424 132 L 427.83 137 L 431.67 142 L 435.5 147 L 439.33 152 L 443.17 157 L 445.85 160.5 L 448.15 163.5 L 450.83 167 L 454.67 172 L 458.5 177 L 462.33 182 L 466.17 187 L 470 192 L 473.83 187 L 477.67 182 L 481.5 177 L 485.33 172 L 489.17 167 L 493 162 L 496.83 157 L 500.67 152 L 504.5 147 L 508.33 142 L 512.17 137 L 516 132 L 519.83 137 L 523.67 142 L 527.5 147 L 531.33 152 L 535.17 157 L 537.85 160.5 L 540.15 163.5 L 542.83 167 L 546.67 172 L 550.5 177 L 554.33 182 L 558.17 187 L 562 192 L 565.83 187 L 569.67 182 L 573.5 177 L 577.33 172 L 581.17 167 L 585 162 L 588.83 157 L 592.67 152 L 596.5 147 L 600.33 142 L 604.17 137 L 608 132 L 611.83 137 L 615.67 142 L 619.5 147 L 623.33 152 L 627.17 157 L 629.85 160.5 L 632.15 163.5 L 634.83 167 L 638.67 172 L 642.5 177 L 646.33 182 L 650.17 187 L 654 192 L 657.83 187 L 661.67 182 L 665.5 177 L 669.33 172 L 673.17 167 L 677 162 L 680.83 157 L 684.67 152 L 688.5 147 L 692.33 142 L 696.17 137 L 700 132 L 703.83 137 L 707.67 142 L 711.5 147 L 715.33 152 L 719.17 157 L 721.85 160.5 L 724.15 163.5 L 726.83 167 L 730.67 172 L 734.5 177 L 738.33 182 L 742.17 187 L 746 192 L 749.83 187 L 753.67 182 L 757.5 177 L 761.33 172 L 765.17 167 L 769 162",
+    "waveGlow.opacity": 0.32
+   }
+  },
+  "triQuiet": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 160.5 L 224.67 159 L 228.5 157.5 L 232.33 156 L 236.17 154.5 L 240 153 L 243.83 154.5 L 247.67 156 L 251.5 157.5 L 255.33 159 L 259.17 160.5 L 261.85 161.55 L 264.15 162.45 L 266.83 163.5 L 270.67 165 L 274.5 166.5 L 278.33 168 L 282.17 169.5 L 286 171 L 289.83 169.5 L 293.67 168 L 297.5 166.5 L 301.33 165 L 305.17 163.5 L 309 162 L 312.83 160.5 L 316.67 159 L 320.5 157.5 L 324.33 156 L 328.17 154.5 L 332 153 L 335.83 154.5 L 339.67 156 L 343.5 157.5 L 347.33 159 L 351.17 160.5 L 353.85 161.55 L 356.15 162.45 L 358.83 163.5 L 362.67 165 L 366.5 166.5 L 370.33 168 L 374.17 169.5 L 378 171 L 381.83 169.5 L 385.67 168 L 389.5 166.5 L 393.33 165 L 397.17 163.5 L 401 162 L 404.83 160.5 L 408.67 159 L 412.5 157.5 L 416.33 156 L 420.17 154.5 L 424 153 L 427.83 154.5 L 431.67 156 L 435.5 157.5 L 439.33 159 L 443.17 160.5 L 445.85 161.55 L 448.15 162.45 L 450.83 163.5 L 454.67 165 L 458.5 166.5 L 462.33 168 L 466.17 169.5 L 470 171 L 473.83 169.5 L 477.67 168 L 481.5 166.5 L 485.33 165 L 489.17 163.5 L 493 162 L 496.83 160.5 L 500.67 159 L 504.5 157.5 L 508.33 156 L 512.17 154.5 L 516 153 L 519.83 154.5 L 523.67 156 L 527.5 157.5 L 531.33 159 L 535.17 160.5 L 537.85 161.55 L 540.15 162.45 L 542.83 163.5 L 546.67 165 L 550.5 166.5 L 554.33 168 L 558.17 169.5 L 562 171 L 565.83 169.5 L 569.67 168 L 573.5 166.5 L 577.33 165 L 581.17 163.5 L 585 162 L 588.83 160.5 L 592.67 159 L 596.5 157.5 L 600.33 156 L 604.17 154.5 L 608 153 L 611.83 154.5 L 615.67 156 L 619.5 157.5 L 623.33 159 L 627.17 160.5 L 629.85 161.55 L 632.15 162.45 L 634.83 163.5 L 638.67 165 L 642.5 166.5 L 646.33 168 L 650.17 169.5 L 654 171 L 657.83 169.5 L 661.67 168 L 665.5 166.5 L 669.33 165 L 673.17 163.5 L 677 162 L 680.83 160.5 L 684.67 159 L 688.5 157.5 L 692.33 156 L 696.17 154.5 L 700 153 L 703.83 154.5 L 707.67 156 L 711.5 157.5 L 715.33 159 L 719.17 160.5 L 721.85 161.55 L 724.15 162.45 L 726.83 163.5 L 730.67 165 L 734.5 166.5 L 738.33 168 L 742.17 169.5 L 746 171 L 749.83 169.5 L 753.67 168 L 757.5 166.5 L 761.33 165 L 765.17 163.5 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 160.5 L 224.67 159 L 228.5 157.5 L 232.33 156 L 236.17 154.5 L 240 153 L 243.83 154.5 L 247.67 156 L 251.5 157.5 L 255.33 159 L 259.17 160.5 L 261.85 161.55 L 264.15 162.45 L 266.83 163.5 L 270.67 165 L 274.5 166.5 L 278.33 168 L 282.17 169.5 L 286 171 L 289.83 169.5 L 293.67 168 L 297.5 166.5 L 301.33 165 L 305.17 163.5 L 309 162 L 312.83 160.5 L 316.67 159 L 320.5 157.5 L 324.33 156 L 328.17 154.5 L 332 153 L 335.83 154.5 L 339.67 156 L 343.5 157.5 L 347.33 159 L 351.17 160.5 L 353.85 161.55 L 356.15 162.45 L 358.83 163.5 L 362.67 165 L 366.5 166.5 L 370.33 168 L 374.17 169.5 L 378 171 L 381.83 169.5 L 385.67 168 L 389.5 166.5 L 393.33 165 L 397.17 163.5 L 401 162 L 404.83 160.5 L 408.67 159 L 412.5 157.5 L 416.33 156 L 420.17 154.5 L 424 153 L 427.83 154.5 L 431.67 156 L 435.5 157.5 L 439.33 159 L 443.17 160.5 L 445.85 161.55 L 448.15 162.45 L 450.83 163.5 L 454.67 165 L 458.5 166.5 L 462.33 168 L 466.17 169.5 L 470 171 L 473.83 169.5 L 477.67 168 L 481.5 166.5 L 485.33 165 L 489.17 163.5 L 493 162 L 496.83 160.5 L 500.67 159 L 504.5 157.5 L 508.33 156 L 512.17 154.5 L 516 153 L 519.83 154.5 L 523.67 156 L 527.5 157.5 L 531.33 159 L 535.17 160.5 L 537.85 161.55 L 540.15 162.45 L 542.83 163.5 L 546.67 165 L 550.5 166.5 L 554.33 168 L 558.17 169.5 L 562 171 L 565.83 169.5 L 569.67 168 L 573.5 166.5 L 577.33 165 L 581.17 163.5 L 585 162 L 588.83 160.5 L 592.67 159 L 596.5 157.5 L 600.33 156 L 604.17 154.5 L 608 153 L 611.83 154.5 L 615.67 156 L 619.5 157.5 L 623.33 159 L 627.17 160.5 L 629.85 161.55 L 632.15 162.45 L 634.83 163.5 L 638.67 165 L 642.5 166.5 L 646.33 168 L 650.17 169.5 L 654 171 L 657.83 169.5 L 661.67 168 L 665.5 166.5 L 669.33 165 L 673.17 163.5 L 677 162 L 680.83 160.5 L 684.67 159 L 688.5 157.5 L 692.33 156 L 696.17 154.5 L 700 153 L 703.83 154.5 L 707.67 156 L 711.5 157.5 L 715.33 159 L 719.17 160.5 L 721.85 161.55 L 724.15 162.45 L 726.83 163.5 L 730.67 165 L 734.5 166.5 L 738.33 168 L 742.17 169.5 L 746 171 L 749.83 169.5 L 753.67 168 L 757.5 166.5 L 761.33 165 L 765.17 163.5 L 769 162",
+    "waveGlow.opacity": 0.2
+   }
+  },
+  "sawLoud": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 159.5 L 224.67 157 L 228.5 154.5 L 232.33 152 L 236.17 149.5 L 240 147 L 243.83 144.5 L 247.67 142 L 251.5 139.5 L 255.33 137 L 259.17 134.5 L 261.85 132.75 L 264.15 191.25 L 266.83 189.5 L 270.67 187 L 274.5 184.5 L 278.33 182 L 282.17 179.5 L 286 177 L 289.83 174.5 L 293.67 172 L 297.5 169.5 L 301.33 167 L 305.17 164.5 L 309 162 L 312.83 159.5 L 316.67 157 L 320.5 154.5 L 324.33 152 L 328.17 149.5 L 332 147 L 335.83 144.5 L 339.67 142 L 343.5 139.5 L 347.33 137 L 351.17 134.5 L 353.85 132.75 L 356.15 191.25 L 358.83 189.5 L 362.67 187 L 366.5 184.5 L 370.33 182 L 374.17 179.5 L 378 177 L 381.83 174.5 L 385.67 172 L 389.5 169.5 L 393.33 167 L 397.17 164.5 L 401 162 L 404.83 159.5 L 408.67 157 L 412.5 154.5 L 416.33 152 L 420.17 149.5 L 424 147 L 427.83 144.5 L 431.67 142 L 435.5 139.5 L 439.33 137 L 443.17 134.5 L 445.85 132.75 L 448.15 191.25 L 450.83 189.5 L 454.67 187 L 458.5 184.5 L 462.33 182 L 466.17 179.5 L 470 177 L 473.83 174.5 L 477.67 172 L 481.5 169.5 L 485.33 167 L 489.17 164.5 L 493 162 L 496.83 159.5 L 500.67 157 L 504.5 154.5 L 508.33 152 L 512.17 149.5 L 516 147 L 519.83 144.5 L 523.67 142 L 527.5 139.5 L 531.33 137 L 535.17 134.5 L 537.85 132.75 L 540.15 191.25 L 542.83 189.5 L 546.67 187 L 550.5 184.5 L 554.33 182 L 558.17 179.5 L 562 177 L 565.83 174.5 L 569.67 172 L 573.5 169.5 L 577.33 167 L 581.17 164.5 L 585 162 L 588.83 159.5 L 592.67 157 L 596.5 154.5 L 600.33 152 L 604.17 149.5 L 608 147 L 611.83 144.5 L 615.67 142 L 619.5 139.5 L 623.33 137 L 627.17 134.5 L 629.85 132.75 L 632.15 191.25 L 634.83 189.5 L 638.67 187 L 642.5 184.5 L 646.33 182 L 650.17 179.5 L 654 177 L 657.83 174.5 L 661.67 172 L 665.5 169.5 L 669.33 167 L 673.17 164.5 L 677 162 L 680.83 159.5 L 684.67 157 L 688.5 154.5 L 692.33 152 L 696.17 149.5 L 700 147 L 703.83 144.5 L 707.67 142 L 711.5 139.5 L 715.33 137 L 719.17 134.5 L 721.85 132.75 L 724.15 191.25 L 726.83 189.5 L 730.67 187 L 734.5 184.5 L 738.33 182 L 742.17 179.5 L 746 177 L 749.83 174.5 L 753.67 172 L 757.5 169.5 L 761.33 167 L 765.17 164.5 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 159.5 L 224.67 157 L 228.5 154.5 L 232.33 152 L 236.17 149.5 L 240 147 L 243.83 144.5 L 247.67 142 L 251.5 139.5 L 255.33 137 L 259.17 134.5 L 261.85 132.75 L 264.15 191.25 L 266.83 189.5 L 270.67 187 L 274.5 184.5 L 278.33 182 L 282.17 179.5 L 286 177 L 289.83 174.5 L 293.67 172 L 297.5 169.5 L 301.33 167 L 305.17 164.5 L 309 162 L 312.83 159.5 L 316.67 157 L 320.5 154.5 L 324.33 152 L 328.17 149.5 L 332 147 L 335.83 144.5 L 339.67 142 L 343.5 139.5 L 347.33 137 L 351.17 134.5 L 353.85 132.75 L 356.15 191.25 L 358.83 189.5 L 362.67 187 L 366.5 184.5 L 370.33 182 L 374.17 179.5 L 378 177 L 381.83 174.5 L 385.67 172 L 389.5 169.5 L 393.33 167 L 397.17 164.5 L 401 162 L 404.83 159.5 L 408.67 157 L 412.5 154.5 L 416.33 152 L 420.17 149.5 L 424 147 L 427.83 144.5 L 431.67 142 L 435.5 139.5 L 439.33 137 L 443.17 134.5 L 445.85 132.75 L 448.15 191.25 L 450.83 189.5 L 454.67 187 L 458.5 184.5 L 462.33 182 L 466.17 179.5 L 470 177 L 473.83 174.5 L 477.67 172 L 481.5 169.5 L 485.33 167 L 489.17 164.5 L 493 162 L 496.83 159.5 L 500.67 157 L 504.5 154.5 L 508.33 152 L 512.17 149.5 L 516 147 L 519.83 144.5 L 523.67 142 L 527.5 139.5 L 531.33 137 L 535.17 134.5 L 537.85 132.75 L 540.15 191.25 L 542.83 189.5 L 546.67 187 L 550.5 184.5 L 554.33 182 L 558.17 179.5 L 562 177 L 565.83 174.5 L 569.67 172 L 573.5 169.5 L 577.33 167 L 581.17 164.5 L 585 162 L 588.83 159.5 L 592.67 157 L 596.5 154.5 L 600.33 152 L 604.17 149.5 L 608 147 L 611.83 144.5 L 615.67 142 L 619.5 139.5 L 623.33 137 L 627.17 134.5 L 629.85 132.75 L 632.15 191.25 L 634.83 189.5 L 638.67 187 L 642.5 184.5 L 646.33 182 L 650.17 179.5 L 654 177 L 657.83 174.5 L 661.67 172 L 665.5 169.5 L 669.33 167 L 673.17 164.5 L 677 162 L 680.83 159.5 L 684.67 157 L 688.5 154.5 L 692.33 152 L 696.17 149.5 L 700 147 L 703.83 144.5 L 707.67 142 L 711.5 139.5 L 715.33 137 L 719.17 134.5 L 721.85 132.75 L 724.15 191.25 L 726.83 189.5 L 730.67 187 L 734.5 184.5 L 738.33 182 L 742.17 179.5 L 746 177 L 749.83 174.5 L 753.67 172 L 757.5 169.5 L 761.33 167 L 765.17 164.5 L 769 162",
+    "waveGlow.opacity": 0.32
+   }
+  },
+  "sawQuiet": {
+   "duration": 0.05,
+   "loop": "once",
+   "tracks": {
+    "waveLine.d": "M 217 162 L 220.83 161.25 L 224.67 160.5 L 228.5 159.75 L 232.33 159 L 236.17 158.25 L 240 157.5 L 243.83 156.75 L 247.67 156 L 251.5 155.25 L 255.33 154.5 L 259.17 153.75 L 261.85 153.22 L 264.15 170.78 L 266.83 170.25 L 270.67 169.5 L 274.5 168.75 L 278.33 168 L 282.17 167.25 L 286 166.5 L 289.83 165.75 L 293.67 165 L 297.5 164.25 L 301.33 163.5 L 305.17 162.75 L 309 162 L 312.83 161.25 L 316.67 160.5 L 320.5 159.75 L 324.33 159 L 328.17 158.25 L 332 157.5 L 335.83 156.75 L 339.67 156 L 343.5 155.25 L 347.33 154.5 L 351.17 153.75 L 353.85 153.22 L 356.15 170.78 L 358.83 170.25 L 362.67 169.5 L 366.5 168.75 L 370.33 168 L 374.17 167.25 L 378 166.5 L 381.83 165.75 L 385.67 165 L 389.5 164.25 L 393.33 163.5 L 397.17 162.75 L 401 162 L 404.83 161.25 L 408.67 160.5 L 412.5 159.75 L 416.33 159 L 420.17 158.25 L 424 157.5 L 427.83 156.75 L 431.67 156 L 435.5 155.25 L 439.33 154.5 L 443.17 153.75 L 445.85 153.22 L 448.15 170.78 L 450.83 170.25 L 454.67 169.5 L 458.5 168.75 L 462.33 168 L 466.17 167.25 L 470 166.5 L 473.83 165.75 L 477.67 165 L 481.5 164.25 L 485.33 163.5 L 489.17 162.75 L 493 162 L 496.83 161.25 L 500.67 160.5 L 504.5 159.75 L 508.33 159 L 512.17 158.25 L 516 157.5 L 519.83 156.75 L 523.67 156 L 527.5 155.25 L 531.33 154.5 L 535.17 153.75 L 537.85 153.22 L 540.15 170.78 L 542.83 170.25 L 546.67 169.5 L 550.5 168.75 L 554.33 168 L 558.17 167.25 L 562 166.5 L 565.83 165.75 L 569.67 165 L 573.5 164.25 L 577.33 163.5 L 581.17 162.75 L 585 162 L 588.83 161.25 L 592.67 160.5 L 596.5 159.75 L 600.33 159 L 604.17 158.25 L 608 157.5 L 611.83 156.75 L 615.67 156 L 619.5 155.25 L 623.33 154.5 L 627.17 153.75 L 629.85 153.22 L 632.15 170.78 L 634.83 170.25 L 638.67 169.5 L 642.5 168.75 L 646.33 168 L 650.17 167.25 L 654 166.5 L 657.83 165.75 L 661.67 165 L 665.5 164.25 L 669.33 163.5 L 673.17 162.75 L 677 162 L 680.83 161.25 L 684.67 160.5 L 688.5 159.75 L 692.33 159 L 696.17 158.25 L 700 157.5 L 703.83 156.75 L 707.67 156 L 711.5 155.25 L 715.33 154.5 L 719.17 153.75 L 721.85 153.22 L 724.15 170.78 L 726.83 170.25 L 730.67 169.5 L 734.5 168.75 L 738.33 168 L 742.17 167.25 L 746 166.5 L 749.83 165.75 L 753.67 165 L 757.5 164.25 L 761.33 163.5 L 765.17 162.75 L 769 162",
+    "waveGlow.d": "M 217 162 L 220.83 161.25 L 224.67 160.5 L 228.5 159.75 L 232.33 159 L 236.17 158.25 L 240 157.5 L 243.83 156.75 L 247.67 156 L 251.5 155.25 L 255.33 154.5 L 259.17 153.75 L 261.85 153.22 L 264.15 170.78 L 266.83 170.25 L 270.67 169.5 L 274.5 168.75 L 278.33 168 L 282.17 167.25 L 286 166.5 L 289.83 165.75 L 293.67 165 L 297.5 164.25 L 301.33 163.5 L 305.17 162.75 L 309 162 L 312.83 161.25 L 316.67 160.5 L 320.5 159.75 L 324.33 159 L 328.17 158.25 L 332 157.5 L 335.83 156.75 L 339.67 156 L 343.5 155.25 L 347.33 154.5 L 351.17 153.75 L 353.85 153.22 L 356.15 170.78 L 358.83 170.25 L 362.67 169.5 L 366.5 168.75 L 370.33 168 L 374.17 167.25 L 378 166.5 L 381.83 165.75 L 385.67 165 L 389.5 164.25 L 393.33 163.5 L 397.17 162.75 L 401 162 L 404.83 161.25 L 408.67 160.5 L 412.5 159.75 L 416.33 159 L 420.17 158.25 L 424 157.5 L 427.83 156.75 L 431.67 156 L 435.5 155.25 L 439.33 154.5 L 443.17 153.75 L 445.85 153.22 L 448.15 170.78 L 450.83 170.25 L 454.67 169.5 L 458.5 168.75 L 462.33 168 L 466.17 167.25 L 470 166.5 L 473.83 165.75 L 477.67 165 L 481.5 164.25 L 485.33 163.5 L 489.17 162.75 L 493 162 L 496.83 161.25 L 500.67 160.5 L 504.5 159.75 L 508.33 159 L 512.17 158.25 L 516 157.5 L 519.83 156.75 L 523.67 156 L 527.5 155.25 L 531.33 154.5 L 535.17 153.75 L 537.85 153.22 L 540.15 170.78 L 542.83 170.25 L 546.67 169.5 L 550.5 168.75 L 554.33 168 L 558.17 167.25 L 562 166.5 L 565.83 165.75 L 569.67 165 L 573.5 164.25 L 577.33 163.5 L 581.17 162.75 L 585 162 L 588.83 161.25 L 592.67 160.5 L 596.5 159.75 L 600.33 159 L 604.17 158.25 L 608 157.5 L 611.83 156.75 L 615.67 156 L 619.5 155.25 L 623.33 154.5 L 627.17 153.75 L 629.85 153.22 L 632.15 170.78 L 634.83 170.25 L 638.67 169.5 L 642.5 168.75 L 646.33 168 L 650.17 167.25 L 654 166.5 L 657.83 165.75 L 661.67 165 L 665.5 164.25 L 669.33 163.5 L 673.17 162.75 L 677 162 L 680.83 161.25 L 684.67 160.5 L 688.5 159.75 L 692.33 159 L 696.17 158.25 L 700 157.5 L 703.83 156.75 L 707.67 156 L 711.5 155.25 L 715.33 154.5 L 719.17 153.75 L 721.85 153.22 L 724.15 170.78 L 726.83 170.25 L 730.67 169.5 L 734.5 168.75 L 738.33 168 L 742.17 167.25 L 746 166.5 L 749.83 165.75 L 753.67 165 L 757.5 164.25 L 761.33 163.5 L 765.17 162.75 L 769 162",
+    "waveGlow.opacity": 0.2
+   }
+  }
+ },
+ "machine": {
+  "inputs": {
+   "tone": {
+    "type": "number",
+    "default": 0.2,
+    "min": 0,
+    "max": 1,
+    "smooth": 0.05,
+    "note": "waveform 0 sine .. 0.5 triangle .. 1 saw; the knob sets it in steps of 0.1"
+   },
+   "demo": {
+    "type": "bool",
+    "default": false,
+    "note": "true plays the demo phrase; false stops it (the Demo button toggles it)"
+   },
+   "c4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the C4 key down"
+   },
+   "cs4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the C#4 key down"
+   },
+   "d4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the D4 key down"
+   },
+   "ds4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the D#4 key down"
+   },
+   "e4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the E4 key down"
+   },
+   "f4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the F4 key down"
+   },
+   "fs4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the F#4 key down"
+   },
+   "g4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the G4 key down"
+   },
+   "gs4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the G#4 key down"
+   },
+   "a4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the A4 key down"
+   },
+   "as4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the A#4 key down"
+   },
+   "b4": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the B4 key down"
+   },
+   "c5": {
+    "type": "bool",
+    "default": false,
+    "note": "hold the C5 key down"
+   },
+   "bed": {
+    "type": "bool",
+    "default": false,
+    "note": "internal: the current press started on the keys"
+   },
+   "turning": {
+    "type": "bool",
+    "default": false,
+    "note": "internal: the current press grabbed the knob"
+   },
+   "pa": {
+    "type": "number",
+    "default": 0,
+    "note": "internal: pointer angle around the knob at the last move"
+   },
+   "knobRaw": {
+    "type": "number",
+    "default": 0.2,
+    "note": "internal: unquantised knob position during a drag"
+   },
+   "detent": {
+    "type": "number",
+    "default": 2,
+    "note": "internal: the knob detent (0..10) last set by a drag"
+   },
+   "ticks": {
+    "type": "number",
+    "default": 0,
+    "note": "internal: detent clicks so far (parity drives the tick layer)"
+   },
+   "hits": {
+    "type": "number",
+    "default": 0,
+    "note": "internal: notes struck so far (parity drives the thump layer)"
+   },
+   "lastKey": {
+    "type": "number",
+    "default": -1,
+    "note": "internal: semitone of the last key struck (screen readout)"
+   },
+   "dk": {
+    "type": "number",
+    "default": -1,
+    "note": "internal: the semitone the demo is holding, -1 none"
+   },
+   "demoPress": {
+    "type": "bool",
+    "default": false,
+    "note": "internal: the current press started on the Demo button"
+   }
+  },
+  "layers": [
+   {
+    "name": "C4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressC4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 0,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "C4",
+         "midi": 60,
+         "semitone": 0
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "C4",
+         "midi": 60,
+         "semitone": 0
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseC4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 0) || c4 || dk == 0",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 0) || c4 || dk == 0)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "Cs4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressCs4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 1,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "C#4",
+         "midi": 61,
+         "semitone": 1
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "C#4",
+         "midi": 61,
+         "semitone": 1
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseCs4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 1) || cs4 || dk == 1",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 1) || cs4 || dk == 1)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "D4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressD4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 2,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "D4",
+         "midi": 62,
+         "semitone": 2
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "D4",
+         "midi": 62,
+         "semitone": 2
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseD4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 2) || d4 || dk == 2",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 2) || d4 || dk == 2)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "Ds4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressDs4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 3,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "D#4",
+         "midi": 63,
+         "semitone": 3
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "D#4",
+         "midi": 63,
+         "semitone": 3
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseDs4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 3) || ds4 || dk == 3",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 3) || ds4 || dk == 3)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "E4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressE4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 4,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "E4",
+         "midi": 64,
+         "semitone": 4
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "E4",
+         "midi": 64,
+         "semitone": 4
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseE4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 4) || e4 || dk == 4",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 4) || e4 || dk == 4)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "F4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressF4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 5,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "F4",
+         "midi": 65,
+         "semitone": 5
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "F4",
+         "midi": 65,
+         "semitone": 5
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseF4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 5) || f4 || dk == 5",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 5) || f4 || dk == 5)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "Fs4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressFs4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 6,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "F#4",
+         "midi": 66,
+         "semitone": 6
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "F#4",
+         "midi": 66,
+         "semitone": 6
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseFs4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 6) || fs4 || dk == 6",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 6) || fs4 || dk == 6)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "G4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressG4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 7,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "G4",
+         "midi": 67,
+         "semitone": 7
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "G4",
+         "midi": 67,
+         "semitone": 7
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseG4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 7) || g4 || dk == 7",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 7) || g4 || dk == 7)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "Gs4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressGs4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 8,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "G#4",
+         "midi": 68,
+         "semitone": 8
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "G#4",
+         "midi": 68,
+         "semitone": 8
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseGs4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 8) || gs4 || dk == 8",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 8) || gs4 || dk == 8)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "A4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressA4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 9,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "A4",
+         "midi": 69,
+         "semitone": 9
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "A4",
+         "midi": 69,
+         "semitone": 9
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseA4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 9) || a4 || dk == 9",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 9) || a4 || dk == 9)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "As4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressAs4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 10,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "A#4",
+         "midi": 70,
+         "semitone": 10
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "A#4",
+         "midi": 70,
+         "semitone": 10
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseAs4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 10) || as4 || dk == 10",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 10) || as4 || dk == 10)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "B4",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressB4",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 11,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "B4",
+         "midi": 71,
+         "semitone": 11
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "B4",
+         "midi": 71,
+         "semitone": 11
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseB4"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 11) || b4 || dk == 11",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 11) || b4 || dk == 11)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "C5",
+    "initial": "rest",
+    "states": {
+     "rest": {},
+     "down": {
+      "clip": "pressC5",
+      "onEnter": [
+       {
+        "set": {
+         "lastKey": 12,
+         "hits": "hits + 1"
+        }
+       },
+       {
+        "emit": "noteOn",
+        "data": {
+         "key": "C5",
+         "midi": 72,
+         "semitone": 12
+        }
+       }
+      ],
+      "onExit": [
+       {
+        "emit": "noteOff",
+        "data": {
+         "key": "C5",
+         "midi": 72,
+         "semitone": 12
+        }
+       }
+      ]
+     },
+     "up": {
+      "clip": "releaseC5"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "rest",
+       "up"
+      ],
+      "to": "down",
+      "when": "(pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 12) || c5 || dk == 12",
+      "duration": 0.03
+     },
+     {
+      "from": "down",
+      "to": "up",
+      "when": "!((pointer.down && pointer.present && bed && ((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) == 12) || c5 || dk == 12)",
+      "duration": 0.03
+     },
+     {
+      "from": "up",
+      "to": "rest",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "voice",
+    "initial": "quiet",
+    "states": {
+     "quiet": {},
+     "sounding": {
+      "clip": "sing"
+     },
+     "release": {
+      "clip": "fade"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "quiet",
+       "release"
+      ],
+      "to": "sounding",
+      "when": "is(\"C4\", \"down\") || is(\"Cs4\", \"down\") || is(\"D4\", \"down\") || is(\"Ds4\", \"down\") || is(\"E4\", \"down\") || is(\"F4\", \"down\") || is(\"Fs4\", \"down\") || is(\"G4\", \"down\") || is(\"Gs4\", \"down\") || is(\"A4\", \"down\") || is(\"As4\", \"down\") || is(\"B4\", \"down\") || is(\"C5\", \"down\")",
+      "duration": 0.05
+     },
+     {
+      "from": "sounding",
+      "to": "release",
+      "when": "!(is(\"C4\", \"down\") || is(\"Cs4\", \"down\") || is(\"D4\", \"down\") || is(\"Ds4\", \"down\") || is(\"E4\", \"down\") || is(\"F4\", \"down\") || is(\"Fs4\", \"down\") || is(\"G4\", \"down\") || is(\"Gs4\", \"down\") || is(\"A4\", \"down\") || is(\"As4\", \"down\") || is(\"B4\", \"down\") || is(\"C5\", \"down\"))",
+      "duration": 0.04
+     },
+     {
+      "from": "release",
+      "to": "quiet",
+      "onDone": true,
+      "duration": 0
+     }
+    ]
+   },
+   {
+    "name": "screen",
+    "initial": "quiet",
+    "states": {
+     "quiet": {
+      "blend": {
+       "input": "tone",
+       "clips": [
+        {
+         "clip": "sineQuiet",
+         "at": 0
+        },
+        {
+         "clip": "triQuiet",
+         "at": 0.5
+        },
+        {
+         "clip": "sawQuiet",
+         "at": 1
+        }
+       ]
+      }
+     },
+     "loud": {
+      "blend": {
+       "input": "tone",
+       "clips": [
+        {
+         "clip": "sineLoud",
+         "at": 0
+        },
+        {
+         "clip": "triLoud",
+         "at": 0.5
+        },
+        {
+         "clip": "sawLoud",
+         "at": 1
+        }
+       ]
+      }
+     }
+    },
+    "transitions": [
+     {
+      "from": "quiet",
+      "to": "loud",
+      "when": "is(\"voice\", \"sounding\")",
+      "duration": 0.16,
+      "ease": "outBack"
+     },
+     {
+      "from": "loud",
+      "to": "quiet",
+      "when": "!is(\"voice\", \"sounding\")",
+      "duration": 0.38
+     }
+    ]
+   },
+   {
+    "name": "thump",
+    "mode": "add",
+    "initial": "still",
+    "states": {
+     "still": {},
+     "a": {
+      "clip": "thump"
+     },
+     "b": {
+      "clip": "thump"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "still",
+       "b"
+      ],
+      "to": "a",
+      "when": "hits % 2 == 1",
+      "duration": 0.03
+     },
+     {
+      "from": "a",
+      "to": "b",
+      "when": "hits % 2 == 0",
+      "duration": 0.03
+     }
+    ]
+   },
+   {
+    "name": "knob",
+    "initial": "free",
+    "states": {
+     "free": {
+      "onEnter": [
+       {
+        "set": {
+         "turning": false
+        }
+       }
+      ]
+     },
+     "held": {
+      "pose": "knobHeld"
+     }
+    },
+    "transitions": [
+     {
+      "from": "free",
+      "to": "held",
+      "when": "turning && pointer.down",
+      "duration": 0.08
+     },
+     {
+      "from": "held",
+      "to": "free",
+      "when": "!(turning && pointer.down)",
+      "duration": 0.2
+     }
+    ]
+   },
+   {
+    "name": "tick",
+    "mode": "add",
+    "initial": "still",
+    "states": {
+     "still": {},
+     "a": {
+      "clip": "tick"
+     },
+     "b": {
+      "clip": "tick"
+     }
+    },
+    "transitions": [
+     {
+      "from": [
+       "still",
+       "b"
+      ],
+      "to": "a",
+      "when": "ticks % 2 == 1",
+      "duration": 0.02
+     },
+     {
+      "from": "a",
+      "to": "b",
+      "when": "ticks % 2 == 0",
+      "duration": 0.02
+     }
+    ]
+   },
+   {
+    "name": "demoLook",
+    "initial": "off",
+    "states": {
+     "off": {},
+     "on": {
+      "pose": "demoOn"
+     }
+    },
+    "transitions": [
+     {
+      "from": "off",
+      "to": "on",
+      "when": "demo",
+      "duration": 0.16
+     },
+     {
+      "from": "on",
+      "to": "off",
+      "when": "!demo",
+      "duration": 0.22
+     }
+    ]
+   },
+   {
+    "name": "demo",
+    "initial": "off",
+    "states": {
+     "off": {},
+     "count": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       },
+       {
+        "emit": "demoStarted"
+       }
+      ]
+     },
+     "stop": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1,
+         "demo": false
+        }
+       },
+       {
+        "emit": "demoStopped"
+       }
+      ]
+     },
+     "n0": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 7
+        }
+       }
+      ]
+     },
+     "g0": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n1": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 9
+        }
+       }
+      ]
+     },
+     "g1": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n2": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 12
+        }
+       }
+      ]
+     },
+     "g2": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n3": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 9
+        }
+       }
+      ]
+     },
+     "g3": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n4": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 7
+        }
+       }
+      ]
+     },
+     "g4": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n5": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 4
+        }
+       }
+      ]
+     },
+     "g5": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n6": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 3
+        }
+       }
+      ]
+     },
+     "g6": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n7": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 4
+        }
+       }
+      ]
+     },
+     "g7": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n8": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 2
+        }
+       }
+      ]
+     },
+     "g8": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n9": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 0
+        }
+       }
+      ]
+     },
+     "g9": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n10": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 2
+        }
+       }
+      ]
+     },
+     "g10": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n11": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 4
+        }
+       }
+      ]
+     },
+     "g11": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n12": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 7
+        }
+       }
+      ]
+     },
+     "g12": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n13": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 10
+        }
+       }
+      ]
+     },
+     "g13": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n14": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 11
+        }
+       }
+      ]
+     },
+     "g14": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     },
+     "n15": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": 12
+        }
+       }
+      ]
+     },
+     "g15": {
+      "onEnter": [
+       {
+        "set": {
+         "dk": -1
+        }
+       }
+      ]
+     }
+    },
+    "transitions": [
+     {
+      "from": "off",
+      "to": "count",
+      "when": "demo",
+      "duration": 0
+     },
+     {
+      "from": [
+       "count",
+       "n0",
+       "g0",
+       "n1",
+       "g1",
+       "n2",
+       "g2",
+       "n3",
+       "g3",
+       "n4",
+       "g4",
+       "n5",
+       "g5",
+       "n6",
+       "g6",
+       "n7",
+       "g7",
+       "n8",
+       "g8",
+       "n9",
+       "g9",
+       "n10",
+       "g10",
+       "n11",
+       "g11",
+       "n12",
+       "g12",
+       "n13",
+       "g13",
+       "n14",
+       "g14",
+       "n15",
+       "g15"
+      ],
+      "to": "stop",
+      "when": "!demo",
+      "duration": 0
+     },
+     {
+      "from": "count",
+      "to": "n0",
+      "after": 0.12,
+      "duration": 0
+     },
+     {
+      "from": "n0",
+      "to": "g0",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g0",
+      "to": "n1",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n1",
+      "to": "g1",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g1",
+      "to": "n2",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n2",
+      "to": "g2",
+      "after": 0.39,
+      "duration": 0
+     },
+     {
+      "from": "g2",
+      "to": "n3",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n3",
+      "to": "g3",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g3",
+      "to": "n4",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n4",
+      "to": "g4",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g4",
+      "to": "n5",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n5",
+      "to": "g5",
+      "after": 0.35,
+      "duration": 0
+     },
+     {
+      "from": "g5",
+      "to": "n6",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n6",
+      "to": "g6",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "g6",
+      "to": "n7",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n7",
+      "to": "g7",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g7",
+      "to": "n8",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n8",
+      "to": "g8",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g8",
+      "to": "n9",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n9",
+      "to": "g9",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g9",
+      "to": "n10",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n10",
+      "to": "g10",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g10",
+      "to": "n11",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n11",
+      "to": "g11",
+      "after": 0.39,
+      "duration": 0
+     },
+     {
+      "from": "g11",
+      "to": "n12",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n12",
+      "to": "g12",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g12",
+      "to": "n13",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n13",
+      "to": "g13",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "g13",
+      "to": "n14",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n14",
+      "to": "g14",
+      "after": 0.17,
+      "duration": 0
+     },
+     {
+      "from": "g14",
+      "to": "n15",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "n15",
+      "to": "g15",
+      "after": 0.61,
+      "duration": 0
+     },
+     {
+      "from": "g15",
+      "to": "stop",
+      "after": 0.05,
+      "duration": 0
+     },
+     {
+      "from": "stop",
+      "to": "off",
+      "after": 0.05,
+      "duration": 0
+     }
+    ]
+   }
+  ],
+  "listeners": [
+   {
+    "on": "pointerdown",
+    "do": [
+     {
+      "set": {
+       "bed": "((pointer.x >= 53.5 && pointer.x < 589.5 && pointer.y >= 234 && pointer.y <= 376) ? ((pointer.y <= 320 && abs(((pointer.x - 53.5) / 67) - round(((pointer.x - 53.5) / 67))) < 0.28 && (round(((pointer.x - 53.5) / 67)) == 1 || round(((pointer.x - 53.5) / 67)) == 2 || round(((pointer.x - 53.5) / 67)) == 4 || round(((pointer.x - 53.5) / 67)) == 5 || round(((pointer.x - 53.5) / 67)) == 6)) ? (round(((pointer.x - 53.5) / 67)) <= 2 ? 2 * round(((pointer.x - 53.5) / 67)) - 1 : 2 * round(((pointer.x - 53.5) / 67)) - 2) : (2 * floor(((pointer.x - 53.5) / 67)) - (floor(((pointer.x - 53.5) / 67)) >= 3) - (floor(((pointer.x - 53.5) / 67)) >= 7))) : -1) >= 0",
+       "turning": "dist(pointer.x, pointer.y, 532, 150) <= 58",
+       "pa": "deg(atan2(pointer.x - 532, 150 - pointer.y))",
+       "knobRaw": "tone",
+       "detent": "round(tone * 10)",
+       "demoPress": "(abs(pointer.x - 548) <= 44 && abs(pointer.y - 47) <= 16)"
+      }
+     }
+    ]
+   },
+   {
+    "on": "pointermove",
+    "when": "turning && pointer.down && round(clamp(knobRaw + ((deg(atan2(pointer.x - 532, 150 - pointer.y)) - pa + 540) % 360 - 180) / 270, 0, 1) * 10) != detent",
+    "pass": true,
+    "do": [
+     {
+      "set": {
+       "tone": "round(clamp(knobRaw + ((deg(atan2(pointer.x - 532, 150 - pointer.y)) - pa + 540) % 360 - 180) / 270, 0, 1) * 10) / 10",
+       "detent": "round(clamp(knobRaw + ((deg(atan2(pointer.x - 532, 150 - pointer.y)) - pa + 540) % 360 - 180) / 270, 0, 1) * 10)",
+       "ticks": "ticks + 1"
+      }
+     },
+     {
+      "emit": "toneChanged"
+     }
+    ]
+   },
+   {
+    "on": "pointermove",
+    "when": "turning && pointer.down",
+    "do": [
+     {
+      "set": {
+       "knobRaw": "clamp(knobRaw + ((deg(atan2(pointer.x - 532, 150 - pointer.y)) - pa + 540) % 360 - 180) / 270, 0, 1)",
+       "pa": "deg(atan2(pointer.x - 532, 150 - pointer.y))"
+      }
+     }
+    ]
+   },
+   {
+    "on": "click",
+    "target": "demoWell",
+    "do": [
+     {
+      "toggle": "demo"
+     }
+    ]
+   },
+   {
+    "on": "pointerup",
+    "do": [
+     {
+      "set": {
+       "turning": false,
+       "demoPress": false
+      }
+     }
+    ]
+   },
+   {
+    "on": "pointerleave",
+    "do": [
+     {
+      "set": {
+       "bed": false,
+       "turning": false,
+       "demoPress": false
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "bindings": [
+  {
+   "target": "knobKnurl.rotation",
+   "expr": "-135 + 270 * tone",
+   "mode": "set",
+   "spring": {
+    "stiffness": 520,
+    "damping": 30
+   }
+  },
+  {
+   "target": "knobTurn.rotation",
+   "expr": "-135 + 270 * tone",
+   "mode": "set",
+   "spring": {
+    "stiffness": 520,
+    "damping": 30
+   }
+  },
+  {
+   "target": "led0.opacity",
+   "expr": "smoothstep(-0.06, -0.01, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led1.opacity",
+   "expr": "smoothstep(0.04, 0.09, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led2.opacity",
+   "expr": "smoothstep(0.14, 0.19, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led3.opacity",
+   "expr": "smoothstep(0.24, 0.29, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led4.opacity",
+   "expr": "smoothstep(0.34, 0.39, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led5.opacity",
+   "expr": "smoothstep(0.44, 0.49, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led6.opacity",
+   "expr": "smoothstep(0.54, 0.59, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led7.opacity",
+   "expr": "smoothstep(0.64, 0.69, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led8.opacity",
+   "expr": "smoothstep(0.74, 0.79, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led9.opacity",
+   "expr": "smoothstep(0.84, 0.89, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "led10.opacity",
+   "expr": "smoothstep(0.94, 0.99, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "waveAmp.scaleX",
+   "expr": "pow(2, -max(lastKey, 0) / 24)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.08
+   }
+  },
+  {
+   "target": "nameSine.opacity",
+   "expr": "1 - smoothstep(0.205, 0.245, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "nameTri.opacity",
+   "expr": "smoothstep(0.255, 0.295, tone) * (1 - smoothstep(0.705, 0.745, tone))",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "nameSaw.opacity",
+   "expr": "smoothstep(0.755, 0.795, tone)",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.06
+   }
+  },
+  {
+   "target": "noteNone.opacity",
+   "expr": "lastKey < 0 ? 0.45 : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteC4.opacity",
+   "expr": "lastKey == 0 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteCs4.opacity",
+   "expr": "lastKey == 1 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteD4.opacity",
+   "expr": "lastKey == 2 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteDs4.opacity",
+   "expr": "lastKey == 3 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteE4.opacity",
+   "expr": "lastKey == 4 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteF4.opacity",
+   "expr": "lastKey == 5 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteFs4.opacity",
+   "expr": "lastKey == 6 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteG4.opacity",
+   "expr": "lastKey == 7 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteGs4.opacity",
+   "expr": "lastKey == 8 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteA4.opacity",
+   "expr": "lastKey == 9 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteAs4.opacity",
+   "expr": "lastKey == 10 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteB4.opacity",
+   "expr": "lastKey == 11 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "noteC5.opacity",
+   "expr": "lastKey == 12 ? (is(\"voice\", \"quiet\") ? 0.45 : 1) : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.04
+   }
+  },
+  {
+   "target": "demoFace.y",
+   "expr": "demoPress && pointer.down ? 2.5 : 0",
+   "mode": "set",
+   "spring": {
+    "smooth": 0.025
+   }
+  }
+ ],
+ "fonts": {"ui":{"data":"AAEAAAAIAIAAAwAAY21hcAXnBxQAAACMAAABBGdseWYBCbTMAAABkAAACiRoZWFk/5FlgQAAC7QAAAA2aGhlYQ+2BtcAAAvsAAAAJGhtdHiQpR8ZAAAMEAAAAUBrZXJu/3YBsAAADVAAAAE+bG9jYZ2foNkAAA6QAAAAzG1heHAAaQBJAAAPXAAAACAAAAACAAAAAwAAABQAAwABAAAAFAAEAPAAAAA4ACAABAAYACAAIwAtADQANQA4AEEAQgBDAEQARQBGAEcASABJAEsATABNAE4ATwBQAFIAUwBUAFUAVwBZ//8AAAAgACMALQA0ADUAOABBAEIAQwBEAEUARgBHAEgASQBLAEwATQBOAE8AUABSAFMAVABVAFcAWf///+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/h/+H/4f/hAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACADYAAARRBZkAPgBCAAABAyMiJjU0NjcTIwMOASsBEyMiJjU0Nj8BMxMjNz4BOwETPgE7AQMzEzMyFhUUBwMzBw4BKwEDMzIWFRQGDwElMxMjAxZUURcgAQFH90cILR1PVZIXGgEBCMxB6A0FJCeeSAYrHlBU91RPGSEBSdQNBSUmikGzGBoBAQn9nPdB9wGn/lkiGwQHBQFa/p0lHwGnFxwFDAY5AUZKHRwBZh4i/loBph4YCAX+nUsdG/66Fx0FCwY5gwFGAAEAZAIMAlICowADAAATIRUhZAHu/hICo5cAAgAoAAAEYAWZABAAFgAAATMVFAYrAREjESEiJi8BATMDNDY3ASEDh9kTFLKd/YUUHQQSArmmnQMF/fcCAQIFZhAW/ocBeRcRWwOd/rsaPCD9OwAAAQBs//AD/gWZAC4AAAEUBiMhAzYzMh4CFRQOAiMiLgInNzYzMh4CMzI+AjU0LgIjIgYHJxMhA9IwOf4+QnBfcKt0O1CLvG0/dGRWITYSHhMzSGFDS3hVLidPdk82dD5wdAKnBUsmMf6IGEJ0nl1yuINGGSo2HkwaHyYfMFl8TUNsTCoSFCECngAAAwBg//AEJgWpAB8AMwBHAAAFIi4CNTQ2Ny4BNTQ+AjMyHgIVFAYHHgEVFA4CJzI+AjU0LgIjIg4CFRQeAhMyPgI1NC4CIyIOAhUUHgICQ2uygEaQhnFzPnKfYmGgcj50cIaQR3+ya0ZvTSkxU2w7O2xTMSlNb0ZGYz4cIUFhQEBhQSEcPmMQOWqXXoqzJiqndE+KZjo6ZopPdKcqJrOKXpdqOY4nR2M8SmlCHx9CaUo8Y0cnArArR1wxMlhCJiZCWDIxXEcrAAACAAoAAAVJBZkADQAVAAAhIyImJwMhAw4BKwEBMwEhAyYnDgEHBUmWGiAIhv19hgciGZYCPcX+kgIX4RYVCxUKGhQBWv6mEhwFmfx7Akc2USlFGgADAK4AAASgBZkAFAAfACoAADMRITIeAhUUDgIHHgEVFA4CIwERITI+AjU0JiMlITI+AjU0JiMhrgHJhL97OyFDZUSdoEOBu3j+xwE2U3dNJJ2f/ssBAFJ4TyaYoP75BZk0YItXNWJUQhUfpIZblmw7Ao3+DSZFXzlvgYokQFs2fnYAAQBa//AFCQWpAC4AAAEyHwEOASMiLgECNTQSNiQzMhYXBw4BIyIuBCMiDgIVFB4CMzI+Ajc2BKAQDUxY+7Gb/LJiab4BCaCe5Vk/BxIRDR0oNkpiQHO/ik1NhbZpQGZXSyYRASgNU2Zya8EBDqKiAQ7Ca2JUWQoNExwgHBNPktKChtKRTA8gMSIPAAACAK4AAAWIBZkADAAZAAABFAIGBCMhESEyBBYSBzQuAiMhESEyPgIFiGa6/vye/egCGJ4BBLpmx0iEvHP+qwFVc7yESALMof74vGcFmWe9/vihhNCQTPuhTI/QAAEArgAABCEFmQALAAABFSERIRUhESEVIREEIf1QAi390wKw/I0FmZ7+JJj+F54FmQAAAQCuAAAEIQWZAAkAAAEVIREhFSERIxEEIf1QAkz9tMMFmZ7+C579mAWZAAABAFr/8AVABakANAAAJTI+AjcRIyImPQEhEQ4DIyIkJgI1NBI2JDMyHgIXBwYjIicuAyMiDgIVFB4CAy06YVZMJt4TFwG4NnWFmFmc/vy8aWe/AQ+oVZJ9ai43ERsQExk+WXlTecSKSk2MwI0LFh8UATwWEG792ic6JxNrwQEOoqQBDsFqGS9DKlgbCw4oJRpPk9GCiNWUTgAAAQCuAAAFOAWZAAsAACEjESERIxEzESERMwU4w/z8w8MDBMMCjP10BZn9gQJ/AAEA0gAAAZQFmQADAAAhIxEzAZTCwgWZAAEAwgAABToFmQAiAAABMzI2NwE+ATsBAQ4BBx4BFwEjIi4CJwEuAysBESMRMwGDSSYtFAHdFikgpf3eFSUVHCoXAjqoExoTEAj+EQsTGSEYWMHBAyUTFwIcGRX9lxcgCgkkG/1ZBgoQCQI5DBEMBf1wBZkAAQCuAAAD3AWZAAUAACUhFSERMwFwAmz80sKjowWZAAABAK4AAAaBBZkAIwAAAR4BFz4BNwE+ATsBESMRNDY3AQYrASInAR4BFREjETMyFhcBA28OFQoKFg4B5Q0cGo+qAgL+FRktHC0Z/goDA6qPGhwNAe8CBhg1GxwzGgNxFwr6ZwQdFTAZ/IAtLQODGjIV++MFmQoX/I4AAAEArgAABTgFmQAWAAABMhYXAS4BNREzESMiJicBHgEVESMRMwESGhkQAz4DAqpiFx8P/MMCAqpkBZkNFPvIGjEXA/f6ZxATBDcZMBT8AwWZAAACAFz/8QXhBakAEwAnAAABFAIGBCMiJCYCNTQSNiQzMgQWEgc0LgIjIg4CFRQeAjMyPgIF4Wa6/vuenv78umZmugEEnp4BBbpmx0iEvHRzvIVISIW8c3S8hEgCzKH+88Jra8IBDaGhAQ3DbGzD/vOhhNKRTk6R0oSE0ZFNTZHRAAIAwgAABH8FmQAOABkAAAERIxEhMh4CFRQOAiMnMzI+AjU0JisBAYPBAaeIyYRBRofIgebmU39WLKmr5gIY/egFmT90pGVkpnhDmixPbkKJmgACAMIAAATlBZkAGAAjAAABESMRITIeAhUUDgIHFhcBIyInAS4BIyczMj4CNTQmKwEBg8EBlYjGgT4wW4NTJBwBoqw1Gf6MESgok8tVgVcsqafUAlb9qgWZN2iTW0yEaUoTFSj9xykCABgVjSlLaD+AggABADr/8APbBakAPQAAAQ4BIyIuAiMiDgIVFB4GFRQOAiMiJic3PgEzMh4CMzI+AjU0LgY1ND4CMzIWFwOMCRQQES1FYUVBZEMiO2F7gXthO0B7s3KL5VE4CBcOFTZRc1NFbEsoO2B7gXtgOztwpWt4xkoEuQ8PIikiIzxRLzxPOCksN1R6WV6lekZlVlwLDy02LSZFYDtBUzgnKTZWgV9Mjm5CTEgAAQAcAAAEfgWZAAcAAAEVIREjESE1BH7+McL+LwWZo/sKBPajAAABAKD/7wUVBZkAGQAAJTI+AjURMxEUDgIjIi4CNREzERQeAgLbWYxhM8FPk9SEhNSUT8EzYY2aPGyWWgNn/Jl81JtYWJvUfANn/Jpalmw9AAEADgAAB+cFmQAoAAATMzIWFwEeARc+ATcBPgE7ATIWFwEWFz4BNwE+ATsBASMBJicOAQcBIw6hGiIGASgIDQYHDgkBUQYjGTgaIQcBTxIOBgoIASkFIxmX/kGu/pULCQUJBf6TrgWZGhT8HBs+IiI/GgPkER0aFPwcNEMhPBoD5BIc+mcERR8pFCUP+7sAAAEACAAABOQFmQAUAAABESMRATMyFhcBHgEXPgE3AT4BOwEC1sH986oaHgsBSBQbCwsaFAFHCR8ZrAI6/cYCOgNfGhP90yM+Hh8+IgItEB0AAQAAAAEaoN+hFq5fDzz1ABkH0AAAAADKk15wAAAAAM3ToeP/RP6TCLkHLQAAAAkAAgAAAAAAAAABAAAHtv5WAAAJAv9E/0MIuQABAAAAAAAAAAAAAAAAAAAAOwQnAC0BggAAAAAA2gAAAJgEiAA2AAAAagAAAEgAAABSAAAAmAAAAIYAAABKAAAAYAAAAGQAAABeArYAZAAAAFgAAP/0AAAAPAAAAMoAAABoAAAAbASIACgEiABsAAAAbAAAAG4EiABgAAAAlAAAAIAAAACAAAAAlAAAAJYAAADuAAAAIgAAAFYFUAAKBQ4ArgVaAFoF4gCuBIoArgRsAK4FvABaBegArgJmANIAAAA8BVIAwgQEAK4HMACuBegArgY8AFwExgDCAAAAXAUIAMIEJAA6BJwAHAW0AKAAAAAIB/YADgAAAA4E6gAIAFYAjv/sAFoAngAAACYAXACYAEoASABKABoAMgCSAIL/yACYAKYAkgCSAEgAkgBIAJIAPgAsAHoAEgAOABwADgBGACwA5gBYAHQARgDEAAoASv/wAAAAAQAAAToAAQAyAMAABQBsAA4AIv/MAA4ANf9MAA4AOP/gAA4AOv9gACIADv/MACIAJP/WACIAKP/WACIAMP/WACIANf98ACIANv/IACIAOP+sACIAOv9cACQADv9qACUAIv/WACUANf+eACUAOv+wACcAIv98ACwADv/CACwAJP/iACwAKP/iACwAMP/iAC0ADv86AC0AJP+wAC0AKP+wAC0AMP+wAC0ANf9UAC0AOP9oAC0AOv8sADAAIv/WADAANf+eADAAOv+wADEAIv92ADMAJP/SADMAKP/SADMAMP/SADMANf/MADMANv/WADUADv9MADUAIv98ADUAJP+eADUAKP+eADUAMP+eADYAIv/IADgADv/gADgAIv+iADoADv9gADoAIv9cADoAJP+wADoAKP+wADoAMP+wAAAAAAAAAAAAAAAAAGQAZABkAGQAZABkAGQAZABkAGQAcQBxAHEAcQBxAHEAcQCbAOAA4ADgAUQBRAFEAUQBRAFEAUQBRAFEAW4BrwH1AiMCPAJSAp8CtgLCAsIC/AMMA0kDcgOyA9sD2wQUBGcEegSiBKIE6gTqBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIFEgUSBRIAAQAAAGUASAADAAAAAAABAAAAAAAAAAAAAAAAAAAAAA=="}}
+}

@@ -1,0 +1,67 @@
+{
+  "seed": 1,
+  "until": 2.2,
+  "steps": [
+    {
+      "at": 0.2,
+      "expect": {
+        "states": {
+          "move": "off"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 0.3,
+      "set": {
+        "playing": true
+      }
+    },
+    {
+      "at": 0.36,
+      "expect": {
+        "states": {
+          "move": "turnOn"
+        },
+        "events": [
+          "play"
+        ]
+      }
+    },
+    {
+      "at": 1,
+      "expect": {
+        "states": {
+          "move": "on"
+        },
+        "settled": true
+      }
+    },
+    {
+      "at": 1.1,
+      "fire": "press"
+    },
+    {
+      "at": 1.16,
+      "expect": {
+        "states": {
+          "move": "turnOff"
+        },
+        "values": {
+          "playing": {
+            "eq": 0
+          }
+        }
+      }
+    },
+    {
+      "at": 2,
+      "expect": {
+        "states": {
+          "move": "off"
+        },
+        "settled": true
+      }
+    }
+  ]
+}

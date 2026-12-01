@@ -121,7 +121,7 @@ interface Piece {
   /** What a finger does, where it differs from the mouse (checked with a touch-screen browser). */
   touchHint?: string;
   pointer: "window" | "canvas";
-  walkthrough?: string;
+  walkthrough?: { path: string; label: string };
   /** "cover" for a scene whose floor would otherwise stop short of the 16:9 box's edges. */
   fit?: "contain" | "cover";
   controls: Control[];
@@ -132,11 +132,63 @@ const bump = (input: string, count: number, step = 1) => (p: WispPlayer) => {
   p.set(input, (((v + step) % count) + count) % count);
 };
 const randomInt = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const moodLabels = ["Awful", "Low", "Okay", "Good", "Great"];
 
 const PIECES: Piece[] = [
   {
+    slug: "aquarium", src: "examples/aquarium/aquarium.wisp.json", w: 720, h: 480,
+    layout: "feature", bg: "#102a37", pointer: "canvas",
+    ask: "A planted aquarium you can feed",
+    blurb: "Feed a planted tank, startle the school, then switch on the night lamp.",
+    hint: "Move your pointer to draw fish near. Click the water to feed them or a fish to startle it.",
+    touchHint: "Tap the water to feed the fish, or tap a fish to startle it.",
+    controls: [
+      { kind: "action", label: "Feed", run: (p) => p.fire("feed") },
+      { kind: "toggle", label: "Night", input: "night" },
+    ],
+  },
+  {
+    slug: "mood", src: "examples/mood/mood-checkin.wisp.json", w: 390, h: 520,
+    layout: "phone", bg: "#f8f5ec", pointer: "window",
+    ask: "A mood check-in with Pip",
+    blurb: "Drag through five moods with Pip, then save for a quiet nod or a confetti hop.",
+    hint: "Drag the thumb or click a mood, then save.",
+    touchHint: "Slide the thumb with your finger or tap a mood, then save.",
+    controls: [
+      { kind: "range", label: "Mood", input: "mood", min: 0, max: 4, step: 0.05, format: (v) => moodLabels[v]! },
+      { kind: "action", label: "Save mood", run: (p) => p.fire("save") },
+    ],
+  },
+  {
+    slug: "icons", src: "examples/icons/icon-set.wisp.json", w: 552, h: 428,
+    layout: "wide", bg: "#F7F6F2", pointer: "canvas",
+    ask: "A set of line icons that react",
+    blurb: "Twelve line icons preview their moves on hover and play them on press. Toggles hold their new state until you press again.",
+    hint: "Hover to preview a move. Click to play it, or click a toggle again to reset it.",
+    touchHint: "Tap an icon to play its move. Tap a toggle again to reset it.",
+    controls: [
+      { kind: "action", label: "Ring bell", run: (p) => p.fire("bell") },
+      { kind: "action", label: "Bookmark", run: (p) => p.fire("bookmark") },
+      { kind: "action", label: "Switch theme", run: (p) => p.fire("theme") },
+    ],
+  },
+  {
+    slug: "synth", src: "examples/synth/synth.wisp.json", w: 640, h: 420,
+    layout: "wide", bg: "#D5DCE2", pointer: "canvas",
+    walkthrough: { path: "examples/synth/play.html", label: "Play it with sound" },
+    ask: "A pocket synth you can play",
+    blurb: "Play thirteen keys and turn the tone knob to morph the scope from sine to triangle to saw.",
+    hint: "Press or slide across the keys. Drag around the knob to turn it.",
+    touchHint: "Tap or slide across the keys. Drag around the knob to turn it.",
+    controls: [
+      { kind: "range", label: "Tone", input: "tone", min: 0, max: 1, step: 0.1 },
+      { kind: "toggle", label: "Demo", input: "demo" },
+    ],
+  },
+  {
     slug: "lesson-cast", src: "examples/lesson-cast/lesson-cast.wisp.json", w: 720, h: 480,
-    layout: "feature", bg: "#f5efe5", pointer: "canvas", walkthrough: "lesson-cast.html",
+    layout: "feature", bg: "#f5efe5", pointer: "canvas",
+    walkthrough: { path: "lesson-cast.html", label: "How it was built" },
     ask: "A cast that makes a lesson come alive",
     blurb: "Tillo, Marn and Fenn mouth greetings in three languages. Pick the French one and see how they react.",
     hint: "Click a character card, then try the quiz.", touchHint: "Tap a character card, then try the quiz.",
@@ -271,7 +323,8 @@ function cardShell(cls: string, ask: string, blurb: string, hint: string, links:
 }
 
 function pieceCard(piece: Piece): HTMLElement {
-  const walkthrough = piece.walkthrough ? `<a href="${esc(siteUrl(piece.walkthrough))}">How it was built</a>` : "";
+  const walkthrough = piece.walkthrough
+    ? `<a href="${esc(siteUrl(piece.walkthrough.path))}">${esc(piece.walkthrough.label)}</a>` : "";
   const links = `<span class="tile-links">${walkthrough}<a href="${esc(studioUrl(piece.src))}">Open in Studio</a><a href="${esc(sourceUrl(piece.src))}">Source</a></span>`;
   const card = cardShell(`tile-${piece.layout}`, piece.ask, piece.blurb, hintHtml(piece.hint, piece.touchHint), links, piece.calls);
   card.id = `piece-${piece.slug}`;
@@ -331,7 +384,9 @@ function renderControls(piece: Piece, player: WispPlayer, root: HTMLElement): vo
       input.addEventListener("input", () => { player.set(c.input, input.valueAsNumber); touched(); });
       syncers.set(c.input, (v) => {
         input.value = String(v);
-        out.textContent = c.format ? c.format(Math.round(Number(v))) : String(v);
+        const display = c.format ? c.format(Math.round(Number(v))) : String(v);
+        out.textContent = display;
+        if (c.format) input.setAttribute("aria-valuetext", display);
       });
       label.append(c.label, input, out);
       root.append(label);
@@ -355,7 +410,8 @@ function renderControls(piece: Piece, player: WispPlayer, root: HTMLElement): vo
 async function mountPiece(piece: Piece, card: HTMLElement): Promise<void> {
   const canvas = card.querySelector("canvas")!;
   const player = await load(await fetchDoc(piece.src), canvas, { pointer: piece.pointer, fit: piece.fit ?? "contain", autoplay: false, maxPixelRatio: 2 });
-  register(piece.slug, player, card.querySelector<HTMLElement>(".tile-stage")!);
+  // The controls must still respond when they are visible below an off-screen canvas.
+  register(piece.slug, player, card);
   renderControls(piece, player, card.querySelector<HTMLElement>(".controls")!);
   card.classList.add("ready");
 }
@@ -430,8 +486,8 @@ function buildBento(): void {
   const bento = document.getElementById("bento")!;
   const cards = new Map(PIECES.map((p) => [p.slug, pieceCard(p)]));
   const kit = kitCard();
-  // Rows: cast and mascot full-width, phone screens together, then landscape pieces in pairs.
-  const order = ["lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
+  // Rows: new lead pieces, cast and mascot full-width, then phones and landscapes in pairs.
+  const order = ["aquarium", "mood", "icons", "synth", "lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
   for (const slug of order) {
     const card = slug === "ui-kit" ? kit : cards.get(slug)!;
     bento.append(card);

@@ -1,9 +1,11 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 import { PACKAGE } from "../../site/numbers.ts";
+import type { WispPlayer } from "../../src/player/index.ts";
+import type { WispEvent } from "../../src/core/types.ts";
 
 /**
  * Tests for the STATIC site build (pnpm build:site), served under /wisp/ —
@@ -110,9 +112,35 @@ const SHOTS = "site/out";
 mkdirSync(SHOTS, { recursive: true });
 
 type LandingWindow = Window & {
-  __wisp?: { players: Record<string, { playing: boolean; instance: { value(p: string): unknown; getInput(n: string): unknown } }>; player?: { playing: boolean } };
+  __wisp?: { players: Record<string, WispPlayer>; player?: WispPlayer };
 };
 const playerNames = (page: Page) => page.evaluate(() => Object.keys((window as LandingWindow).__wisp?.players ?? {}));
+const newPieces = [
+  { slug: "aquarium", gallerySlug: "aquarium", doc: "examples/aquarium/aquarium.wisp.json" },
+  { slug: "mood", gallerySlug: "mood-checkin", doc: "examples/mood/mood-checkin.wisp.json" },
+  { slug: "icons", gallerySlug: "icon-set", doc: "examples/icons/icon-set.wisp.json" },
+  { slug: "synth", gallerySlug: "synth", doc: "examples/synth/synth.wisp.json" },
+] as const;
+const singleIcons = ["bell", "bookmark", "copy", "lock", "mail", "mic", "play", "search", "send", "settings", "theme", "trash"]
+  .map((name) => `examples/icons/icons/${name}.wisp.json`);
+
+/** Map a point on a contained Wisp artboard onto its canvas, accounting for letterboxing. */
+async function artboardPoint(canvas: Locator, w: number, h: number, x: number, y: number): Promise<[number, number]> {
+  const box = (await canvas.boundingBox())!;
+  const scale = Math.min(box.width / w, box.height / h);
+  return [box.x + (box.width - w * scale) / 2 + x * scale, box.y + (box.height - h * scale) / 2 + y * scale];
+}
+
+type PieceEvent = Extract<WispEvent, { type: "event" }>;
+async function pieceEvents(page: Page, slug: string): Promise<PieceEvent[]> {
+  const events: PieceEvent[] = [];
+  await page.exposeFunction("recordPieceEvent", (event: PieceEvent) => { events.push(event); });
+  await page.evaluate((name) => {
+    const record = (window as unknown as { recordPieceEvent(event: PieceEvent): void }).recordPieceEvent;
+    (window as LandingWindow).__wisp!.players[name]!.on("event", (e) => { if (e.type === "event") record(e); });
+  }, slug);
+  return events;
+}
 
 /** Scrolls through the page so every lazily created player is created, then back to the top. */
 async function mountEverything(page: Page): Promise<void> {
@@ -157,9 +185,10 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
   for (const slug of ["hero", "lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "kit-like", "kit-toggle", "kit-download", "kit-checkbox", "lamp"]) {
     expect(names, `player ${slug}`).toContain(slug);
   }
+  for (const { slug } of newPieces) expect(names).toContain(slug);
   const canvases = page.locator("canvas");
   const total = await canvases.count();
-  expect(total).toBeGreaterThanOrEqual(14);
+  expect(total).toBeGreaterThanOrEqual(14 + newPieces.length);
   const unpainted: number[] = [];
   for (let i = 0; i < total; i++) {
     await canvases.nth(i).scrollIntoViewIfNeeded();
@@ -210,6 +239,137 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
   await page.goto(studioLinks.find((h) => h.includes("mascot.wisp.json"))!);
   await page.waitForFunction(() => !!(window as WispWindow).__studio?.instance, null, { timeout: 30_000 });
   expect(await page.locator("#doc-meta").textContent()).toContain("mascot");
+});
+
+test("new landing pieces load on approach and play at desktop and phone widths", async ({ page }) => {
+  const problems = watchConsole(page);
+  const fetched = new Set<string>();
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    for (const { doc } of newPieces) if (path.endsWith(`/${doc}`)) fetched.add(doc);
+  });
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto("./");
+  await page.waitForFunction(() => (window as LandingWindow).__wisp?.player?.playing, null, { timeout: 30_000 });
+  expect([...fetched]).toEqual([]);
+
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const { slug, doc } of newPieces) {
+      const card = page.locator(`#piece-${slug}`);
+      const stage = card.locator(".tile-stage");
+      await stage.scrollIntoViewIfNeeded();
+      await expect(card).toHaveClass(/\bready\b/);
+      await expect.poll(() => page.evaluate((name) => (window as LandingWindow).__wisp?.players[name]?.playing, slug)).toBe(true);
+      expect(fetched.has(doc)).toBe(true);
+      expect(await stage.locator("canvas").evaluate(canvasPainted)).toBe(true);
+      await card.screenshot({ path: join(SHOTS, `landing-${slug}-${width}${STATE}.png`), style: ".top { visibility: hidden; }" });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+
+  const state = (slug: string, name: string) => page.evaluate(([s, n]) =>
+    (window as LandingWindow).__wisp!.players[s]!.instance.states()[n], [slug, name] as const);
+  const input = (slug: string, name: string) => page.evaluate(([s, n]) =>
+    (window as LandingWindow).__wisp!.players[s]!.instance.getInput(n), [slug, name] as const);
+
+  const mood = page.locator("#piece-mood");
+  const range = mood.getByRole("slider");
+  await range.fill("3.5");
+  await expect.poll(() => input("mood", "mood")).toBe(3.5);
+  await expect(range).toHaveAttribute("aria-valuetext", "Great");
+  await mood.getByRole("button", { name: "Save mood" }).click();
+  await expect.poll(() => state("mood", "saveFeedback")).toBe("great");
+
+  const aquarium = page.locator("#piece-aquarium");
+  await aquarium.getByRole("button", { name: "Feed" }).click();
+  await expect.poll(() => state("aquarium", "meal")).toBe("drop");
+  const night = aquarium.getByRole("button", { name: "Night" });
+  await night.click();
+  await expect(night).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => state("aquarium", "light")).toBe("night");
+  await night.click();
+  await expect.poll(() => state("aquarium", "light")).toBe("day");
+
+  const icons = page.locator("#piece-icons");
+  const events = await pieceEvents(page, "icons");
+  await icons.getByRole("button", { name: "Ring bell" }).click();
+  await expect.poll(() => events.at(-1)).toMatchObject({ name: "press", source: "bellIcon" });
+  const bookmark = icons.getByRole("button", { name: "Bookmark" });
+  await bookmark.click();
+  await expect.poll(() => events.at(-1)).toMatchObject({ name: "change", source: "bookmarkIcon", data: true });
+  await bookmark.click();
+  await expect.poll(() => events.at(-1)).toMatchObject({ name: "change", source: "bookmarkIcon", data: false });
+  await icons.getByRole("button", { name: "Switch theme" }).click();
+  await expect.poll(() => events.at(-1)).toMatchObject({ name: "change", source: "themeIcon", data: true });
+
+  const synth = page.locator("#piece-synth");
+  await expect(synth.getByRole("link", { name: "Play it with sound" })).toHaveAttribute("href", /\/examples\/synth\/play\.html$/);
+  await synth.getByRole("slider").fill("0.8");
+  await expect.poll(() => input("synth", "tone")).toBe(0.8);
+  const demo = synth.getByRole("button", { name: "Demo" });
+  await demo.click();
+  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => state("synth", "demoLook")).toBe("on");
+  await demo.click();
+  await expect(demo).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => state("synth", "demo")).toBe("off");
+  expect(problems).toEqual([]);
+});
+
+test("line icons on the landing page preview on hover, compress on press and return to rest", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("./");
+  const card = page.locator("#piece-icons");
+  const canvas = card.locator("canvas");
+  await canvas.scrollIntoViewIfNeeded();
+  await expect(card).toHaveClass(/\bready\b/);
+  const [x, y] = await artboardPoint(canvas, 552, 428, 78, 66);
+  const events = await pieceEvents(page, "icons");
+  const value = (path: string) => page.evaluate((name) => Number((window as LandingWindow).__wisp!.players["icons"]!.instance.value(name)), path);
+  const iconScale = () => value("searchIcon/icon.scaleX");
+  const hoverOpacity = () => value("searchIcon/tile.opacity");
+  const pixels = () => canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  const rest = await pixels();
+
+  await page.mouse.move(x, y);
+  await expect.poll(hoverOpacity).toBeGreaterThan(0.5);
+  await canvas.screenshot({ path: join(SHOTS, `landing-icons-hover${STATE}.png`), style: ".top { visibility: hidden; }" });
+  await page.mouse.down();
+  await expect.poll(iconScale).toBeLessThan(0.93);
+  await canvas.screenshot({ path: join(SHOTS, `landing-icons-press${STATE}.png`), style: ".top { visibility: hidden; }" });
+  await page.mouse.up();
+  await expect.poll(() => events.at(-1)).toMatchObject({ name: "press", source: "searchIcon" });
+  await page.mouse.move(6, y);
+  await expect.poll(hoverOpacity).toBeLessThan(0.01);
+  await expect.poll(iconScale).toBeCloseTo(1, 2);
+  await expect.poll(pixels).toBe(rest);
+  expect(problems).toEqual([]);
+});
+
+test("Hum-8 audio demo under /wisp/: a key starts and releases a Web Audio voice with reduced motion", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const stats = { started: 0, stopped: 0 };
+    Object.assign(window, { synthVoices: stats });
+    const start = OscillatorNode.prototype.start;
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.start = function (...args) { start.apply(this, args); stats.started++; };
+    OscillatorNode.prototype.stop = function (...args) { stop.apply(this, args); stats.stopped++; };
+  });
+  const voices = () => page.evaluate(() => (window as unknown as { synthVoices: { started: number; stopped: number } }).synthVoices);
+  await page.goto("examples/synth/play.html");
+  await expect(page.getByRole("heading", { name: "Hum-8" })).toBeVisible();
+  await expect.poll(() => page.locator("#synth").evaluate(canvasPainted)).toBe(true);
+  expect(await voices()).toEqual({ started: 0, stopped: 0 });
+  await page.keyboard.down("a");
+  await expect(page.locator("#log")).toHaveText("C4");
+  await expect.poll(voices).toEqual({ started: 1, stopped: 0 });
+  await page.keyboard.up("a");
+  await expect.poll(voices).toEqual({ started: 1, stopped: 1 });
+  expect(problems).toEqual([]);
 });
 
 test("landing with reduced motion: players start paused and draw a still frame", async ({ page }) => {
@@ -324,6 +484,31 @@ test.describe("landing on a touch screen (390 px, no hover)", () => {
     const kibo = (await page.locator("#hero-canvas").boundingBox())!;
     await page.touchscreen.tap(kibo.x + kibo.width / 2, kibo.y + kibo.height * 0.6);
     await expect.poll(() => events.some((e) => e.startsWith("hero:") && e.includes("poke"))).toBe(true);
+
+    const tapPiece = async (slug: string, w: number, h: number, x: number, y: number) => {
+      const card = page.locator(`#piece-${slug}`);
+      const canvas = card.locator("canvas");
+      await canvas.scrollIntoViewIfNeeded();
+      await expect(card).toHaveClass(/\bready\b/);
+      await expect(card.locator(".for-touch")).toBeVisible();
+      await page.touchscreen.tap(...await artboardPoint(canvas, w, h, x, y));
+    };
+    const state = (slug: string, layer: string) => page.evaluate(([s, n]) =>
+      (window as LandingWindow).__wisp!.players[s]!.instance.states()[n], [slug, layer] as const);
+    await tapPiece("aquarium", 720, 480, 252, 187);
+    await expect.poll(() => state("aquarium", "meal")).toBe("drop");
+    await tapPiece("mood", 390, 520, 61, 430);
+    await expect.poll(() => page.evaluate(() => (window as LandingWindow).__wisp!.players["mood"]!.instance.getInput("mood"))).toBe(0);
+    await tapPiece("mood", 390, 520, 195, 479);
+    await expect.poll(() => state("mood", "saveFeedback")).toBe("awful");
+    const iconCard = page.locator("#piece-icons");
+    await iconCard.locator("canvas").scrollIntoViewIfNeeded();
+    await expect(iconCard).toHaveClass(/\bready\b/);
+    const iconEvents = await pieceEvents(page, "icons");
+    await tapPiece("icons", 552, 428, 78, 202);
+    await expect.poll(() => iconEvents.at(-1)).toMatchObject({ name: "change", source: "bookmarkIcon", data: true });
+    await tapPiece("synth", 640, 420, 548, 47);
+    await expect.poll(() => state("synth", "demoLook")).toBe("on");
 
     // "Tap the scene: the yarn jumps there and Mochi pounces."
     const mochiCard = page.locator("#piece-mochi");
@@ -694,6 +879,10 @@ test("showcase under /wisp/showcase.html: every canvas paints, no console errors
   expect((await page.request.get(studioHref!)).ok()).toBe(true);
   await expect(page.locator("#built-by-agents")).toBeVisible();
   expect(await page.locator("#proof-grid > article").count()).toBeGreaterThanOrEqual(2);
+  for (const { gallerySlug } of newPieces) {
+    await expect(page.locator(`#gallery-grid > article[data-slug="${gallerySlug}"]`)).toHaveCount(1);
+  }
+  await expect(page.locator('#gallery-grid a[href*="examples%2Ficons%2Ficons%2F"]')).toHaveCount(0);
 
   const canvases = page.locator("canvas");
   const total = await canvases.count();
@@ -709,6 +898,8 @@ test("showcase under /wisp/showcase.html: every canvas paints, no console errors
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${OUT}/site-showcase-1440x900.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator('#gallery-grid article[data-slug="icon-set"] .stagebox')).toHaveCSS("background-color", "rgb(247, 246, 242)");
   expect(problems).toEqual([]);
 });
 
@@ -744,6 +935,13 @@ test("Studio under /wisp/: opens an example from the manifest and replays a scen
   const docs = await page.evaluate(() => (window as WispWindow).__studio?.docs?.() ?? []);
   expect(docs.length).toBeGreaterThanOrEqual(25);
   expect(docs).toContain("examples/baby/baby.wisp.json");
+  for (const { doc } of newPieces) expect(docs).toContain(doc);
+  expect(docs.filter((doc) => doc.startsWith("examples/icons/icons/")).sort()).toEqual(singleIcons);
+  for (const doc of singleIcons) {
+    const response = await page.request.get(doc);
+    expect(response.ok(), doc).toBe(true);
+    expect((await response.json()).artboard).toMatchObject({ width: 64, height: 64 });
+  }
   await expect(page.locator("#live-text")).toHaveText("Web example");
   const painted = await page.locator("#stage-canvas").evaluate(canvasPainted);
   expect(painted).toBe(true);
@@ -801,11 +999,13 @@ test("Studio under /wisp/: opens a dropped file, pasted JSON, and ?doc=<url>", a
   expect(await page.locator("#stage-canvas").evaluate(canvasPainted)).toBe(true);
   expect(problems).toEqual([]);
 });
-test("lesson cast under /wisp/: plays greetings and retries the quiz, at desktop and mobile widths", async ({ page }) => {
-  await page.goto("./#examples");
-  const link = page.locator("#piece-lesson-cast").getByRole("link", { name: "How it was built" });
-  const href = new URL("lesson-cast.html", page.url()).href;
+test("lesson cast under /wisp/: plays greetings and retries the quiz, at desktop and mobile widths", async ({ page, context }) => {
+  const landing = await context.newPage();
+  await landing.goto("./#examples");
+  const link = landing.locator("#piece-lesson-cast").getByRole("link", { name: "How it was built" });
+  const href = new URL("lesson-cast.html", landing.url()).href;
   await expect(link).toHaveAttribute("href", href);
+  await landing.close();
   const problems = watchConsole(page);
 
   for (const [width, height] of [[1280, 900], [390, 844]]) {

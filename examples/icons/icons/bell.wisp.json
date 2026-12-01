@@ -1,0 +1,387 @@
+{
+  "wisp": "0.1",
+  "name": "icon-bell",
+  "description": "\"bell\" line icon from the Wisp icon set: 24-unit grid drawn at 48 px inside a 64×64 artboard (8 px of room for overshoot), 1.75 stroke, round caps, transparent background. One-shot. Press swings the bell from its crown; the clapper follows through a beat behind. Hover previews the move, pressing squashes the glyph, releasing plays the move; it comes to rest (settled) when idle. Inputs: `hover` (bool — the pointer sets it; a host may set it for keyboard focus) and `press` (trigger — does what a click does). Event: `press` each time the move plays. Recolour by setting `palette.ink` and `palette.accent` before loading.",
+  "artboard": {
+    "width": 64,
+    "height": 64,
+    "background": null
+  },
+  "palette": {
+    "ink": "#1F2330",
+    "accent": "#FF5D3A"
+  },
+  "nodes": [
+    {
+      "id": "frame",
+      "type": "group",
+      "origin": [
+        0,
+        0
+      ],
+      "children": [
+        {
+          "id": "icon",
+          "type": "group",
+          "origin": [
+            12,
+            12
+          ],
+          "children": [
+            {
+              "id": "bellG",
+              "type": "group",
+              "origin": [
+                12,
+                3.2
+              ],
+              "children": [
+                {
+                  "id": "crown",
+                  "type": "path",
+                  "d": "M12 3.2 V5.4",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "dome",
+                  "type": "path",
+                  "d": "M6.4 17 V11.2 C6.4 8 8.9 5.4 12 5.4 C15.1 5.4 17.6 8 17.6 11.2 V17",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "rim",
+                  "type": "path",
+                  "d": "M4.6 17 H19.4",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 1.75,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "clapper",
+                  "type": "group",
+                  "origin": [
+                    12,
+                    17
+                  ],
+                  "children": [
+                    {
+                      "id": "clapperArc",
+                      "type": "path",
+                      "d": "M10.2 19.6 C10.6 20.5 11.2 21 12 21 C12.8 21 13.4 20.5 13.8 19.6",
+                      "stroke": {
+                        "color": "$accent",
+                        "width": 1.75,
+                        "cap": "round",
+                        "join": "round"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "waveL",
+              "type": "path",
+              "d": "M2.937 6.274 C3.679 4.683 4.826 3.315 6.264 2.308",
+              "stroke": {
+                "color": "$accent",
+                "width": 1.5,
+                "cap": "round",
+                "join": "round",
+                "trimEnd": 0
+              }
+            },
+            {
+              "id": "waveR",
+              "type": "path",
+              "d": "M21.063 6.274 C20.321 4.683 19.174 3.315 17.736 2.308",
+              "stroke": {
+                "color": "$accent",
+                "width": 1.5,
+                "cap": "round",
+                "join": "round",
+                "trimEnd": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "hit",
+          "type": "rect",
+          "cx": 12,
+          "cy": 12,
+          "width": 24,
+          "height": 24,
+          "radius": 6,
+          "fill": "#80808001"
+        }
+      ],
+      "x": 8,
+      "y": 8,
+      "scaleX": 2,
+      "scaleY": 2
+    }
+  ],
+  "poses": {
+    "peek": {
+      "bellG.rotation": 9
+    }
+  },
+  "clips": {
+    "play": {
+      "duration": 0.32,
+      "loop": "once",
+      "tracks": {
+        "bellG.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.05,
+            "v": -6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.13,
+            "v": 16,
+            "ease": "outQuad"
+          },
+          {
+            "t": 0.22,
+            "v": -7,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.29,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "clapper.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.08,
+            "v": 4,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.17,
+            "v": -12,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.26,
+            "v": 6,
+            "ease": "inOutSine"
+          },
+          {
+            "t": 0.32,
+            "v": 0,
+            "ease": "outSine"
+          }
+        ],
+        "waveL.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.06,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "waveL.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.16,
+            "v": 0
+          },
+          {
+            "t": 0.3,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ],
+        "waveR.stroke.trimEnd": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": 0
+          },
+          {
+            "t": 0.2,
+            "v": 1,
+            "ease": "outCubic"
+          }
+        ],
+        "waveR.stroke.trimStart": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.19,
+            "v": 0
+          },
+          {
+            "t": 0.31,
+            "v": 1,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    }
+  },
+  "machine": {
+    "inputs": {
+      "hover": {
+        "type": "bool",
+        "default": false,
+        "note": "hover / keyboard focus preview; set by the pointer, or by the host for focus"
+      },
+      "press": {
+        "type": "trigger",
+        "note": "plays the press move as a click does"
+      }
+    },
+    "layers": [
+      {
+        "name": "move",
+        "initial": "rest",
+        "states": {
+          "rest": {
+            "note": "rest drawing"
+          },
+          "play": {
+            "clip": "play",
+            "onEnter": [
+              {
+                "emit": "press"
+              }
+            ]
+          }
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "play",
+            "when": "press",
+            "duration": 0.05
+          },
+          {
+            "from": "play",
+            "to": "rest",
+            "onDone": true,
+            "duration": 0.12
+          }
+        ]
+      },
+      {
+        "name": "hover",
+        "mode": "add",
+        "initial": "idle",
+        "states": {
+          "idle": {},
+          "peek": {
+            "pose": "peek"
+          }
+        },
+        "transitions": [
+          {
+            "from": "idle",
+            "to": "peek",
+            "when": "hover && is(\"move\", \"rest\")",
+            "duration": 0.16,
+            "ease": "outCubic"
+          },
+          {
+            "from": "peek",
+            "to": "idle",
+            "when": "!(hover && is(\"move\", \"rest\"))",
+            "duration": 0.14,
+            "ease": "inOutSine"
+          }
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "on": "pointerenter",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": true
+            }
+          }
+        ]
+      },
+      {
+        "on": "pointerleave",
+        "target": "hit",
+        "do": [
+          {
+            "set": {
+              "hover": false
+            }
+          }
+        ]
+      },
+      {
+        "on": "click",
+        "target": "hit",
+        "do": [
+          {
+            "fire": "press"
+          }
+        ]
+      }
+    ]
+  },
+  "bindings": [
+    {
+      "target": "icon.scaleX",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    },
+    {
+      "target": "icon.scaleY",
+      "expr": "hover && pointer.down ? 0.86 : 1",
+      "mode": "mul",
+      "spring": {
+        "smooth": 0.04
+      }
+    }
+  ]
+}
