@@ -1,9 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createInstance, parse } from "../../src/core/index.ts";
 import { importLottie } from "../../src/cli/import-lottie.ts";
+import { ImportContext } from "../../src/cli/lottie/source.ts";
 import { run } from "../../src/cli/main.ts";
 
 const prop = (k: unknown) => ({ a: 0, k });
@@ -74,6 +75,33 @@ describe("Lottie import", () => {
     const result = importLottie(source);
     expect(result.doc).toBeUndefined();
     expect(result.diagnostics).toMatchObject([{ code: "LOTTIE_INPUT", path, severity: "error" }]);
+  });
+
+  it("distinguishes an unexpected converter failure from bad input and leaves no output", async () => {
+    expect(importLottie("{").diagnostics[0].code).toBe("LOTTIE_INPUT");
+    const dir = mkdtempSync(join(tmpdir(), "wisp-lottie-internal-"));
+    const input = join(dir, "valid.json"), output = join(dir, "out.wisp.json");
+    const failing = vi.spyOn(ImportContext.prototype, "inspectExpressions").mockImplementationOnce(() => { throw new Error("simulated converter bug"); });
+    try {
+      writeFileSync(input, composition([layer(1, "Valid", [rect(), fill([1, 0, 0])])]));
+      const lines: string[] = [];
+      expect(await run(["import", "lottie", input, "-o", output, "--json"], (line) => lines.push(line))).toBe(1);
+      expect(JSON.parse(lines[0])).toMatchObject({ ok: false, diagnostics: [{ severity: "error", code: "LOTTIE_INTERNAL" }] });
+      expect(existsSync(output)).toBe(false);
+    } finally {
+      failing.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("treats a single missing spatial tangent as zero", () => {
+    const source = (tangents: object) => composition([layer(1, "One tangent", [rect(), fill([1, 0, 0])], {
+      ks: { p: { a: 1, k: [{ t: 0, s: [0, 0], ...tangents }, { t: 60, s: [32, 10] }] } },
+    })]);
+    for (const [missing, present] of [["ti", "to"], ["to", "ti"]] as const) {
+      const tangent = { [present]: [12, 24] };
+      expect(converted(source(tangent))).toEqual(converted(source({ ...tangent, [missing]: [0, 0] })));
+    }
   });
 
   it("runs through the CLI with a report, and leaves a previous output intact after a bad import", async () => {

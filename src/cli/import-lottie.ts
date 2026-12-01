@@ -39,7 +39,7 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
     const checked = parse(JSON.stringify(doc, null, 2) + "\n");
     return { doc: checked.doc ? doc : undefined, warnings: ctx.findings, diagnostics: checked.diagnostics };
   } catch (error) {
-    const diagnostic = error instanceof CliError ? error.diag : diag("LOTTIE_INPUT", "", "could not convert this Lottie source", "check its property and layer structure");
+    const diagnostic = error instanceof CliError ? error.diag : diag("LOTTIE_INTERNAL", "", "unexpected failure in the Lottie converter", "report this failure with a minimal Lottie file");
     return { warnings: ctx.findings, diagnostics: [diagnostic] };
   }
 }

@@ -57,8 +57,9 @@ export function samplePosition(axes: [Curve<number>, Curve<number>], ctx: Import
   const curves = x.keys.slice(0, -1).map((key, i) => {
     if (x.keys[i + 1].from === "hold" || (key.source.to == null && key.source.ti == null)) return undefined;
     const loc = at(at(site, "k"), i);
-    return path([key.value, y.keys[i].value], [x.keys[i + 1].value, y.keys[i + 1].value],
-      pair(key.source.to, at(loc, "to")), pair(key.source.ti, at(loc, "ti")), ctx, loc);
+    const outgoing: Point = key.source.to == null ? [0, 0] : pair(key.source.to, at(loc, "to"));
+    const incoming: Point = key.source.ti == null ? [0, 0] : pair(key.source.ti, at(loc, "ti"));
+    return path([key.value, y.keys[i].value], [x.keys[i + 1].value, y.keys[i + 1].value], outgoing, incoming, ctx, loc);
   });
   if (!curves.some(Boolean)) return { axes, at: nativeAt, boundaries };
   const spatialAt = (frame: number): Point => {
