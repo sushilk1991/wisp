@@ -9,7 +9,7 @@ import { createInstance, parse } from "../../src/core/index.ts";
 import type { Diagnostic, WispDoc } from "../../src/core/types.ts";
 import type { Finding } from "../../src/cli/lottie/source.ts";
 import { visualFindings } from "./coverage.ts";
-import { cache, fixtures, orientationRendererHash, orientationRendererPath, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
+import { fixturePath, fixtures, orientationRendererHash, orientationRendererPath, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
 
 const [output = "out/lottie-corpus/latest", ...selectors] = process.argv.slice(2);
 const authored = ["painted-parent", "fractional-clock", "sampled-polystar", "group-opacity"].map((id) => {
@@ -100,10 +100,10 @@ function roundStaticColors(source: Source): WispDoc {
   return doc;
 }
 
-async function measure(browser: Browser, fixture: Fixture & { local?: string }): Promise<Result> {
+async function measure(browser: Browser, fixture: Fixture): Promise<Result> {
   const target = join(output, fixture.id);
   mkdirSync(target, { recursive: true });
-  const input = fixture.local ?? join(cache, `${fixture.id}.json`);
+  const input = fixturePath(fixture);
   const bytes = readFileSync(input);
   if (sha256(bytes) !== fixture.sha256) throw new Error(`Invalid checksum ${fixture.id}`);
   const sourceText = bytes.toString("utf8");
@@ -180,7 +180,7 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     ctx.fillStyle = "#211927";
     ctx.font = "bold 15px sans-serif";
-    const credit = fixture.licence === "CC BY 4.0" ? "Google Noto Emoji, adapted" : fixture.licence === "MIT" ? (fixture.local ? "Wisp test fixture" : "useAnimations, adapted") : "LottieFiles/test-files";
+    const credit = fixture.licence === "CC BY 4.0" ? "Google Noto Emoji, adapted" : fixture.licence === "MIT" ? (fixture.url ? "useAnimations, adapted" : "Wisp test fixture") : "LottieFiles/test-files";
     ctx.fillText(`${fixture.name} · ${credit} · ${fixture.licence}`, gap, 22, width - gap * 2);
     ctx.font = "12px sans-serif";
     ["Reference SVG", "Imported Wisp", "Difference (4×)"].forEach((label, i) => ctx.fillText(label, gap + i * (tile + gap), 43));

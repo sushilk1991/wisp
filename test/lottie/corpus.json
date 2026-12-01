@@ -253,7 +253,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f495/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "0dd10406edd7c8ef16372581833dfea6963387cb86f5798f91b415dc8ff4b0c4",
-    "coverage": "Animated parenting, pivots and temporal easing (spike)"
+    "coverage": "Animated parenting, pivots and temporal easing (spike)",
+    "local": "test/lottie-spike/two-hearts.lottie.json"
   },
   {
     "id": "noto-glowing-star",
@@ -261,7 +262,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f31f/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "6a2654898edd8c50b76c08600850641eaec8d0098b753f2f5b4829fbd64f62bf",
-    "coverage": "Deeply reused parent chains, sequencing"
+    "coverage": "Deeply reused parent chains, sequencing",
+    "local": "test/lottie/vendor/noto-glowing-star.json"
   },
   {
     "id": "noto-snail",
@@ -269,7 +271,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f40c/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "db6f9bc723aa5b3edb73c6a216a63fccf10b8f79eda418058429ce704269735a",
-    "coverage": "Parented paths and morphing motion"
+    "coverage": "Parented paths and morphing motion",
+    "local": "test/lottie/vendor/noto-snail.json"
   },
   {
     "id": "noto-rocket",
@@ -277,7 +280,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "2b6daf24cee4de340073838a7d97d07c097f2d3919b676d0e4e5fed8a2f23453",
-    "coverage": "Nested layers and strokes"
+    "coverage": "Nested layers and strokes",
+    "local": "test/lottie/vendor/noto-rocket.json"
   },
   {
     "id": "noto-fire",
@@ -285,7 +289,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "96199d8e8fea7d90196b95b9a9e56b13af43e3817efe037bd9aa1e5215579838",
-    "coverage": "Time remap and gradient stroke"
+    "coverage": "Time remap and gradient stroke",
+    "local": "test/lottie/vendor/noto-fire.json"
   },
   {
     "id": "noto-party-popper",
@@ -293,7 +298,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "eab1fd7070bffd2965c12a80d2d91cff76683af65019f142acf9a553ee877b5c",
-    "coverage": "Alpha mattes, gradients and parenting"
+    "coverage": "Alpha mattes, gradients and parenting",
+    "local": "test/lottie/vendor/noto-party-popper.json"
   },
   {
     "id": "noto-waving-hand",
@@ -301,7 +307,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44b/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "11f8511c925e8ee908685b494a1cad1a2ea34f09a82c5c540d8e4805fe236dd6",
-    "coverage": "Animated opacity, scale and a matte"
+    "coverage": "Animated opacity, scale and a matte",
+    "local": "test/lottie/vendor/noto-waving-hand.json"
   },
   {
     "id": "noto-partying-face",
@@ -309,7 +316,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f973/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "6cc02b10d9471287c26b188d5a9b64899da86543fde29b60ed5e5caf69776c3d",
-    "coverage": "Masks, precomp and repeating motion"
+    "coverage": "Masks, precomp and repeating motion",
+    "local": "test/lottie/vendor/noto-partying-face.json"
   },
   {
     "id": "noto-red-heart",
@@ -317,7 +325,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2764_fe0f/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "7925790edd7ec4a4da6ccb9491c61a2e03705182e7db263f12d8e46a8fcddb79",
-    "coverage": "Compact editable shape animation"
+    "coverage": "Compact editable shape animation",
+    "local": "test/lottie/vendor/noto-red-heart.json"
   },
   {
     "id": "noto-basketball",
@@ -325,7 +334,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c0/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "e493569a08cbed487dad1b6bb196ce6741fce125323331b9bb95f7170ab55fbd",
-    "coverage": "Repeated precomps and track mattes"
+    "coverage": "Repeated precomps and track mattes",
+    "local": "test/lottie/vendor/noto-basketball.json"
   },
   {
     "id": "useanimations-menu",
@@ -333,7 +343,8 @@
     "url": "https://useanimations.com/icons/menu.json",
     "licence": "MIT",
     "sha256": "ab82b1cc8724f84da9d27c8dd103b90da65c943ccb65be51b2cea8863eb386fd",
-    "coverage": "Stroke ordering"
+    "coverage": "Stroke ordering",
+    "local": "test/lottie/vendor/useanimations-menu.json"
   },
   {
     "id": "useanimations-camera",
@@ -341,7 +352,8 @@
     "url": "https://useanimations.com/icons/camera.json",
     "licence": "MIT",
     "sha256": "b642b79dce3bb7cc8d63e78188b70837c6158a8df77ca0fe7fb9f8cba29f6cc0",
-    "coverage": "Animated layer scale"
+    "coverage": "Animated layer scale",
+    "local": "test/lottie/vendor/useanimations-camera.json"
   },
   {
     "id": "useanimations-calendar",
@@ -349,7 +361,8 @@
     "url": "https://useanimations.com/icons/calendar.json",
     "licence": "MIT",
     "sha256": "efc0a075571d96d7a7af218193e29445c9326e85a815713e5a61863b32619d00",
-    "coverage": "Parallel strokes with trim"
+    "coverage": "Parallel strokes with trim",
+    "local": "test/lottie/vendor/useanimations-calendar.json"
   },
   {
     "id": "useanimations-check",
@@ -357,7 +370,8 @@
     "url": "https://useanimations.com/icons/check.json",
     "licence": "MIT",
     "sha256": "3599dd9ea8da6e54fdb655a0932809f342d83e2744e7e1bd70f1c85bfbbde4a6",
-    "coverage": "Draw-on and opacity swap"
+    "coverage": "Draw-on and opacity swap",
+    "local": "test/lottie/vendor/useanimations-check.json"
   },
   {
     "id": "useanimations-loading",
@@ -365,7 +379,8 @@
     "url": "https://useanimations.com/icons/loading.json",
     "licence": "MIT",
     "sha256": "25f016f046497a8ad3d1301987938fc4c27561c5cbf56ce2386aa13dfa706443",
-    "coverage": "Rotating and fading trimmed lines"
+    "coverage": "Rotating and fading trimmed lines",
+    "local": "test/lottie/vendor/useanimations-loading.json"
   },
   {
     "id": "useanimations-download",
@@ -373,6 +388,7 @@
     "url": "https://useanimations.com/icons/download.json",
     "licence": "MIT",
     "sha256": "84ec5378485b944a52281730288db9cb7128fe5609f5d12add4772498cf3006c",
-    "coverage": "Transform, nested animation and masks"
+    "coverage": "Transform, nested animation and masks",
+    "local": "test/lottie/vendor/useanimations-download.json"
   }
 ]

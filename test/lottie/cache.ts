@@ -12,7 +12,8 @@ export const orientationRendererPath = join(cache, "lottie-web-svg-5.13.0.min.js
 export const orientationRendererHash = "ac64292815e1d96628a5c412f0b6f71a5134846e43b5b972ab85687bd7b53508";
 export const sha256 = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 export type Fixture = (typeof manifest)[number];
-export const fixtures = manifest;
+export const fixtures: Fixture[] = manifest;
+export const fixturePath = (fixture: Fixture) => fixture.local ?? join(cache, `${fixture.id}.json`);
 
 async function fetchBytes(url: string): Promise<Buffer> {
   const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -24,10 +25,11 @@ async function setup() {
   mkdirSync(cache, { recursive: true });
   for (let i = 0; i < fixtures.length; i += 8) {
     await Promise.all(fixtures.slice(i, i + 8).map(async (fixture) => {
-      const target = join(cache, `${fixture.id}.json`);
-      const bytes = existsSync(target) ? readFileSync(target) : await fetchBytes(fixture.url);
+      const target = fixturePath(fixture);
+      const local = fixture.local || existsSync(target);
+      const bytes = local ? readFileSync(target) : await fetchBytes(fixture.url);
       if (sha256(bytes) !== fixture.sha256) throw new Error(`Fixture checksum changed for ${fixture.id}`);
-      if (!existsSync(target)) writeFileSync(target, bytes);
+      if (!local) writeFileSync(target, bytes);
     }));
   }
   const renderers = [[rendererPath, rendererHash, "lottie_light"], [orientationRendererPath, orientationRendererHash, "lottie_svg"]];

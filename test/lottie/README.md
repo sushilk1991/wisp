@@ -1,6 +1,6 @@
 # Lottie fidelity corpus
 
-The 47 checksum-pinned JSON files in `corpus.json` have their original URLs and licences recorded there. The LottieFiles `data/` fixtures are CC0. Google Noto Emoji is CC BY 4.0 and the sheets identify Google and indicate adaptation. The useAnimations MIT artwork is fetched for testing. The committed review images carry [source credits and licence notices](../../docs/import-lottie/LICENCES.md). See [corpus provenance](../../docs/import-lottie/PLAN-LOTTIE.md#corpus).
+The 47 checksum-pinned JSON files in `corpus.json` have their original URLs and licences recorded there. The LottieFiles `data/` fixtures are CC0. Google Noto Emoji is CC BY 4.0 and the sheets identify Google and indicate adaptation. The ten Google Noto Emoji and six useAnimations sources are checked in, 544.3 KiB together. The runner reads those files locally and downloads the CC0 sources from a fixed upstream commit. The committed review images carry [source credits and licence notices](../../docs/import-lottie/LICENCES.md). See [corpus provenance](../../docs/import-lottie/PLAN-LOTTIE.md#corpus).
 
 ```sh
 pnpm exec playwright install chromium
