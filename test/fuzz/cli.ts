@@ -181,7 +181,7 @@ async function main(): Promise<void> {
   let crashFindings = 0;
   if (!opts.diffOnly) {
     const t0 = performance.now();
-    const crashSummary = runCrashFuzz(opts.crashCases, opts.seed);
+    const crashSummary = runCrashFuzz(opts.crashCases, opts.seed, opts.spec);
     crashFindings = crashSummary.findings.length;
     if (crashFindings > 0) {
       mkdirSync(failuresDir, { recursive: true });

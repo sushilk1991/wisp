@@ -22,6 +22,15 @@ const BASE_PROPS: Record<string, PropKind> = {
   visible: "boolean",
 };
 
+/** A bone is rigid: no scale, no skew (SPEC §22.1). */
+const BONE_PROPS: Record<string, PropKind> = {
+  x: "number",
+  y: "number",
+  rotation: "number",
+  opacity: "number",
+  visible: "boolean",
+};
+
 const SHAPE_STYLE_PROPS: Record<string, PropKind> = {
   fill: "color",
   "stroke.color": "color",
@@ -59,6 +68,8 @@ const NODE_EXTRA_PROPS: Record<Node["type"], Record<string, PropKind>> = {
     letterSpacing: "number",
   },
   instance: {},
+  bone: {},
+  bones: {},
 };
 
 export type GradientPropRef =
@@ -108,7 +119,16 @@ export function gradientPropsForNode(node: Node): string[] {
   return out;
 }
 
+/** The nodes inside a container node (a group or a bone), or undefined for any other node. */
+export function childNodes(node: Node): Node[] | undefined {
+  if (node.type === "group") return node.children;
+  if (node.type === "bone" || node.type === "bones") return node.children ?? [];
+  return undefined;
+}
+
 export function animatablePropsForNode(node: Node): string[] {
+  if (node.type === "bone") return Object.keys(BONE_PROPS);
+  if (node.type === "bones") return [];
   const extra = hasOwn(NODE_EXTRA_PROPS, node.type) ? NODE_EXTRA_PROPS[node.type] : undefined;
   const gradProps = gradientPropsForNode(node);
   const extraKeys = extra ? Object.keys(extra) : [];
@@ -120,6 +140,8 @@ export function animatablePropsForNode(node: Node): string[] {
 }
 
 export function getPropKind(node: Node, prop: string): PropKind | undefined {
+  if (node.type === "bone") return hasOwn(BONE_PROPS, prop) ? BONE_PROPS[prop] : undefined;
+  if (node.type === "bones") return undefined;
   if (hasOwn(BASE_PROPS, prop)) return BASE_PROPS[prop];
   if (!hasOwn(NODE_EXTRA_PROPS, node.type)) return undefined;
   const extra = NODE_EXTRA_PROPS[node.type];
@@ -155,7 +177,7 @@ const NUM_DEFAULTS: Record<string, number> = {
 /** Read the rest value of a concrete animatable property from a node. */
 export function getRestPropValue(node: Node, prop: string): Value | undefined {
   if (!getPropKind(node, prop)) return undefined;
-  if (prop === "scale") return node.scaleX ?? 1;
+  if (prop === "scale") return (node as { scaleX?: number }).scaleX ?? 1;
   if (prop === "visible") return node.visible ?? true;
   if (prop === "d") return (node as Extract<Node, { type: "path" }>).d;
   if (prop === "fill") { const f = (node as ShapeNode).fill; return typeof f === "string" ? f : "#00000000"; }
@@ -192,9 +214,8 @@ export function indexNodes(nodes: Node[]): {
       map.set(node.id, node);
       order.push(node);
       parentMap.set(node.id, parentId);
-      if (node.type === "group") {
-        walk(node.children, node.id);
-      }
+      const kids = childNodes(node);
+      if (kids) walk(kids, node.id);
     }
   };
   walk(nodes, null);

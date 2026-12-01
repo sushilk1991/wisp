@@ -1,6 +1,6 @@
 import type { Clip, Mat, Node, State, WispDoc, WispInstance } from "../src/core/types.ts";
 import { applyPoint, mul, nodeLocalMatrix } from "../src/core/mat.ts";
-import { animatablePropsForNode, getRestPropValue, parsePropPath } from "../src/core/props.ts";
+import { animatablePropsForNode, childNodes, getRestPropValue, parsePropPath } from "../src/core/props.ts";
 
 export interface FlatTreeNode {
   node: Node;
@@ -26,16 +26,18 @@ const MAX_INSTANCE_DEPTH = 5;
  * the same paths `value()`, `worldBounds()` and `hitTest()` use (SPEC §21).
  */
 function treeChildren(n: Node, components: Components, depth: number): Node[] {
-  if (n.type === "group") return n.children;
+  const own = childNodes(n);
+  if (own) return own;
   if (n.type !== "instance" || depth >= MAX_INSTANCE_DEPTH) return [];
   const def = components?.[n.of];
   if (!def) return [];
   const prefix = (list: Node[]): Node[] =>
-    list.map((c) =>
-      c.type === "group"
-        ? ({ ...c, id: `${n.id}/${c.id}`, children: prefix(c.children) } as Node)
-        : ({ ...c, id: `${n.id}/${c.id}` } as Node),
-    );
+    list.map((c) => {
+      const kids = childNodes(c);
+      return kids
+        ? ({ ...c, id: `${n.id}/${c.id}`, children: prefix(kids) } as Node)
+        : ({ ...c, id: `${n.id}/${c.id}` } as Node);
+    });
   return prefix(def.nodes);
 }
 
@@ -268,13 +270,13 @@ export function computeLiveWorldOrigin(
     const sx = (instance.value(`${n.id}.scaleX`) as number | undefined) ?? (n.scaleX ?? 1);
     const sy = (instance.value(`${n.id}.scaleY`) as number | undefined) ?? (n.scaleY ?? 1);
     const skx = (instance.value(`${n.id}.skewX`) as number | undefined) ?? (n.skewX ?? 0);
-    const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : 0);
-    const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : 0);
+    const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : n.type === "bone" ? (n.from?.[0] ?? 0) : 0);
+    const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : n.type === "bone" ? (n.from?.[1] ?? 0) : 0);
     const local = nodeLocalMatrix(x, y, ox, oy, rot, skx, sx, sy);
     world = mul(world, local);
   }
-  const ox = target.origin?.[0] ?? (target.type === "text" ? (target.at?.[0] ?? 0) : 0);
-  const oy = target.origin?.[1] ?? (target.type === "text" ? (target.at?.[1] ?? 0) : 0);
+  const ox = target.origin?.[0] ?? (target.type === "text" ? (target.at?.[0] ?? 0) : target.type === "bone" ? (target.from?.[0] ?? 0) : 0);
+  const oy = target.origin?.[1] ?? (target.type === "text" ? (target.at?.[1] ?? 0) : target.type === "bone" ? (target.from?.[1] ?? 0) : 0);
   return applyPoint(world, ox, oy);
 }
 
@@ -348,8 +350,8 @@ export function resolveDiagnosticTarget(
     let list: Node[] | undefined = doc.nodes;
     let current: Node | undefined;
     for (let i = 1; i < parts.length; i++) {
-      if (parts[i] === "children" && current?.type === "group") {
-        list = current.children;
+      if (parts[i] === "children" && current && childNodes(current)) {
+        list = childNodes(current);
         continue;
       }
       const idx = Number(parts[i]);

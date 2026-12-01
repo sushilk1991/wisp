@@ -10,7 +10,7 @@ printed by `pnpm wisp skill`. Read it before writing or editing any document.
 
 | Path | What |
 |---|---|
-| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.2.5). Read this before arguing with a test. |
+| `docs/SPEC.md` | normative semantics (Wisp format 0.1 · spec revision 0.3.0). Read this before arguing with a test. |
 | `src/core/types.ts` | normative type contract; the spec and this file must agree. |
 | `src/core/` | the engine: `parse`, `lint`, `createInstance` (`src/core/index.ts`). |
 | `docs/FORMAT.md` | field-by-field reference generated from `types.ts`. |
@@ -35,9 +35,9 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 ./bin/wisp.mjs validate <file>            # schema + semantic errors (E…)
 ./bin/wisp.mjs lint <file>                # motion-quality findings (L…)
 ./bin/wisp.mjs sim <file> --script <s.json> [--check-continuity] [--out dir] [--force] [--no-snapshots]
-./bin/wisp.mjs sheet <file> -o out.png (--clip <name> | --states | --layer <name>) [--set name=value] [--pointer x,y]
-./bin/wisp.mjs render <file> -o out.png --t 0.8 [--pointer x,y] [--state layer=state] [--set name=value]
-./bin/wisp.mjs inspect <file> [--t s] [--pointer x,y] [--state layer=state] [--set name=value]
+./bin/wisp.mjs sheet <file> -o out.png (--clip <name> | --states | --layer <name>) [--set name=value] [--pointer x,y] [--bones]
+./bin/wisp.mjs render <file> -o out.png --t 0.8 [--pointer x,y] [--state layer=state] [--set name=value] [--bones]
+./bin/wisp.mjs inspect <file> [--t s] [--pointer x,y] [--state layer=state] [--set name=value] [--skin pathId]
 ./bin/wisp.mjs describe <file>            # plain language + a Mermaid state diagram per layer
 ./bin/wisp.mjs schema [--search text]     # queryable authoring schema (keys, types, animatable)
 ./bin/wisp.mjs typegen <file> -o out.d.ts # TypeScript host contract for a document

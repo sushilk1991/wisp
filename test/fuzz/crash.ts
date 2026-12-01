@@ -7,7 +7,7 @@ import { createInstance, parse } from "../../src/core/index.ts";
 import { parseRuntime as runtimeParse } from "../../src/core/runtime-parse.ts";
 import { SeededRng } from "../../src/core/prng.ts";
 import { generateCase } from "./gen.ts";
-import { featuresForRevision } from "./features.ts";
+import { featuresForRevision, type SpecRevision } from "./features.ts";
 
 export interface CrashFinding {
   seed: number;
@@ -243,8 +243,8 @@ function checkLimitsSuite(): CrashFinding[] {
   return findings;
 }
 
-export function runCrashFuzz(cases: number, startSeed = 1): CrashFuzzSummary {
-  const features = featuresForRevision("0.1.7");
+export function runCrashFuzz(cases: number, startSeed = 1, revision: SpecRevision = "0.1.7"): CrashFuzzSummary {
+  const features = featuresForRevision(revision);
   const findings: CrashFinding[] = checkLimitsSuite();
   let passed = 0;
   let maxParseMs = 0;
@@ -303,8 +303,9 @@ export function runCrashFuzz(cases: number, startSeed = 1): CrashFuzzSummary {
       });
     }
 
+    let runtimeDoc: ReturnType<typeof runtimeParse>["doc"];
     try {
-      runtimeParse(input);
+      runtimeDoc = runtimeParse(input).doc;
     } catch (e) {
       findings.push({
         seed,
@@ -336,6 +337,28 @@ export function runCrashFuzz(cases: number, startSeed = 1): CrashFuzzSummary {
           seed,
           kind: "instance-throw",
           message: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e),
+          inputPreview: preview,
+        });
+        continue;
+      }
+    }
+
+    // The player's parser checks less than the validator. From 0.3.0 on, what it lets through that the
+    // validator refused (a skin over bones that are not a tree, an ik over a fork) must still play.
+    if (features.bones030 && !res.doc && runtimeDoc) {
+      try {
+        const inst = createInstance(runtimeDoc, { seed });
+        inst.advance(0);
+        inst.advance(1 / 60);
+        if (containsNaN(inst.displayList())) {
+          findings.push({ seed, kind: "nan-output", message: "a document only the player's parser accepts produced a non-finite number", inputPreview: preview });
+          continue;
+        }
+      } catch (e) {
+        findings.push({
+          seed,
+          kind: "instance-throw",
+          message: `(player-parsed document) ${e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e)}`,
           inputPreview: preview,
         });
         continue;

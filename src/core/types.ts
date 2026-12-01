@@ -43,6 +43,8 @@ export interface WispDoc {
   clips?: Record<string, Clip>;
   machine?: Machine;
   bindings?: Binding[];
+  /** Solvers that place bones, run in order after the bindings (SPEC §22.3). */
+  constraints?: Constraint[];
 }
 
 // ─────────────────────────────── Nodes ───────────────────────────────
@@ -89,6 +91,62 @@ export interface PathNode extends NodeBase, ShapeStyle {
   type: "path";
   /** SVG path data. Animatable by morphing between structurally compatible paths. */
   d: string;
+  /** Bones that bend this path (SPEC §22.2). */
+  skin?: Skin;
+}
+
+/** Which bones bend a path, and how its points are shared between them (SPEC §22.2). */
+export interface Skin {
+  /** 1–32 bone ids of the same scope. The first is the root; every other one is a child bone of one listed before it. */
+  bones: string[];
+  /** Px, > 0: the distance over which a point is handed from a bone to the next. Default: a quarter of the shortest listed bone. */
+  falloff?: number;
+  /** Px, >= 1: the longest piece a segment is subdivided into. Default: half the falloff, between 2 and 8. */
+  detail?: number;
+  /** One row per point of the subdivided path, one weight per listed bone, each row summing to 1. Replaces the automatic shares. */
+  weights?: number[][];
+}
+
+/**
+ * A rigid pivot with a tip (SPEC §22.1). It behaves as a group whose `origin` is `from`, limited to
+ * `x`, `y` and `rotation`: it carries its children, bends the paths whose `skin` names it, and can be
+ * placed by a constraint. It draws nothing.
+ */
+export interface BoneNode extends NodeBase {
+  type: "bone";
+  /** The pivot, in the parent's space. May be omitted when the parent node is a bone: it is then the parent's `to`. */
+  from?: [number, number];
+  /** The tip, in the parent's space. Must differ from `from`. */
+  to: [number, number];
+  /** Nodes that ride the bone, bones included. */
+  children?: Node[];
+  /** A bone is rigid and pivots on `from`: these keys of other nodes are not allowed on it. */
+  scaleX?: never;
+  scaleY?: never;
+  skewX?: never;
+  origin?: never;
+  blend?: never;
+}
+
+/**
+ * A run of bones written as its joints (SPEC §22.1): `points` p0 … pN become N bones
+ * `<id>1 … <id>N`, each a child bone of the one before; `children` ride the last. The id stands for
+ * all of them, in order, in any `bones` list. It is expanded when the document is loaded.
+ */
+export interface BonesNode extends NodeBase {
+  type: "bones";
+  /** At least two points, in the parent's space. */
+  points: [number, number][];
+  children?: Node[];
+  /** A run is not one node: animate its bones (`<id>1.rotation` …). */
+  x?: never;
+  y?: never;
+  rotation?: never;
+  scaleX?: never;
+  scaleY?: never;
+  skewX?: never;
+  origin?: never;
+  blend?: never;
 }
 
 export interface EllipseNode extends NodeBase, ShapeStyle {
@@ -172,6 +230,7 @@ export interface ComponentDef {
   clips?: Record<string, Clip>;
   machine?: Machine;
   bindings?: Binding[];
+  constraints?: Constraint[];
   note?: string;
 }
 
@@ -188,7 +247,7 @@ export interface InstanceNode extends NodeBase {
 }
 
 export type ShapeNode = PathNode | EllipseNode | RectNode;
-export type Node = GroupNode | ShapeNode | EmitterNode | TextNode | InstanceNode;
+export type Node = GroupNode | ShapeNode | EmitterNode | TextNode | InstanceNode | BoneNode | BonesNode;
 
 export interface GradientStop {
   offset: number;
@@ -380,6 +439,56 @@ export interface Binding {
   note?: string;
 }
 
+// ────────────────────────────── Constraints ──────────────────────────────
+
+/** Places one bone (aim) or two (a limb) so the tip of the last reaches a target (SPEC §22.3). */
+export interface IkConstraint {
+  type: "ik";
+  /** One bone, or two where the second is a child bone of the first. */
+  bones: string[];
+  /** A node id (its `origin` point, as placed in this step) or a point in the scope's coordinates. */
+  target: string | { x: Expr; y: Expr };
+  /** The sign of the second bone's turn relative to the first; 1 is clockwise. Default: as drawn, or 1 when drawn in line. */
+  bend?: 1 | -1;
+  /** How much of the solved pose to take over the animated one, 0..1. Default 1. */
+  mix?: number | Expr;
+  /** The target's x and y each follow through this spring. */
+  spring?: SpringSpec;
+  /** Px >= 0: ease into full reach over this distance. Default 0. */
+  soften?: number;
+  note?: string;
+}
+
+/** Makes a run of bones trail whatever moves them: a spring on each bone's tip (SPEC §22.3). */
+export interface FollowConstraint {
+  type: "follow";
+  /** A run: each bone a child bone of the one before. */
+  bones: string[];
+  spring: SpringSpec;
+  /** Multiplies the trailing angle. Default 1. */
+  gain?: number;
+  mix?: number | Expr;
+  note?: string;
+}
+
+/** A travelling wave down a run of bones (SPEC §22.3). */
+export interface WaveConstraint {
+  type: "wave";
+  bones: string[];
+  /** Degrees; a number, or [root, tip]. */
+  amp: number | [number, number];
+  /** Hz. */
+  freq: number;
+  /** Turns of delay per bone. Default 1 / (number of bones). */
+  spread?: number;
+  /** Turns. Default 0. */
+  phase?: number;
+  mix?: number | Expr;
+  note?: string;
+}
+
+export type Constraint = IkConstraint | FollowConstraint | WaveConstraint;
+
 // ───────────────────────────── Diagnostics ─────────────────────────────
 
 export interface Diagnostic {
@@ -470,6 +579,17 @@ export interface Bounds {
   height: number;
 }
 
+/** One bone as placed by the latest step, for overlays and inspection (SPEC §22.6). */
+export interface BoneInfo {
+  /** Bone id; inside a component instance, `instance/bone`. */
+  id: string;
+  /** Pivot and tip in artboard coordinates. */
+  from: [number, number];
+  to: [number, number];
+  /** Id of the parent bone, when its parent node is a bone. */
+  parent?: string;
+}
+
 export interface InstanceOptions {
   /** PRNG seed. Default 1. Same doc + seed + input sequence ⇒ identical output. */
   seed?: number;
@@ -513,6 +633,8 @@ export interface WispInstance {
   worldBounds(nodeId: string): Bounds | null;
   /** Node ids under the point, front-most first. */
   hitTest(x: number, y: number): string[];
+  /** Every bone as placed by the latest step, in document order (optional, for overlays and tools). */
+  bones?(): BoneInfo[];
 }
 
 export interface ParseResult {

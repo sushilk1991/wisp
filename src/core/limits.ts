@@ -20,6 +20,10 @@ export const MAX_STRING_LENGTH = 4_096;
 export const DEFAULT_STRING_MAX_LENGTH = 256;
 export const MAX_COMPONENT_INSTANCES = 1_000;
 export const MAX_COMPONENT_DEPTH = 4;
+/** Bones one skin may list (SPEC §17, §22.2). */
+export const MAX_SKIN_BONES = 32;
+/** Constraints per scope (SPEC §17, §22.3). */
+export const MAX_CONSTRAINTS = 256;
 
 /**
  * SPEC §20 string input sanitization:

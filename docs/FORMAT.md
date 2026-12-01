@@ -1,7 +1,7 @@
-# Wisp format reference — Wisp format 0.1 · spec revision 0.2.5
+# Wisp format reference — Wisp format 0.1 · spec revision 0.3.0
 
 Field-by-field reference generated from `src/core/types.ts` (the normative type contract) and
-`docs/SPEC.md` revision 0.2.5 (the normative semantics). Every field, its type, its default, whether it is
+`docs/SPEC.md` revision 0.3.0 (the normative semantics). Every field, its type, its default, whether it is
 animatable, and one line on what it means. The same information is queryable live with
 `pnpm wisp schema [--search text]`; if this file and the schema disagree, `types.ts` wins and both
 are bugs.
@@ -28,8 +28,9 @@ the shortest angular path (`spec §5.2`, 0.1.8; `L203` and `L210` compare rotati
 | `clips` | `Record<string, Clip>` | — | timelines |
 | `machine` | `Machine` | — | inputs, layers, listeners |
 | `bindings` | `Binding[]` | — | expression-driven properties, applied after the machine |
+| `constraints` | `Constraint[]` | — | solvers that place bones after the bindings: `ik`, `follow`, `wave` (spec §22.3) |
 
-## Nodes — `NodeBase` + one of `GroupNode | PathNode | EllipseNode | RectNode | TextNode | EmitterNode`
+## Nodes — `NodeBase` + one of `GroupNode | PathNode | EllipseNode | RectNode | TextNode | EmitterNode` (bones: see *Bones, skins and constraints*)
 
 ### `NodeBase` (every node)
 
@@ -313,6 +314,70 @@ listeners last.
 `a = (stiffness·(g − s) − damping·v) / mass`; or `{smooth: T}` — critically damped follow reaching
 ~63% of a step in `T` seconds. A spring starts at rest on its first target value.
 
+## Bones, skins and constraints (spec §22, 0.3.0)
+
+### `bone` (`BoneNode`)
+
+A rigid container with a pivot and a tip. It draws nothing; its children ride it, and paths name it in a `skin`.
+
+| Field | Type | Default | Animatable | Meaning |
+|---|---|---|---|---|
+| `type` | `"bone"` | required | — | |
+| `id` | string | required | — | as for any node |
+| `from` | `[number, number]` | parent bone's `to` | no | the pivot, in the parent's space; required unless the parent node is a bone (`E201`) |
+| `to` | `[number, number]` | required | no | the tip, in the parent's space; must differ from `from` (`E201`) |
+| `children` | `Node[]` | `[]` | — | nodes that ride the bone; a bone here is a child bone |
+| `x`, `y` | number | `0` | yes | translation away from where the bone is drawn |
+| `rotation` | number | `0` | yes | degrees clockwise about `from`; 0 is the bone as drawn |
+| `opacity`, `visible`, `clip`, `note` | | | as `NodeBase` | |
+
+No `scaleX`, `scaleY`, `skewX`, `origin` or `blend` (`E102`; `E120` when animated). Local matrix:
+`T(x,y) · T(from) · R(rotation) · T(−from)`. Read-only: `value("<id>.tipX")`, `value("<id>.tipY")`,
+the tip in artboard coordinates.
+
+### `bones` (`BonesNode`, a run of bones)
+
+`{ "id": "tail", "type": "bones", "points": [[x, y], …], "children": […] }` stands for the bones
+`tail1 … tailN` (`N` = points − 1, at least 1), each from one point to the next and each the child of
+the one before; `children` ride the last. It accepts `opacity`, `visible`, `clip` and `note`. The id
+`tail` is not a node (nothing animates it or aims at it), but in a `bones` list it stands for all its
+bones in order.
+
+### `Skin` (the `skin` key of a `path`)
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `bones` | `string[]` | required | 1 to 32 bones (or run ids) of the scope; the first is the root, every other one a child bone of one listed before it (`E200`, `E202`) |
+| `falloff` | number > 0 | a quarter of the shortest listed bone | px over which a point past a joint is handed to the next bone: smaller is a crisper joint |
+| `detail` | number ≥ 1 | half the `falloff`, between 2 and 8 | px between the points the path is subdivided into, so that it can bend |
+| `weights` | `number[][]` | automatic | one row per point of the subdivided path, one weight per listed bone, each row summing to 1 (`E203`); print the automatic ones with `wisp inspect <file> --skin <pathId>` |
+
+A skinned path is drawn where its bones put its points; with every bone at 0 it is drawn as authored.
+Its own transform does not move its points (`L222`). Every value its `d` takes must have the authored
+structure (`E204`).
+
+### `Constraint`
+
+Every constraint has `type`, `bones` (`string[]`, run ids allowed), `mix` (number or `Expr`, default
+`1`, clamped to 0..1) and `note`. Constraints run in order after the bindings and write the `rotation`
+of their bones.
+
+| `type` | Field | Type | Default | Meaning |
+|---|---|---|---|---|
+| `ik` | `bones` | 1 or 2 ids | required | one bone aims; two (the second a child bone of the first) reach (`E205`) |
+| | `target` | string or `{x: Expr, y: Expr}` | required | a node id (its origin point) or a point in the scope's coordinates (`E112`, `E206`) |
+| | `bend` | `1` or `-1` | as drawn, else `1` | which way the joint bends: `1` turns the second bone clockwise from the first |
+| | `spring` | `SpringSpec` | — | the target follows through it |
+| | `soften` | number ≥ 0 | `0` | px over which the limb eases into full reach |
+| `follow` | `bones` | ids | required | a run: each a child bone of the one before (`E207`) |
+| | `spring` | `SpringSpec` | required | how each bone's tip trails where it is carried |
+| | `gain` | number | `1` | multiplies the trailing angle |
+| `wave` | `bones` | ids | required | a run (`E207`) |
+| | `amp` | number or `[root, tip]` | required | degrees; a pair grows along the run |
+| | `freq` | number ≥ 0 | required | Hz |
+| | `spread` | number | `1 / n` | turns of delay per bone; the default is one wavelength along the run |
+| | `phase` | number | `0` | turns |
+
 ## Expressions
 
 Literals: numbers, `true`, `false`, quoted strings (function arguments only).
@@ -400,6 +465,8 @@ hint?: string}`.
 | Emitter `max` | 2,000 | clamp |
 | Particles spawned per emitter per step | `max` (excess credit discarded) | clamp |
 | Numbers (geometry and time) | finite, `\|x\| ≤ 1e9` | `E103` |
+| Bones in one skin / constraints per scope | 32 / 256 | `E170` |
+| Parts per segment of a skinned path | 64 (subdivided segments count toward the path limits) | clamp (`E170`) |
 
 ## Diagnostics
 
@@ -416,7 +483,11 @@ expression errors · `E160` non-numeric binding target · `E170` engine resource
 (document size 8 MiB, 20,000 nodes, tree depth 64, path segments 20,000/shape, keyframes
 10,000/track, layers/states/transitions caps — reports the limit and measured value, spec §17;
 ordinary documents never approach these) · `E180` (0.2 preview) unknown font on a `text` node ·
-`E181` (0.2 preview) malformed or unsupported embedded font.
+`E181` (0.2 preview) malformed or unsupported embedded font · `E200` (0.3.0, spec §22) a `bones`
+list names something that is not a bone · `E201` zero-length bone, or no `from` under a parent that
+is not a bone · `E202` bad skin (not on a path, empty, a bone twice, or not one tree under the first
+bone) · `E203` bad `weights` · `E204` a skinned path's `d` driven with another structure ·
+`E205` bad `ik` bones · `E206` bad `ik` target · `E207` `follow`/`wave` bones are not a run.
 
 Lints: `L201` loop seam · `L202` segment shorter than 2 frames · `L203` zero-duration pop ·
 `L204` unreachable/trap state · `L205` unused input/clip/pose/trigger · `L206` pointer binding without
@@ -432,10 +503,16 @@ three frames does not, and a frame outside the script counts as no change (spec 
 a sim script may still declare a `continuity` override with `ignore`/`limits`/`reason` for a
 deliberate jump, spec §10) ·
 `L211` the **document** has no always-on life: no layer's `initial` state plays a looping clip or
-oscillator and there are no bindings (info, once per document; a rest state that drives nothing is
+oscillator and there are no bindings or constraints (info, once per document; a rest state that drives nothing is
 normal when another layer supplies the idle motion) ·
 `L212` self-referential `wx/wy/look` without a spring · `L213` mutually-true transition pair ·
 `L214` shape can never be seen: fully transparent paint, zero area, or hidden with nothing animating
 `visible`/`opacity` (CLI lint) · `L215` (0.2 preview) character has no glyph in the `text` node's
 font · `L216` (0.2 preview) a `text` node shows a string input but its font does not cover printable
-ASCII · `L217` (components preview) a component that is never placed.
+ASCII · `L217` (components preview) a component that is never placed ·
+`L219` (0.3.0, spec §22) a listed bone moves no point of its skin, or a point lies far from every
+listed bone · `L220` an `ik` over bones drawn in line with no `bend` · `L221` an `ik` target that
+reads the pointer with no `spring`, or a shape target with no `origin` · `L222` something animates
+the transform of a skinned path · `L223` a closed skinned path whose fold will show (`evenodd`, or an
+outline bent by an `ik` or keyed past 100°) · `L224` keys on a bone that an always-on `ik` overwrites.
+`L205` also reports a bone that nothing uses.

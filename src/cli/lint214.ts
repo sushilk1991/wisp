@@ -5,6 +5,7 @@
  * the engine's lint() (core is engine-owned), merged by `wisp lint`.
  */
 import type { Diagnostic, Node, Paint, WispDoc } from "../core/types.ts";
+import { childNodes } from "../core/props.ts";
 
 function colorAlpha(color: string, palette: Record<string, string>): number | null {
   let c = color.trim();
@@ -75,7 +76,8 @@ export function lintInvisible(doc: WispDoc): Diagnostic[] {
   const collectClips = (nodes: Node[]) => {
     for (const node of nodes) {
       if (node.clip) clipIds.add(node.clip);
-      if (node.type === "group") collectClips(node.children);
+      const kids = childNodes(node);
+      if (kids) collectClips(kids);
     }
   };
   collectClips(doc.nodes);
@@ -110,7 +112,8 @@ export function lintInvisible(doc: WispDoc): Diagnostic[] {
           flag("opacity is 0 and nothing ever animates opacity for it");
         }
       }
-      if (n.type === "group") walk(n.children, `${ptr}/children`, hidden, [...ancestorIds, n.id]);
+      const kids = childNodes(n);
+      if (kids) walk(kids, `${ptr}/children`, hidden, [...ancestorIds, n.id]);
     });
   };
   walk(doc.nodes, "/nodes", false, []);

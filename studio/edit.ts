@@ -8,7 +8,7 @@
  * exactly the edited places and keeps its hand formatting.
  */
 import type { Binding, Clip, Machine, Node, Pose, WispDoc } from "../src/core/types.ts";
-import { parsePropPath } from "../src/core/props.ts";
+import { childNodes, parsePropPath } from "../src/core/props.ts";
 
 export type JsonPath = (string | number)[];
 
@@ -277,8 +277,9 @@ export function scopeBasePath(component: string | null): JsonPath {
 export function findNodeIn(nodes: Node[], id: string): Node | null {
   for (const n of nodes) {
     if (n.id === id) return n;
-    if (n.type === "group") {
-      const hit = findNodeIn(n.children, id);
+    const kids = childNodes(n);
+    if (kids) {
+      const hit = findNodeIn(kids, id);
       if (hit) return hit;
     }
   }
@@ -327,7 +328,8 @@ export function countInstances(doc: WispDoc, component: string): number {
     const out = new Map<string, number>();
     const walk = (list: Node[]): void => {
       for (const n of list) {
-        if (n.type === "group") walk(n.children);
+        const kids = childNodes(n);
+        if (kids) walk(kids);
         else if (n.type === "instance") {
           out.set(n.of, (out.get(n.of) ?? 0) + 1);
           const def = doc.components?.[n.of];

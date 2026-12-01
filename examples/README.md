@@ -7,6 +7,10 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 ./bin/wisp.mjs check <file> --sheet out.png    # validate, lint, run its test scripts, write a sheet to look at
 ```
 
+## Pip, a character on bones (`examples/bones/`)
+
+[Pip](./bones/) is rigged with bones, new in 0.3.0. Each limb is one stroked line bent by two bones; the paw on the pointer's side reaches for it with two-bone IK, the legs keep the feet planted while the body bobs, and a tapered tail on a run of seven bones sways and whips behind every lean. Run `render … --bones` to see the skeleton over the picture.
+
 ## Lesson Cast (`examples/lesson-cast/`)
 
 [Tillo, Marn and Fenn](./lesson-cast/) share three greetings and react together to a quiz. Their component rigs have independent blink and breath cycles, four host-driven mouth shapes, automatic speech animation and four reactions. [Play the lesson and see how it was built](https://sushilk1991.github.io/wisp/lesson-cast.html).

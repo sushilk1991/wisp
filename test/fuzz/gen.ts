@@ -8,9 +8,11 @@ import { SeededRng } from "../../src/core/prng.ts";
 import type {
   Action,
   Binding,
+  BoneNode,
   Clip,
   Color,
   ComponentDef,
+  Constraint,
   Ease,
   EmitterNode,
   GroupNode,
@@ -455,6 +457,136 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
   // Ensure at least one shape node exists for hit testing & clips
   if (shapeIds.length === 0) {
     nodes.push(makeShape(`n${nextNodeNum++}`, width / 2, height / 2));
+  }
+
+  // 0.3.0: a rig — a chain of bones (written out or as a run), a path skinned to it, and constraints (SPEC §22)
+  const constraints: Constraint[] = [];
+  if (features.bones030 && chance(rng, 0.75)) {
+    const count = int(rng, 2, 4);
+    const len = round2(rng.range(18, 36));
+    const pts: [number, number][] = [[round2(rng.range(width * 0.25, width * 0.5)), round2(rng.range(height * 0.3, height * 0.7))]];
+    let heading = rng.range(-40, 40);
+    for (let i = 0; i < count; i++) {
+      heading += rng.range(-25, 25);
+      const from = pts[i]!;
+      pts.push([round2(from[0] + len * Math.cos((heading * Math.PI) / 180)), round2(from[1] + len * Math.sin((heading * Math.PI) / 180))]);
+    }
+    const useRun = chance(rng, 0.4);
+    const runId = `rg${nextNodeNum++}`;
+    const boneIds = pts.slice(1).map((_, i) => (useRun ? `${runId}${i + 1}` : `n${nextNodeNum++}`));
+    const tipPoint = pts[count]!;
+    const rider: Node[] = chance(rng, 0.5)
+      ? [{ id: `n${nextNodeNum++}`, type: "ellipse", cx: tipPoint[0], cy: tipPoint[1], rx: 5, ry: 4, fill: randomColor(rng, paletteKeys) }]
+      : [];
+    let boneTree: Node;
+    if (useRun) {
+      boneTree = { id: runId, type: "bones", points: pts, ...(rider.length ? { children: rider } : {}) } as Node;
+    } else {
+      let below: Node[] = rider;
+      for (let i = count - 1; i >= 0; i--) {
+        const bone: BoneNode = {
+          id: boneIds[i]!,
+          type: "bone",
+          // A child bone may leave `from` out: it is then its parent's `to`.
+          ...(i === 0 || chance(rng, 0.5) ? { from: pts[i]! } : {}),
+          to: pts[i + 1]!,
+          ...(below.length ? { children: below } : {}),
+          ...(chance(rng, 0.3) ? { rotation: round2(rng.range(-50, 50)) } : {}),
+        };
+        below = [bone];
+      }
+      boneTree = below[0]!;
+    }
+    for (let i = 0; i < count; i++) {
+      allMetas.push({
+        id: boneIds[i]!,
+        type: "bone",
+        approxX: pts[i]![0],
+        approxY: pts[i]![1],
+        numericProps: ["x", "y", "rotation", "opacity"],
+        colorProps: [],
+        boolProps: ["visible"],
+      });
+    }
+
+    // The skin: the limb's centre line with a thick stroke, or an outline around it.
+    const half = round2(rng.range(3, 9));
+    const fmt = (p: readonly [number, number]): string => `${round2(p[0])} ${round2(p[1])}`;
+    const skinPath: PathNode = { id: `n${nextNodeNum++}`, type: "path", d: "" };
+    if (chance(rng, 0.5)) {
+      skinPath.d = `M ${pts.map(fmt).join(" L ")}`;
+      skinPath.fill = null;
+      skinPath.stroke = { color: randomColor(rng, paletteKeys), width: half * 2, cap: "round", join: "round" };
+    } else {
+      const side = (sign: number): [number, number][] =>
+        pts.map((p, i) => {
+          const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(count, i + 1)]!;
+          const dx = b[0] - a[0], dy = b[1] - a[1];
+          const l = Math.sqrt(dx * dx + dy * dy) || 1;
+          return [p[0] - (dy / l) * half * sign, p[1] + (dx / l) * half * sign];
+        });
+      skinPath.d = `M ${side(1).map(fmt).join(" L ")} L ${side(-1).reverse().map(fmt).join(" L ")} Z`;
+      skinPath.fill = randomColor(rng, paletteKeys);
+    }
+    const listed = useRun && chance(rng, 0.5) ? [runId] : boneIds.slice(0, int(rng, 1, count));
+    skinPath.skin = {
+      bones: listed,
+      ...(chance(rng, 0.4) ? { falloff: round2(rng.range(2, len)) } : {}),
+      ...(chance(rng, 0.3) ? { detail: round2(rng.range(2, 12)) } : {}),
+    };
+
+    // Together in a transformed group, or the path outside the bones' group, or both at the root.
+    const layout = rng.next();
+    if (layout < 0.4) {
+      const g: GroupNode = { id: `n${nextNodeNum++}`, type: "group", children: [skinPath, boneTree] };
+      addBaseTransform(rng, g, pts[0]![0], pts[0]![1]);
+      delete g.visible;
+      nodes.push(g);
+    } else if (layout < 0.6) {
+      const g: GroupNode = { id: `n${nextNodeNum++}`, type: "group", children: [boneTree] };
+      addBaseTransform(rng, g, pts[0]![0], pts[0]![1]);
+      delete g.visible;
+      nodes.push(skinPath, g);
+    } else {
+      nodes.push(skinPath, boneTree);
+    }
+
+    const spring = (): SpringSpec =>
+      chance(rng, 0.5)
+        ? { smooth: round2(rng.range(0.04, 0.2)) }
+        : { stiffness: round2(rng.range(80, 240)), damping: round2(rng.range(10, 26)) };
+    if (chance(rng, 0.65)) {
+      const target = shapeIds.length > 0 && chance(rng, 0.35) ? pick(rng, shapeIds) : { x: "pointer.x", y: "pointer.y" };
+      constraints.push({
+        type: "ik",
+        bones: boneIds.slice(0, chance(rng, 0.8) ? 2 : 1),
+        target,
+        ...(chance(rng, 0.6) ? { bend: pick(rng, [1, -1] as const) } : {}),
+        ...(chance(rng, 0.5) ? { spring: spring() } : {}),
+        ...(chance(rng, 0.3) ? { soften: round2(rng.range(1, 14)) } : {}),
+        ...(chance(rng, 0.5) ? { mix: chance(rng, 0.5) ? round2(rng.range(0, 1)) : "pointer.down ? 1 : 0.25" } : {}),
+      });
+    }
+    if (chance(rng, 0.5)) {
+      constraints.push({
+        type: "follow",
+        bones: useRun && chance(rng, 0.5) ? [runId] : boneIds,
+        spring: spring(),
+        ...(chance(rng, 0.4) ? { gain: round2(rng.range(0.3, 1.6)) } : {}),
+        ...(chance(rng, 0.3) ? { mix: round2(rng.range(0, 1)) } : {}),
+      });
+    }
+    // A wave never rests, so restable cases go without one.
+    if (!canRest && chance(rng, 0.5)) {
+      constraints.push({
+        type: "wave",
+        bones: boneIds,
+        amp: chance(rng, 0.5) ? round2(rng.range(2, 14)) : [round2(rng.range(0, 4)), round2(rng.range(4, 16))],
+        freq: round2(rng.range(0.3, 2.2)),
+        ...(chance(rng, 0.5) ? { spread: round2(rng.range(0, 0.5)) } : {}),
+        ...(chance(rng, 0.3) ? { phase: round2(rng.range(0, 1)) } : {}),
+      });
+    }
   }
 
   // Optionally attach a clip shape to one group (or shape in 0.2.5+) using a sibling/external shape id
@@ -1009,6 +1141,7 @@ export function generateCase(seed: number, features: SpecFeatures): GeneratedCas
       listeners,
     },
     bindings,
+    ...(constraints.length > 0 ? { constraints } : {}),
   };
 
   if (features.text02 && (features.restAndStrings021 || chance(rng, 0.7))) {

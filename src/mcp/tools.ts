@@ -183,6 +183,10 @@ export const WISP_TOOLS: Tool[] = [
           type: "boolean",
           description: "If true, return only the rest status (`settled` and `awake` reasons) at the requested time.",
         },
+        skin: {
+          type: "string",
+          description: "Id of a skinned path: return only its subdivided points with each bone's weight, in the form `skin.weights` takes.",
+        },
       },
       additionalProperties: false,
     },
@@ -211,6 +215,10 @@ export const WISP_TOOLS: Tool[] = [
         scale: {
           type: "number",
           description: "Raster scale multiplier (default 1).",
+        },
+        bones: {
+          type: "boolean",
+          description: "Draw every bone over the picture, from its pivot to its tip, with its id.",
         },
         out: {
           type: "string",
@@ -263,6 +271,10 @@ export const WISP_TOOLS: Tool[] = [
         scale: {
           type: "number",
           description: "Raster scale multiplier for each tile.",
+        },
+        bones: {
+          type: "boolean",
+          description: "Draw every bone over each tile.",
         },
         set: STATE_AND_INPUT_PROPS.set,
         pointer: STATE_AND_INPUT_PROPS.pointer,
@@ -664,6 +676,7 @@ export async function callWispTool(
         const argv = ["inspect", docPath];
         appendCommonArgs(argv, args);
         if (args.whyAwake === true) argv.push("--why-awake");
+        if (typeof args.skin === "string" && args.skin.length > 0) argv.push("--skin", args.skin);
         const { code, payload } = await execCliJson(runCli, argv);
         return jsonResult(payload, code !== 0);
       }
@@ -682,6 +695,7 @@ export async function callWispTool(
         const argv = ["render", docPath, "-o", scratchOut];
         appendCommonArgs(argv, args);
         if (typeof args.scale === "number") argv.push("--scale", String(args.scale));
+        if (args.bones === true) argv.push("--bones");
         if (typeof args.compare === "string" && args.compare.length > 0) {
           argv.push("--compare", resolveWorkspacePath(rootDir, args.compare));
         }
@@ -717,6 +731,7 @@ export async function callWispTool(
         if (typeof args.frames === "number") argv.push("--frames", String(args.frames));
         if (typeof args.cols === "number") argv.push("--cols", String(args.cols));
         if (typeof args.scale === "number") argv.push("--scale", String(args.scale));
+        if (args.bones === true) argv.push("--bones");
         appendCommonArgs(argv, { set: args.set, pointer: args.pointer, seed: args.seed });
 
         const { code, payload } = await execCliJson(runCli, argv);

@@ -6,6 +6,7 @@
  */
 import { createCanvas } from "@napi-rs/canvas";
 import type { Clip, Node, WispDoc, WispInstance } from "../core/types.ts";
+import { childNodes } from "../core/props.ts";
 import { renderToCanvas } from "./raster.ts";
 
 export interface DiffEntry { kind: string; path: string; message: string }
@@ -66,9 +67,10 @@ function flatten(doc: WispDoc): Map<string, FlatNode> {
   const walk = (nodes: Node[], parent: string | null, base: string) => {
     nodes.forEach((n, i) => {
       const pointer = `${base}/${i}`;
-      const childIds = n.type === "group" ? n.children.map((c) => c.id) : [];
+      const kids = childNodes(n);
+      const childIds = kids ? kids.map((c) => c.id) : [];
       out.set(n.id, { node: n, parent, pointer, childIds });
-      if (n.type === "group") walk(n.children, n.id, `${pointer}/children`);
+      if (kids) walk(kids, n.id, `${pointer}/children`);
     });
   };
   walk(doc.nodes, null, "/nodes");
@@ -88,7 +90,7 @@ function diffNodes(add: (k: string, p: string, m: string) => void, a: WispDoc, b
       const vx = (x.node as unknown as Raw)[k], vy = (y.node as unknown as Raw)[k];
       if (!eq(vx, vy)) add("changed", `${y.pointer}/${k}`, `node \`${id}\`: \`${k}\`: ${fmt(vx)} → ${fmt(vy)}`);
     }
-    if (x.node.type === "group" && y.node.type === "group") {
+    if (childNodes(x.node) && childNodes(y.node)) {
       const sameSet = x.childIds.length === y.childIds.length && x.childIds.every((c) => y.childIds.includes(c));
       if (sameSet && canon(x.childIds) !== canon(y.childIds)) {
         add("changed", `${y.pointer}/children`, `node \`${id}\`: children reordered (draw order changed): [${x.childIds.join(", ")}] → [${y.childIds.join(", ")}]`);

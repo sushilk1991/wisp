@@ -1,0 +1,26 @@
+{
+  "seed": 1,
+  "until": 10,
+  "steps": [
+    { "at": 0.5, "expect": { "states": { "life": "idle", "reach": "rest", "greet": "quiet" },
+                             "drawn": ["tailFur", "armR", "armL", "legL", "legR", "pawR", "pawL", "face"],
+                             "settled": false } },
+    { "at": 1.0, "pointer": [350, 150] },
+    { "at": 2.8, "expect": { "states": { "reach": "out" },
+                             "values": { "armRFore.tipX": { "near": 350, "tol": 2 }, "armRFore.tipY": { "near": 150, "tol": 2 },
+                                         "body.rotation": { "gt": 1.5 } } } },
+    { "at": 3.0, "pointer": [340, 250] },
+    { "at": 4.6, "expect": { "values": { "armRFore.tipX": { "near": 340, "tol": 2 }, "armRFore.tipY": { "near": 250, "tol": 2 } } } },
+    { "at": 4.8, "pointer": [130, 170] },
+    { "at": 6.4, "expect": { "values": { "armLFore.tipX": { "near": 130, "tol": 2 }, "armLFore.tipY": { "near": 170, "tol": 2 },
+                                         "armRFore.tipY": { "gt": 250 }, "body.rotation": { "lt": -1.5 } } } },
+    { "at": 6.5, "click": [130, 170] },
+    { "at": 7.0, "expect": { "states": { "greet": "wave" }, "values": { "armLUpper.rotation": { "gt": 100 } } } },
+    { "at": 8.7, "expect": { "states": { "greet": "quiet" },
+                             "values": { "armLFore.tipX": { "near": 130, "tol": 2 }, "armLFore.tipY": { "near": 170, "tol": 2 } } } },
+    { "at": 8.8, "pointer": null },
+    { "at": 9.9, "expect": { "states": { "reach": "rest" },
+                             "values": { "legLLower.tipX": { "near": 216, "tol": 1 }, "legLLower.tipY": { "near": 328, "tol": 1 },
+                                         "legRLower.tipX": { "near": 264, "tol": 1 }, "legRLower.tipY": { "near": 328, "tol": 1 } } } }
+  ]
+}

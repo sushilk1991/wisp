@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseTextTemplate, parseTrueTypeBytes } from "../core/font.ts";
 import { subsetTrueTypeFont, TrueTypeSubsetError } from "./truetype-subset.ts";
 import type { Node, WispDoc } from "../core/types.ts";
+import { childNodes } from "../core/props.ts";
 
 export type FontRangeName = "ascii" | "latin1" | "digits";
 
@@ -36,7 +37,8 @@ export function documentGlyphs(doc: WispDoc, fontName: string): string {
   const scanScope = (nodes: Node[], inputs: WispDoc["machine"] extends infer M ? M extends { inputs?: infer I } ? I : undefined : undefined): void => {
     const walk = (arr: Node[]): void => {
       for (const node of arr) {
-        if (node.type === "group") walk(node.children);
+        const kids = childNodes(node);
+        if (kids) walk(kids);
         if (node.type !== "text" || node.font !== fontName) continue;
         const template = parseTextTemplate(node.text);
         if (!template.ok) throw new Error(`${node.id}.text at ${template.offset}: ${template.message}`);

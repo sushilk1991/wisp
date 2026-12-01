@@ -6,9 +6,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ComponentDef, CoreApi, Diagnostic, DisplayList, Layer, WispDoc, WispInstance } from "../core/types.ts";
+import type { BoneInfo, ComponentDef, Constraint, CoreApi, Diagnostic, DisplayList, Layer, WispDoc, WispInstance } from "../core/types.ts";
 import { parse, lint, createInstance } from "../core/index.ts";
 import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../core/instance.ts";
+import { childNodes } from "../core/props.ts";
+import { flattenPoints, resolveDocSkins, weightsFromShares } from "../core/rig.ts";
+import { MAX_PATH_SEGS_PER_SHAPE } from "../core/limits.ts";
 import { lintInvisible } from "./lint214.ts";
 import { checkInputDrive, checkTriggerFire } from "./inputs.ts";
 import { RasterLimitError, checkRasterSize, MAX_RASTER_DIM, MAX_RASTER_PIXELS } from "./raster-limits.ts";
@@ -21,6 +24,7 @@ import type { RecordSimScript } from "./record.ts";
 // the bundle's static import graph to keep it that way (test/cli/bundle.test.ts).
 const raster = () => import("./raster.ts");
 const canvasLib = () => import("@napi-rs/canvas");
+const boneOverlay = () => import("../canvas/bones.ts");
 
 declare const __WISP_VERSION__: string | undefined;
 
@@ -38,8 +42,8 @@ async function loadCore(): Promise<CoreApi> {
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
 /** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
 export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "version", "help"] as const;
-export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background", "kind", "palette"]);
-export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "version", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
+export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background", "kind", "palette", "skin"]);
+export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "version", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict", "bones"]);
 
 function parseArgs(argv: string[]): Args {
   const positional: string[] = [];
@@ -168,10 +172,11 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
                                       the whole rule: validate + lint + every sim script (continuity on) + sheet
   validate <file>                     schema + semantic errors
   lint <file>                         motion-quality findings
-  inspect <file> [--state l=s] [--t s] [--pointer x,y] [--set n=v]... [--why-awake]
+  inspect <file> [--state l=s] [--t s] [--pointer x,y] [--set n=v]... [--why-awake] [--skin pathId]
   describe <file>                     plain-language summary + Mermaid diagrams
-  render <file> -o out.png [--scale n] [--state l=s]... [--set n=v]... [--pointer x,y] [--t s] [--seed n] [--compare base.png] [--tolerance 0.01]
-  sheet <file> -o out.png (--clip name | --states | --layer name) [--frames n] [--cols n] [--scale n] [--set n=v]... [--pointer x,y]
+  render <file> -o out.png [--scale n] [--state l=s]... [--set n=v]... [--pointer x,y] [--t s] [--seed n] [--bones] [--compare base.png] [--tolerance 0.01]
+  sheet <file> -o out.png (--clip name | --states | --layer name) [--frames n] [--cols n] [--scale n] [--set n=v]... [--pointer x,y] [--bones]
+                                      --bones draws every bone over the picture, from its pivot to its tip
   sim <file> --script s.json [--check-continuity] [--out dir] [--force] [--no-snapshots]
   export <file> --html out.html       self-contained HTML file
   record <file> --script s.json -o out.mp4|out.gif|out.webm|out.mov|frames/ [--background <#rrggbb|transparent>] [--scale n] [--fps 30|60] [--show-pointer]
@@ -336,6 +341,10 @@ async function render(file: string, args: Args, write: Write): Promise<number> {
   const scale = flagNum(args, "scale", 1);
   const { renderToCanvas, encodePng } = await raster();
   const canvas = renderToCanvas(list, { scale });
+  if (args.flags.has("bones")) {
+    const { drawBones } = await boneOverlay();
+    drawBones(canvas.getContext("2d") as never, inst.bones?.() ?? [], [scale, 0, 0, scale, 0, 0], { unit: Math.max(1, scale) });
+  }
   writeFileSync(out, encodePng(canvas));
   const heldOut = held.length ? { held } : {};
 
@@ -386,7 +395,7 @@ async function compareWithBaseline(canvas: import("@napi-rs/canvas").Canvas, bas
   return { ratio: totalPixels ? diff / totalPixels : 0, diffPixels: diff, totalPixels };
 }
 
-interface Frame { label: string; list: DisplayList; row?: string }
+interface Frame { label: string; list: DisplayList; row?: string; bones?: BoneInfo[] }
 interface SheetNote { row: string; state: string; exitedAt: number; to: string; via: string; note: string }
 function buildStandaloneComponentDoc(doc: WispDoc, compName: string, core: CoreApi): WispDoc {
   const comp = doc.components && Object.prototype.hasOwnProperty.call(doc.components, compName)
@@ -494,6 +503,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
   };
   let expectedRows = 0;
   const frames: Frame[] = [];
+  const wantBones = args.flags.has("bones");
 
   // Sample a state with normal advance steps (oscillators, emitters and
   // springs all show). skipZero samples just after entry, at
@@ -553,7 +563,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
       advanceSeconds(inst, elapsed);
       if (live && !exitNoted) advanceSeconds(live, elapsed);
       frame = targetFrame;
-      frames.push({ label: `${labelPrefix} t=${t.toFixed(2)}`, list: inst.displayList(), row: labelPrefix });
+      frames.push({ label: `${labelPrefix} t=${t.toFixed(2)}`, list: inst.displayList(), row: labelPrefix, ...(wantBones ? { bones: inst.bones?.() ?? [] } : {}) });
     }
   };
   const stateWindow = (layer: Layer, state: string): number => {
@@ -591,7 +601,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
         const targetFrame = Math.round(t * 60);
         advanceSeconds(inst, (targetFrame - frame) / 60);
         frame = targetFrame;
-        frames.push({ label: `${compName} t=${t.toFixed(2)}`, list: inst.displayList(), row: compName });
+        frames.push({ label: `${compName} t=${t.toFixed(2)}`, list: inst.displayList(), row: compName, ...(wantBones ? { bones: inst.bones?.() ?? [] } : {}) });
       }
       expectedRows += 1;
     }
@@ -610,6 +620,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
   const { cw, ch } = size;
   const { createCanvas } = await canvasLib();
   const { renderToCanvas, encodePng } = await raster();
+  const drawBones = wantBones ? (await boneOverlay()).drawBones : null;
   const canvas = createCanvas(size.width, size.height);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#767676"; ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -618,7 +629,9 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
     for (const [r, rowFrames] of rows.entries()) {
       rowFrames.forEach((f, ci) => {
         const x = pad + ci * (cw + pad);
-        ctx.drawImage(renderToCanvas(f.list, { scale }) as never, x, y);
+        const cell = renderToCanvas(f.list, { scale });
+        if (drawBones && f.bones) drawBones(cell.getContext("2d") as never, f.bones, [scale, 0, 0, scale, 0, 0], { labels: scale >= 0.75 });
+        ctx.drawImage(cell as never, x, y);
         ctx.fillStyle = "#222222"; ctx.fillRect(x, y + ch, cw, bar);
         ctx.fillStyle = "#ffffff"; ctx.font = "13px sans-serif"; ctx.textBaseline = "middle";
         ctx.fillText(f.label, x + 6, y + ch + bar / 2 + 1, cw - 12);
@@ -696,7 +709,7 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
     if (!c) return [];
     return [...Object.keys(c.tracks ?? {}), ...Object.keys(c.osc ?? {}), ...(c.poses ?? []).flatMap((pk) => poseProps(pk.pose))];
   };
-  type Driver = { kind: "layer"; layer: string; states: string[]; active: boolean } | { kind: "binding"; index: number; expr: string };
+  type Driver = { kind: "layer"; layer: string; states: string[]; active: boolean } | { kind: "binding"; index: number; expr: string } | { kind: "constraint"; index: number; type: Constraint["type"] };
   const driverMap = new Map<string, Driver[]>();
   const addDriver = (path: string, d: Driver) => driverMap.set(path, [...(driverMap.get(path) ?? []), d]);
   for (const layer of doc.machine?.layers ?? []) {
@@ -709,9 +722,11 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
     for (const [p, states] of byPath) addDriver(p, { kind: "layer", layer: layer.name, states, active: current ? states.includes(current) : false });
   }
   (doc.bindings ?? []).forEach((b, i) => addDriver(b.target, { kind: "binding", index: i, expr: b.expr }));
+  (doc.constraints ?? []).forEach((c, i) => c.bones.forEach((b) => addDriver(`${b}.rotation`, { kind: "constraint", index: i, type: c.type })));
 
   const animPropsFor = (n: WispDoc["nodes"][number]): string[] => {
     const base = ["x", "y", "rotation", "scaleX", "scaleY", "skewX", "opacity", "visible"];
+    if (n.type === "bone") return ["x", "y", "rotation", "opacity", "visible"];
     if (n.type === "path") return [...base, "fill", "stroke.color", "stroke.width", "d"];
     if (n.type === "ellipse") return [...base, "fill", "stroke.color", "stroke.width", "cx", "cy", "rx", "ry"];
     if (n.type === "rect") return [...base, "fill", "stroke.color", "stroke.width", "cx", "cy", "width", "height", "radius"];
@@ -772,7 +787,7 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
       const rawNode = ((rawNodes[i] ?? {}) as Record<string, unknown>);
       const fullId = pathPrefix ? `${pathPrefix}/${n.id}` : n.id;
       const eff = (p: string) => inst.value(`${fullId}.${p}`);
-      const origin = n.origin ?? (n.type === "text" ? n.at : undefined) ?? [0, 0];
+      const origin = n.origin ?? (n.type === "text" ? n.at : n.type === "bone" ? n.from : undefined) ?? [0, 0];
       const [ox, oy] = origin;
       const rot = (num(eff("rotation"), 0) * Math.PI) / 180;
       const local = matMul(
@@ -805,8 +820,10 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
       if (typeof liveText === "string") entry.resolvedText = liveText;
       tree.push(entry);
       let subtreeIds: Set<string>;
-      if (n.type === "group") {
-        subtreeIds = walk(n.children, (rawNode["children"] as unknown[]) ?? [], depth + 1, `${ptr}/children`, world, pathPrefix);
+      const kids = childNodes(n);
+      if (kids) {
+        // A `bones` run is one authored node and several bones here: its raw children belong to the last one.
+        subtreeIds = walk(kids, (rawNode["children"] as unknown[]) ?? [], depth + 1, `${ptr}/children`, world, pathPrefix);
       } else if (n.type === "instance") {
         const comp = doc.components?.[n.of];
         const rawCompNodes = (rawComponents[n.of]?.["nodes"] as unknown[]) ?? [];
@@ -833,6 +850,64 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   const clips = Object.entries(doc.clips ?? {}).map(([name, c]) => ({ name, duration: c.duration, loop: c.loop ?? "loop", tracks: Object.keys(c.tracks ?? {}), poses: (c.poses ?? []).map((p) => p.pose), osc: Object.keys(c.osc ?? {}) }));
   const bindings = (doc.bindings ?? []).map((b) => ({ target: b.target, expr: b.expr, mode: b.mode ?? "add", spring: b.spring ?? null, value: inst.value(b.target) }));
 
+  // The rig (SPEC §22): where each bone is now, what each skin is made of, what each constraint does.
+  const round = (v: number, digits = 2): number => { const f = 10 ** digits; return Math.round(v * f) / f; };
+  const bones = (inst.bones?.() ?? []).map((b) => ({
+    id: b.id,
+    ...(b.parent !== undefined ? { parent: b.parent } : {}),
+    from: [round(b.from[0]), round(b.from[1])],
+    to: [round(b.to[0]), round(b.to[1])],
+    length: round(Math.hypot(b.to[0] - b.from[0], b.to[1] - b.from[1])),
+    rotation: round(Number(inst.value(`${b.id}.rotation`) ?? 0)),
+  }));
+  const docSkins = [
+    ...resolveDocSkins(doc.nodes, MAX_PATH_SEGS_PER_SHAPE).map((sk) => ({ scope: "", sk })),
+    ...Object.entries(doc.components ?? {}).flatMap(([cn, comp]) => resolveDocSkins(comp.nodes, MAX_PATH_SEGS_PER_SHAPE).map((sk) => ({ scope: cn, sk }))),
+  ];
+  const skins = docSkins.map(({ scope, sk }) => ({
+    path: sk.pathId,
+    ...(scope ? { component: scope } : {}),
+    bones: sk.bones,
+    falloff: sk.geometry ? round(sk.geometry.falloff, 4) : null,
+    detail: sk.geometry ? round(sk.geometry.detail, 4) : null,
+    points: sk.geometry ? sk.geometry.rows.length : 0,
+    segments: sk.geometry ? sk.geometry.template.length : 0,
+  }));
+  const constraints = (doc.constraints ?? []).map((c, i) => ({
+    index: i, type: c.type, bones: c.bones,
+    ...(c.type === "ik" ? { target: c.target, ...(c.bend !== undefined ? { bend: c.bend } : {}) } : {}),
+    mix: c.mix ?? 1,
+    rotations: Object.fromEntries(c.bones.map((b) => [b, round(Number(inst.value(`${b}.rotation`) ?? 0))])),
+  }));
+
+  const skinFlag = flag(args, "skin");
+  if (skinFlag !== undefined) {
+    const hit = docSkins.find(({ sk }) => sk.pathId === skinFlag);
+    if (!hit || !hit.sk.geometry) {
+      throw new CliError(diag("E202", "/nodes", `"${skinFlag}" is not a skinned path of this document`, `skinned paths: ${docSkins.map(({ sk }) => sk.pathId).join(", ") || "(none)"}`));
+    }
+    const geo = hit.sk.geometry;
+    const pts = flattenPoints(geo.template);
+    const rows = geo.rows.map((shares, i) => ({
+      index: i,
+      x: round(pts[i * 2]), y: round(pts[i * 2 + 1]),
+      // Full precision: rows pasted into "skin.weights" must sum to 1 within 1e-6 (E203).
+      weights: weightsFromShares(shares, hit.sk.parentInList),
+    }));
+    if (args.json) {
+      write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, skin: { path: hit.sk.pathId, bones: hit.sk.bones, falloff: geo.falloff, detail: geo.detail, points: rows } }));
+      return 0;
+    }
+    write(`skin of ${hit.sk.pathId}: ${rows.length} points, falloff ${round(geo.falloff, 3)}, detail ${round(geo.detail, 3)}`);
+    write(`  the weight of each bone on each point of the path as it is drawn after subdivision (rows sum to 1), rounded here for reading;`);
+    write(`  for rows to put in "skin.weights", take .skin.points[].weights from --json (full precision)`);
+    write(`  ${"#".padStart(4)} ${"x".padStart(8)} ${"y".padStart(8)}  ${hit.sk.bones.map((b) => b.padStart(Math.max(6, b.length))).join(" ")}`);
+    for (const r of rows) {
+      write(`  ${String(r.index).padStart(4)} ${r.x.toFixed(1).padStart(8)} ${r.y.toFixed(1).padStart(8)}  ${r.weights.map((w, k) => (w === 0 ? "·" : w.toFixed(2)).padStart(Math.max(6, hit.sk.bones[k].length))).join(" ")}`);
+    }
+    return 0;
+  }
+
   const settled = inst.settled;
   const awake = inst.awake();
 
@@ -847,7 +922,7 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   }
 
   if (args.json) {
-    write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, artboard: doc.artboard, time: inst.time, states: inst.states(), settled, awake, ...(held.length ? { held } : {}), tree, ...(instanceSubtrees.length ? { instances: instanceSubtrees } : {}), inputs, layers, clips, bindings }));
+    write(JSON.stringify({ ok: true, command: "inspect", name: doc.name, artboard: doc.artboard, time: inst.time, states: inst.states(), settled, awake, ...(held.length ? { held } : {}), tree, ...(instanceSubtrees.length ? { instances: instanceSubtrees } : {}), inputs, layers, clips, bindings, ...(bones.length ? { bones } : {}), ...(skins.length ? { skins } : {}), ...(constraints.length ? { constraints } : {}) }));
     return 0;
   }
   write(`${doc.name} — ${doc.artboard.width}×${doc.artboard.height}  t=${inst.time.toFixed(2)}  states=${JSON.stringify(inst.states())}`);
@@ -868,6 +943,18 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   }
   if (clips.length) { write("clips:"); for (const c of clips) write(`  ${c.name}: ${c.duration}s ${c.loop}, tracks=[${c.tracks.join(", ")}]`); }
   if (bindings.length) { write("bindings:"); for (const b of bindings) write(`  ${b.target} ${b.mode}= ${b.expr}${b.spring ? " (spring)" : ""} -> ${String(b.value)}`); }
+  if (bones.length) {
+    write("bones (artboard coordinates, now):");
+    for (const b of bones) write(`  ${b.id}${b.parent ? ` (under ${b.parent})` : ""}: [${b.from.join(",")}] -> [${b.to.join(",")}] length ${b.length} rotation ${b.rotation}`);
+  }
+  if (skins.length) {
+    write("skins:");
+    for (const k of skins) write(`  ${k.path}${k.component ? ` (component ${k.component})` : ""}: bones [${k.bones.join(", ")}], ${k.points} points in ${k.segments} segments, falloff ${k.falloff ?? "?"}, detail ${k.detail ?? "?"}  (weights: wisp inspect <file> --skin ${k.path})`);
+  }
+  if (constraints.length) {
+    write("constraints:");
+    for (const c of constraints) write(`  ${c.index} ${c.type} [${c.bones.join(", ")}]${c.target === undefined ? "" : ` -> ${typeof c.target === "string" ? c.target : `(${c.target.x}, ${c.target.y})`}`} mix ${typeof c.mix === "string" ? `\`${c.mix}\`` : c.mix}: ${Object.entries(c.rotations).map(([b, r]) => `${b}=${r}`).join(" ")}`);
+  }
   return 0;
 }
 
@@ -907,6 +994,30 @@ function describe(file: string, args: Args, write: Write): number {
   if ((doc.bindings ?? []).length) {
     lines.push("Pointer/expression bindings:");
     for (const b of doc.bindings!) lines.push(`- ${b.target} follows \`${b.expr}\`${b.spring ? " through a spring" : ""}`);
+  }
+  const boneCount = countNodes(doc.nodes, true);
+  if (boneCount > 0 || (doc.constraints ?? []).length) {
+    const skinned: string[] = [];
+    const findSkins = (ns: WispDoc["nodes"]): void => {
+      for (const n of ns) {
+        if (n.type === "path" && n.skin) skinned.push(`${n.id} (bent by ${n.skin.bones.join(", ")})`);
+        const kids = childNodes(n);
+        if (kids) findSkins(kids);
+      }
+    };
+    findSkins(doc.nodes);
+    lines.push(`Rig: ${boneCount} bone${boneCount === 1 ? "" : "s"}${skinned.length ? `; skinned paths: ${skinned.join("; ")}` : ""}.`);
+    for (const c of doc.constraints ?? []) {
+      const mix = c.mix === undefined || c.mix === 1 ? "" : typeof c.mix === "string" ? `, as far as \`${c.mix}\` says (0 = not at all, 1 = fully)` : `, mix ${c.mix}`;
+      if (c.type === "ik") {
+        const target = typeof c.target === "string" ? `node "${c.target}"` : `the point (\`${c.target.x}\`, \`${c.target.y}\`)`;
+        lines.push(`- ik: the tip of ${c.bones[c.bones.length - 1]} reaches for ${target}${c.spring ? " through a spring" : ""}${mix}`);
+      } else if (c.type === "follow") {
+        lines.push(`- follow: the bones ${c.bones.join(", ")} trail behind whatever carries them${mix}`);
+      } else {
+        lines.push(`- wave: a wave of ${Array.isArray(c.amp) ? `${c.amp[0]}° to ${c.amp[1]}°` : `${c.amp}°`} at ${c.freq} Hz travels along the bones ${c.bones.join(", ")}${mix}`);
+      }
+    }
   }
   const diagrams: Record<string, string> = {};
   for (const layer of doc.machine?.layers ?? []) {
@@ -994,8 +1105,17 @@ function describe(file: string, args: Args, write: Write): number {
   }
   return 0;
 }
-function countNodes(nodes: WispDoc["nodes"]): number {
-  let n = 0; const walk = (ns: WispDoc["nodes"]) => { for (const x of ns) { n++; if (x.type === "group") walk(x.children); } };
+/** Nodes of a scope; with `bonesOnly`, only its bones. A `bones` run counts as the bones it stands for. */
+function countNodes(nodes: WispDoc["nodes"], bonesOnly = false): number {
+  let n = 0;
+  const walk = (ns: WispDoc["nodes"]) => {
+    for (const x of ns) {
+      if (x.type === "bones") n += Math.max(0, (x.points?.length ?? 1) - 1);
+      else if (!bonesOnly || x.type === "bone") n++;
+      const kids = childNodes(x);
+      if (kids) walk(kids);
+    }
+  };
   walk(nodes); return n;
 }
 function actionText(a: { fire?: string; set?: Record<string, unknown>; toggle?: string; emit?: string }): string {

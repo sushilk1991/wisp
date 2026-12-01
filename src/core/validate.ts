@@ -1,9 +1,11 @@
 import type {
   Action,
   Binding,
+  BoneNode,
   Clip,
   Color,
   ComponentDef,
+  Constraint,
   Diagnostic,
   Ease,
   EmitterNode,
@@ -22,6 +24,7 @@ import type {
   PathSeg,
   Pose,
   ShapeNode,
+  Skin,
   State,
   Stroke,
   TextNode,
@@ -36,18 +39,32 @@ import { parseExpr, validateExprAst, walkExpr, type ExprNode } from "./expr.ts";
 import { parseTextTemplate, parseTrueTypeBase64 } from "./font.ts";
 import { arePathsMorphCompatible, parsePath, pathStructure } from "./path.ts";
 import { animatablePropsForNode, getPropKind, hasGradientFill, parseGradientProp, parsePropPath } from "./props.ts";
+import {
+  collectBoneRuns,
+  defaultDetail,
+  defaultFalloff,
+  expandBoneList,
+  expandBoneNodes,
+  planSubdivision,
+  pointCount,
+  runBoneIds,
+  subdivide,
+  subdividedSegmentCount,
+} from "./rig.ts";
 import { closestMatch, closestMatches, ID_REGEX, isPlainObject, joinPointer } from "./util.ts";
 import {
   DEFAULT_STRING_MAX_LENGTH,
   hasOwn,
   MAX_COMPONENT_DEPTH,
   MAX_COMPONENT_INSTANCES,
+  MAX_CONSTRAINTS,
   MAX_DOC_BYTES,
   MAX_KEYFRAMES_PER_TRACK,
   MAX_LAYERS,
   MAX_NODES,
   MAX_NUMBER_MAGNITUDE,
   MAX_PATH_SEGS_PER_SHAPE,
+  MAX_SKIN_BONES,
   MAX_STATES_PER_LAYER,
   MAX_STRING_INPUTS,
   MAX_STRING_LENGTH,
@@ -73,8 +90,9 @@ const ROOT_KEYS = [
   "clips",
   "machine",
   "bindings",
+  "constraints",
 ];
-const COMPONENT_KEYS = ["nodes", "poses", "clips", "machine", "bindings", "note"];
+const COMPONENT_KEYS = ["nodes", "poses", "clips", "machine", "bindings", "constraints", "note"];
 const FONT_KEYS = ["data"];
 const TEXT_ALIGNS = new Set(["left", "center", "right"]);
 const ARTBOARD_KEYS = ["width", "height", "background"];
@@ -98,7 +116,16 @@ const SHAPE_STYLE_KEYS = ["fill", "stroke", "fillRule", "shadow"];
 const TEXT_STYLE_KEYS = ["fill", "stroke", "shadow"];
 const GROUP_KEYS = [...NODE_BASE_KEYS, "children"];
 const INSTANCE_KEYS = [...NODE_BASE_KEYS, "of", "inputs"];
-const PATH_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "d"];
+const PATH_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "d", "skin"];
+const BONE_KEYS = ["id", "type", "from", "to", "children", "x", "y", "rotation", "opacity", "visible", "clip", "note"];
+const BONES_KEYS = ["id", "type", "points", "children", "opacity", "visible", "clip", "note"];
+const SKIN_KEYS = ["bones", "falloff", "detail", "weights"];
+const IK_KEYS = ["type", "bones", "target", "bend", "mix", "spring", "soften", "note"];
+const IK_TARGET_KEYS = ["x", "y"];
+const FOLLOW_KEYS = ["type", "bones", "spring", "gain", "mix", "note"];
+const WAVE_KEYS = ["type", "bones", "amp", "freq", "spread", "phase", "mix", "note"];
+const NODE_TYPES = ["group", "path", "ellipse", "rect", "emitter", "text", "instance", "bone", "bones"];
+const CONSTRAINT_TYPES = ["ik", "follow", "wave"];
 const ELLIPSE_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "cx", "cy", "rx", "ry"];
 const RECT_KEYS = [...NODE_BASE_KEYS, ...SHAPE_STYLE_KEYS, "cx", "cy", "width", "height", "radius"];
 const TEXT_KEYS = [
@@ -130,7 +157,7 @@ const EMITTER_KEYS = [
   "opacityOverLife",
   "colors",
 ];
-const PARTICLE_PATH_KEYS = PATH_KEYS.filter((k) => k !== "id");
+const PARTICLE_PATH_KEYS = PATH_KEYS.filter((k) => k !== "id" && k !== "skin");
 const PARTICLE_ELLIPSE_KEYS = ELLIPSE_KEYS.filter((k) => k !== "id");
 const PARTICLE_RECT_KEYS = RECT_KEYS.filter((k) => k !== "id");
 
@@ -206,6 +233,15 @@ class Validator {
   readonly clipPathStructs = new Map<string, Map<string, string>>(); // clipName -> (propPath -> struct)
   readonly clipFillIntents = new Map<string, Map<string, { kind: "solid" | "linear" | "radial" | "gradient"; minStops: number }>>();
   readonly clipLoops = new Map<string, "loop" | "once" | "pingpong">();
+  /** Bones of the scope: pivot, tip and parent bone (null when the parent node is not a bone). */
+  readonly bones = new Map<string, { from: [number, number]; to: [number, number]; parentBone: string | null }>();
+  /** `bones` runs: run id → the ids of the bones it expands to. */
+  readonly boneRuns = new Map<string, string[]>();
+  /** Parent node id of every node of the scope (null at the top). */
+  readonly parentOf = new Map<string, string | null>();
+  readonly skinRefs: { nodeId: string | null; path: string; skin: Record<string, unknown> }[] = [];
+  /** Paths with a valid skin: their ids (for E204). */
+  readonly skinnedPaths = new Set<string>();
   nodeCount = 0;
   nodeLimitReported = false;
   maxTreeDepthInScope = 0;
@@ -230,6 +266,11 @@ class Validator {
     this.clipPathStructs.clear();
     this.clipFillIntents.clear();
     this.clipLoops.clear();
+    this.bones.clear();
+    this.boneRuns.clear();
+    this.parentOf.clear();
+    this.skinRefs.length = 0;
+    this.skinnedPaths.clear();
     this.nodeCount = 0;
     this.nodeLimitReported = false;
     this.maxTreeDepthInScope = 0;
@@ -614,7 +655,13 @@ class Validator {
     if (obj.shadow !== undefined) this.checkShadow(obj.shadow, joinPointer(path, "shadow"));
   }
 
-  validateNode(raw: unknown, path: string, clipRefs: { clipId: string; path: string }[], depth = 1): void {
+  validateNode(
+    raw: unknown,
+    path: string,
+    clipRefs: { clipId: string; path: string }[],
+    depth = 1,
+    parent: { id: string | null; boneTo: [number, number] | null } = { id: null, boneTo: null },
+  ): void {
     if (depth > MAX_TREE_DEPTH) {
       this.err(
         "E170",
@@ -643,24 +690,13 @@ class Validator {
       return;
     }
     const type = raw.type;
-    if (
-      type !== "group" &&
-      type !== "path" &&
-      type !== "ellipse" &&
-      type !== "rect" &&
-      type !== "emitter" &&
-      type !== "text" &&
-      type !== "instance"
-    ) {
-      const close =
-        typeof type === "string"
-          ? closestMatch(type, ["group", "path", "ellipse", "rect", "emitter", "text", "instance"])
-          : undefined;
+    if (typeof type !== "string" || !NODE_TYPES.includes(type)) {
+      const close = typeof type === "string" ? closestMatch(type, NODE_TYPES) : undefined;
       this.err(
         "E103",
         joinPointer(path, "type"),
         `Invalid node type ${JSON.stringify(type)}.`,
-        `${close ? `Did you mean "${close}"? ` : ""}Allowed node types: group, path, ellipse, rect, emitter, text, instance.`,
+        `${close ? `Did you mean "${close}"? ` : ""}Allowed node types: ${NODE_TYPES.join(", ")}.`,
       );
       return;
     }
@@ -678,9 +714,27 @@ class Validator {
                 ? RECT_KEYS
                 : type === "text"
                   ? TEXT_KEYS
-                  : EMITTER_KEYS;
-    this.checkUnknownKeys(raw, allowed, path);
+                  : type === "bone"
+                    ? BONE_KEYS
+                    : type === "bones"
+                      ? BONES_KEYS
+                      : EMITTER_KEYS;
+    if (raw.skin !== undefined && type !== "path") {
+      // E202 says it better than "unknown key": only a path can be skinned.
+      this.err(
+        "E202",
+        joinPointer(path, "skin"),
+        `Only a path can have a "skin"; this node is a "${type}".`,
+        type === "ellipse" || type === "rect"
+          ? `Write the shape as a "path" with the same outline, then add the skin.`
+          : `Put "skin" on the path node the bones should bend. To make a node ride a bone rigidly, make it a child of the bone.`,
+      );
+      this.checkUnknownKeys(raw, [...allowed, "skin"], path);
+    } else {
+      this.checkUnknownKeys(raw, allowed, path);
+    }
     const id = this.checkNodeBaseFields(raw, path, true);
+    if (id) this.parentOf.set(id, parent.id);
 
     if (typeof raw.clip === "string") {
       clipRefs.push({ clipId: raw.clip, path: joinPointer(path, "clip") });
@@ -691,7 +745,125 @@ class Validator {
         this.err("E103", joinPointer(path, "children"), 'Group node requires a "children" array.', 'Add "children": [] to the group.');
       } else {
         for (let i = 0; i < raw.children.length; i++) {
-          this.validateNode(raw.children[i], joinPointer(path, "children", i), clipRefs, depth + 1);
+          this.validateNode(raw.children[i], joinPointer(path, "children", i), clipRefs, depth + 1, { id, boneTo: null });
+        }
+      }
+    } else if (type === "bone") {
+      let from: [number, number] | null = null;
+      let to: [number, number] | null = null;
+      if (raw.from !== undefined) {
+        if (this.checkTuple2(raw.from, joinPointer(path, "from"), "bone.from")) from = raw.from as [number, number];
+      } else if (parent.boneTo) {
+        from = parent.boneTo;
+      } else {
+        this.err(
+          "E201",
+          path,
+          `Bone ${JSON.stringify(raw.id)} has no "from", and its parent is not a bone.`,
+          `Add "from": [x, y], the bone's pivot. Only a bone directly inside another bone may leave it out (it then starts at the parent's "to").`,
+        );
+      }
+      if (this.checkTuple2(raw.to, joinPointer(path, "to"), "bone.to")) to = raw.to as [number, number];
+      if (from && to && from[0] === to[0] && from[1] === to[1]) {
+        this.err(
+          "E201",
+          joinPointer(path, "to"),
+          `Bone ${JSON.stringify(raw.id)} has zero length: "from" and "to" are both [${to[0]}, ${to[1]}].`,
+          `Set "to" to the bone's tip, a different point from its pivot.`,
+        );
+        to = null;
+      }
+      if (id && from && to) {
+        this.bones.set(id, { from: [from[0], from[1]], to: [to[0], to[1]], parentBone: parent.boneTo ? parent.id : null });
+      }
+      if (raw.children !== undefined) {
+        if (!Array.isArray(raw.children)) {
+          this.err("E103", joinPointer(path, "children"), 'Bone "children" must be an array of nodes.', 'Use "children": [ … ] or leave it out.');
+        } else {
+          for (let i = 0; i < raw.children.length; i++) {
+            this.validateNode(raw.children[i], joinPointer(path, "children", i), clipRefs, depth + 1, { id, boneTo: to ?? [0, 0] });
+          }
+        }
+      }
+    } else if (type === "bones") {
+      const pts: [number, number][] = [];
+      let pointsOk = true;
+      if (!Array.isArray(raw.points) || raw.points.length < 2) {
+        pointsOk = false;
+        this.err(
+          "E103",
+          joinPointer(path, "points"),
+          'A "bones" run requires "points": at least two [x, y] joints.',
+          'List the joints from root to tip, e.g. "points": [[130, 130], [165, 130], [200, 130]] for two bones.',
+        );
+      } else {
+        for (let i = 0; i < raw.points.length; i++) {
+          const pp = joinPointer(path, "points", i);
+          if (!this.checkTuple2(raw.points[i], pp, "bones.points")) {
+            pointsOk = false;
+            continue;
+          }
+          const pt = raw.points[i] as [number, number];
+          const prev = pts[pts.length - 1];
+          if (prev && prev[0] === pt[0] && prev[1] === pt[1]) {
+            pointsOk = false;
+            this.err(
+              "E201",
+              pp,
+              `Joints ${i - 1} and ${i} of run ${JSON.stringify(raw.id)} are the same point, which makes a bone of zero length.`,
+              "Give every joint a different position from the one before it.",
+            );
+          }
+          pts.push([pt[0], pt[1]]);
+        }
+      }
+      let lastId: string | null = null;
+      let lastTo: [number, number] = [0, 0];
+      const levels = pointsOk ? pts.length - 1 : 1;
+      if (depth + levels - 1 > MAX_TREE_DEPTH) {
+        this.err(
+          "E170",
+          path,
+          `Node tree depth (${depth + levels - 1}) exceeds limit (${MAX_TREE_DEPTH}).`,
+          `A run nests one level per bone; use fewer joints or flatten the groups around it to stay within depth ${MAX_TREE_DEPTH}.`,
+        );
+        return;
+      }
+      if (depth + levels - 1 > this.maxTreeDepthInScope) this.maxTreeDepthInScope = depth + levels - 1;
+      if (id && pointsOk) {
+        const ids = runBoneIds(id, pts.length);
+        this.nodeCount += ids.length - 1;
+        let clash = false;
+        for (const bid of ids) {
+          if (this.nodeMap.has(bid)) {
+            clash = true;
+            this.err(
+              "E110",
+              joinPointer(path, "id"),
+              `Run "${id}" makes a bone with id "${bid}", which another node already has.`,
+              `Rename the run or the other node: a run "${id}" owns the ids ${ids[0]} … ${ids[ids.length - 1]}.`,
+            );
+          }
+        }
+        if (!clash) {
+          this.boneRuns.set(id, ids);
+          for (let i = 0; i < ids.length; i++) {
+            const bone = { type: "bone", id: ids[i], from: pts[i], to: pts[i + 1] } as BoneNode;
+            this.nodeMap.set(ids[i], bone);
+            this.bones.set(ids[i], { from: pts[i], to: pts[i + 1], parentBone: i > 0 ? ids[i - 1] : parent.boneTo ? parent.id : null });
+            this.parentOf.set(ids[i], i > 0 ? ids[i - 1] : parent.id);
+          }
+          lastId = ids[ids.length - 1];
+          lastTo = pts[pts.length - 1];
+        }
+      }
+      if (raw.children !== undefined) {
+        if (!Array.isArray(raw.children)) {
+          this.err("E103", joinPointer(path, "children"), 'Run "children" must be an array of nodes.', 'Use "children": [ … ] (they ride the last bone) or leave it out.');
+        } else {
+          for (let i = 0; i < raw.children.length; i++) {
+            this.validateNode(raw.children[i], joinPointer(path, "children", i), clipRefs, depth + levels, { id: lastId, boneTo: lastTo });
+          }
         }
       }
     } else if (type === "instance") {
@@ -736,6 +908,15 @@ class Validator {
         } else {
           this.recordPathSegs(pr.segs, joinPointer(path, "d"));
           if (id) this.pathBaseSegs.set(id, pr.segs);
+        }
+      }
+      if (raw.skin !== undefined) {
+        const skp = joinPointer(path, "skin");
+        if (!isPlainObject(raw.skin)) {
+          this.err("E103", skp, '"skin" must be an object.', 'Use "skin": { "bones": ["upperArm", "forearm"] }.');
+        } else {
+          this.checkUnknownKeys(raw.skin, SKIN_KEYS, skp);
+          this.skinRefs.push({ nodeId: id, path: skp, skin: raw.skin });
         }
       }
     } else if (type === "ellipse") {
@@ -839,6 +1020,370 @@ class Validator {
     }
   }
 
+  /** `{ smooth }` or `{ stiffness, damping, mass? }` (SPEC §7). */
+  checkSpring(raw: unknown, spPath: string, owner: string): void {
+    if (!isPlainObject(raw)) {
+      this.err("E103", spPath, `${owner}.spring must be an object.`, 'Use { "smooth": 0.12 } or { "stiffness": 180, "damping": 20 }.');
+    } else if ("smooth" in raw) {
+      this.checkUnknownKeys(raw, SPRING_SMOOTH_KEYS, spPath);
+      this.checkNum(raw.smooth, joinPointer(spPath, "smooth"), "spring.smooth", { gt: 0 });
+    } else {
+      this.checkUnknownKeys(raw, SPRING_PHYS_KEYS, spPath);
+      this.checkNum(raw.stiffness, joinPointer(spPath, "stiffness"), "spring.stiffness", { gt: 0 });
+      this.checkNum(raw.damping, joinPointer(spPath, "damping"), "spring.damping", { min: 0 });
+      if (raw.mass !== undefined) {
+        this.checkNum(raw.mass, joinPointer(spPath, "mass"), "spring.mass", { gt: 0 });
+      }
+    }
+  }
+
+  /** A `bones` list: run ids expand to their bones; every entry must be a bone of this scope (E200). */
+  resolveBoneList(raw: unknown, pointer: string, owner: string): string[] | null {
+    if (!Array.isArray(raw) || raw.length === 0) {
+      this.err(
+        owner === "skin" ? "E202" : owner === "ik" ? "E205" : "E103",
+        pointer,
+        `${owner} "bones" must be a non-empty list of bone ids.`,
+        'Name the bones, root first, e.g. "bones": ["upperArm", "forearm"].',
+      );
+      return null;
+    }
+    const out: string[] = [];
+    let ok = true;
+    for (let i = 0; i < raw.length; i++) {
+      const ip = joinPointer(pointer, i);
+      const id = raw[i];
+      if (typeof id !== "string") {
+        this.err("E103", ip, "A bone is named by its id string.", 'Use the id of a "bone" node, e.g. "forearm".');
+        ok = false;
+        continue;
+      }
+      const run = this.boneRuns.get(id);
+      if (run) {
+        out.push(...run);
+        continue;
+      }
+      if (this.bones.has(id)) {
+        out.push(id);
+        continue;
+      }
+      ok = false;
+      if (id.includes("/")) {
+        this.err("E193", ip, `Cannot use a bone inside an instance ("${id}").`, "Bones, skins and constraints belong to one scope; name a bone of this one.");
+        continue;
+      }
+      const other = this.nodeMap.get(id);
+      const all = [...this.bones.keys(), ...this.boneRuns.keys()];
+      const close = closestMatches(id, all, 3);
+      this.err(
+        "E200",
+        ip,
+        other ? `"${id}" is a ${other.type}, not a bone.` : `Unknown bone "${id}".`,
+        close.length > 0
+          ? `Did you mean ${close.map((c) => `"${c}"`).join(", ")}? Bones here: ${all.join(", ")}.`
+          : all.length > 0
+            ? `Bones here: ${all.join(", ")}.`
+            : `This scope has no bones. Add one: { "id": "${id}", "type": "bone", "from": [x, y], "to": [x, y] }.`,
+      );
+    }
+    return ok ? out : null;
+  }
+
+  /** Every bone must be a child bone of the one before it. */
+  isBoneRun(list: string[]): { ok: true } | { ok: false; index: number } {
+    for (let i = 1; i < list.length; i++) {
+      if (this.bones.get(list[i])?.parentBone !== list[i - 1]) return { ok: false, index: i };
+    }
+    return { ok: true };
+  }
+
+  /** Resolve every `skin` of the scope once all nodes are known (E200, E202, E203, E170). */
+  resolveSkins(): void {
+    for (const ref of this.skinRefs) {
+      const { skin, path } = ref;
+      const list = this.resolveBoneList(skin.bones, joinPointer(path, "bones"), "skin");
+      let falloff: number | undefined;
+      let detail: number | undefined;
+      if (skin.falloff !== undefined && this.checkNum(skin.falloff, joinPointer(path, "falloff"), "skin.falloff", { gt: 0 })) {
+        falloff = skin.falloff as number;
+      }
+      if (skin.detail !== undefined && this.checkNum(skin.detail, joinPointer(path, "detail"), "skin.detail", { min: 1 })) {
+        detail = skin.detail as number;
+      }
+      if (!list) continue;
+      const bp = joinPointer(path, "bones");
+      let ok = true;
+      if (list.length > MAX_SKIN_BONES) {
+        ok = false;
+        this.err(
+          "E170",
+          bp,
+          `A skin lists ${list.length} bones, exceeding the limit (${MAX_SKIN_BONES}).`,
+          `Split the path, or use at most ${MAX_SKIN_BONES} bones for it.`,
+        );
+      }
+      const seen = new Set<string>();
+      for (let k = 0; k < list.length && ok; k++) {
+        const id = list[k];
+        if (seen.has(id)) {
+          ok = false;
+          this.err("E202", bp, `Bone "${id}" is listed twice in this skin.`, "List each bone once.");
+          break;
+        }
+        const parentBone = this.bones.get(id)?.parentBone ?? null;
+        if (k > 0 && (parentBone === null || !seen.has(parentBone))) {
+          ok = false;
+          this.err(
+            "E202",
+            bp,
+            parentBone === null
+              ? `Bone "${id}" is not below "${list[0]}": its parent is not a bone.`
+              : `Bone "${id}" is listed before its parent bone "${parentBone}", or the parent is not listed.`,
+            `A skin lists one bone and bones below it: "${list[0]}" first, then each bone after the bone it is a child of. Use a second path for a separate chain.`,
+          );
+          break;
+        }
+        seen.add(id);
+      }
+      if (!ok || !ref.nodeId) continue;
+      const segs = this.pathBaseSegs.get(ref.nodeId);
+      if (!segs) continue;
+
+      let shortest = Infinity;
+      for (const id of list) {
+        const b = this.bones.get(id)!;
+        const len = Math.sqrt((b.to[0] - b.from[0]) ** 2 + (b.to[1] - b.from[1]) ** 2);
+        if (len < shortest) shortest = len;
+      }
+      const f = falloff ?? defaultFalloff([shortest]);
+      const dt = detail ?? defaultDetail(f);
+      const counts = planSubdivision(segs, dt);
+      const refined = subdividedSegmentCount(segs, counts);
+      if (refined > MAX_PATH_SEGS_PER_SHAPE) {
+        this.err(
+          "E170",
+          path,
+          `The skinned path subdivides into ${refined} segments, exceeding the per-shape limit (${MAX_PATH_SEGS_PER_SHAPE}).`,
+          `Raise "detail" (now ${dt}) so the pieces are longer, or simplify the path.`,
+        );
+        continue;
+      }
+      this.totalPathSegs += refined - segs.length;
+      if (this.totalPathSegs > MAX_TOTAL_PATH_SEGS && !this.totalPathSegsLimitReported) {
+        this.totalPathSegsLimitReported = true;
+        this.err(
+          "E170",
+          path,
+          `Total path segment count (${this.totalPathSegs}) exceeds document limit (${MAX_TOTAL_PATH_SEGS}).`,
+          `Reduce total path segments across the document to at most ${MAX_TOTAL_PATH_SEGS}; a larger skin "detail" subdivides less.`,
+        );
+      }
+      this.skinnedPaths.add(ref.nodeId);
+
+      if (skin.weights !== undefined) {
+        const wp = joinPointer(path, "weights");
+        const points = pointCount(subdivide(segs, counts));
+        const want = `${points} rows (one per point of the subdivided path) of ${list.length} weights (one per listed bone)`;
+        if (!Array.isArray(skin.weights) || skin.weights.length !== points) {
+          this.err(
+            "E203",
+            wp,
+            `"weights" must have ${want}; got ${Array.isArray(skin.weights) ? `${skin.weights.length} rows` : typeof skin.weights}.`,
+            `Print the points and their automatic weights with "wisp inspect <file> --skin ${ref.nodeId}", edit the rows you need, and paste the array back. The row count depends on "detail".`,
+          );
+          continue;
+        }
+        let reported = 0;
+        for (let r = 0; r < skin.weights.length && reported < 3; r++) {
+          const row = skin.weights[r];
+          const rp = joinPointer(wp, r);
+          if (!Array.isArray(row) || row.length !== list.length) {
+            reported++;
+            this.err("E203", rp, `Weight row ${r} must have ${list.length} numbers, one per listed bone (${list.join(", ")}).`, `"weights" needs ${want}.`);
+            continue;
+          }
+          let sum = 0;
+          let bad = false;
+          for (const w of row) {
+            if (typeof w !== "number" || !Number.isFinite(w) || w < 0) bad = true;
+            else sum += w;
+          }
+          if (bad) {
+            reported++;
+            this.err("E203", rp, `Weight row ${r} has a weight that is negative or not a number.`, "Every weight is a number from 0 to 1.");
+          } else if (Math.abs(sum - 1) > 1e-6) {
+            reported++;
+            this.err(
+              "E203",
+              rp,
+              `Weight row ${r} sums to ${Number(sum.toFixed(6))}, not 1.`,
+              `Make the ${list.length} weights of each row add up to 1 (bones: ${list.join(", ")}).`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  /** `mix`: a number or an expression. */
+  checkMix(raw: unknown, pointer: string): void {
+    if (typeof raw === "number") this.checkNum(raw, pointer, "mix");
+    else if (typeof raw === "string") this.validateExpression(raw, pointer, {});
+    else this.err("E103", pointer, "mix must be a number or an expression string.", 'Use a number from 0 to 1, or an expression such as "mix(\\"reach\\", \\"out\\")".');
+  }
+
+  /** `constraints` of a scope (SPEC §22.3): E200, E205, E206, E207, E112, E170. */
+  validateConstraints(raw: unknown, basePath: string): void {
+    if (!Array.isArray(raw)) {
+      this.err("E103", basePath, '"constraints" must be an array.', 'Provide an array of { "type": "ik" | "follow" | "wave", "bones": [...] } entries.');
+      return;
+    }
+    if (raw.length > MAX_CONSTRAINTS) {
+      this.err(
+        "E170",
+        basePath,
+        `Constraint count (${raw.length}) exceeds limit (${MAX_CONSTRAINTS}).`,
+        `Keep constraints in one scope at or below ${MAX_CONSTRAINTS}.`,
+      );
+      return;
+    }
+    const ikBones = new Map<string, number>();
+    for (let i = 0; i < raw.length; i++) {
+      const cp = joinPointer(basePath, i);
+      const c = raw[i];
+      if (!isPlainObject(c)) {
+        this.err("E103", cp, "A constraint must be an object.", 'Use { "type": "ik", "bones": ["upperArm", "forearm"], "target": "hand" }.');
+        continue;
+      }
+      const type = c.type;
+      if (type !== "ik" && type !== "follow" && type !== "wave") {
+        const close = typeof type === "string" ? closestMatch(type, CONSTRAINT_TYPES) : undefined;
+        this.err(
+          "E103",
+          joinPointer(cp, "type"),
+          `Invalid constraint type ${JSON.stringify(type)}.`,
+          `${close ? `Did you mean "${close}"? ` : ""}Constraint types: ik (reach a target), follow (trail with a spring), wave (travelling wave).`,
+        );
+        continue;
+      }
+      this.checkUnknownKeys(c, type === "ik" ? IK_KEYS : type === "follow" ? FOLLOW_KEYS : WAVE_KEYS, cp);
+      const bp = joinPointer(cp, "bones");
+      const list = this.resolveBoneList(c.bones, bp, type);
+      if (c.mix !== undefined) this.checkMix(c.mix, joinPointer(cp, "mix"));
+      if (c.note !== undefined && typeof c.note !== "string") {
+        this.err("E103", joinPointer(cp, "note"), "note must be a string.", "Use a string.");
+      }
+
+      if (type === "ik") {
+        if (list) {
+          if (list.length > 2) {
+            this.err(
+              "E205",
+              bp,
+              `An ik constraint takes one bone (aim) or two (a limb); got ${list.length}.`,
+              "Name the upper and the lower bone of the limb. Longer chains are not solved; use follow or wave for a tail.",
+            );
+          } else if (list.length === 2 && this.bones.get(list[1])?.parentBone !== list[0]) {
+            this.err(
+              "E205",
+              bp,
+              `"${list[1]}" is not a child bone of "${list[0]}".`,
+              `The two bones of an ik must be parent and child: put the "${list[1]}" bone directly inside "${list[0]}"'s "children", and list the parent first.`,
+            );
+          } else {
+            for (const id of list) {
+              const prev = ikBones.get(id);
+              if (prev !== undefined) {
+                this.err(
+                  "E205",
+                  bp,
+                  `Bone "${id}" is already placed by the ik at index ${prev}.`,
+                  "A bone can belong to one ik. Remove it from one of them.",
+                );
+              } else {
+                ikBones.set(id, i);
+              }
+            }
+          }
+        }
+        const tp = joinPointer(cp, "target");
+        if (typeof c.target === "string") {
+          if (c.target.includes("/")) {
+            this.err("E193", tp, `Cannot target a node inside an instance ("${c.target}").`, "Target a node of this scope, or a point { x, y }.");
+          } else if (!this.nodeMap.has(c.target) || this.boneRuns.has(c.target)) {
+            const close = closestMatches(c.target, this.nodeMap.keys(), 3);
+            this.err(
+              "E112",
+              tp,
+              `Unknown target node "${c.target}".`,
+              close.length > 0
+                ? `Did you mean ${close.map((x) => `"${x}"`).join(", ")}?`
+                : 'Name a node of this scope, or give a point: { "x": "pointer.x", "y": "pointer.y" }.',
+            );
+          } else if (list && list.length > 0) {
+            // Inside its own chain: one of the bones, or anything under the first of them.
+            let inside = list.includes(c.target);
+            for (let cur: string | null | undefined = c.target, guard = 0; cur && !inside && guard < 4096; guard++) {
+              cur = this.parentOf.get(cur);
+              if (cur === list[0]) inside = true;
+            }
+            if (inside) {
+              this.err(
+                "E206",
+                tp,
+                `Target "${c.target}" is inside the chain it should place: it moves with "${list[0]}".`,
+                `Move the target node out of "${list[0]}" (a sibling of the root bone works), or use a point { "x": …, "y": … }.`,
+              );
+            }
+          }
+        } else if (isPlainObject(c.target)) {
+          this.checkUnknownKeys(c.target, IK_TARGET_KEYS, tp);
+          this.validateExpression(c.target.x, joinPointer(tp, "x"), {});
+          this.validateExpression(c.target.y, joinPointer(tp, "y"), {});
+        } else {
+          this.err(
+            "E206",
+            tp,
+            'An ik needs a "target": a node id, or a point { "x": expr, "y": expr }.',
+            'For the pointer use { "x": "pointer.x", "y": "pointer.y" }.',
+          );
+        }
+        if (c.bend !== undefined && c.bend !== 1 && c.bend !== -1) {
+          this.err("E103", joinPointer(cp, "bend"), `bend must be 1 or -1, got ${JSON.stringify(c.bend)}.`, "1 turns the second bone clockwise from the first, -1 the other way.");
+        }
+        if (c.spring !== undefined) this.checkSpring(c.spring, joinPointer(cp, "spring"), "ik");
+        if (c.soften !== undefined) this.checkNum(c.soften, joinPointer(cp, "soften"), "ik.soften", { min: 0 });
+      } else {
+        if (list) {
+          const run = this.isBoneRun(list);
+          if (!run.ok) {
+            this.err(
+              "E207",
+              bp,
+              `"${list[run.index]}" is not a child bone of "${list[run.index - 1]}", so these bones are not a run.`,
+              `A ${type} takes a run: each bone directly inside the one before it, listed root first.`,
+            );
+          }
+        }
+        if (type === "follow") {
+          if (c.spring === undefined) {
+            this.err("E103", joinPointer(cp, "spring"), 'A follow constraint requires a "spring".', 'Add e.g. "spring": { "stiffness": 90, "damping": 7 } (lower damping whips more).');
+          } else {
+            this.checkSpring(c.spring, joinPointer(cp, "spring"), "follow");
+          }
+          if (c.gain !== undefined) this.checkNum(c.gain, joinPointer(cp, "gain"), "follow.gain");
+        } else {
+          const ap = joinPointer(cp, "amp");
+          if (Array.isArray(c.amp)) this.checkTuple2(c.amp, ap, "wave.amp");
+          else this.checkNum(c.amp, ap, "wave.amp");
+          this.checkNum(c.freq, joinPointer(cp, "freq"), "wave.freq", { min: 0 });
+          if (c.spread !== undefined) this.checkNum(c.spread, joinPointer(cp, "spread"), "wave.spread");
+          if (c.phase !== undefined) this.checkNum(c.phase, joinPointer(cp, "phase"), "wave.phase");
+        }
+      }
+    }
+  }
+
   validateParticle(raw: unknown, path: string, clipRefs: { clipId: string; path: string }[]): void {
     if (!isPlainObject(raw)) {
       this.err("E103", path, "emitter.particle must be a shape object (path, ellipse, or rect).", 'Provide e.g. { "type": "ellipse", "rx": 4, "ry": 4, "fill": "#fff" }.');
@@ -922,14 +1467,30 @@ class Validator {
     }
     const kind = getPropKind(node, prop);
     if (!kind) {
+      if (node.type === "bones") {
+        const ids = this.boneRuns.get(nodeId) ?? [];
+        this.err(
+          "E120",
+          pointer,
+          `"${nodeId}" is a run of bones, not one node: it has no "${prop}".`,
+          `Animate its bones, "${ids[0] ?? `${nodeId}1`}.${prop}" … "${ids[ids.length - 1] ?? `${nodeId}N`}.${prop}", or move the whole run with a "wave" or "follow" constraint.`,
+        );
+        return null;
+      }
       const allowed = animatablePropsForNode(node);
       const close = closestMatch(prop, allowed);
       const closePart = close ? `Did you mean "${nodeId}.${close}"? ` : "";
+      const bonePart =
+        node.type === "bone" && (prop === "scale" || prop === "scaleX" || prop === "scaleY" || prop === "skewX")
+          ? "A bone is rigid: put a group inside it to scale what it carries. "
+          : node.type === "bone" && (prop === "tipX" || prop === "tipY" || prop === "from" || prop === "to")
+            ? `"${prop}" can be read (in a sim "expect" or with value()) but not driven; rotate or move the bone instead. `
+            : "";
       this.err(
         "E120",
         pointer,
         `Property "${prop}" is not animatable (or unknown) on ${node.type} node "${nodeId}".`,
-        `${closePart}Animatable properties on ${node.type} "${nodeId}": ${allowed.join(", ")}.`,
+        `${bonePart}${closePart}Animatable properties on ${node.type} "${nodeId}": ${allowed.join(", ")}.`,
       );
       return null;
     }
@@ -1413,13 +1974,80 @@ function normalizeShapeFields(
   return out;
 }
 
-function normalizeNode(n: Node): Node {
+/** `bones` lists name runs by their id; a normalised document names every bone. */
+type RunMap = ReadonlyMap<string, string[]>;
+
+function normalizeSpring(sp: NonNullable<Binding["spring"]>): NonNullable<Binding["spring"]> {
+  return "smooth" in sp
+    ? { smooth: sp.smooth }
+    : { stiffness: sp.stiffness, damping: sp.damping, mass: sp.mass ?? 1 };
+}
+
+function normalizeSkin(skin: Skin, runs: RunMap): Skin {
+  return {
+    bones: expandBoneList(skin.bones, runs),
+    ...(skin.falloff !== undefined ? { falloff: skin.falloff } : {}),
+    ...(skin.detail !== undefined ? { detail: skin.detail } : {}),
+    ...(skin.weights !== undefined ? { weights: skin.weights.map((row) => [...row]) } : {}),
+  };
+}
+
+function normalizeConstraint(c: Constraint, runs: RunMap): Constraint {
+  const bones = expandBoneList(c.bones, runs);
+  const common = {
+    mix: c.mix ?? 1,
+    ...(c.note !== undefined ? { note: c.note } : {}),
+  };
+  if (c.type === "ik") {
+    return {
+      type: "ik",
+      bones,
+      target: typeof c.target === "string" ? c.target : { x: c.target.x, y: c.target.y },
+      ...(c.bend !== undefined ? { bend: c.bend } : {}),
+      ...(c.spring ? { spring: normalizeSpring(c.spring) } : {}),
+      soften: c.soften ?? 0,
+      ...common,
+    };
+  }
+  if (c.type === "follow") {
+    return { type: "follow", bones, spring: normalizeSpring(c.spring), gain: c.gain ?? 1, ...common };
+  }
+  return {
+    type: "wave",
+    bones,
+    amp: Array.isArray(c.amp) ? [c.amp[0], c.amp[1]] : c.amp,
+    freq: c.freq,
+    spread: c.spread ?? 1 / bones.length,
+    phase: c.phase ?? 0,
+    ...common,
+  };
+}
+
+/** Nodes must already be through `expandBoneNodes`: no runs left, every bone with its `from`. */
+function normalizeNode(n: Node, runs: RunMap): Node {
+  if (n.type === "bone" || n.type === "bones") {
+    const b = n as BoneNode;
+    return {
+      type: "bone",
+      id: b.id,
+      from: b.from ? [b.from[0], b.from[1]] : [0, 0],
+      to: [b.to[0], b.to[1]],
+      children: (b.children ?? []).map((c) => normalizeNode(c, runs)),
+      x: b.x ?? 0,
+      y: b.y ?? 0,
+      rotation: b.rotation ?? 0,
+      opacity: b.opacity ?? 1,
+      visible: b.visible ?? true,
+      ...(b.clip !== undefined ? { clip: b.clip } : {}),
+      ...(b.note !== undefined ? { note: b.note } : {}),
+    } as BoneNode;
+  }
   const base = normalizeNodeBase(n);
   if (n.type === "group") {
     return {
       ...base,
       type: "group",
-      children: (n as GroupNode).children.map(normalizeNode),
+      children: (n as GroupNode).children.map((c) => normalizeNode(c, runs)),
     } as GroupNode;
   }
   if (n.type === "instance") {
@@ -1442,6 +2070,7 @@ function normalizeNode(n: Node): Node {
       ...normalizeShapeFields(n),
       type: "path",
       d: n.d,
+      ...(n.skin !== undefined ? { skin: normalizeSkin(n.skin, runs) } : {}),
     } as PathNode;
   }
   if (n.type === "ellipse") {
@@ -1547,9 +2176,11 @@ function normalizeSceneBody(raw: {
   clips?: Record<string, Clip>;
   machine?: Machine;
   bindings?: Binding[];
-}): Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings"> {
-  const out: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings"> = {
-    nodes: raw.nodes.map(normalizeNode),
+  constraints?: Constraint[];
+}): Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings" | "constraints"> {
+  const runs = collectBoneRuns(raw.nodes);
+  const out: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings" | "constraints"> = {
+    nodes: expandBoneNodes(raw.nodes).map((n) => normalizeNode(n, runs)),
   };
 
   if (raw.poses !== undefined) {
@@ -1678,6 +2309,10 @@ function normalizeSceneBody(raw: {
         : {}),
       ...(b.clamp ? { clamp: [b.clamp[0], b.clamp[1]] } : {}),
     }));
+  }
+
+  if (raw.constraints !== undefined) {
+    out.constraints = raw.constraints.map((c) => normalizeConstraint(c, runs));
   }
 
   return out;
@@ -2017,6 +2652,9 @@ export function parse(input: string | unknown): ParseResult {
         );
       }
     }
+
+    // skins (every node of the scope is indexed now)
+    v.resolveSkins();
 
     // poses
     if (scopeRaw.poses !== undefined) {
@@ -3103,22 +3741,7 @@ export function parse(input: string | unknown): ParseResult {
           if (b.weight !== undefined) {
             v.validateExpression(b.weight, joinPointer(bp, "weight"), {});
           }
-          if (b.spring !== undefined) {
-            const spPath = joinPointer(bp, "spring");
-            if (!isPlainObject(b.spring)) {
-              v.err("E103", spPath, "binding.spring must be an object.", 'Use { "smooth": 0.12 } or { "stiffness": 180, "damping": 20 }.');
-            } else if ("smooth" in b.spring) {
-              v.checkUnknownKeys(b.spring, SPRING_SMOOTH_KEYS, spPath);
-              v.checkNum(b.spring.smooth, joinPointer(spPath, "smooth"), "spring.smooth", { gt: 0 });
-            } else {
-              v.checkUnknownKeys(b.spring, SPRING_PHYS_KEYS, spPath);
-              v.checkNum(b.spring.stiffness, joinPointer(spPath, "stiffness"), "spring.stiffness", { gt: 0 });
-              v.checkNum(b.spring.damping, joinPointer(spPath, "damping"), "spring.damping", { min: 0 });
-              if (b.spring.mass !== undefined) {
-                v.checkNum(b.spring.mass, joinPointer(spPath, "mass"), "spring.mass", { gt: 0 });
-              }
-            }
-          }
+          if (b.spring !== undefined) v.checkSpring(b.spring, joinPointer(bp, "spring"), "binding");
           if (b.clamp !== undefined) {
             if (v.checkTuple2(b.clamp, joinPointer(bp, "clamp"), "binding.clamp")) {
               const [lo, hi] = b.clamp as [number, number];
@@ -3140,6 +3763,35 @@ export function parse(input: string | unknown): ParseResult {
           if (b.note !== undefined && typeof b.note !== "string") {
             v.err("E103", joinPointer(bp, "note"), "note must be a string.", "Use a string.");
           }
+        }
+      }
+    }
+
+    // constraints (SPEC §22.3)
+    if (scopeRaw.constraints !== undefined) v.validateConstraints(scopeRaw.constraints, sp("constraints"));
+
+    // E204: whatever drives the `d` of a skinned path must keep the authored structure (SPEC §22.2)
+    for (const id of v.skinnedPaths) {
+      const base = v.pathBaseSegs.get(id);
+      if (!base) continue;
+      const want = pathStructure(base);
+      const prop = `${id}.d`;
+      const report = (pointer: string, got: string, where: string): void => {
+        v.err(
+          "E204",
+          pointer,
+          `${where} drives "${prop}" with the structure "${got}", but the skinned path is authored as "${want}".`,
+          `A skinned path keeps one structure: its points are matched to bones by position in the authored "d". Rewrite this value with the same commands in the same order ("${want}").`,
+        );
+      };
+      for (const [poseName, structs] of v.posePathStructs) {
+        const got = structs.get(prop);
+        if (got !== undefined && got !== want) report(sp("poses", poseName, prop), got, `Pose "${poseName}"`);
+      }
+      for (const [clipName, structs] of v.clipPathStructs) {
+        const got = structs.get(prop);
+        if (got !== undefined && got !== want) {
+          report(v.clipDrivenProps.get(clipName)?.get(prop) ?? sp("clips", clipName), got, `Clip "${clipName}"`);
         }
       }
     }

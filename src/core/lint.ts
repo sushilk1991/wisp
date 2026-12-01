@@ -31,10 +31,11 @@ import {
   pathBounds,
   rectToPath,
 } from "./path.ts";
-import { getPropKind, getRestPropValue, parsePropPath, type PropKind } from "./props.ts";
+import { childNodes, getPropKind, getRestPropValue, parsePropPath, type PropKind } from "./props.ts";
+import { defaultBend, resolveDocSkins, segmentDistance } from "./rig.ts";
 import { parseColor } from "./color.ts";
 import { clamp, joinPointer } from "./util.ts";
-import { hasOwn } from "./limits.ts";
+import { hasOwn, MAX_PATH_SEGS_PER_SHAPE } from "./limits.ts";
 
 const MIN_SEGMENT_SECONDS = 2 / 60 - 1e-6; // 2 frames at 60 fps
 
@@ -57,9 +58,8 @@ function collectNodesWithPointers(nodes: Node[], basePath = ""): {
       const idx = list.length;
       list.push({ node: n, pointer: ptr, parentIndex: parentIdx });
       byId.set(n.id, n);
-      if (n.type === "group") {
-        walk((n as GroupNode).children, joinPointer(ptr, "children"), idx);
-      }
+      const kids = childNodes(n);
+      if (kids) walk(kids, joinPointer(ptr, "children"), idx);
     }
   };
   walk(nodes, joinPointer(basePath, "nodes"), -1);
@@ -206,8 +206,9 @@ export function lint(doc: WispDoc): Diagnostic[] {
   if (doc.components) {
     const collectPlaced = (nodes: Node[]): void => {
       for (const n of nodes) {
-        if (n.type === "group") {
-          collectPlaced(n.children);
+        const kids = childNodes(n);
+        if (kids) {
+          collectPlaced(kids);
         } else if (n.type === "instance") {
           if (!placedComponents.has(n.of) && hasOwn(doc.components!, n.of)) {
             placedComponents.add(n.of);
@@ -231,7 +232,7 @@ export function lint(doc: WispDoc): Diagnostic[] {
   }
 
   const lintScope = (
-    scene: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings">,
+    scene: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings" | "constraints">,
     basePath: string,
     isRoot: boolean,
   ): boolean => {
@@ -588,6 +589,203 @@ export function lint(doc: WispDoc): Diagnostic[] {
               }
             }
           }
+        }
+      }
+    }
+
+    // ── Bones, skins and constraints (SPEC §22): L219–L224, and bones for L205 ──
+    {
+      const drivenProps = new Map<string, string>(); // prop path → where it is driven (first found)
+      const drive = (propPath: string, where: string): void => {
+        if (!drivenProps.has(propPath)) drivenProps.set(propPath, where);
+      };
+      /** Largest |rotation| any pose or clip keys on a bone, for L223. */
+      const peakRotation = new Map<string, number>();
+      for (const [poseName, pose] of compiledPoses) {
+        for (const [propPath, v] of pose) {
+          drive(propPath, `pose "${poseName}"`);
+          if (propPath.endsWith(".rotation") && typeof v.value === "number") {
+            peakRotation.set(propPath, Math.max(peakRotation.get(propPath) ?? 0, Math.abs(v.value)));
+          }
+        }
+      }
+      for (const [clipName, clip] of compiledClips) {
+        for (const propPath of clip.drivenProps) drive(propPath, `clip "${clipName}"`);
+        for (const [propPath, tr] of clip.tracks) {
+          if (!propPath.endsWith(".rotation")) continue;
+          for (const kf of tr.keys) {
+            if (typeof kf.v === "number") {
+              peakRotation.set(propPath, Math.max(peakRotation.get(propPath) ?? 0, Math.abs(kf.v)));
+            }
+          }
+        }
+      }
+      if (scene.bindings) {
+        for (let i = 0; i < scene.bindings.length; i++) drive(scene.bindings[i].target, `binding ${i}`);
+      }
+
+      const bonesInSkin = new Set<string>();
+      const bonesInConstraint = new Set<string>();
+      const ikBones = new Set<string>();
+      const ikAlwaysOn = new Map<string, number>(); // bone → index of an ik whose mix is always 1
+      const constraints = scene.constraints ?? [];
+      for (let i = 0; i < constraints.length; i++) {
+        const c = constraints[i];
+        const cp = sp("constraints", i);
+        for (const id of c.bones) bonesInConstraint.add(id);
+        if (typeof c.mix === "string") scanExpr(c.mix, false);
+        if (c.type !== "ik") continue;
+        for (const id of c.bones) ikBones.add(id);
+        if (c.mix === undefined || c.mix === 1) for (const id of c.bones) ikAlwaysOn.set(id, i);
+        if (typeof c.target !== "string") {
+          const sx = scanExpr(c.target.x, false);
+          const sy = scanExpr(c.target.y, false);
+          if (!c.spring && (sx.readsPointer || sy.readsPointer)) {
+            warn(
+              "L221",
+              cp,
+              `The ik on "${c.bones[0]}" follows the pointer with no spring, so the limb snaps to the cursor.`,
+              'Add "spring": { "smooth": 0.1 } to the constraint: the target then eases toward the pointer.',
+            );
+          }
+        }
+        if (typeof c.target === "string") {
+          const t = nodeById.get(c.target);
+          if (t && (t.type === "ellipse" || t.type === "rect") && t.origin === undefined && ((t.cx ?? 0) !== 0 || (t.cy ?? 0) !== 0)) {
+            warn(
+              "L221",
+              cp,
+              `The ik on "${c.bones[0]}" reaches for "${c.target}", which has no "origin": a node's target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at (${t.cx ?? 0}, ${t.cy ?? 0}).`,
+              `Add "origin": [${t.cx ?? 0}, ${t.cy ?? 0}] to "${c.target}", or aim at a group placed where the hand should go.`,
+            );
+          }
+        }
+        if (c.bones.length === 2 && c.bend === undefined) {
+          const u = nodeById.get(c.bones[0]);
+          const v = nodeById.get(c.bones[1]);
+          if (u?.type === "bone" && v?.type === "bone" && u.from && v.from) {
+            const drawn = defaultBend(
+              v.from[0] + (v.x ?? 0) - u.from[0], v.from[1] + (v.y ?? 0) - u.from[1],
+              v.to[0] - v.from[0], v.to[1] - v.from[1],
+            );
+            if (drawn.inLine) {
+              warn(
+                "L220",
+                cp,
+                `"${c.bones[0]}" and "${c.bones[1]}" are drawn in line, so the ik cannot tell which way the joint bends; it bends clockwise.`,
+                'Say which way: "bend": 1 turns the second bone clockwise from the first, "bend": -1 the other way. Check the result on a sheet with --bones.',
+              );
+            }
+          }
+        }
+      }
+
+      const SKIN_TRANSFORM_PROPS = ["x", "y", "rotation", "scaleX", "scaleY", "skewX"];
+      const skins = resolveDocSkins(scene.nodes, MAX_PATH_SEGS_PER_SHAPE);
+      for (const skin of skins) {
+        for (const id of skin.bones) bonesInSkin.add(id);
+        const item = indexedNodes.find((x) => x.node.id === skin.pathId);
+        if (!item || item.node.type !== "path") continue;
+        const node = item.node;
+        const skp = joinPointer(item.pointer, "skin");
+
+        const geo = skin.geometry;
+        if (geo) {
+          const nBones = skin.bones.length;
+          const used = new Array<boolean>(nBones).fill(false);
+          let longest = 0;
+          for (let k = 0; k < nBones; k++) {
+            const o = k * 4;
+            const len = Math.hypot(skin.boneSegs[o + 2] - skin.boneSegs[o], skin.boneSegs[o + 3] - skin.boneSegs[o + 1]);
+            if (len > longest) longest = len;
+          }
+          let farthest = 0;
+          for (let pi = 0; pi < geo.rows.length; pi++) {
+            const row = geo.rows[pi];
+            let nearest = Infinity;
+            for (let k = 0; k < nBones; k++) {
+              if (row[k] > 0) used[k] = true;
+              const o = k * 4;
+              const d = segmentDistance(geo.bindQ[pi * 2], geo.bindQ[pi * 2 + 1], skin.boneSegs[o], skin.boneSegs[o + 1], skin.boneSegs[o + 2], skin.boneSegs[o + 3]);
+              if (d < nearest) nearest = d;
+            }
+            if (nearest > farthest) farthest = nearest;
+          }
+          for (let k = 0; k < nBones; k++) {
+            if (!used[k]) {
+              warn(
+                "L219",
+                joinPointer(skp, "bones"),
+                `Bone "${skin.bones[k]}" moves no point of "${skin.pathId}": every point is nearer another bone.`,
+                `Check that "${skin.bones[k]}" lies along the part of the path it should bend ("wisp render --bones" draws the bones over the picture), or remove it from the skin.`,
+              );
+            }
+          }
+          if (farthest > 2 * longest) {
+            warn(
+              "L219",
+              skp,
+              `A point of "${skin.pathId}" is ${Math.round(farthest)} px from its nearest bone, more than twice the longest listed bone (${Math.round(longest)} px).`,
+              `The bones probably do not lie on the path. Bones and path share the coordinates of the group they are in; compare them with "wisp render --bones".`,
+            );
+          }
+        }
+
+        const drivenTransform = SKIN_TRANSFORM_PROPS.map((prop) => `${skin.pathId}.${prop}`).find((pp) => drivenProps.has(pp));
+        if (drivenTransform) {
+          warn(
+            "L222",
+            item.pointer,
+            `${drivenProps.get(drivenTransform)} drives "${drivenTransform}", but "${skin.pathId}" is skinned: its bones place its points, so this moves nothing.`,
+            `Animate the bones (${skin.bones.map((b) => `"${b}.rotation"`).join(", ")}) or a group that holds both the bones and the path.`,
+          );
+        }
+        // L223: a closed skinned path whose fold will show.
+        if (node.fillRule === "evenodd") {
+          warn(
+            "L223",
+            item.pointer,
+            `Skinned path "${skin.pathId}" uses fillRule "evenodd": where a bend folds the path over itself, the overlap shows as a hole.`,
+            'Use the default "nonzero" fill rule on a skinned path.',
+          );
+        } else if (skin.closed) {
+          const underIk = skin.bones.some((b) => ikBones.has(b));
+          const peak = Math.max(0, ...skin.bones.map((b) => peakRotation.get(`${b}.rotation`) ?? 0));
+          const stroked = node.stroke !== undefined && node.stroke !== null && node.stroke.width > 0;
+          if (underIk || (stroked && peak >= 100)) {
+            warn(
+              "L223",
+              item.pointer,
+              underIk
+                ? `"${skin.pathId}" is a closed outline bent by an ik: when the limb folds, the outline crosses itself${stroked ? " and its stroke shows inside the limb" : " and a small gap can open inside the joint"}.`
+                : `"${skin.pathId}" is a closed, stroked outline bent by up to ${Math.round(peak)}°: past about 100° the outline crosses itself and the stroke shows inside the limb.`,
+              `Draw a limb as an open centre line with a thick round stroke: "d": "M <shoulder> L <wrist>", "fill": null, "stroke": { "width": <thickness>, "cap": "round", "join": "round" }, and for an outline a second, wider stroke of the outline colour behind it. Keep filled skinned outlines for shapes that taper and bend gently, such as tails.`,
+            );
+          }
+        }
+      }
+
+      for (const item of indexedNodes) {
+        const n = item.node;
+        if (n.type !== "bone") continue;
+        const idx = constraints.length > 0 ? ikAlwaysOn.get(n.id) : undefined;
+        const rotDriver = drivenProps.get(`${n.id}.rotation`);
+        if (idx !== undefined && rotDriver) {
+          warn(
+            "L224",
+            sp("constraints", idx),
+            `${rotDriver} drives "${n.id}.rotation", but the ik at index ${idx} always takes the bone over ("mix" is 1), so that motion is never seen.`,
+            `Give the ik a "mix" that lets the animation through (an expression such as "mix(\\"layer\\", \\"state\\")"), or remove the keys.`,
+          );
+        }
+        const unused = !bonesInSkin.has(n.id) && !bonesInConstraint.has(n.id) && (n.children ?? []).length === 0;
+        if (unused) {
+          warn(
+            "L205",
+            item.pointer,
+            `Bone "${n.id}" is never used: no skin lists it, no constraint names it and nothing rides it.`,
+            `List "${n.id}" in a path's "skin.bones", give it "children", or remove it.`,
+          );
         }
       }
     }
@@ -1007,6 +1205,10 @@ export function lint(doc: WispDoc): Diagnostic[] {
       if (scene.bindings) {
         for (const b of scene.bindings) markMovedProp(b.target);
       }
+      // A constraint turns its bones, and with them whatever rides them.
+      for (const c of scene.constraints ?? []) {
+        for (const id of c.bones) movedNodes.add(id);
+      }
 
       const worldMats: Mat[] = new Array(indexedNodes.length);
       const worldOps = new Float64Array(indexedNodes.length);
@@ -1026,8 +1228,8 @@ export function lint(doc: WispDoc): Diagnostic[] {
       for (let i = 0; i < indexedNodes.length; i++) {
         const { node: n, parentIndex } = indexedNodes[i];
         indexByNodeId.set(n.id, i);
-        const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : 0);
-        const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : 0);
+        const ox = n.origin?.[0] ?? (n.type === "text" ? (n.at?.[0] ?? 0) : n.type === "bone" ? (n.from?.[0] ?? 0) : 0);
+        const oy = n.origin?.[1] ?? (n.type === "text" ? (n.at?.[1] ?? 0) : n.type === "bone" ? (n.from?.[1] ?? 0) : 0);
         const local = nodeLocalMatrix(
           n.x ?? 0,
           n.y ?? 0,
@@ -1062,10 +1264,11 @@ export function lint(doc: WispDoc): Diagnostic[] {
         let drawn = 0;
         let outside = 0;
 
-        if (node.type === "group") {
-          for (let ci = 0; ci < node.children.length; ci++) {
+        const kids = childNodes(node);
+        if (kids) {
+          for (let ci = 0; ci < kids.length; ci++) {
             const [d, o] = visitStranded(
-              node.children[ci],
+              kids[ci],
               joinPointer(pointer, "children", ci),
               moves,
             );
@@ -1177,7 +1380,8 @@ export function lint(doc: WispDoc): Diagnostic[] {
       stateHasAlwaysOnLife(layer.states[layer.initial]),
     );
     const hasBindings = (scene.bindings?.length ?? 0) > 0;
-    return hasInitialLoopOrOsc || hasBindings;
+    const hasConstraints = (scene.constraints?.length ?? 0) > 0;
+    return hasInitialLoopOrOsc || hasBindings || hasConstraints;
   };
 
   let hasAnyAlwaysOnLife = lintScope(doc, "", true);
@@ -1195,7 +1399,7 @@ export function lint(doc: WispDoc): Diagnostic[] {
     info(
       "L211",
       doc.machine ? "/machine" : "",
-      "Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings.",
+      "Document has no always-on life: no layer's initial state plays a looping clip or oscillator and there are no bindings or constraints.",
       "Add subtle idle motion (e.g. a looping clip or oscillator on an initial state) or a binding so the animation feels alive at rest.",
     );
   }

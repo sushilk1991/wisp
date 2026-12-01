@@ -4,6 +4,8 @@ Wisp is an agent-first interactive animation system: vector artwork, timeline cl
 
 The type contract is `src/core/types.ts`. This document defines the semantics. If they disagree, that is a bug in both: fix them together.
 
+> **Revision 0.3.0**: **bones** — a `bone` node carries what is inside it and bends the paths that name it in a `skin`; **constraints** place bones: `ik` reaches for a target with one or two bones, `follow` makes a run trail, `wave` sends a wave down it (§22). New codes `E200`–`E207`, `L219`–`L224`.
+>
 > **Revision 0.2.5** (from the showcase builders' findings): a text node's `maxWidth` shrinks text to fit a width, so a name or a title from the host never overflows (§18); a clip shape clips by its geometry whatever its own opacity or visibility (§2); `L207` does not apply to clips played only by additive layers (§11).
 >
 > **Revision 0.2.4** (from replaying every example through both engines): a trimmed stroke whose range is at most `1e-9` of the path draws nothing (§3.3).
@@ -53,7 +55,7 @@ The type contract is `src/core/types.ts`. This document defines the semantics. I
 
 ## 3. Nodes
 
-`group` (has `children`), `path` (`d`: SVG path data), `ellipse` (`cx, cy, rx, ry`), `rect` (center-based: `cx, cy, width, height, radius`), `emitter` (particles). Draw order is document order: first is furthest back.
+`group` (has `children`), `path` (`d`: SVG path data), `ellipse` (`cx, cy, rx, ry`), `rect` (center-based: `cx, cy, width, height, radius`), `emitter` (particles), `bone` (a rigid container with a pivot and a tip, §22; `bones` is a run of them). Draw order is document order: first is furthest back.
 
 Path data accepts the full SVG grammar (`MmLlHhVvCcSsQqTtAaZz`). The engine normalizes to absolute `M/L/C/Z` segments (arcs and quadratics become cubics). Arcs follow SVG 1.1 Appendix F.6: out-of-range radii are scaled up (F.6.6), the endpoint form is converted to the center form (F.6.5), the sweep is split into `n = ceil(|Δθ| / (π/2) − 1e-9)` equal parts (at least 1), and each part becomes one cubic whose handles have length `(4/3)·tan(Δθ/(4n))` times the radii along the tangents; an arc with a zero radius is a line, and an arc whose endpoints coincide is dropped. When the radii had to be scaled up (F.6.6, λ > 1) the arc is exactly half an ellipse: the center is the midpoint of the two endpoints and the sweep is exactly ±π (sign from the sweep flag), so no trigonometric round-off can change the number of parts. Implementations must agree on the resulting control points to 1e-9; the reference engine's order of operations is normative and is pinned by the conformance suite.
 
@@ -74,10 +76,11 @@ Paints: a color string or a `linear`/`radial` gradient in local coordinates. Col
 | `fill.stops.<i>.color`, `fill.stops.<i>.offset`, `fill.x1` `y1` `x2` `y2` (linear), `fill.cx` `cy` `r` `fx` `fy` (radial) | color / number | linear; see §3.4 |
 | `visible` | boolean | stepped, never mixed: within a clip it holds the previous key's value until the next key; in a crossfade it takes the destination state's value as soon as the transition fires |
 | emitter `rate` | number | linear |
+| `x, y, rotation, opacity, visible` of a bone | as above | as above; a bone has no scale and no skew (§22.1) |
 
 Path morphs across states are checked too: for every pair of states in one layer that both drive the same `d` and are joined by a transition, and every pair of clips in one `blend`, a structure mismatch is error `E135` (reports both structures and the transition). If a mismatch is ever met at run time the property holds the from-value until the crossfade completes instead of throwing.
 
-Everything else (`origin`, a paint's kind and stop count, `clip`, `blend`, `shadow`, emitter settings) is static in 0.1. Targeting a static or unknown property is error `E120` with a hint naming the animatable alternatives.
+Everything else (`origin`, a paint's kind and stop count, `clip`, `blend`, `shadow`, emitter settings, a bone's `from` and `to`, a path's `skin`) is static in 0.1. Targeting a static or unknown property is error `E120` with a hint naming the animatable alternatives.
 
 ### 3.3 Stroke trim
 
@@ -178,7 +181,7 @@ Before the pointer has ever moved, `pointer.x/y` are the artboard center, `point
 
 ## 7. Bindings and stepping
 
-After all layers, bindings run in document order. For each: `g = expr`, clamped by `clamp` if present; if `spring` is present the binding keeps a state `(s, v)` that follows `g`; then the result `r` (`s` or `g`) is applied with `weight` `k` (default 1):
+After all layers, bindings run in document order; after the bindings, constraints (§22.3) place bones, and once the transforms are final, skins (§22.2) move the points of the paths that name them. For each binding: `g = expr`, clamped by `clamp` if present; if `spring` is present the binding keeps a state `(s, v)` that follows `g`; then the result `r` (`s` or `g`) is applied with `weight` `k` (default 1):
 
 - `add` (default): `value += r · k`
 - `set`: `value = lerp(value, r, k)`
@@ -246,10 +249,10 @@ plus a custom element `<wisp-player src="…" pointer="window">` wrapping the sa
 | `check [--script s.json]… [--sheet out.png] [--strict] [--watch]` | The whole authoring rule in one call: validate, lint, run every sim script that belongs to the document with the continuity check (no snapshots), and optionally write a states sheet. One result; exit 1 if any part fails. A script belongs to the document whose file name is the longest prefix of its own (`name.sim.json`, `name-variant.sim.json`, `name.variant.sim.json`), beside it or in `sim/`; a script in `sim/` that names no document belongs to the document named like the folder. |
 | `validate` | Schema + semantic errors (`E…`). |
 | `lint` | Motion-quality findings (`L…`), see §11. |
-| `inspect [--state layer=state]… [--set name=value]… [--t s] [--pointer x,y]` | Text tree: nodes with world bounds, inputs, layers/states/transitions, clips, bindings. |
+| `inspect [--state layer=state]… [--set name=value]… [--t s] [--pointer x,y] [--skin pathId]` | Text tree: nodes with world bounds, inputs, layers/states/transitions, clips, bindings, and the rig: bones, skins, constraints (§22.6). `--skin` prints one skinned path's points and weights. |
 | `describe` | Plain-language summary of how to drive the animation, plus a Mermaid state diagram per layer. |
-| `render -o out.png [--scale n] [--state layer=state]… [--set name=value]… [--pointer x,y] [--t s] [--seed n]` | One frame: apply sets, force states, place the pointer, advance `t` seconds in 1/60 steps, draw. |
-| `sheet -o sheet.png (--clip name \| --states \| --layer name) [--frames n] [--cols n] [--scale n] [--set name=value]… [--pointer x,y]` | Labeled contact sheet: frames across a clip, or a row per state. The agent's way to look at motion. Each state row (and the state that owns a `--clip`) is rendered with that layer **held** in the state (the layer's transitions are disabled for that row), so input-guarded and self-exiting states show their real pose and motion under default inputs; `--set` and `--pointer` apply to every row. |
+| `render -o out.png [--scale n] [--state layer=state]… [--set name=value]… [--pointer x,y] [--t s] [--seed n] [--bones]` | One frame: apply sets, force states, place the pointer, advance `t` seconds in 1/60 steps, draw. |
+| `sheet -o sheet.png (--clip name \| --states \| --layer name) [--frames n] [--cols n] [--scale n] [--set name=value]… [--pointer x,y] [--bones]` | Labeled contact sheet: frames across a clip, or a row per state. The agent's way to look at motion. Each state row (and the state that owns a `--clip`) is rendered with that layer **held** in the state (the layer's transitions are disabled for that row), so input-guarded and self-exiting states show their real pose and motion under default inputs; `--set` and `--pointer` apply to every row. |
 | `sim --script s.json [--check-continuity]` | Scripted run: prints the trace (state changes, events), checks `expect` steps, optionally writes snapshots. |
 | `schema [type] [--search text] [--animatable]` | The queryable authoring schema, generated from the same metadata the validator uses: every key with type, default, unit, range, whether it is animatable, accepted values (easings, events, functions), and all error and lint codes. `--json` output carries a `schemaVersion`. |
 | `typegen <file> -o bindings.d.ts` | TypeScript declarations for a document's host contract: input names and types, trigger names, layer and state names, event names. |
@@ -297,22 +300,28 @@ Ordering: steps are applied in `at` order (stable for ties). The sim advances in
 | `L202` | Keyframe segment shorter than 2 frames at 60 fps (unreadable motion) unless `ease: "hold"`. |
 | `L203` | Transition with `duration: 0` between states that drive different values (pop). |
 | `L204` | State unreachable from `initial`; or a state with no way out (unless it is `initial`). |
-| `L205` | Input, clip or pose defined but never used; trigger never read by any `when`. |
+| `L205` | Input, clip or pose defined but never used; trigger never read by any `when`; a bone that no skin lists, no constraint names and that carries nothing. |
 | `L206` | Binding reads `pointer.*` or `lookX/lookY` with no `spring` (motion will feel mechanical). |
 | `L207` | Opacity or scale key outside a sensible range (`opacity` ∉ 0..1, `scale` ≤ 0). Not reported for a clip that is played only by `mode: "add"` layers (as a state's `clip` or in its `blend`): there the keys are offsets from rest, so `0` and negative values are normal. A clip that no state plays, or that any non-additive layer plays, is checked. |
 | `L208` | Emitter can exceed `max` at its highest keyed `rate` (`rate · life_max > max`). |
 | `L209` | Node drawn entirely outside the artboard at rest, when nothing can bring it in: no clip, pose or binding drives the position, scale or rotation of the node or of any ancestor. (Off-screen pages that slide in are fine.) |
 | `L210` | (sim) A pop: a burst of one, two or three consecutive frames at 60 fps, each changing a property by more than its limit (rotation > 14°, position > 16 px, scale > 0.25, opacity > 0.4), whose smallest change is more than 2.5 times the larger of the changes on the frame just before the burst and the frame just after it (a missing frame counts as no change). Motion that stays above the limit for four frames or more passes, however fast, and so does a fast start that keeps going (an ease-out) or a fast arrival (an ease-in). A teleport spread over two or three frames is still a pop. |
-| `L211` | The document has no always-on life: no layer's `initial` state plays a looping clip or oscillator and there are no bindings (info, reported once per document — a rest state that drives nothing is a normal design when another layer supplies the idle motion). |
+| `L211` | The document has no always-on life: no layer's `initial` state plays a looping clip or oscillator and there are no bindings or constraints (info, reported once per document — a rest state that drives nothing is a normal design when another layer supplies the idle motion). |
 | `L212` | Binding reads `wx/wy/lookX/lookY` of a node it also moves, with no `spring` (one-step feedback loop). |
 | `L213` | Two states transition into each other with conditions that can hold at the same time (e.g. both `when: "true"`), or a cycle of unconditional-`after: 0` transitions. |
 | `L214` | A shape that can never be seen: fully transparent paint, zero area, or hidden with nothing ever animating `visible`/`opacity`. |
 | `L215` | (text) A character has no glyph in the node's font. |
 | `L218` | `blend` on a group or an instance. A blend mode applies to what a shape draws (path, ellipse, rect, text); on a container it has no effect. Hint: put the blend on the shapes inside. |
+| `L219` | (bones) A listed bone moves no point of its skin, or a point of a skinned path is farther than twice the longest listed bone from every one of them: the bones are probably not where the path is. |
+| `L220` | (bones) An `ik` over two bones drawn in line with no `bend`: it bends clockwise by default; say which way. |
+| `L221` | (bones) An `ik` target that will not behave as meant: it reads `pointer.*` with no `spring` (the limb snaps to the cursor; the twin of `L206`), or it is an ellipse or rect with no `origin`, whose target point is the (0, 0) of its coordinates and not its centre. |
+| `L222` | (bones) A clip, pose or binding drives `x`, `y`, `rotation`, `scale` or `skewX` of a skinned path. The bones place its points, so this moves nothing. |
+| `L223` | (bones) A closed skinned path whose fold will show: `fillRule: "evenodd"` (the overlap is a hole); or an outline bent by an `ik`, or a stroked outline keyed past 100°, which crosses itself inside the joint. Hint: draw a limb as an open centre line with a thick round stroke. |
+| `L224` | (bones) Keys or bindings on the rotation of a bone that an `ik` with a constant `mix` of 1 always overwrites. |
 
 ## 12. Error codes (validation)
 
-`E100` not JSON / wrong root type; `E101` missing or wrong `wisp` version; `E102` schema: unknown key (lists the allowed keys and the closest match); `E103` wrong type; `E110` duplicate node id; `E111` invalid id; `E112` unknown node id reference; `E113` unknown palette color; `E114` invalid color; `E115` invalid path data (with the offset); `E120` unknown or static property in a path; `E121` value type does not match property; `E130` path morph structure mismatch inside a clip (reports both structures); `E135` path morph structure mismatch between two states joined by a transition, or two clips of one `blend`; `E136` (warning) clips of one `blend` drive different property sets; `E137` two states joined by a transition need a different paint kind or gradient stop count for the same node; `E131` keyframes out of order or outside `0..duration`; `E132` unknown easing; `E133` unknown pose; `E140` unknown clip; `E141` unknown state; `E142` unknown layer; `E143` unknown input; `E144` wrong input type for the action; `E145` transition with no condition; `E146` non-numeric property in an `add` layer or oscillator; `E147` `onDone` where no from-state plays a `once` clip; `E148` listener target is an emitter; `E150`–`E152` expression errors; `E160` binding target is not numeric. `E170` engine resource limit exceeded (§17); `E180` unknown font on a `text` node (§18); `E181` malformed, unsupported or oversized embedded font (§18); `E182` a string input used in a numeric expression (§20); `E190` unknown component in `of`; `E191` components nested in a cycle or deeper than 4; `E192` unknown or wrongly typed input on an instance; `E193` something outside an instance targets a node inside it, or an action names an unknown `instance.input` (§21).
+`E100` not JSON / wrong root type; `E101` missing or wrong `wisp` version; `E102` schema: unknown key (lists the allowed keys and the closest match); `E103` wrong type; `E110` duplicate node id; `E111` invalid id; `E112` unknown node id reference; `E113` unknown palette color; `E114` invalid color; `E115` invalid path data (with the offset); `E120` unknown or static property in a path; `E121` value type does not match property; `E130` path morph structure mismatch inside a clip (reports both structures); `E135` path morph structure mismatch between two states joined by a transition, or two clips of one `blend`; `E136` (warning) clips of one `blend` drive different property sets; `E137` two states joined by a transition need a different paint kind or gradient stop count for the same node; `E131` keyframes out of order or outside `0..duration`; `E132` unknown easing; `E133` unknown pose; `E140` unknown clip; `E141` unknown state; `E142` unknown layer; `E143` unknown input; `E144` wrong input type for the action; `E145` transition with no condition; `E146` non-numeric property in an `add` layer or oscillator; `E147` `onDone` where no from-state plays a `once` clip; `E148` listener target is an emitter; `E150`–`E152` expression errors; `E160` binding target is not numeric. `E170` engine resource limit exceeded (§17); `E180` unknown font on a `text` node (§18); `E181` malformed, unsupported or oversized embedded font (§18); `E182` a string input used in a numeric expression (§20); `E190` unknown component in `of`; `E191` components nested in a cycle or deeper than 4; `E192` unknown or wrongly typed input on an instance; `E193` something outside an instance targets a node inside it, or an action names an unknown `instance.input` (§21); `E200` a `bones` list names something that is not a bone of the scope; `E201` a bone of zero length, or with no `from` where its parent is not a bone; `E202` a bad skin: on a node that is not a path, an empty list, a bone listed twice, or a listed bone that is not a child bone of one listed before it; `E203` `weights` with the wrong number of rows or columns, a negative weight or a row that does not sum to 1; `E204` a key, pose or blend drives the `d` of a skinned path with a structure other than the authored one; `E205` an `ik` with no bones or more than two, whose second bone is not a child bone of the first, or sharing a bone with another `ik`; `E206` an `ik` target that is one of its own bones or inside the first, or neither a node id nor `{x, y}`; `E207` a `follow` or `wave` whose bones are not a run (§22).
 
 ## 13. Acceptance: the baby
 
@@ -332,7 +341,7 @@ A fresh agent given only `AGENTS.md`, `docs/`, and the CLI authors a new small i
 
 ## 15. Not in 0.1
 
-Images, bones/skinning/meshes, IK, data binding beyond inputs, scripting, audio, text shaping and wrapping, `.riv` interop. (Stroke trim, animated gradients, basic text, string inputs and components have since been added: §3.3, §3.4, §18, §20, §21.) Design decisions here should not block adding them.
+Images, meshes, bone length scale, IK over more than two bones, riding a bone without being its child, physics, data binding beyond inputs, scripting, audio, text shaping and wrapping, `.riv` interop. (Stroke trim, animated gradients, basic text, string inputs, components, and bones with skinning and two-bone IK have since been added: §3.3, §3.4, §18, §20, §21, §22.) Design decisions here should not block adding them.
 
 ## 16. Platforms
 
@@ -363,6 +372,8 @@ A document may come from an untrusted source, so engines enforce fixed limits an
 | Numbers | finite; magnitude ≤ 1e9 for geometry and time values | `E103` |
 | String inputs / length | 64 / `maxLength` ≤ 4,096 code points | `E170` / cut |
 | Component instances after expansion / nesting depth | 1,000 (their nodes count toward the node limit) / 4 | `E170` / `E191` |
+| Bones in one skin / constraints per scope | 32 / 256 | `E170` |
+| Parts a segment of a skinned path is split into | 64 (the subdivided segments count toward the path segment limits) | clamp (`E170`) |
 
 `E170` reports which limit was exceeded and the measured value. Work per `advance` is bounded by the document's size: event collection, transition routing (8 per layer) and emitter stepping never loop in proportion to elapsed time or to authored rates. Maps keyed by document-defined names (poses, clips, inputs, tracks) must not be affected by names such as `__proto__` or `constructor`.
 
@@ -446,7 +457,7 @@ A component is a small scene with its own nodes, clips and state machine that ca
 ]
 ```
 
-- **A component** has `nodes` and, optionally, `poses`, `clips`, `machine` and `bindings`, with the same meaning as at the top level and its own namespace: node ids, clip names, layer names and inputs are local to it. Components share the document's `palette` and `fonts`. A component may place instances of other components, up to four levels deep and never in a cycle (`E191`).
+- **A component** has `nodes` and, optionally, `poses`, `clips`, `machine`, `bindings` and `constraints` (§22), with the same meaning as at the top level and its own namespace: node ids, clip names, layer names and inputs are local to it. Components share the document's `palette` and `fonts`. A component may place instances of other components, up to four levels deep and never in a cycle (`E191`).
 - **An `instance` node** places a private copy: `{ "type": "instance", "of": "<component>", "inputs": { … } }`. It has a group's transform, `opacity`, `visible` and `clip`, all animatable by its parent in the usual way, and no children of its own. (`blend` is a property of what a shape draws; on a group or an instance it does nothing, and lint reports it as `L218`.) Every instance has its own state machine, springs, particles and random streams (seeded from the document seed and the instance's path).
 - **Local space**: inside an instance the origin is the instance's own; `pointer.x`, `pointer.y` and the pointer velocities are the pointer mapped into that local space. `pointer.present`, `pointer.inside`, `pointer.down` and `pointer.idle` are the same everywhere.
 - **Inputs go down.** `inputs` maps a component input to a JSON number or boolean (a constant) or, for number and bool inputs, an expression string evaluated in the *parent's* scope on every step. For a trigger input the expression is a condition, and the trigger fires on each step where it turns from false to true. For a string input the value is a template (`"Hello ${name}"`, `"${count:0} new"`) evaluated in the parent's scope. Inputs that are not mapped keep their defaults, and a parent action may drive them: `{ "fire": "s1.pop" }`, `{ "set": { "s1.on": true } }`. A mapping, where present, is applied on every step and therefore wins over `set`. An unknown input or a value of the wrong type is `E192`.
@@ -457,3 +468,111 @@ A component is a small scene with its own nodes, clips and state machine that ca
 - **Rest**: §19 applies to every instance separately; the document is settled when all of them and the root are.
 - **Limits**: at most 1,000 instances after expansion (`E170`); their nodes count toward the node limit. `E190` is an unknown component in `of`. Lint `L217`: a component that is never placed.
 - **Tools**: `inspect` shows instances as subtrees; `sheet --component <name>` renders one component alone, with `--set` addressing its inputs; `describe` prints each component's inputs and events; Studio lists instances in the tree and their layers in the Machine panel.
+
+## 22. Bones, skins and constraints (0.3.0)
+
+A bone is a pivot with a tip. It carries the nodes inside it, bends the paths that name it, and can be placed by a solver instead of by keys.
+
+```json
+"nodes": [
+  { "id": "arm", "type": "path", "fill": null,
+    "d": "M 120 60 L 120 200",
+    "stroke": { "color": "#ff8a5c", "width": 40, "cap": "round", "join": "round" },
+    "skin": { "bones": ["upperArm", "forearm"] } },
+  { "id": "upperArm", "type": "bone", "from": [120, 60], "to": [120, 130], "children": [
+    { "id": "forearm", "type": "bone", "to": [120, 200] } ] }
+],
+"constraints": [
+  { "type": "ik", "bones": ["upperArm", "forearm"], "bend": 1,
+    "target": { "x": "pointer.x", "y": "pointer.y" }, "spring": { "smooth": 0.1 } }
+]
+```
+
+### 22.1 Bones
+
+- **A `bone` node** has `from: [x, y]` (the pivot), `to: [x, y]` (the tip) and `children` (any nodes, bones included; optional). Both points are in the bone's parent space, like any child's coordinates: where the bone is drawn. `from` may be omitted when the parent node is a bone; it is then the parent's `to`. The length `|to − from|` must be greater than 0 (`E201`). A bone draws nothing.
+- **It is a rigid group.** A bone has `x`, `y`, `rotation` (animatable, default 0), `opacity`, `visible` and `clip`, with the meaning they have on a group whose `origin` is `from`. Its local matrix is `T(x, y) · T(from) · R(rotation) · T(−from)`. It has no scale, no skew, no `origin` and no `blend` (`E102` as a key, `E120` as an animated property; put a group inside the bone to scale what it carries). Children ride it as children of a group do.
+- **Bind pose.** `from` and `to` say where the bone lies when its own `x`, `y` and `rotation` are 0. An authored `"rotation": 25` is a pose away from that, exactly like a keyed one, so a limb can be drawn straight and rest bent. The bind pose of a scope is: every bone at `x = y = rotation = 0`, every other node at its authored transform.
+- **Child bone.** A bone whose parent node is a bone is a child bone of it.
+- **A run of bones.** `{ "id": "tail", "type": "bones", "points": [[x, y], …], "children": […] }` with `N + 1` points (at least 2, no two neighbours equal: `E201`) stands for the bones `tail1 … tailN`: bone `i` goes from point `i − 1` to point `i` and is the only child of bone `i − 1`; `children` ride the last one. A run takes `opacity`, `visible` and `clip`, which go to its first bone, and nothing else. The run's id is not a node: nothing can animate it or aim at it (`E120`, `E112`), and the ids it stands for must be free (`E110`). In a `bones` list of a skin or a constraint, a run's id stands for all its bones in order. Everything below treats the document as if the bones had been written out.
+- **Reading the tip.** `value("<bone>.tipX")` and `value("<bone>.tipY")` return the tip in artboard coordinates as of the latest step. They are read-only, like `fitSize` (`E120` when animated).
+
+### 22.2 Skins
+
+`"skin": { "bones": […], "falloff": px, "detail": px, "weights": [[…], …] }` on a `path` node (`E202` on any other node; an emitter's particle cannot be skinned). Only `bones` is required.
+
+- **`bones`**: 1 to 32 bones of the same scope (`E200` when an id is not a bone). The first is the skin's root; every other one must be a child bone of a bone listed before it, and none may be listed twice (`E202`).
+- A skinned path is drawn where its bones put its points. With every bone at 0 it is drawn exactly as authored. An open path skins like a closed one: a limb is best drawn as its centre line with a thick round stroke, which bends cleanly at any angle; a filled outline suits shapes that taper and bend gently.
+
+**Preparation, once at load, from the authored `d`:**
+
+1. Normalise `d` (§3).
+2. Subdivide, so that a path with few points still bends. Every `L` becomes a cubic with control points at 1/3 and 2/3 of the line. A closed subpath whose last point differs from its start gets its closing edge as such a cubic before the `Z`. Every cubic is then split into `n = min(64, max(1, ceil(len / detail − 1e-9)))` parts of equal parameter range, where `len` is the segment's length in the path's own coordinates, measured as in §3.3 on the normalised segment before any conversion (a line exactly, a cubic by the 16-step rule). The split is De Casteljau: for `k = 0 … n − 2` take the first `1 / (n − k)` of what remains, with `lerp(a, b, t) = a + (b − a)·t`. The result is what the display list carries, so a skinned path has more segments than its `d`. The counts `n` come from the authored `d` only and are reused for every value the `d` later takes.
+3. For each point of the result (the `M` point, and both control points and the end point of every cubic), compute its shares.
+
+`falloff` (px, greater than 0) defaults to a quarter of the shortest listed bone. `detail` (px, at least 1) defaults to half the `falloff`, kept between 2 and 8: pieces coarser than the hand-over zone would facet it.
+
+**Shares.** Let `q` be the point in the space of the skin root's parent, in the bind pose. For a listed bone `b`, `in(b)` is the least distance from `q` to the segment `from → to` of `b` or of any listed bone below `b`, and `out(b)` is the least distance to the segment of any listed bone that is neither `b` nor below it. Then `share(b) = smoothstep(0, falloff, out(b) − in(b))`, and 1 when there is no such bone, so the root's share is always 1. In words: a point belongs to the bone it is nearest; past a joint it is handed to the next bone over `falloff` pixels, starting where the next bone becomes the nearer one. Smaller is a crisper joint, larger a softer curve. Shares are continuous in the point's position, and a point exactly between two bones has share 0 of the lower one.
+
+**Explicit weights.** `weights` replaces the automatic shares: one row per point of the subdivided path, in order, each row one weight per listed bone, none negative, summing to 1 within 1e-6 (`E203`, which reports the expected number of rows). A bone's share is the sum of the row's weights for it and for the listed bones below it. `wisp inspect --skin <id>` prints the points and the automatic weights in this form.
+
+**Deformation, every step, after the constraints.** Take the path's current `d` value, subdivide it with the stored counts, and for each point take `q` as above (the bind pose of the nodes, the current point). For each listed bone with a share greater than 0, from the last listed to the first:
+
+`q ← from + R(share · rotation) · (q − from) + share · (x, y)`
+
+with the bone's `rotation`, `x` and `y` of this step. The point is then `P⁻¹ · A · q`, where `A` is the current matrix of the skin root's parent and `P` the path's own, both relative to the scope. If `P` cannot be inverted the path is drawn undeformed.
+
+So a point with shares of only 0 and 1 moves exactly as a child of its bone would, and a point being handed over takes that share of the next bone's turn about its pivot, which keeps its distance to the joint: a bend keeps the limb's thickness at any angle. The path's own transform, and those of ancestors it does not share with its bones, do not move its points (lint `L222`).
+
+An engine may keep the points of the previous step when the bones' `x`, `y` and `rotation`, the matrix `P⁻¹ · A` and the path's `d` are all unchanged: the result is the same.
+
+Fill, stroke, trim (§3.3), clipping, bounds and hit testing use the deformed segments. Gradients stay in the path's coordinates and do not bend. `value("arm.d")` is the undeformed value. Every value that drives the `d` of a skinned path, in a key, a pose or a blend, must normalise to the structure of the authored `d` (`E204`); this is stricter than `E130`/`E135`.
+
+### 22.3 Constraints
+
+`constraints` is a list at the top level and in a component. Each entry has a `type`, `bones`, and an optional `mix` (a number or an expression, default 1, clamped to 0..1; not finite counts as 0). They are solved in document order after the bindings (§22.4) and write the `rotation` of their bones.
+
+**`ik`** places one bone (aim) or two (a limb) so that the tip of the last reaches a target.
+
+| Key | Meaning |
+| --- | --- |
+| `bones` | one bone, or two where the second is a child bone of the first (`E205`). A bone may be in one `ik` only (`E205`). |
+| `target` | a node id in the same scope: its `origin` point (what `wx`/`wy` report: a bone's pivot, a text's `at`, otherwise `origin`), as placed by this step's layers, bindings and earlier constraints (`E112` unknown; `E206` when it is one of the bones or inside the first). Or `{ "x": expr, "y": expr }` in the scope's coordinates, such as `pointer.x`, `pointer.y`. |
+| `bend` | `1` or `-1`: the sign of the second bone's turn relative to the first (1 is clockwise). Default: the sign the two bones have as drawn, or 1 when they are drawn in line. |
+| `spring` | optional (§7 springs): the target's x and y each follow through it, in the scope's coordinates. It follows whatever `mix` is. |
+| `soften` | px, default 0: ease into full reach over this distance instead of straightening abruptly. |
+| `mix` | how much of the solved pose to take over the animated one. |
+
+The solve, with this step's values, in the space of the first bone's parent. Names: `U` the first bone, `V` the second.
+
+- `R₀ = from_U + (x_U, y_U)`. For two bones `a = from_V + (x_V, y_V) − from_U` and `b = to_V − from_V`; for one bone `a = to_U − from_U`. `L₁ = |a|`, `L₂ = |b|` (0 for one bone), `α₁ = atan2(a)`, `α₂ = atan2(b)`, reach `R = L₁ + L₂`. Lengths are `sqrt(x·x + y·y)`.
+- `v = T − R₀` for the target point `T`. **Target on the pivot:** if `|v| < 0.001·R` then `v ← v + (0.001·R − |v|) · f`, where `f` is the unit vector from `R₀` to the tip in the animated pose (the first bone's direction when that is shorter than 1e-9). So a target exactly on the shoulder aims along the animated pose instead of in a direction decided by rounding. `d = |v|`, `γ = atan2(v)`.
+- One bone: `ik_U = deg(γ − α₁)`.
+- Two bones. **Out of reach, and too close:** with `s = soften`, if `s > 0` and `d > R − s` then `d ← R − s · exp(−(d − (R − s)) / s)`; then `d ← clamp(d, |L₁ − L₂| + 1e-6·R, R − 1e-6·R)`. A target beyond reach therefore gets the limb pointed at it, and the limb is never exactly straight or exactly folded: the margin keeps the elbow's position from depending on the last bit of `d` (at full reach the elbow sits `L₁·sqrt(2e-6)` to the bend side, 0.11 px for an 80 px bone). `A = acos(clamp((L₁² + d² − L₂²) / (2·L₁·d), −1, 1))`, `B = acos(clamp((L₁² + L₂² − d²) / (2·L₁·L₂), −1, 1))`, `ik_U = deg(γ − bend·A − α₁)`, `ik_V = deg(α₁ + bend·(π − B) − α₂)`.
+- Each bone then gets `rotation ← r + mix · wrap(ik − r)`, where `r` is its animated rotation and `wrap(δ) = δ − 360·floor((δ + 180) / 360)`: the shorter way round from the animated pose.
+- The constraint does nothing on a step where `mix` is 0, where the target is not finite, where the parent's matrix cannot be inverted, where `L₁` is below 1e-9 (one bone), or where `min(L₁, L₂) ≤ 1e-6·R` (two bones). The last test is what keeps the clamp above well formed: past it the lower bound is always below the upper one.
+
+**`follow`** makes a run of bones trail whatever moves them: tails, hair, ears, antennae. `{ "type": "follow", "bones": […], "spring": {…}, "gain": 1, "mix": 1 }`, each bone a child bone of the one before it (`E207`); `spring` is required. For each bone in order, let `O` be its pivot and `T` its tip in artboard coordinates, from this step's values including what this constraint already wrote to the bones before it. A point `P` follows `T` through the spring, x and y separately, in the fixed substeps (§7); it starts on `T`. Map `O`, `T` and `P` into the space of the bone's parent (the inverse of the parent's artboard matrix; the bone is skipped when that cannot be inverted). With `t = T − O` and `p = P − O` there, the bone gets `rotation += mix · gain · deg(atan2(t.x·p.y − t.y·p.x, t.x·p.x + t.y·p.y))`, and nothing when `|p| < 1e-9`. At rest `P` is on `T` and nothing is added. Each bone trails the one before it, so the lag grows toward the tip. A critically damped spring (`smooth`) gives a soft drag; an underdamped one makes the run whip.
+
+**`wave`** runs a travelling wave down a run of bones: tentacles, flags, a wagging tail. `{ "type": "wave", "bones": […], "amp": 8, "freq": 1.2, "spread": 0.2, "phase": 0, "mix": 1 }`, bones as for `follow`. Bone `i` (from 0, of `n`) gets `rotation += mix · ampᵢ · sin(2π · (freq · time − i · spread + phase))`. `amp` is degrees, a number or `[root, tip]` with `ampᵢ = lerp(root, tip, i / (n − 1))` (`root` when `n` is 1); `freq` is in Hz, at least 0; `spread` is turns of delay per bone, default `1 / n` (one wavelength along the run); `time` is the instance time, as `time` in an expression.
+
+### 22.4 Order, state and rest
+
+- **Order inside a scope's step** (§7, §21): layers; bindings; **constraints, in document order**; world transforms, **skins**, text layout; then the scope's instances. Hit testing on the next step uses the deformed geometry.
+- **Nothing accumulates.** Every step starts again from the layer and binding output, as bindings do (§7). Only springs carry state.
+- **What reads see.** A constraint reads property values as left by the layers, the bindings and the constraints before it, and node positions computed from those values in this step (not the previous step's, which is what `wx()` returns). Its expressions (`mix`, a target's `x` and `y`) are evaluated when it runs, and `prop()` in them reads those same values. `prop("forearm.rotation")` in a binding is the value before any constraint; in `when`, `speed` and `weight` on the next step, and in `value()`, it is the solved value. A text template reads the solved value. One consequence: a binding with `output: "lag"` cannot trail a bone that a constraint places, because it runs first and sees the animated value; `follow` is the tool for that.
+- **Continuity.** A rotation written by a constraint is an animated property: the continuity check (§10, `L210`) records it, modulo 360° like any rotation.
+- **`advance(0)` and construction** run the constraints and the skins with no spring integrated; a spring with no state yet starts on its target.
+- **Rest (§19).** Rule 5 also covers each `ik` target spring and each `follow` spring (per axis, as for a binding's spring). Rule 7 also covers the expressions of a constraint, and a `wave` whose `mix` and `freq` are both not 0 reads the clock. Rule 8 also covers every rotation a constraint writes. `awake()` adds, per constraint in order, whichever apply of: `ik upperArm: target spring` or `follow tail1: spring`; `wave tail1`; `ik upperArm reads time` (or what else it reads); `ik upperArm: still moving`. The name is the first bone's.
+- **Components.** Bones, skins, targets and constraints belong to one scope and resolve their ids inside it; nothing crosses an instance boundary (`E193`). A target's `x` and `y` are in the scope's own coordinates, where `pointer.x` and `pointer.y` already are (§21).
+
+### 22.5 Determinism
+
+Engines must produce the same display list within 1e-9. The formulas above are written in the order they are computed. Lengths and distances are `sqrt(x·x + y·y)`, never a library `hypot`. The distance from `q` to a segment `a → b` is `|q − a − t·(b − a)|` with `t = clamp(((q − a)·(b − a)) / ((b − a)·(b − a)), 0, 1)`; `smoothstep(0, f, x)` is `u·u·(3 − 2·u)` with `u = clamp(x / f, 0, 1)`. A count derived from a length uses `ceil(x − 1e-9)`. `sin`, `cos`, `atan2`, `acos` and `exp` may differ in the last bit between engines; the margins in §22.3 exist so that such a difference never grows past the tolerance.
+
+### 22.6 Tools
+
+- `render` and `sheet` take `--bones`: every bone is drawn over the picture from its pivot (a dot) to its tip, with its id. The overlay is never part of the display list.
+- `inspect` lists bones (pivot and tip in artboard coordinates, length, rotation), skins (bones, `falloff`, `detail`, points, segments) and constraints with the rotations they give. `inspect --skin <id>` prints every point of the subdivided path with its weight per bone, in the form `weights` takes.
+- `describe` says which bones exist, which paths they bend and what each constraint does. `schema` covers `bone`, `bones`, `skin` and the constraints. A sim `expect.values` accepts `<bone>.tipX` and `tipY`.
+- Studio draws the same overlay with its bounds overlay. The instance has an optional `bones()` for tools: id, pivot and tip of every bone in artboard coordinates, and its parent bone.

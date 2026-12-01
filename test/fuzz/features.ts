@@ -10,7 +10,8 @@ export type SpecRevision =
   | "0.2"
   | "0.2.1"
   | "0.2.2"
-  | "0.2.5";
+  | "0.2.5"
+  | "0.3.0";
 
 export interface SpecFeatures {
   revision: SpecRevision;
@@ -38,6 +39,8 @@ export interface SpecFeatures {
   components022: boolean;
   /** §18/§2 0.2.5 text `maxWidth`/`fitSize` and hidden/transparent clip masks. */
   fitClip025: boolean;
+  /** §22 0.3.0 bones, skinned paths and the ik / follow / wave constraints. */
+  bones030: boolean;
 }
 
 export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatures {
@@ -52,6 +55,7 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     "0.2.1": 21,
     "0.2.2": 22,
     "0.2.5": 25,
+    "0.3.0": 30,
   };
   const v = order[revision];
   return {
@@ -68,5 +72,6 @@ export function featuresForRevision(revision: SpecRevision = "0.1.7"): SpecFeatu
     restAndStrings021: v >= 21,
     components022: v >= 22,
     fitClip025: v >= 25,
+    bones030: v >= 30,
   };
 }

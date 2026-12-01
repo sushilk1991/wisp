@@ -57,6 +57,8 @@ export function continuityProps(doc: WispDoc, overrides: ContinuityOverrides = {
   }
   for (const p of Object.values(doc.poses ?? {})) Object.keys(p).filter((k) => k !== "$extends").forEach((k) => props.add(k));
   for (const b of doc.bindings ?? []) props.add(b.target);
+  // A constraint writes the rotation of each bone it names (SPEC §22.3).
+  for (const c of doc.constraints ?? []) for (const id of c.bones) props.add(`${id}.rotation`);
   return [...props].filter((p) => continuityLimit(p, overrides) !== null);
 }
 

@@ -13,6 +13,7 @@ import type {
 import { createInstance, lint, parse } from "../src/core/index.ts";
 import { mapClipTime } from "../src/core/compile.ts";
 import { drawDisplayList, fitTransform, type CtxLike } from "../src/canvas/draw.ts";
+import { drawBones } from "../src/canvas/bones.ts";
 import { load, type WispPlayer } from "../src/player/index.ts";
 import {
   buildClipPreviewDoc,
@@ -802,6 +803,14 @@ function drawOverlay(): void {
     Math.round(currentDoc.artboard.height * d),
   );
 
+  // Bones, from pivot to tip (SPEC §22), with the Bounds overlay
+  if (showOverlay) {
+    const bones = inst.bones?.() ?? [];
+    if (bones.length > 0) {
+      drawBones(octx, bones, getStageViewTransform(), { unit: dpr, highlight: new Set(selectedNodeId ? [selectedNodeId] : []) });
+    }
+  }
+
   // Hovered node outline (always shown on hover)
   if (hoveredNodeId && hoveredNodeId !== selectedNodeId) {
     const hb = inst.worldBounds(hoveredNodeId);
@@ -1013,6 +1022,9 @@ function nodeTypeIconSvg(type: Node["type"]): string {
       return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 3.5h9M8 3.5v9.5M5.8 13h4.4"/></svg>`;
     case "instance":
       return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="2.5" width="7" height="7" rx="1"/><path d="M6.5 13.5h6a1 1 0 0 0 1-1v-6"/></svg>`;
+    case "bone":
+    case "bones":
+      return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3.5 3.5 6 5l7 8-8-7z"/><circle cx="3.5" cy="3.5" r="1.4" fill="currentColor"/></svg>`;
     default:
       return `<svg class="tree-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="4.5"/></svg>`;
   }

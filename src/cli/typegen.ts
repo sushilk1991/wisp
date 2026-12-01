@@ -1,5 +1,6 @@
 /** `wisp typegen`: TypeScript declarations for a document's host contract. */
 import type { ComponentDef, Node, WispDoc } from "../core/types.ts";
+import { childNodes } from "../core/props.ts";
 
 const pascal = (s: string) => s.replace(/[^A-Za-z0-9]+(.)/g, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
 const union = (xs: string[]) => (xs.length ? xs.map((x) => JSON.stringify(x)).join(" | ") : "never");
@@ -35,8 +36,9 @@ function collectInstancePaths(
 ): string[] {
   if (depth > 4) return out;
   for (const n of nodes) {
-    if (n.type === "group") {
-      collectInstancePaths(n.children, components, prefix, out, depth);
+    const kids = childNodes(n);
+    if (kids) {
+      collectInstancePaths(kids, components, prefix, out, depth);
     } else if (n.type === "instance") {
       const p = prefix ? `${prefix}/${n.id}` : n.id;
       out.push(p);
