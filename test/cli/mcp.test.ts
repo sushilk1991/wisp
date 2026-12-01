@@ -168,6 +168,9 @@ describe("wisp mcp (stdio)", () => {
     const cookbookRes = await client.callTool({ name: "wisp_skill", arguments: { topic: "cookbook" } });
     expect(cookbookRes.isError).toBeFalsy();
     expect((cookbookRes.content as { type: string; text?: string }[])[0]?.text ?? "").toMatch(/^# Cookbook/);
+    const riggingRes = await client.callTool({ name: "wisp_skill", arguments: { topic: "rigging" } });
+    expect(riggingRes.isError).toBeFalsy();
+    expect((riggingRes.content as { type: string; text?: string }[])[0]?.text ?? "").toMatch(/^# Rigging/);
     const badTopic = await client.callTool({ name: "wisp_skill", arguments: { topic: "recipes" } });
     expect(badTopic.isError).toBe(true);
 

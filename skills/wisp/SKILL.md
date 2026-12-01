@@ -1,9 +1,9 @@
 ---
 name: wisp
-description: Make and edit Wisp interactive animations (*.wisp.json) — vector art, timeline clips, a state machine and pointer interactivity in one JSON file, checked and rendered by the wisp CLI (npx wisp-anim). Use when asked for an animated mascot, character, icon, button, toggle, loader, illustration or empty state with Wisp, or to fix, review or explain any *.wisp.json document.
+description: Make and edit Wisp interactive animations (*.wisp.json) — vector art, timeline clips, a state machine and pointer interactivity in one JSON file, checked and rendered by the wisp CLI (npx wisp-anim). Use when asked for an animated mascot, character, icon, button, toggle, loader, illustration or empty state with Wisp, to rig a limb that bends, a hand that reaches or a tail that follows (bones, ik; see RIGGING.md), or to fix, review or explain any *.wisp.json document.
 ---
 
-# Wisp authoring guide — Wisp format 0.1 · spec revision 0.2.5
+# Wisp authoring guide — Wisp format 0.1 · spec revision 0.3.0
 
 Wisp is vector art, clips, a layered state machine and pointer interactivity in **one JSON file**
 (`*.wisp.json`). You write text, never pixels, so two things decide the result: **start from something
@@ -236,8 +236,13 @@ so check it either way before you say you are done:
 Before guessing a key name, ask `wisp schema --search <text>`. Then read on: §1 how it thinks, §2 the
 format, §3 recipes, §4 components, §5 verifying, §6 mistakes, §7 text, rest and strings.
 `wisp skill authoring` prints the long-form workflow (layer planning, springs, debugging and the two
-full widget recipes: a form companion and "cry when the user leaves"); `wisp skill cookbook` the 14
+full widget recipes: a form companion and "cry when the user leaves"); `wisp skill cookbook` the 16
 one-idea recipes.
+
+**When a part has to bend or reach, read [`RIGGING.md`](RIGGING.md)** (beside this file; `wisp skill
+rigging` prints it): an arm with an elbow, a leg whose foot stays planted, a paw on the pointer, a tail
+or hair that trails the body. It is short, and it is the only place bones, skins and `ik` are taught.
+A limb that only swings from the shoulder needs none of it (§3.8).
 
 ---
 
@@ -289,6 +294,7 @@ Everything below is exact — copy names verbatim. The normative types are `src/
 | `clips` | `{name: clip}` | no | timelines |
 | `machine` | machine | no | layers, inputs, listeners |
 | `bindings` | binding[] | no | expression-driven properties, after the machine |
+| `constraints` | constraint[] | no | `ik`, `follow` and `wave` on bones, after the bindings (`RIGGING.md`) |
 
 ### 2.2 Nodes
 
@@ -303,7 +309,7 @@ node), `blend` (canvas composite mode), `note`.
 | `ellipse` | `cx`, `cy`, `rx`, `ry`, `fill`, `stroke`, `fillRule`, `shadow` |
 | `rect` | `cx`, `cy`, `width`, `height`, `radius` (center-based, like `ellipse`) |
 | `text` | `text` (supports `${expr}` / `${expr:N}` templates), `font` (key of `fonts`), `size` (animatable), `at` `[x, y]` (baseline anchor, default `origin`), `align` (`left`\|`center`\|`right`), `letterSpacing` (animatable), `lineHeight`, `maxWidth` (px > 0, static shrink-to-fit; read-only `fitSize`), `fill`, `stroke`, `shadow` (always `"nonzero"`; no `fillRule`) — 0.2 preview (§7.4) |
-| `bone` | `from`, `to`, `children`: a pivot with a tip that carries its children and bends the paths that name it in `skin`. Limbs, `ik` and tails are in **`RIGGING.md`**, beside this file (`wisp skill rigging`) |
+| `bone`, `bones` | `from`, `to`, `children`: a pivot with a tip. It carries its children and bends every `path` that names it in `"skin": { "bones": [...] }`. `bones` writes a chain as a list of `points`. Limbs, `ik` and tails: **`RIGGING.md`**, beside this file (`wisp skill rigging`) |
 | `emitter` | `particle` (a path/ellipse/rect **without** `id`), `colors` (optional `Color[]`: each particle takes one at spawn as its solid fill), `rate`, `max`, `life`, `speed`, `angle`, `spawnX`, `spawnY`, `gravity`, `drag`, `spin`, `scaleOverLife`, `opacityOverLife` (each a `[start, end]` pair, not timed keys) |
 
 Paint: `fill` (color, gradient `{"type":"linear"|"radial", …, "stops":[{"offset":0,"color":"#fff"}]}`,
@@ -468,7 +474,7 @@ never raise it to satisfy a per-frame limit.
 Signatures and engine limits (SPEC §17, `E170`) are in `docs/FORMAT.md`. `wisp schema --search <text>`
 lists every key with type, default and animatable flag; `wisp typegen <file> -o out.d.ts` writes a
 document's TypeScript host contract; `wisp --help` lists every command (`export --html`, `record`,
-`diff`, `text`, `font embed`, `dev`, `mcp`, …). `wisp skill authoring|cookbook|format|spec` prints the
+`diff`, `text`, `font embed`, `dev`, `mcp`, …). `wisp skill authoring|cookbook|format|spec|rigging` prints the
 longer documents that ship with the package.
 `wisp record <file> --script s.json -o out.mp4` encodes a sim script with ffmpeg; `WISP_ENCODE_WRAPPER`
 (a command prefix, such as a job queue's run command) runs ffmpeg through it, unset or `off` directly.
@@ -649,6 +655,9 @@ sure limbs sit outside the torso silhouette. An oscillator's value is **added** 
 already has (the track value, else the underlying rest value), so `bias` shifts the whole oscillation —
 leave `bias` at 0 when you want it centred on rest.
 
+These limbs are rigid pieces that swing from a pivot. For an arm that bends at the elbow, or a hand
+or foot that has to be somewhere (on the pointer, on the ground), use bones and `ik`: `RIGGING.md`.
+
 ### 3.85 Follow-through with `output: "lag"` (hair, ears, hands, feet)
 
 Secondary motion is the *trailing* part of a spring, not its position: bind the part to a spring whose
@@ -670,6 +679,9 @@ so the hair sits at its authored position; while the head turns, the lag opposes
 the other way), and with an underdamped spring (`damping` below `2·sqrt(stiffness·mass)`) it overshoots
 and settles 0.15–0.30 s later. Different `stiffness` per part gives the 0.08–0.17 s cascade: head →
 hair/ears → hands/feet.
+
+`lag` trails a rigid part. A part that bends along its length while it trails (a tail, long hair, a
+scarf) is a run of bones with a `follow` constraint: `RIGGING.md`.
 
 ### 3.9 Tears (emitter)
 
@@ -955,7 +967,8 @@ you meant to publish.
 ### What to look for on the sheet
 
 - **Joints**: does each limb pivot at the shoulder/hip, or swing from its own centre? Look for a gap or
-  a hard overlap at every joint in every frame.
+  a hard overlap at every joint in every frame. On a rig, add `--bones`: it draws every bone over the
+  picture and a cross on every `ik` target.
 - **Silhouette**: at the extremes, is the pose still readable as one shape? Limbs must break cleanly
   outside the torso, not blend into it.
 - **Spacing**: consecutive frames closer at the ends of a move, further apart in the middle. Even
@@ -1002,6 +1015,7 @@ you meant to publish.
 | `L210` on a value that *steps* | a `hold` key then a jump, a `duration: 0` transition between different values, or an unsprung `set` binding on an input the host sets in steps — not a spring | `sim --check-continuity` (§5): make it continuous, or declare the cut |
 | `L211` on a document that clearly lives | nothing in an initial state loops and there are no bindings | justify it in one sentence; do not add filler motion |
 | `check` finds no sim script | the script's name does not start with the document's | rename it, move it to `sim/`, or pass `--script` (§5) |
+| an arm that should bend swings like a board; a hand misses what it reaches for | the limb is one rigid group, or two groups with a visible seam | bones and `ik` (`RIGGING.md`); `wisp inspect` says why an `ik` did not reach |
 
 ---
 

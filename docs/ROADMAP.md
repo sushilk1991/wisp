@@ -1,7 +1,8 @@
 # What Wisp does not do yet
 
 Wisp makes interactive vector icons, characters that follow the pointer, and controls driven by your
-app. It has reusable components, live text from embedded fonts, stroke trim and animated gradients.
+app. It has reusable components, live text from embedded fonts, stroke trim, animated gradients, and
+bones with inverse kinematics for limbs that bend and reach.
 This page is the other half: what it cannot do yet, measured against [Rive](https://rive.app), the tool
 it is most often compared with. The list is ranked by how much new work each item would open up for the
 effort it takes. There are no dates here; the status says where each item is today.
@@ -33,11 +34,18 @@ Statements about Rive link to Rive's public documentation, last opened on 2026-1
    onto another row or make room for a longer label by themselves. Today: let your app lay out several
    Wisp animations, or make a compact and a wide version. Rive has responsive layout containers.
    [Rive responsive design](https://rive.app/docs/editor/layouts/layouts-overview)
-6. **Limbs that bend. Being designed.** You can rotate separate pieces, or morph between two matching
-   paths, but you cannot pull a hand into place and have one continuous arm bend to follow it. Today:
-   build a segmented rig from pivoted groups, or draw the bent poses in advance. Rive has bones, meshes
-   and inverse kinematics.
-   [Rive rigging](https://rive.app/docs/editor/manipulating-shapes/manipulating-shapes)
+6. **Meshes, longer reaching chains and bones that stretch. Not started.** Limbs that bend shipped in
+   0.3.0: a path bends on bones, a hand or a foot is pulled to a target and the elbow or knee follows,
+   and a tail trails the body ([how](../skills/wisp/RIGGING.md)). Three things Rive's rigging does are
+   still missing. A mesh: bones bend vector paths only, so you cannot deform an image (there are no
+   images at all yet, item 1). Reaching with more than two bones: a tentacle or a spine cannot curl
+   toward a point as one chain. Bone scale: a bone turns and moves but does not stretch or squash its
+   limb. Today: draw the part as vectors; let a long chain `follow` and `wave`, and reach with its last
+   two bones; scale the group around a limb for a stretch. Rive deforms raster images with meshes, its
+   IK constraint has a bone count, and its bones scale.
+   [Rive meshes](https://rive.app/docs/editor/manipulating-shapes/meshes) ·
+   [Rive IK constraint](https://rive.app/docs/editor/constraints/ik-constraint) ·
+   [Rive bones](https://rive.app/docs/editor/manipulating-shapes/bones)
 7. **Sound. Not started.** A piano or a player can animate its keys and controls, but a Wisp file
    cannot play the notes, scrub a track or mix sound. Today: play the audio in your app from the events
    Wisp sends, and pass timing or level values back to the animation. Rive can trigger imported audio

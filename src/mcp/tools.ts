@@ -77,13 +77,13 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_skill",
     description:
-      "Return the complete Wisp authoring guide (skills/wisp/SKILL.md): the finished-looking starters, the rules for palette, shading, composition and motion timing, document structure, keyframes, springs, pointer bindings, state machines, common pitfalls, and the craft loop. Call this first when authoring or revising a Wisp animation so your JSON follows current spec conventions and looks finished. Pass `topic` for one of the longer documents: authoring (workflow and full widget recipes), cookbook, format, spec.",
+      "Return the complete Wisp authoring guide (skills/wisp/SKILL.md): the finished-looking starters, the rules for palette, shading, composition and motion timing, document structure, keyframes, springs, pointer bindings, state machines, common pitfalls, and the craft loop. Call this first when authoring or revising a Wisp animation so your JSON follows current spec conventions and looks finished. Pass `topic` for one of the longer documents: authoring (workflow and full widget recipes), cookbook, format, spec, rigging (bones, skins and ik: a limb that bends, a hand that reaches, a tail that follows).",
     inputSchema: {
       type: "object",
       properties: {
         topic: {
           type: "string",
-          enum: ["guide", "authoring", "cookbook", "format", "spec"],
+          enum: ["guide", "authoring", "cookbook", "format", "spec", "rigging"],
           description: "Which document to return (default: guide, the authoring guide).",
         },
       },

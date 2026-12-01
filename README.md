@@ -522,7 +522,7 @@ installed `wisp-anim`, the shorter `npx wisp …` works too.
 **Put an animation on a page.** From a CDN, no build step:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/wisp-anim@0.2.6/dist/wisp.player.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/wisp-anim@0.3.0/dist/wisp.player.iife.min.js"></script>
 <wisp-player src="hello.wisp.json" pointer="canvas" style="width:320px;height:240px"></wisp-player>
 ```
 
@@ -576,7 +576,9 @@ baby. In a clone the CLI is `./bin/wisp.mjs`, for example
 Shapes, paths, groups, animated gradients, clipping, blend modes and shadows. Timeline clips with easing,
 poses and oscillators. A state machine with layers that override or add to each other, transitions with
 conditions and timers, and triggers. Pointer listeners on any shape. Bindings that tie a property to an
-expression, with springs for follow-through. Particles. Stroke trimming for draw-on effects. Text from a
+expression, with springs for follow-through. Bones: an arm drawn as one line bends at the elbow, inverse
+kinematics puts a hand or a foot on a target, and a tail trails the body. Particles. Stroke trimming for
+draw-on effects. Text from a
 font embedded in the file, with live numbers such as `${temp:0}°` and strings your app sets at run time;
 give the text a `maxWidth` and a long name shrinks to fit instead of overflowing.
 Reusable components, each with its own state machine, placed as many times as you like. And when nothing
@@ -627,9 +629,11 @@ Worth knowing before you build on it:
   mascots 3.5 ms, down from 11.3 ms. On an Android emulator they take about 1.6 ms. None of it has been
   timed on a phone yet.
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
-- There are no images, bones or meshes; the full list of what is missing is in [docs/ROADMAP.md](docs/ROADMAP.md).
+- There are no images or meshes, and inverse kinematics solves two bones at a time; the full list of what
+  is missing is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Being built now: bones, so one continuous limb can bend and reach.
+Next, from the top of that list: images inside an animation, and drags that stay with the control they
+started on.
 
 ## How Wisp was built
 

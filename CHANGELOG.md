@@ -3,7 +3,7 @@
 Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
 `"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
 
-## 0.3.0 — unreleased
+## 0.3.0 — 2026-12-01
 
 ### Make things
 
@@ -15,23 +15,35 @@ Wisp's package version follows the spec revision it implements (`docs/SPEC.md`).
 - **Tails, hair and ears that follow.** A tapered shape on a run of bones curves along its whole
   length. `wave` gives it a life of its own; `follow` makes it trail the body, so a turn becomes a
   whip without a single key.
-- **A new showcase.** [Saffron](examples/bones/) the cat reaches for your pointer with whichever paw
-  is nearer, keeps her feet planted while she bobs, and swings a striped tail. Two small recipes,
-  `arm-reach` and `tail-wag`, are in the cookbook.
+- **A rigging guide for agents.** `wisp skill rigging` prints it (the MCP server's `wisp_skill` takes
+  the same topic): the two recipes that cover almost every rig, what each setting does, and the ten
+  things that go wrong in the order they usually do. The authoring guide points to it wherever a limb
+  or a trailing part comes up.
+- **Saffron, a new showcase.** [A cat on bones](examples/bones/) reaches for your pointer with
+  whichever paw is nearer, crouches on planted feet, waves, and wags a striped tail. Two small
+  recipes, `arm-reach` and `tail-wag`, bring the cookbook to 16.
 
 ### Check things
 
 - `wisp render` and `wisp sheet` take `--bones`: the skeleton over the picture, and a cross on every
-  target a limb is reaching for.
-- `wisp inspect` says why a limb is where it is: how far its target is, how far it can reach, and
-  whether it got there. `wisp inspect --skin <path>` shows which bone moves which point.
+  target a limb is reaching for. Studio draws the same.
+- `wisp inspect` says why a limb is where it is: how far its target is, how far it can reach, and in
+  one sentence whether it got there. `wisp inspect --skin <path>` shows which bone moves which point.
 - Lint catches the rigging mistakes that are hard to see: bones that are not on their path, an elbow
   with no bend direction, a hand that will snap to the pointer, an outline that will fold over itself.
-- `wisp skill rigging` prints a guide to all of it, written for agents.
+- Lint gives the same findings for a document as written and for the same document after `parse`.
 
-### For hosts
+### Play things
 
-- Nothing to wire: bones live in the document. The web player is about 6 KB larger (brotli).
+- **Bones play wherever a document plays.** The web player and the Rust core behind the iOS and
+  Android libraries draw a rig the same, compared frame by frame like everything else.
+- The web player is 40 kB with Brotli, up from 34 kB: bones, skinning and inverse kinematics are
+  about 6 kB of it. A rig that is not moving costs one comparison per bent path.
+
+### Written down
+
+- `docs/ROADMAP.md`: limbs that bend are done. What rigging still lacks next to Rive (meshes, reaching
+  with more than two bones, bone scale) is listed in their place.
 
 ## 0.2.6 — 2026-12-01
 
