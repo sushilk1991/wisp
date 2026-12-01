@@ -7,8 +7,18 @@ license.workspace = true
 [lib]
 crate-type = ["staticlib", "cdylib"]
 
+[features]
+default = ["renderer-vello"]
+# vello_cpu (sparse strips), single-threaded: the native default since 0.2.6.
+renderer-vello = ["dep:wisp-vello"]
+# tiny-skia: the reference renderer, kept for one release as a fallback. Takes precedence
+# when both are enabled, so `--features renderer-tiny-skia` selects it on its own.
+renderer-tiny-skia = []
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
 wisp-core.workspace = true
+# Always needed: View and Fit (letterbox maths, wisp_view_to_artboard) are shared.
 wisp-raster.workspace = true
+wisp-vello = { workspace = true, optional = true }

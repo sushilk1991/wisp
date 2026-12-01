@@ -123,8 +123,14 @@ public final class WispView: UIView {
         CGSize(width: wisp_artboard_width(native.handle), height: wisp_artboard_height(native.handle))
     }
 
+    /// Upper bound on the raster's pixel count. A larger view is rasterized smaller and scaled up,
+    /// which keeps frame cost bounded. Defaults to 1,000,000; a full-screen view that must stay
+    /// sharp can raise it (clamped to 1...4096²).
+    public var maximumPixelCount = 1_000_000 {
+        didSet { maximumPixelCount = min(max(maximumPixelCount, 1), maximumSide * maximumSide) }
+    }
+
     private let native: NativeInstance
-    private let maximumPixelCount = 1_000_000
     private let maximumSide = 4096
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     private(set) var frameLink: CADisplayLink?

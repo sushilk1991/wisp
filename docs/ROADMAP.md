@@ -94,7 +94,8 @@ document longer than it should be.
   packages.
 - **Fewer ready-made integrations.** Wisp ships players for the web, iOS and Android. Flutter, React
   Native and game engines need a bridge you write yourself.
-- **Rendering on phones uses the CPU.** A faster CPU renderer is being tested. There is no GPU renderer.
+- **Rendering on phones uses the CPU.** It is fast enough for the examples here on a simulator and an
+  emulator, but there is no GPU renderer, and nothing has been timed on a physical phone.
 - **Studio is for looking, not drawing.** It previews, inspects and tweaks a document. Drawing paths,
   editing keyframes and building state graphs happen in the source file, which is the point when an
   agent is the author, and a limit when a person wants to nudge a curve by hand.

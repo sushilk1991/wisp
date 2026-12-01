@@ -14,14 +14,26 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
 use wisp_core::model::{Rgba, Severity};
 use wisp_core::{Diagnostic, Document, Instance};
-use wisp_raster::{Fit, Rasterizer, View};
+use wisp_raster::{Fit, View};
+
+#[cfg(not(any(feature = "renderer-vello", feature = "renderer-tiny-skia")))]
+compile_error!(
+    "wisp-ffi needs a renderer: enable `renderer-vello` (default) or `renderer-tiny-skia`"
+);
+
+/// The renderer behind `wisp_render_rgba`, chosen at build time. Both write the same
+/// premultiplied RGBA layout; pixels agree within the tolerance in wisp-vello's fidelity test.
+#[cfg(feature = "renderer-tiny-skia")]
+type Renderer = wisp_raster::Rasterizer;
+#[cfg(all(feature = "renderer-vello", not(feature = "renderer-tiny-skia")))]
+type Renderer = wisp_vello::VelloRenderer;
 
 /// Opaque C handle. Only Rust knows its layout.
 pub struct WispInstance {
     core: Instance,
     text: CString,
     pixels: Vec<u8>,
-    rasterizer: Rasterizer,
+    renderer: Renderer,
 }
 
 thread_local! {
@@ -122,7 +134,7 @@ unsafe fn create(
                 core,
                 text: CString::default(),
                 pixels: Vec::new(),
-                rasterizer: Rasterizer::default(),
+                renderer: Renderer::default(),
             }))
         },
         || {
@@ -341,7 +353,7 @@ pub unsafe extern "C" fn wisp_render_rgba(
         if stride == row {
             let storage = std::slice::from_raw_parts_mut(out, size);
             return c_int::from(
-                i.rasterizer
+                i.renderer
                     .draw_rgba(storage, [width, height], i.core.display_list(), view)
                     .is_ok(),
             );
@@ -355,7 +367,7 @@ pub unsafe extern "C" fn wisp_render_rgba(
             return 0;
         }
         i.pixels.resize(packed, 0);
-        if i.rasterizer
+        if i.renderer
             .draw_rgba(&mut i.pixels, [width, height], i.core.display_list(), view)
             .is_err()
         {

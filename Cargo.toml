@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/wisp-core", "crates/wisp-wasm", "crates/wisp-raster", "crates/wisp-cli", "crates/wisp-ffi"]
+members = ["crates/wisp-core", "crates/wisp-wasm", "crates/wisp-raster", "crates/wisp-cli", "crates/wisp-ffi", "crates/wisp-vello"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,3 +13,23 @@ indexmap = { version = "2", features = ["serde"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 wisp-core = { path = "crates/wisp-core" }
 wisp-raster = { path = "crates/wisp-raster" }
+wisp-vello = { path = "crates/wisp-vello", default-features = false }
+
+# The rasterizers are 20-50x slower unoptimized, and wisp-vello's fidelity and fuzz tests
+# render thousands of frames with both. Debug assertions and overflow checks stay on.
+[profile.dev.package.tiny-skia]
+opt-level = 3
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+[profile.dev.package.vello_cpu]
+opt-level = 3
+[profile.dev.package.vello_common]
+opt-level = 3
+[profile.dev.package.fearless_simd]
+opt-level = 3
+[profile.dev.package.kurbo]
+opt-level = 3
+
+# The adapter itself: its shadow blur runs over every pixel of every shadow crop.
+[profile.dev.package.wisp-vello]
+opt-level = 3

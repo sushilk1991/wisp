@@ -600,8 +600,8 @@ to build a character, the [cookbook](docs/COOKBOOK.md) has small complete exampl
 | Where | How | Measured |
 | --- | --- | --- |
 | Web | A standalone player, also available as a `<wisp-player>` element | About 34 kB compressed |
-| iOS | A Swift package on the Rust core | The baby takes 5.0 ms a frame on an iPhone simulator. A resting animation gets no frame callbacks at all |
-| Android | A Kotlin library with a Compose wrapper, on the same Rust core | The baby takes 5.7 ms a frame on a two-core emulator. Same rest behaviour |
+| iOS | A Swift package on the Rust core | A frame of the baby takes 3.6 ms on an iPhone simulator, and the heavier mascot page 3.5 ms. A resting animation gets no frame callbacks at all |
+| Android | A Kotlin library with a Compose wrapper, on the same Rust core | A frame of the baby takes 1.3 ms on a two-core emulator, and the mascot page 1.6 ms. Same rest behaviour |
 | Node | The command-line tool renders frames, sheets, GIFs and video | |
 
 There are two engines, one in TypeScript and one in Rust, held to one shared test suite and compared frame
@@ -617,13 +617,14 @@ and the iOS and Android libraries on a simulator and an emulator.
 Worth knowing before you build on it:
 
 - No physical phone has been tested yet, only the iOS simulator and an Android emulator.
-- Native rendering runs on the CPU. Simple scenes are fast. A heavy one such as the weather widget takes
-  about 6 ms a frame at phone resolution on a desktop CPU, and it has not been timed on a phone since it
-  got faster. A much faster renderer is being tested.
+- Native rendering runs on the CPU with vello_cpu. In an iPhone simulator's display loop a frame of the
+  weather widget takes about 3.5 ms, down from 5.3 ms with the previous renderer, and a busy page of four
+  mascots 3.5 ms, down from 11.3 ms. On an Android emulator they take about 1.6 ms. None of it has been
+  timed on a phone yet.
 - Text is a preview: TrueType fonts embedded in the file, with no wrapping or shaping.
 - There are no images, bones or meshes; the full list of what is missing is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Being built now: the faster native renderer.
+Being built now: bones, so one continuous limb can bend and reach.
 
 ## How Wisp was built
 

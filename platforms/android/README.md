@@ -54,7 +54,9 @@ On macOS the toolchain is `/opt/homebrew/share/android-commandlinetools` with th
 disk** (`/opt`), so the shared 20 GiB `/data` stays free.
 
 `scripts/use-core.sh` expects the FFI crate at `crates/wisp-ffi` (override with `WISP_FFI_CRATE`)
-and installs `cargo-ndk` plus the two Android Rust targets on first run. Use
+and installs `cargo-ndk` plus the two Android Rust targets on first run. The library renders with
+vello_cpu, the crate's default; set `WISP_RENDERER=tiny-skia` to build the tiny-skia reference renderer
+instead. Use
 `scripts/use-core.sh --prebuilt <cargo-ndk-output-directory>` to package already-built libraries.
 
 The `stub/` directory is a complete C implementation of the same ABI that draws a background, a disc
@@ -64,14 +66,21 @@ use it once the real `.so` is in `jniLibs/`.
 
 ## Demo
 
-`demo/` plays Baby, Weather, Toggle and Text in a full-screen `WispView`. Toggle can measure callbacks
-over five seconds at rest. Text changes the artboard title through `setString`. The status line shows
-states and the mean of 180 timed frames after 10 warm-up frames. Tap it to pause or resume.
+`demo/` plays Baby, Weather, Mascot (the four-card mascot page), Toggle and Text in a full-screen
+`WispView`. Toggle can measure callbacks over five seconds at rest. Text changes the artboard title
+through `setString`. The status line shows states and the mean and 95th percentile of 180 timed frames
+after 10 warm-up frames; the same line is logged under the `WispDemo` tag. Tap it to pause or resume.
+For timing runs, `adb shell am start -S -n ai.wisp.demo/.MainActivity --es document mascot` opens a
+document directly (`baby`, `weather`, `mascot`, `toggle`, `text`, `onboarding`, `recap`, `kibo`), and
+`--ez paused true` holds its first frame. `--ez showcase true --es document onboarding` shows one document
+alone, edge to edge under the visible system bars, with no controls: it covers the screen when that crops at
+most 4% of the artboard, and otherwise contains it on the artboard's background colour.
 
-The ABI 4 demo measured **5.70 ms/frame** for Baby at 720×1232 on an Android 14 arm64 emulator. Both
-settled Toggle states recorded zero frame callbacks in five seconds. The earlier ABI 3 run measured
-about **3.7 ms/frame** for Baby and **10.7 ms/frame** for Weather. These figures cover advance, CPU
-raster and bitmap blit. [ABI 4 screenshots](../../docs/PLATFORMS.md#android) · [ABI 3 baseline](../../docs/VERIFICATION.md#android)
+With the vello_cpu renderer, the demo measured **1.27 ms/frame** for Baby, **1.63 ms/frame** for Weather
+and **1.56 ms/frame** for Mascot at 720×1232 on an Android 14 arm64 emulator with two cores. The tiny-skia
+reference measured 3.06, 5.97 and 7.83 ms in the same session. These figures cover advance, CPU raster and
+bitmap copy. Both settled Toggle states recorded zero frame callbacks in five seconds.
+[Screenshots](../../docs/PLATFORMS.md#android) · [How it was measured](../../docs/VERIFICATION.md#android)
 
 ## Platform notes
 

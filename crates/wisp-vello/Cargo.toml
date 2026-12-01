@@ -1,0 +1,29 @@
+[package]
+name = "wisp-vello"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Rasterizes Wisp display lists with Linebender's vello_cpu (the native default renderer)."
+publish = false
+
+[features]
+default = []
+# Opt-in worker threads (RenderContext with num_threads > 0). Adds about 250 KB to a
+# stripped mobile library and pays off only on vector-heavy scenes; off by default.
+multithreading = ["vello_cpu/multithreading"]
+
+# The vello_gpu evaluation lives in bench/vello-gpu (its own workspace): wgpu 30 needs
+# wasm-bindgen >= 0.2.108 while wisp-wasm pins =0.2.105, so it cannot join this lock.
+[dependencies]
+wisp-core.workspace = true
+# View, Fit and InvalidSize are shared with the reference renderer so both fit identically;
+# the linker drops tiny-skia's drawing code from libraries that do not call it.
+wisp-raster.workspace = true
+# Exact pin: 0.x releases change rendering and API; bump deliberately and re-run the
+# fidelity test (tests/fidelity.rs).
+vello_cpu = { version = "=0.4.0", default-features = false, features = ["std", "u8_pipeline"] }
+# The reference's dasher (already linked through wisp-raster): dash geometry must match it.
+tiny-skia-path = "0.12"
+
+[dev-dependencies]
+serde_json.workspace = true

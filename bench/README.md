@@ -36,3 +36,39 @@ for scene in baby weather; do
   google-pprof --text --nodecount=45 target/release/examples/runtime_cost "$scene.prof"
 done
 ```
+
+### Native renderer: vello_cpu against the tiny-skia reference
+
+`wisp-ffi` renders with `wisp-vello` (vello_cpu) by default and with `wisp-raster` (tiny-skia) under `--no-default-features --features renderer-tiny-skia`. `runtime_cost` above times the tiny-skia path.
+
+| Command | Measurement |
+|---|---|
+| `cargo run --release -p wisp-vello --example spike -- integration` | Before/after frame time: tiny-skia with its caches against single-threaded vello for Baby, Mochi, Weather clear and rain, mascot-everywhere and Toggle at 600 × 600 and 843 × 1185. 60 warmup + 300 measured frames per run, renderers in ABBA order. JSON lines. `-- speed all` adds uncached tiny-skia and 2 and 4 vello threads; add `--features multithreading` to enable the threads. |
+| `cargo run --release -p wisp-vello --example spike -- fidelity [dir]` | Share of pixels within 2/255 and 8/255 of tiny-skia for every scene in `bench/vello_harness.rs`, with side-by-side PNGs of the worst block. |
+| `cargo run --release -p wisp-vello --example coverage -- [dir]` | One synthetic document per display-list feature (all blend modes, shadows, clips, gradients, strokes), three renderer configurations. |
+| `node bench/vello-fuzz-corpus.mjs 2500 > corpus.jsonl` then `cargo run --release -p wisp-vello --example fuzz_docs -- corpus.jsonl [dir]` | Documents from the differential fuzzer (`test/fuzz/gen.ts`) replayed through their drive scripts; both renderers at every fifth step. Reports panics and frames below the fidelity floors. |
+| `bash bench/vello-integration-libs.sh` | Stripped `wisp-ffi` sizes for the host, iOS device and simulator and both Android ABIs with each renderer. It stages the four default mobile libraries with SHA-256 sums in `out/libs/` and checks that their exports match `platforms/wisp.h`. Needs macOS with Xcode, the Android NDK (`ANDROID_NDK_HOME`) and `rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android x86_64-linux-android`. `RUST_TOOLCHAIN_BIN` puts a toolchain's `bin` first on `PATH`; `WISP_BUILD_WRAPPER` prefixes each cargo build with a command (unset, empty or `off` runs it directly). |
+| `cargo test --release -p wisp-vello --test shadow_cache -- --nocapture` | The shadow cache against uncached rendering, byte for byte: every harness scene's full drive script with resizes in the middle, and a shadow whose inputs change one at a time. Prints the frame count and cache hits. The corpus replay above also compares a third, uncached vello renderer and reports `shadow-cache-mismatches`. |
+| `bench/ffi_frame_bench.c` (build and run lines at its top) | One `WispView.advanceFrame` through the C ABI, part by part: `wisp_advance`, `wisp_render_rgba` into a reused buffer, and the per-frame snapshot copy, on the host or in the iOS Simulator (`xcrun simctl spawn`). Separates renderer time from the wrapper's other per-frame work. |
+| `cargo test -p wisp-vello --test allocations -- --nocapture` | Allocations per steady-state frame of `VelloRenderer::draw_rgba` (a counting global allocator; each scene's script played once, then replayed and counted) for every harness scene at 843 × 1185 and 600 × 600. Fails when a frame allocates more than vello_cpu 0.4 itself does per render and per gradient fill; prints count and bytes per frame. |
+| `cargo run --release --manifest-path bench/vello-gpu/Cargo.toml -- speed` | vello_gpu on Metal (macOS): device and first-frame cost, warm frame time with and without readback. `-- fidelity [dir]` compares it with tiny-skia. It has its own workspace because wgpu needs a newer wasm-bindgen than `wisp-wasm` pins. |
+
+Mean frame time at phone size against `main` at 271e5fe (tiny-skia with its frame-prefix cache), from `spike -- integration` summarised with `python3 bench/vello_speed_table.py`. vello is single-threaded with emulated shadows kept between frames. Apple M5 Pro (macOS) and AMD EPYC with AVX2/AVX-512 (4 vCPU Linux), release builds, no other heavy jobs; 600 × 600 and p95 are in the integration report.
+
+| Scene (843 × 1185) | M5 Pro tiny-skia | M5 Pro vello | AMD EPYC tiny-skia | AMD EPYC vello |
+|---|---:|---:|---:|---:|
+| baby | 4.06 ms | 0.92 ms | 5.06 ms | 1.59 ms |
+| mochi | 4.84 ms | 0.38 ms | 4.49 ms | 0.58 ms |
+| weather-clear | 5.08 ms | 0.77 ms | 5.38 ms | 1.43 ms |
+| weather-rain | 9.81 ms | 0.93 ms | 12.74 ms | 1.94 ms |
+| weather-snow-night | 12.40 ms | 1.15 ms | 14.99 ms | 2.53 ms |
+| weather-storm | 9.29 ms | 1.17 ms | 12.39 ms | 2.42 ms |
+| mascot-everywhere | 9.50 ms | 0.84 ms | 14.00 ms | 1.64 ms |
+| toggle | 1.18 ms | 0.19 ms | 1.13 ms | 0.28 ms |
+
+These are back-to-back frame times. A display link runs one frame per period and idles in between, and
+then a burst of about a millisecond runs slower. `ffi_frame_bench.c` in the iPhone 18 Pro Simulator (iOS
+27.2) on an M5 Pro gives 0.85 to 0.90 ms of vello raster for baby, weather and mascot-everywhere back to
+back, 2.4 to 2.5 ms with `PACE_MS=8.333` (each frame waits for the next 120 Hz period), and 3.2 to 3.3 ms at 60 Hz.
+tiny-skia's baby goes from 2.8 to 3.7 and 4.8 ms. That bench drives a lighter input script than `vello_harness.rs` (no forced states), so its times are lower than the table's. The demo apps' in-app figures are in
+[docs/VERIFICATION.md](../docs/VERIFICATION.md#ios).

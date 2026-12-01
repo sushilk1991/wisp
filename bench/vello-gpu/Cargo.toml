@@ -1,0 +1,18 @@
+# Headless vello_gpu bench for the vello spike. A standalone workspace because wgpu 30 needs
+# wasm-bindgen >= 0.2.108 and the main workspace pins =0.2.105 (wisp-wasm).
+#   cargo run --release --manifest-path bench/vello-gpu/Cargo.toml -- [fidelity|speed] [out-dir]
+[workspace]
+
+[package]
+name = "vello-gpu-bench"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+wisp-core = { path = "../../crates/wisp-core" }
+wisp-raster = { path = "../../crates/wisp-raster" }
+wisp-vello = { path = "../../crates/wisp-vello", default-features = false }
+vello_gpu = { version = "=0.4.0", default-features = false, features = ["wgpu"] }
+wgpu = { version = "30", default-features = false, features = ["std", "metal", "wgsl"] }
+pollster = "0.4"

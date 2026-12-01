@@ -59,6 +59,13 @@ elif [[ -n $prebuilt ]]; then
     cp "$prebuilt/aarch64-apple-ios/release/libwisp_ffi.a" "$work/device/"
     cp "$prebuilt/aarch64-apple-ios-sim/release/libwisp_ffi.a" "$work/simulator/"
 else
+    # WISP_RENDERER: unset, empty or "vello" keeps wisp-ffi's default features (vello_cpu);
+    # "tiny-skia" builds the reference renderer instead.
+    case ${WISP_RENDERER:-} in
+        ''|vello) features=() ;;
+        tiny-skia) features=(--no-default-features --features renderer-tiny-skia) ;;
+        *) echo "WISP_RENDERER must be vello or tiny-skia, not $WISP_RENDERER" >&2; exit 2 ;;
+    esac
     manifest="$wisp/Cargo.toml"
     [[ -f $manifest && -f "$wisp/crates/wisp-ffi/Cargo.toml" ]] ||
         { echo "Rust workspace or wisp-ffi crate not found under $wisp" >&2; exit 1; }
@@ -66,7 +73,7 @@ else
     export IPHONEOS_DEPLOYMENT_TARGET=15.0
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-dist/rust-native}"
     for target in aarch64-apple-ios aarch64-apple-ios-sim; do
-        cargo build --locked -j 4 -p wisp-ffi --release --target "$target"
+        cargo build --locked -j 4 -p wisp-ffi --release --target "$target" ${features[@]+"${features[@]}"}
     done
     cp "$CARGO_TARGET_DIR/aarch64-apple-ios/release/libwisp_ffi.a" "$work/device/"
     cp "$CARGO_TARGET_DIR/aarch64-apple-ios-sim/release/libwisp_ffi.a" "$work/simulator/"
@@ -93,6 +100,9 @@ xcodebuild -create-xcframework \
     -library "$work/simulator/libwisp_ffi.a" -headers "$work/include" \
     -output "$work/Wisp.xcframework"
 printf '%s\n' "$mode" > "$work/Wisp.xcframework/wisp-build-kind"
+if [[ $mode == real && -z $prebuilt ]]; then
+    printf 'renderer %s\n' "${WISP_RENDERER:-vello}" >> "$work/Wisp.xcframework/wisp-build-kind"
+fi
 destination="$ios/WispKit/Wisp.xcframework"
 if [[ -e $destination ]]; then
     mv "$destination" "$work/previous.xcframework"
@@ -105,4 +115,4 @@ if ! mv "$work/Wisp.xcframework" "$destination"; then
     exit 1
 fi
 printf 'Installed %s XCFramework at %s (%s ABI symbols per slice)\n' \
-    "$mode" "$destination" "$(wc -l < "$work/required-symbols" | awk '{print $1}')"
+    "$(paste -sd ' ' "$destination/wisp-build-kind")" "$destination" "$(wc -l < "$work/required-symbols" | awk '{print $1}')"

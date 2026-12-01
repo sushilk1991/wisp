@@ -41,6 +41,10 @@ dependencies {
 val verificationDocuments = layout.buildDirectory.dir("generated/wisp-demo-assets")
 val copyVerificationDocuments by tasks.registering(Sync::class) {
     from(rootProject.file("../../examples/ui-kit/toggle.wisp.json"))
+    from(rootProject.file("../../examples/mascot/mascot-everywhere.wisp.json"))
+    from(rootProject.file("../../examples/mascot/mascot.wisp.json"))
+    from(rootProject.file("../../examples/onboarding/onboarding.wisp.json"))
+    from(rootProject.file("../../examples/recap/recap.wisp.json"))
     from(rootProject.file("../ios/Demo/Fixtures/runtime-text.wisp.json"))
     into(verificationDocuments)
 }

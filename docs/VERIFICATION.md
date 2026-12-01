@@ -107,7 +107,21 @@ contains an animation file.
 
 ## Native raster performance
 
-The native renderer is a CPU rasterizer. On an Apple M4 Max, for the baby document:
+The iOS and Android libraries render with vello_cpu, a CPU rasterizer, by default. The tiny-skia renderer
+stays available as a reference build (`renderer-tiny-skia`). Through the C ABI on an Apple M5 Pro, with
+frames run back to back (300 frames after 60 warm-up frames, `bench/ffi_frame_bench.c`), rasterizing takes:
+
+| Document | Size | tiny-skia | vello_cpu |
+|---|---|---:|---:|
+| Baby | 843 × 1185 | 2.66 ms | 0.89 ms |
+| Weather widget | 873 × 1144 | 3.37 ms | 0.84 ms |
+| Mascot page | 843 × 1185 | 7.38 ms | 0.84 ms |
+
+Advancing the engine adds 0.01 to 0.13 ms. This benchmark drives a lighter input script than the renderer's own harness in `bench/README.md` (no forced states, so the baby keeps one mood), so its times are lower than that table's. A phone app does not run frames back to back, so its frame
+cost is higher; the iOS and Android sections below give the in-app figures. `bench/README.md` has the
+renderer's own benchmarks, fidelity checks and its steady-state allocation test.
+
+The tiny-skia reference renderer, on an Apple M4 Max, for the baby document:
 
 - advancing the state machine and producing the display list: about 0.020 ms per frame;
 - rasterizing: about 2.2 ms at 600 × 600 and 6.1 ms at 1200 × 1200.
@@ -139,6 +153,26 @@ zero display-link callbacks and rendered zero frames over five seconds in each s
 on a tap. A text demo showed a new title set through `setString`. Screenshots:
 `platforms/ios/out/abi4-*.png`.
 
+With the vello_cpu renderer (this release): on an iPhone 18 Pro Simulator (iOS 27.2) on an Apple M5 Pro
+host, with the two renderers' demo apps interleaved in one session (four runs each, 180 frames after ten
+warm-up frames), the display-link frame (advance, raster, frame copy and layer submission) averaged:
+
+| Document | Size | tiny-skia | vello_cpu (p95) |
+|---|---|---:|---:|
+| Baby | 843 × 1185 | 4.48 ms | 3.57 ms (4.74) |
+| Weather widget | 873 × 1144 | 5.32 ms | 3.49 ms (4.78) |
+| Mascot page | 843 × 1185 | 11.29 ms | 3.51 ms (4.67) |
+
+The WispKit suite passes 11 / 11 against the vello library. Inside the same simulator, timed through the C
+ABI (`bench/ffi_frame_bench.c` started with `xcrun simctl spawn`), vello rasterizes these frames in 0.85 to
+0.90 ms when they run back to back, as on the macOS host. When the same benchmark sleeps out each display
+period, the raster takes 2.4 to 2.5 ms at 120 Hz and 3.2 to 3.3 ms at 60 Hz; tiny-skia's baby goes from
+2.8 to 3.7 and 4.8 ms. The likely reason (not profiled) is that a burst of about a millisecond per frame
+does not keep the CPU at full clock. The in-app table, not the back-to-back raster, is what an app sees.
+The per-frame copy of the finished frame costs 0.2 ms back to back and 0.5 to 0.7 ms paced. Not tested: a
+physical iPhone, whose clock behaviour may differ. Screenshots: `platforms/ios/out/vello-baby.png`,
+`vello-weather.png` and `vello-mascot.png`.
+
 ## Android
 
 - Device: Android 14 (API 34) arm64 emulator, 720 × 1280.
@@ -158,6 +192,25 @@ were taken while the host machine was busy, so the difference from the earlier f
 effect of the change. 27 JVM unit tests and the on-device string test pass. A toggle at rest received zero
 frame callbacks and rendered zero frames over five seconds in each state, and woke and switched on a tap. A
 text demo showed a new title set through `setString`. Screenshots: `platforms/android/out/abi4-*.png`.
+
+With the vello_cpu renderer (this release): on an Android 14 (API 34) arm64 emulator at 720 × 1280 with two
+virtual cores and 2 GB, running headless with software GL on an Apple M5 Pro host, with the two renderers' demo APKs interleaved in one
+session (four runs each, 180 frames after ten warm-up frames), the frame (advance, raster and bitmap copy)
+at 720 × 1232 averaged:
+
+| Document | tiny-skia | vello_cpu (p95) |
+|---|---:|---:|
+| Baby | 3.06 ms | 1.27 ms (1.64) |
+| Weather widget | 5.97 ms | 1.63 ms (2.55) |
+| Mascot page | 7.83 ms | 1.56 ms (2.15) |
+
+These are from the second of two passes. The first pass, straight after the emulator booted, was slower
+and noisier for both renderers (vello 1.8 to 1.9 ms; its first launch up to 3.2 ms). Absolute times depend
+on the host and emulator setup: an earlier vello build measured 2.6 to 3.0 ms on a busier M4 Max host and
+reads the same as this one on this setup, so compare renderers within one session. The 27 JVM unit tests
+pass, and the on-device string test passes on the emulator against the vello library. Not tested: a
+physical Android device. Screenshots: `platforms/android/out/vello-baby.png`, `vello-weather.png` and
+`vello-mascot.png`.
 
 ## Studio
 

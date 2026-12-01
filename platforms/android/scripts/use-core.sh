@@ -4,6 +4,9 @@
 #
 #   bash scripts/use-core.sh [--prebuilt <cargo-ndk-output-directory>]
 #
+# WISP_RENDERER: unset, empty or "vello" keeps wisp-ffi's default features (vello_cpu);
+# "tiny-skia" builds the reference renderer instead.
+#
 # Requires the Rust toolchain plus `rustup target add` for the two Android
 # targets and `cargo install cargo-ndk`; this script installs them once.
 set -euo pipefail
@@ -29,6 +32,12 @@ elif [[ $# != 0 ]]; then
   exit 2
 fi
 
+case ${WISP_RENDERER:-} in
+  ''|vello) features=() ;;
+  tiny-skia) features=(--no-default-features --features renderer-tiny-skia) ;;
+  *) echo "!! WISP_RENDERER must be vello or tiny-skia, not $WISP_RENDERER" >&2; exit 2 ;;
+esac
+
 # shellcheck source=env.sh
 . "$here/scripts/env.sh"
 
@@ -47,9 +56,9 @@ for target in aarch64-linux-android x86_64-linux-android; do
   rustup target list --installed | grep -qx "$target" || rustup target add "$target"
 done
 
-echo "== cargo ndk build ($crate_dir)"
+echo "== cargo ndk build ($crate_dir, renderer ${WISP_RENDERER:-vello})"
 ( cd "$crate_dir" && cargo ndk --platform 24 -t arm64-v8a -t x86_64 \
-    -o "$destination" build --locked -j 4 -p wisp-ffi --release )
+    -o "$destination" build --locked -j 4 -p wisp-ffi --release ${features[@]+"${features[@]}"} )
 
 for abi in arm64-v8a x86_64; do
   so="$destination/$abi/libwisp_ffi.so"

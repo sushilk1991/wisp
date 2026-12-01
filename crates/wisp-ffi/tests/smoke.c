@@ -181,7 +181,9 @@ int main(void) {
     assert(wisp_render_rgba(instance, wide, sizeof wide, 16384, 1, sizeof wide, 0, 0) == 1);
     assert(wisp_render_rgba(instance, &pixels[0][0], sizeof pixels, 8, 8, 36, 0, UINT32_C(0x0000ff80)) == 1);
     assert(pixels[0][0] == 0 && pixels[0][2] == 128 && pixels[0][3] == 128);
-    assert(pixels[4][0] == 128 && pixels[4][2] == 64 && pixels[4][3] == 192);
+    /* Translucent red over the translucent blue clear: 191.75 exactly. tiny-skia rounds
+     * (192); vello_cpu's 8-bit pipeline truncates (191). Both renderers must agree to 1. */
+    assert(pixels[4][0] == 128 && abs(pixels[4][2] - 64) <= 1 && abs(pixels[4][3] - 192) <= 1);
     uint8_t contiguous[8][32];
     memset(contiguous, 0xcc, sizeof contiguous);
     assert(wisp_render_rgba(instance, &contiguous[0][0], sizeof contiguous, 8, 8, 32, 0, UINT32_C(0x0000ff80)) == 1);
