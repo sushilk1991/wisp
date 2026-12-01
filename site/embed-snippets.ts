@@ -31,7 +31,7 @@ export const PLAYER_MODULE = PACKAGE.published ? `${PACKAGE.name}/player` : LOCA
 /** One line on how to get the player today, as HTML. */
 export const GET_PLAYER = PACKAGE.published
   ? `Every web example loads the player from jsDelivr, pinned to version ${pkg.version}. In a bundler, run <code>npm install ${PACKAGE.name}</code> and import <code>load</code> from <code>${PACKAGE.name}/player</code>.`
-  : "Every web example loads dist/wisp.player.min.js (34 kB compressed), which pnpm build:runtime writes in a clone of the repository. An npm package is on the way.";
+  : "Every web example loads dist/wisp.player.min.js (40 kB compressed), which pnpm build:runtime writes in a clone of the repository. An npm package is on the way.";
 
 /** Shows a bundled module's source with the import its readers would write. */
 export const forPackage = (source: string): string => source.split(LOCAL_PLAYER).join(PLAYER_MODULE);

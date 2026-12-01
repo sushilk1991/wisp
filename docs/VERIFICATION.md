@@ -10,18 +10,18 @@ Wisp has two engines that must behave the same: a TypeScript engine (the web pla
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Unit and integration tests | 569 / 569 | `pnpm exec vitest run` |
-| Conformance, TypeScript engine | 319 / 319 | `pnpm exec vitest run test/conformance` |
-| Conformance, Rust core through WebAssembly | 319 / 319 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
-| Same frames from both engines | 52,379 / 52,379 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
+| Unit and integration tests | 757 / 757 | `pnpm exec vitest run` |
+| Conformance, TypeScript engine | 392 / 392 | `pnpm exec vitest run test/conformance` |
+| Conformance, Rust core through WebAssembly | 392 / 392 | `pnpm wasm && WISP_ENGINE=wasm pnpm exec vitest run test/conformance` |
+| Same frames from both engines | 70,273 / 70,273 identical within 1e-9 | `pnpm exec tsx src/core-wasm/parity.ts [document script]` |
 | Random documents through both engines | 3,500 / 3,500 agree | `pnpm -s fuzz -- --cases 500 --spec 0.2.5` |
 
 Notes:
 
 - The frame comparison replays simulation scripts at 60 fps and compares every draw operation and every
   number in it, plus whether each engine says the animation is at rest. Run with no arguments it replays a
-  default set of 20 scripts (13,304 frames). The figure above is every simulation script in `examples/`,
-  89 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
+  default set of 24 scripts (14,586 frames). The figure above is every simulation script in `examples/`,
+  131 of them, each replayed against its own document. The largest difference seen anywhere was 4.1e-12.
 - That replay is how two real disagreements were found before this revision shipped. One was a stroke
   trimmed to almost nothing, which one engine drew as a dot and the other skipped; the spec now says where
   the line is (revision 0.2.4). Neither had been caught by the conformance suite or the fuzzer, and the
@@ -38,13 +38,13 @@ Notes:
 
 ### Rust bones, skinning and constraints (spec revision 0.3.0, 1 December 2026)
 
-The shared suite passes 387 / 387 tests through WebAssembly, including all 68 bone tests.
-The default frame comparison covers 14,286 frames across 24 scripts. It compares bone rotations and
+The shared suite passes 392 / 392 tests through WebAssembly, including all 73 bone tests.
+The default frame comparison covers 14,586 frames across 24 scripts. It compares bone rotations and
 artboard-space tips in addition to display lists and rest state for rigged documents.
 
 | Rig fixture | Frames matched | Largest absolute difference |
 | --- | ---: | ---: |
-| Bones showcase | 601 / 601 | 5.68e-13 |
+| Bones showcase | 901 / 901 | 1.43e-12 |
 | IK at full reach, the pivot and just beyond reach | 91 / 91 | 0 |
 | IK under a rotated and non-uniformly scaled parent | 97 / 97 | 2.84e-14 |
 | Follow chain driven by a jump | 193 / 193 | 9.24e-14 |
@@ -54,7 +54,8 @@ Run the comparison with `pnpm exec tsx src/core-wasm/parity.ts`. Run
 and 500 malformed inputs. The differential run compares the two engines. The malformed-input run
 checks the TypeScript core validator and standalone player parser.
 
-On an Apple M5 Pro, the Rust bones showcase took 13.78 µs per 60 Hz step in release mode.
+On an Apple M5 Pro, the Rust bones showcase (14 bent paths, 15 bones, 7 constraints) took 20.7 µs per
+60 Hz step in release mode; the first, plainer showcase the port was made against took 13.78 µs.
 The same pointer sweep measured 14.91 → 14.68 µs for Baby and 12.53 → 12.48 µs for Mochi,
 both without bones. These are the best times across interleaved baseline and port blocks, with seven
 3,000-step samples per block. Measurements include display-list readback and exclude rasterization.
@@ -83,10 +84,12 @@ On a 4-core Linux machine `validate` takes 67 to 96 ms after a clean `pnpm insta
 ## Web runtime size
 
 `pnpm build:runtime` builds the standalone player and writes the sizes to `dist/SIZE.md`. The ESM bundle
-(player, canvas renderer and engine) is 33.0 KB with Brotli compression (34 kB in decimal units). It was
+(player, canvas renderer and engine) is 38.8 KB with Brotli compression (39,767 bytes: 40 kB in decimal
+units), measured on 1 December 2026. It was
 29.7 KB before components, runtime strings and rest detection were added and 36.5 KB when they first
 shipped; moving the error explanations that only an author needs out of the player brought it back down
-(32.8 KB), and shrink-to-fit text added 0.2 KB.
+(32.8 KB), and shrink-to-fit text added 0.2 KB. Bones, skinning and inverse kinematics added 5.8 KB in
+0.3.0 (33.0 KB before).
 The npm package ships the same file.
 
 The same pass made the TypeScript engine faster. One engine step of the baby takes 0.048 ms on an Apple
@@ -245,11 +248,12 @@ Screenshots: `studio/out/`.
 ## Landing page
 
 `pnpm build:site` builds the landing page, the gallery (`showcase.html`), Studio and the baby page for
-GitHub Pages. Before its first animation runs, the landing page makes 7 requests: the HTML, one
-stylesheet, three scripts, Kibo's document and an 8 kB still of Kibo that shows until the player draws.
-HTML, CSS and JavaScript together are 54 kB with Brotli compression. The chunk that holds the player is
-37 kB of that: the site bundles the player from source together with code its pages share, so it is a
-little larger than the standalone 34 kB file. Kibo's document adds 7.5 kB. Every other animation on the
+GitHub Pages. Before its first animation runs, the landing page makes 10 requests: the HTML, one
+stylesheet, four scripts, Kibo's document, an 8 kB still of Kibo that shows until the player draws, and
+the two stills of the phone recordings. HTML, CSS and JavaScript together are 65 kB with Brotli
+compression. The chunk that holds the player is 44 kB of that: the site bundles the player from source
+together with code its pages share, so it is a little larger than the standalone 40 kB file. Kibo's
+document adds 7.5 kB. Every other animation on the
 page is fetched and created only when its card comes within 600 px of the viewport, and paused when it
 scrolls away.
 

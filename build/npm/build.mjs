@@ -239,7 +239,7 @@ function manifest() {
     name: PACKAGE_NAME,
     version: VERSION,
     description:
-      "Interactive vector animation an AI agent can write: art, timeline clips, a state machine and pointer interactivity in one readable JSON file, with a CLI that checks it and a 34 kB web player.",
+      "Interactive vector animation an AI agent can write: art, timeline clips, a state machine and pointer interactivity in one readable JSON file, with a CLI that checks it and a 40 kB web player.",
     keywords: [
       "animation",
       "interactive",

@@ -219,7 +219,7 @@ test("landing under /wisp/: hero, every live piece paints, no console errors, li
 
   // Size bars come from site/numbers.ts.
   await expect(page.locator("#bars li")).toHaveCount(5);
-  await expect(page.locator("#bars li.us .bar-kb")).toHaveText("34 kB");
+  await expect(page.locator("#bars li.us .bar-kb")).toHaveText("40 kB");
   // The start commands and every CLI mention match PACKAGE.published.
   await expectPackageState(page, "landing");
 
@@ -552,7 +552,7 @@ test("landing without JavaScript: Kibo's still, the size bars, the lamp script a
   const page = await context.newPage();
   await page.goto("./");
   await expect(page.locator("#bars li")).toHaveCount(5);
-  await expect(page.locator("#bars li.us .bar-kb")).toHaveText("34 kB");
+  await expect(page.locator("#bars li.us .bar-kb")).toHaveText("40 kB");
   await expectPackageState(page, "landing");
   await expect(page.locator("#studio-img")).toHaveAttribute("src", /studio-kibo/);
   await expect(page.locator("noscript")).toHaveCount(1);
@@ -1172,7 +1172,7 @@ test.describe("embed page", () => {
       br += b;
       rows.push(`  ${p}: ${body.length} B raw, ${b} B Brotli`);
     }
-    console.log(`EMBED WEIGHT (the page's own HTML+CSS+JS, React included, after every example started; the examples' iframes load the 34 kB player and their documents on top): ${(br / 1000).toFixed(1)} kB Brotli 11\n${rows.join("\n")}`);
+    console.log(`EMBED WEIGHT (the page's own HTML+CSS+JS, React included, after every example started; the examples' iframes load the 40 kB player and their documents on top): ${(br / 1000).toFixed(1)} kB Brotli 11\n${rows.join("\n")}`);
     for (const width of [390, 768, 1280, 1920]) {
       await page.setViewportSize({ width, height: width < 800 ? 844 : 1000 });
       await startEverything(page);

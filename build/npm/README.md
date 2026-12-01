@@ -12,7 +12,7 @@ is one readable JSON file (vector art, timeline clips, a state machine and point
 agent can write it, test it from the command line and look at the frames until it is right.
 
 - **Interactive, not just playback**: states, transitions, inputs your app sets, events it listens to.
-- **Small**: the web player is about 34 kB over the wire (brotli) and stops drawing when nothing moves.
+- **Small**: the web player is about 40 kB over the wire (brotli) and stops drawing when nothing moves.
 - **Checked**: `check` validates the file, lints the motion, runs its test scripts and renders a contact sheet.
 - **Free and open source** (MIT). The same files play on the web, iOS and Android.
 

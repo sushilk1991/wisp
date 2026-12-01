@@ -39,7 +39,7 @@ let userPausedAll = reducedMotion;
 // ── numbers ──────────────────────────────────────────────────────────────
 const setText = (id: string, text: string) => { const el = document.getElementById(id); if (el) el.textContent = text; };
 const runtimeRow = sizeReports["/dist/SIZE.md"]?.split("\n").find((line) => line.includes("`dist/wisp.player.min.js`"));
-// Decimal kilobytes, rounded, so this page and the landing page print the same figure (README: 34 kB).
+// Decimal kilobytes, rounded, so this page and the landing page print the same figure (README: 40 kB).
 const currentBrotliBytes = runtimeRow?.match(/\*\*[\d.]+ KB\*\* \((\d+) B\)/)?.[1];
 setText("stat-runtime", `${currentBrotliBytes ? Math.round(Number(currentBrotliBytes) / 1000) : NUMBERS.runtimeBrotliKB} kB`);
 setText("stat-conformance", NUMBERS.conformanceTests.toLocaleString("en-US"));

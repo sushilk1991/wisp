@@ -19,6 +19,6 @@ Wisp keeps scene data in one versioned JSON document. Named nodes define vector 
 
 ## What the checks prove
 
-The shared conformance suite exercises decoding, engine state, event order and display-list behavior through the same public API. TypeScript and Rust/WASM each pass 319/319 cases. Replaying every example's simulation script through both engines matched 52,379/52,379 display lists at 1e-9 tolerance. The largest numeric delta was 4.1e-12. [Conformance fixtures](../test/conformance) · [Frame parity runner](../src/core-wasm/parity.ts) · [Final freeze verification](VERIFICATION.md#engines)
+The shared conformance suite exercises decoding, engine state, event order and display-list behavior through the same public API. TypeScript and Rust/WASM each pass 392/392 cases. Replaying every example's simulation script through both engines matched 52,379/52,379 display lists at 1e-9 tolerance. The largest numeric delta was 4.1e-12. [Conformance fixtures](../test/conformance) · [Frame parity runner](../src/core-wasm/parity.ts) · [Final freeze verification](VERIFICATION.md#engines)
 
 Renderer comparisons measure antialiasing and compositing. Simulator and emulator captures demonstrate playback, touch and controls at the tested view sizes. Physical devices are untested. [Platform results](PLATFORMS.md) · [iOS playback results](VERIFICATION.md#ios)

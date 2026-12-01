@@ -1,22 +1,22 @@
 /** Build fallback and cross-engine receipts. Update when reverified. */
 export const NUMBERS = {
-  // Web player, Brotli 11, decimal kB (33,835 B on 30 November 2026). A generated dist/SIZE.md takes
-  // precedence in the showcase after building the runtime.
-  runtimeBrotliKB: 34,
+  // Web player, Brotli 11, decimal kB (39,767 B on 1 December 2026, with bones; 33,835 B before them).
+  // A generated dist/SIZE.md takes precedence in the showcase after building the runtime.
+  runtimeBrotliKB: 40,
   // Same figures as docs/VERIFICATION.md (conformance cases per engine; frames replayed through both
   // engines across every simulation script in examples/).
-  conformanceTests: 319,
-  parityFrames: 52379,
+  conformanceTests: 392,
+  parityFrames: 70273,
 };
 
 /**
  * What a browser downloads to play one animation: JavaScript plus any WebAssembly, Brotli at its
  * highest setting, decimal kilobytes. Same figures, packages and date as README "Wisp next to Rive and
- * Lottie" (measured 30 November 2026). Wisp's figure is `dist/wisp.player.min.js` from
- * `pnpm build:runtime` (33,835 bytes); `node build/size-report.mjs` prints it.
+ * Lottie" (the others measured 30 November 2026). Wisp's figure is `dist/wisp.player.min.js` from
+ * `pnpm build:runtime` (39,767 bytes for 0.3.0, on 1 December 2026); `node build/size-report.mjs` prints it.
  */
 export const PLAYER_SIZES: readonly { name: string; kb: number; note: string; href: string }[] = [
-  { name: "Wisp", kb: 34, note: "the whole web player, no WebAssembly", href: "https://github.com/sushilk1991/wisp/blob/main/build/size-report.mjs" },
+  { name: "Wisp", kb: 40, note: "the whole web player, no WebAssembly", href: "https://github.com/sushilk1991/wisp/blob/main/build/size-report.mjs" },
   { name: "lottie-web", kb: 64, note: "5.13.0, no interactivity", href: "https://www.npmjs.com/package/lottie-web" },
   { name: "Rive, smallest runtime", kb: 349, note: "@rive-app/canvas-lite 2.55.1", href: "https://www.npmjs.com/package/@rive-app/canvas-lite" },
   { name: "dotLottie", kb: 406, note: "@lottiefiles/dotlottie-web 0.83.2", href: "https://www.npmjs.com/package/@lottiefiles/dotlottie-web" },
