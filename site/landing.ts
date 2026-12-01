@@ -100,7 +100,9 @@ type Value = number | boolean | string;
 type Control =
   | { kind: "action"; label: string; run: (p: WispPlayer) => void }
   | { kind: "toggle"; label: string; input: string }
-  | { kind: "range"; label: string; input: string; min: number; max: number; step: number; format?: (v: number) => string }
+  | { kind: "range"; label: string; input: string; min: number; max: number; step: number;
+      /** Names a whole-number value (a mood); `display` words any value (a share as a percentage). */
+      format?: (v: number) => string; display?: (v: number) => string }
   | { kind: "choice"; label: string; input: string; options: readonly (readonly [string, number])[] }
   | { kind: "text"; label: string; input: string; maxLength: number };
 
@@ -133,6 +135,7 @@ const bump = (input: string, count: number, step = 1) => (p: WispPlayer) => {
 };
 const randomInt = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
 const moodLabels = ["Awful", "Low", "Okay", "Good", "Great"];
+const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 const PIECES: Piece[] = [
   {
@@ -145,6 +148,19 @@ const PIECES: Piece[] = [
     controls: [
       { kind: "action", label: "Feed", run: (p) => p.fire("feed") },
       { kind: "toggle", label: "Night", input: "night" },
+    ],
+  },
+  {
+    slug: "bones", src: "examples/bones/bones.wisp.json", w: 480, h: 380,
+    layout: "feature", bg: "#FFF4EA", pointer: "canvas",
+    ask: "A cat that reaches for your cursor",
+    blurb: "Saffron is rigged with bones. Her paws find your pointer, her knees bend to keep her feet planted, and her tail whips behind every lean.",
+    hint: "Move your pointer over her and the nearer paw reaches for it. Click and she waves.",
+    touchHint: "Touch beside her and the nearer paw reaches for your finger. Tap and she waves.",
+    controls: [
+      { kind: "range", label: "Crouch", input: "crouch", min: 0, max: 1, step: 0.05, display: percent },
+      { kind: "range", label: "Wag", input: "wag", min: 0, max: 1, step: 0.05, display: percent },
+      { kind: "action", label: "Wave", run: (p) => p.fire("hello") },
     ],
   },
   {
@@ -384,9 +400,9 @@ function renderControls(piece: Piece, player: WispPlayer, root: HTMLElement): vo
       input.addEventListener("input", () => { player.set(c.input, input.valueAsNumber); touched(); });
       syncers.set(c.input, (v) => {
         input.value = String(v);
-        const display = c.format ? c.format(Math.round(Number(v))) : String(v);
+        const display = c.format ? c.format(Math.round(Number(v))) : c.display ? c.display(Number(v)) : String(v);
         out.textContent = display;
-        if (c.format) input.setAttribute("aria-valuetext", display);
+        if (c.format || c.display) input.setAttribute("aria-valuetext", display);
       });
       label.append(c.label, input, out);
       root.append(label);
@@ -487,7 +503,7 @@ function buildBento(): void {
   const cards = new Map(PIECES.map((p) => [p.slug, pieceCard(p)]));
   const kit = kitCard();
   // Rows: new lead pieces, cast and mascot full-width, then phones and landscapes in pairs.
-  const order = ["aquarium", "mood", "icons", "synth", "lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
+  const order = ["aquarium", "bones", "mood", "icons", "synth", "lesson-cast", "mascot-everywhere", "onboarding", "recap", "cluster", "tidepool", "mochi", "landing-hero", "bar-chart", "ui-kit"];
   for (const slug of order) {
     const card = slug === "ui-kit" ? kit : cards.get(slug)!;
     bento.append(card);

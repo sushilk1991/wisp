@@ -170,6 +170,9 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
 #piece-mood .tile-stage > canvas {
   width: min(100%, 300px); border-radius: 14px; box-shadow: var(--shadow-sm); touch-action: pan-y;
 }
+/* Saffron's two sliders sit one above the other: a fixed column for the name lines their tracks up. */
+#piece-bones .controls label { display: inline-grid; grid-template-columns: 3.9em 120px 2.8em; column-gap: 0.55rem; align-items: center; }
+#piece-bones .controls output { min-width: 0; }
 #piece-icons .tile-stage, #piece-synth .tile-stage { aspect-ratio: 3 / 2; }
 /* Leave rotary and keybed drags on the instrument to the player. */
 #piece-synth canvas { touch-action: none; }
@@ -225,7 +228,7 @@ section { padding: clamp(64px, 9vw, 120px) 0; scroll-margin-top: 64px; }
   #piece-mood .tile-body { align-self: center; gap: 24px; }
 }
 @media (min-width: 1101px) {
-  #piece-aquarium .tile-body { align-self: center; gap: 24px; }
+  #piece-aquarium .tile-body, #piece-bones .tile-body { align-self: center; gap: 24px; }
 }
 @media (max-width: 640px) {
   .bento { grid-template-columns: minmax(0, 1fr); gap: 16px; }

@@ -159,6 +159,9 @@ const sparkle = (id, x, y, s, fill) =>
 
 const reachMix = (sign) => `mix("reach", "out") * smoothstep(1.2, 2.4, ${sign}prop("body.rotation"))`;
 
+/** How far, in px, crouch = 1 lowers the body. The legs have 64 px of bone for 58 px to the feet, so the knees take it up. */
+const CROUCH = 15;
+
 const doc = {
   wisp: "0.1",
   name: "bones",
@@ -166,7 +169,9 @@ const doc = {
     "Saffron, a cat rigged with bones. Move the pointer over the artboard: the paw on that side reaches for it " +
     "(two-bone IK), the body leans toward it and the eyes follow. The tail sways on its own and whips when the body leans. " +
     "The feet stay planted while the body bobs. Press anywhere, or fire(\"hello\"), and the left arm waves. " +
-    "Host wiring: pointer move, down, up and leave; nothing else.",
+    "Two numbers from 0 to 1: crouch lowers the body and the knees bend to keep the feet where they are; " +
+    "wag adds a fast wag on top of the tail's idle sway. " +
+    "Host wiring: pointer move, down, up and leave; fire(\"hello\"); set(\"crouch\", 0..1); set(\"wag\", 0..1).",
   palette: {
     ground: "#FFF4EA", glow: "#FFE4CE", body: "#FF8E6B", shade: "#E25A45", light: "#FFCDB3",
     accent: "#FFC53D", accentLight: "#FFE49A", ink: "#3B2233", shadow: "#3B223324", blush: "#FFB59CE6", white: "#FFFDF9",
@@ -221,7 +226,13 @@ const doc = {
     },
   },
   machine: {
-    inputs: { hello: { type: "trigger", note: "wave the left arm" } },
+    inputs: {
+      hello: { type: "trigger", note: "wave the left arm" },
+      crouch: { type: "number", default: 0, min: 0, max: 1, smooth: 0.2,
+        note: "0 stands, 1 crouches: the body lowers and the leg ik bends the knees to keep the feet planted" },
+      wag: { type: "number", default: 0, min: 0, max: 1, smooth: 0.3,
+        note: "0 is the idle sway alone, 1 adds a fast wag; it is the mix of the second wave constraint" },
+    },
     layers: [
       { name: "life", initial: "idle", states: { idle: { clip: "idle" } } },
       { name: "eyes", initial: "open", states: { open: {}, blink: { clip: "blink" } },
@@ -245,8 +256,10 @@ const doc = {
   bindings: [
     { target: "body.rotation", expr: "pointer.present ? clamp((pointer.x - 240) / 240, -1, 1) * 6 : 0", mode: "add", spring: { smooth: 0.3 },
       note: "lean toward the pointer; the tail's follow turns this into a whip" },
-    { target: "shadow.scaleX", expr: "clamp(1 - prop(\"body.y\") / 110, 0.5, 1.1)", mode: "mul",
-      note: "the ground shadow tightens as the body rises" },
+    { target: "body.y", expr: `crouch * ${CROUCH}`, mode: "add",
+      note: "crouch lowers the body; the input is smoothed, so this needs no spring of its own" },
+    { target: "shadow.scaleX", expr: "clamp(1 - prop(\"body.y\") / 110 + crouch * 0.1, 0.5, 1.2)", mode: "mul",
+      note: "the ground shadow tightens as the body rises in its bob, and spreads when she crouches" },
     ...["L", "R"].flatMap((side) => [
       { target: `pupil${side}.x`, expr: `lookX("pupil${side}", 4, 160)`, mode: "add", spring: { smooth: 0.06 } },
       { target: `pupil${side}.y`, expr: `lookY("pupil${side}", 4, 160)`, mode: "add", spring: { smooth: 0.06 } },
@@ -263,6 +276,8 @@ const doc = {
       mix: `${reachMix("-")} * (1 - mix("greet", "wave"))`,
       note: "the left paw takes the other side, and lets go while it waves" },
     { type: "wave", bones: ["tail"], amp: [1, 7], freq: 0.6, note: "an idle sway that grows toward the tip" },
+    { type: "wave", bones: ["tail"], amp: [5, 3], freq: 1.7, spread: 0.05, mix: "wag",
+      note: "a wag on top, as much as the wag input says: the whole tail swings together and the tip lags a little (a small spread), where the idle sway travels down it" },
     { type: "follow", bones: ["tail"], spring: { smooth: 0.07 }, note: "the tail trails the body" },
   ],
 };

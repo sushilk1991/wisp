@@ -1,7 +1,7 @@
 {
   "wisp": "0.1",
   "name": "bones",
-  "description": "Saffron, a cat rigged with bones. Move the pointer over the artboard: the paw on that side reaches for it (two-bone IK), the body leans toward it and the eyes follow. The tail sways on its own and whips when the body leans. The feet stay planted while the body bobs. Press anywhere, or fire(\"hello\"), and the left arm waves. Host wiring: pointer move, down, up and leave; nothing else.",
+  "description": "Saffron, a cat rigged with bones. Move the pointer over the artboard: the paw on that side reaches for it (two-bone IK), the body leans toward it and the eyes follow. The tail sways on its own and whips when the body leans. The feet stay planted while the body bobs. Press anywhere, or fire(\"hello\"), and the left arm waves. Two numbers from 0 to 1: crouch lowers the body and the knees bend to keep the feet where they are; wag adds a fast wag on top of the tail's idle sway. Host wiring: pointer move, down, up and leave; fire(\"hello\"); set(\"crouch\", 0..1); set(\"wag\", 0..1).",
   "palette": {
     "ground": "#FFF4EA",
     "glow": "#FFE4CE",
@@ -1372,6 +1372,22 @@
       "hello": {
         "type": "trigger",
         "note": "wave the left arm"
+      },
+      "crouch": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "smooth": 0.2,
+        "note": "0 stands, 1 crouches: the body lowers and the leg ik bends the knees to keep the feet planted"
+      },
+      "wag": {
+        "type": "number",
+        "default": 0,
+        "min": 0,
+        "max": 1,
+        "smooth": 0.3,
+        "note": "0 is the idle sway alone, 1 adds a fast wag; it is the mix of the second wave constraint"
       }
     },
     "layers": [
@@ -1480,10 +1496,16 @@
       "note": "lean toward the pointer; the tail's follow turns this into a whip"
     },
     {
+      "target": "body.y",
+      "expr": "crouch * 15",
+      "mode": "add",
+      "note": "crouch lowers the body; the input is smoothed, so this needs no spring of its own"
+    },
+    {
       "target": "shadow.scaleX",
-      "expr": "clamp(1 - prop(\"body.y\") / 110, 0.5, 1.1)",
+      "expr": "clamp(1 - prop(\"body.y\") / 110 + crouch * 0.1, 0.5, 1.2)",
       "mode": "mul",
-      "note": "the ground shadow tightens as the body rises"
+      "note": "the ground shadow tightens as the body rises in its bob, and spreads when she crouches"
     },
     {
       "target": "pupilL.x",
@@ -1585,6 +1607,20 @@
       ],
       "freq": 0.6,
       "note": "an idle sway that grows toward the tip"
+    },
+    {
+      "type": "wave",
+      "bones": [
+        "tail"
+      ],
+      "amp": [
+        5,
+        3
+      ],
+      "freq": 1.7,
+      "spread": 0.05,
+      "mix": "wag",
+      "note": "a wag on top, as much as the wag input says: the whole tail swings together and the tip lags a little (a small spread), where the idle sway travels down it"
     },
     {
       "type": "follow",

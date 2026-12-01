@@ -86,6 +86,17 @@ repository. It shipped what you see here. [How it went](examples/onboarding/READ
 
 <table>
 <tr>
+<td width="300"><img src="docs/media/bones.gif" width="280" alt="An orange cat reaches for the cursor with one paw and then the other, waves, crouches with her feet planted and wags a striped tail"></td>
+<td>
+
+**[Saffron](examples/bones/)** is a cat on bones. She reaches for your cursor with whichever paw is nearer, keeps both feet planted when she crouches, waves when you press, and trails a striped tail that whips behind every lean. Each limb is one line and two bones; [the rigging guide](skills/wisp/RIGGING.md) shows an agent how.
+
+</td>
+</tr>
+</table>
+
+<table>
+<tr>
 <td width="300"><img src="docs/media/aquarium.gif" width="280" alt="Five fish swim through a planted aquarium and follow food as the tank changes from day to night"></td>
 <td>
 

@@ -9,7 +9,7 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 
 ## Saffron, a cat on bones (`examples/bones/`)
 
-[Saffron](./bones/) is rigged with bones, new in 0.3.0. Each limb is one stroked line bent by two bones; the paw on the pointer's side reaches for it with two-bone IK, the legs keep the feet planted while the body bobs, and a tapered, striped tail on a run of seven bones sways and whips behind every lean. Run `render … --bones` to see the skeleton over the picture.
+[Saffron](./bones/) reaches for your pointer with whichever paw is nearer, keeps her feet planted when she crouches, waves when you press, and trails a striped tail that whips behind every lean. She is rigged with bones, new in 0.3.0: each limb is one stroked line bent by two bones, the paws and feet are placed by two-bone IK, and the tail is a tapered shape on a run of seven bones. Run `render … --bones` to see the skeleton over the picture.
 
 ## Lesson Cast (`examples/lesson-cast/`)
 

@@ -1,8 +1,16 @@
 # Saffron, a cat on bones (`bones.wisp.json`)
 
+![Saffron reaches for the pointer with each paw, waves, crouches on planted feet and wags her tail](../../docs/media/bones.gif)
+
 Saffron is rigged with bones (spec §22). Move the pointer over the artboard: the paw on that side
 reaches for it, the body leans, the eyes follow and the tail whips behind the lean. The feet stay
-planted while the body bobs. Press anywhere, or `fire("hello")`, and the left arm waves.
+planted while the body bobs. Press anywhere and the left arm waves.
+
+| A host can | With | What happens |
+| --- | --- | --- |
+| Make her wave | `fire("hello")` | The left arm lets go of the pointer, waves and returns |
+| Make her crouch | `set("crouch", 0..1)` | The body lowers up to 15 px and the knees bend; the feet do not move |
+| Make her wag | `set("wag", 0..1)` | A faster wag is mixed on top of the tail's idle sway |
 
 ```sh
 ./bin/wisp.mjs dev examples/bones/bones.wisp.json                         # play with it
@@ -10,6 +18,7 @@ planted while the body bobs. Press anywhere, or `fire("hello")`, and the left ar
 ./bin/wisp.mjs render examples/bones/bones.wisp.json -o reach.png --t 2.6 --pointer 352,150 --bones
 ./bin/wisp.mjs inspect examples/bones/bones.wisp.json --skin armR         # the weights of one skin
 node examples/bones/build.mjs                                             # rebuild the document
+node examples/bones/record-media.mjs                                      # re-record the GIF (needs ffmpeg)
 ```
 
 `build.mjs` writes the document; the tail's outline is computed there from the run's points. The
@@ -47,7 +56,8 @@ What places the bones:
   flips the arm.
 - **`ik` to a node.** Each leg reaches for a foot that is not inside the body group. The leg is drawn
   a little longer than the way to its foot, so there is slack: as the body bobs and leans, the knees
-  bend to keep the feet where they are.
+  bend to keep the feet where they are. `crouch` is one binding that lowers the body; the same two
+  constraints do the rest.
 
 ## 2. A tail is a tapered outline on a run of bones
 
@@ -63,11 +73,14 @@ reach them. Two constraints move the run:
 ```
 
 `wave` is the idle sway, growing toward the tip. `follow` makes every bone trail where the body
-carries it, so a lean becomes a whip without one key.
+carries it, so a lean becomes a whip without one key. A second `wave`, faster and with a small
+`spread` so the whole tail swings together, has `"mix": "wag"`: the input fades it in.
 
-## What the test script holds in place
+## What the test scripts hold in place
 
-`bones.sim.json` moves the pointer to both sides and checks that the right paw, then the left, ends
-within 2 px of it; that the body leans; that a press starts the wave and the left paw goes back to the
-pointer afterwards; and that both feet end within 1 px of where they were drawn. The continuity check
-passes with a pointer that jumps from one side to the other.
+| Script | Checks |
+| --- | --- |
+| [`bones.sim.json`](bones.sim.json) | The right paw, then the left, ends within 2 px of a pointer that jumps from one side to the other; the body leans; a press starts the wave and the left paw goes back to the pointer afterwards; at full crouch the body is down 12 px or more and both feet are within half a pixel of where they were drawn; at full wag the tail tip sweeps more than 46 px in under a second |
+| [`bones-tour.sim.json`](bones-tour.sim.json) | The tour in the GIF: a gliding pointer, both reaches, a press, a crouch and a wag, with the same expectations along the way |
+
+Both pass the continuity check: no input, and no jump of the pointer, makes a limb jump.

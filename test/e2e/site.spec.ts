@@ -117,6 +117,7 @@ type LandingWindow = Window & {
 const playerNames = (page: Page) => page.evaluate(() => Object.keys((window as LandingWindow).__wisp?.players ?? {}));
 const newPieces = [
   { slug: "aquarium", gallerySlug: "aquarium", doc: "examples/aquarium/aquarium.wisp.json" },
+  { slug: "bones", gallerySlug: "bones", doc: "examples/bones/bones.wisp.json" },
   { slug: "mood", gallerySlug: "mood-checkin", doc: "examples/mood/mood-checkin.wisp.json" },
   { slug: "icons", gallerySlug: "icon-set", doc: "examples/icons/icon-set.wisp.json" },
   { slug: "synth", gallerySlug: "synth", doc: "examples/synth/synth.wisp.json" },
@@ -290,6 +291,27 @@ test("new landing pieces load on approach and play at desktop and phone widths",
   await expect.poll(() => state("aquarium", "light")).toBe("night");
   await night.click();
   await expect.poll(() => state("aquarium", "light")).toBe("day");
+
+  // Saffron: the button fires her trigger, and the two sliders set her two numbers.
+  const value = (slug: string, path: string) => page.evaluate(([s, n]) =>
+    Number((window as LandingWindow).__wisp!.players[s]!.instance.value(n)), [slug, path] as const);
+  const bones = page.locator("#piece-bones");
+  await bones.getByRole("button", { name: "Wave" }).click();
+  await expect.poll(() => state("bones", "greet")).toBe("wave");
+  const crouch = bones.getByRole("slider", { name: "Crouch" });
+  await crouch.fill("1");
+  await expect.poll(() => input("bones", "crouch")).toBe(1);
+  await expect(crouch).toHaveAttribute("aria-valuetext", "100%");
+  // The body sinks about 15 px, and the knees take it up: the left foot stays where it was drawn.
+  await expect.poll(() => value("bones", "body.y")).toBeGreaterThan(11);
+  expect(await value("bones", "legLLower.tipX")).toBeCloseTo(216, 0);
+  expect(await value("bones", "legLLower.tipY")).toBeCloseTo(328, 0);
+  await crouch.fill("0");
+  const wag = bones.getByRole("slider", { name: "Wag" });
+  await wag.fill("0.5");
+  await expect.poll(() => input("bones", "wag")).toBe(0.5);
+  await expect(wag).toHaveAttribute("aria-valuetext", "50%");
+  await wag.fill("0");
 
   const icons = page.locator("#piece-icons");
   const events = await pieceEvents(page, "icons");
@@ -497,6 +519,9 @@ test.describe("landing on a touch screen (390 px, no hover)", () => {
       (window as LandingWindow).__wisp!.players[s]!.instance.states()[n], [slug, layer] as const);
     await tapPiece("aquarium", 720, 480, 252, 187);
     await expect.poll(() => state("aquarium", "meal")).toBe("drop");
+    // "Tap and she waves": a tap beside Saffron's head.
+    await tapPiece("bones", 480, 380, 350, 150);
+    await expect.poll(() => state("bones", "greet")).toBe("wave");
     await tapPiece("mood", 390, 520, 61, 430);
     await expect.poll(() => page.evaluate(() => (window as LandingWindow).__wisp!.players["mood"]!.instance.getInput("mood"))).toBe(0);
     await tapPiece("mood", 390, 520, 195, 479);
