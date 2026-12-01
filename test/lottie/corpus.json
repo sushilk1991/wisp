@@ -253,8 +253,8 @@
     "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f495/lottie.json",
     "licence": "CC BY 4.0",
     "sha256": "0dd10406edd7c8ef16372581833dfea6963387cb86f5798f91b415dc8ff4b0c4",
-    "coverage": "Animated parenting, pivots and temporal easing (spike)",
-    "local": "test/lottie-spike/two-hearts.lottie.json"
+    "coverage": "Animated parenting, pivots and temporal easing",
+    "local": "examples/lottie/two-hearts.lottie.json"
   },
   {
     "id": "noto-glowing-star",

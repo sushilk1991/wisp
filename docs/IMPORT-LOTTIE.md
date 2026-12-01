@@ -156,5 +156,30 @@ compositing in other exports still need independent test files.
 [Reported image miss](import-lottie/missing-image.png).
 
 [Source URLs and fixture licences](../test/lottie/corpus.json) ·
-[Evidence attribution](import-lottie/LICENCES.md) · [Build progress](import-lottie/PROGRESS-LOTTIE.md) ·
-[Spec proposal](import-lottie/PLAN-LOTTIE.md#spec-proposals).
+[Evidence attribution](import-lottie/LICENCES.md).
+
+
+## Spec proposals
+
+- **Gradient stroke paint.** Two corpus files contain three gradient strokes. Local-space gradient
+  paint on a stroke could address the sole reported loss in the gradient-stroke fixture (91.27%
+  foreground mean error). Noto Fire also has a matte loss.
+- **Isolated scope opacity.** Composite the children together, then apply the scope opacity once.
+  One corpus file, Noto Partying Face, reports this loss. The authored fixture reproduces it for a
+  shape layer, a shape group and a precomp. Single-draw scopes can already use Wisp opacity.
+
+## Build steps
+
+The 47-file corpus was used from step 2 onward. Steps 2–7 used the initial 5% foreground mean and
+20% affected-pixel limits. Step 8 introduced a calibrated regression gate.
+
+| Step | Evidence |
+| --- | --- |
+| 1. Import spike | Compared eight frames of Two Hearts through both renderers. |
+| 2. CLI and static scopes | 47 valid imports, seven within the initial limits. |
+| 3. Transform graph and timeline | 47 valid imports, 12 within the initial limits. |
+| 4. Paths and paint | 47 valid imports, 28 within the initial limits. |
+| 5. Bounded spatial and polystar sampling | 47 valid imports, 31 within the initial limits. |
+| 6. Containers and composition | 28 supported files within budget, 9 more within budget with reported losses, 10 known misses. |
+| 7. Declared partial coverage | Added source-located fixture assertions and the generated coverage table. |
+| 8. Calibrated corpus and showcase | Added the CI gate, the comparison montage and interactive Two Hearts. |

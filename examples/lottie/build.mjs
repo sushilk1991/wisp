@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "wisp-hearts-"));
 try {
   const imported = join(scratch, "hearts.wisp.json");
-  execFileSync(process.execPath, ["bin/wisp.mjs", "import", "lottie", "test/lottie-spike/two-hearts.lottie.json", "-o", imported], { cwd: root });
+  execFileSync(process.execPath, ["bin/wisp.mjs", "import", "lottie", "examples/lottie/two-hearts.lottie.json", "-o", imported], { cwd: root });
   const doc = JSON.parse(readFileSync(imported, "utf8"));
   doc.name = "Two Hearts, interactive";
   doc.description = "Move over the artboard to lift the hearts and press to tuck them in. The pointer adds spring-damped tilt. The imported animation loops on its own layer. No host inputs are required.";

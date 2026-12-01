@@ -1,8 +1,0 @@
-{
-  "until": 1.21,
-  "steps": [
-    { "at": 0, "expect": { "states": { "main": "playback" }, "drawn": ["heart_1_group1_path", "heart_2_group1_path"], "values": { "heart_1.rotation": { "eq": -6.5 }, "heart_2_parent4.rotation": { "eq": 1 } } } },
-    { "at": 0.6, "expect": { "drawn": ["heart_1_group1_path", "heart_2_group1_path"], "values": { "heart_1.rotation": { "near": 26, "tol": 0.01 }, "heart_1_parent2.rotation": { "near": 2.9091, "tol": 0.01 }, "heart_2.scaleX": { "near": 0.59, "tol": 0.01 } } } },
-    { "at": 1.2, "expect": { "values": { "heart_1.rotation": { "near": -6.5, "tol": 0.01 }, "heart_2.scaleX": { "near": 1.055, "tol": 0.01 } } } }
-  ]
-}
