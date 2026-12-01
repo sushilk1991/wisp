@@ -7,9 +7,9 @@ Characters, product screens, UI controls, small recipes and proofs, each with th
 ./bin/wisp.mjs check <file> --sheet out.png    # validate, lint, run its test scripts, write a sheet to look at
 ```
 
-## Pip, a character on bones (`examples/bones/`)
+## Saffron, a cat on bones (`examples/bones/`)
 
-[Pip](./bones/) is rigged with bones, new in 0.3.0. Each limb is one stroked line bent by two bones; the paw on the pointer's side reaches for it with two-bone IK, the legs keep the feet planted while the body bobs, and a tapered tail on a run of seven bones sways and whips behind every lean. Run `render … --bones` to see the skeleton over the picture.
+[Saffron](./bones/) is rigged with bones, new in 0.3.0. Each limb is one stroked line bent by two bones; the paw on the pointer's side reaches for it with two-bone IK, the legs keep the feet planted while the body bobs, and a tapered, striped tail on a run of seven bones sways and whips behind every lean. Run `render … --bones` to see the skeleton over the picture.
 
 ## Lesson Cast (`examples/lesson-cast/`)
 

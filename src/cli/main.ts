@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BoneInfo, ComponentDef, Constraint, CoreApi, Diagnostic, DisplayList, Layer, WispDoc, WispInstance } from "../core/types.ts";
+import type { BoneInfo, ComponentDef, Constraint, ConstraintInfo, CoreApi, Diagnostic, DisplayList, Layer, WispDoc, WispInstance } from "../core/types.ts";
 import { parse, lint, createInstance } from "../core/index.ts";
 import { getInstanceSubtrees, type InstanceSubtreeInfo } from "../core/instance.ts";
 import { childNodes } from "../core/props.ts";
@@ -193,7 +193,7 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   mcp                                 start Model Context Protocol server (stdio)
   version, --version                  print the Wisp package version
   install-skill [--dir path] [--dry-run] [--yes]   install the Wisp authoring skill (dry-run by default)
-  skill [authoring|cookbook|format|spec]   print the agent authoring guide, or one of the longer documents`;
+  skill [authoring|cookbook|format|spec|rigging]   print the agent authoring guide, or one of the longer documents`;
 
 const FONT_HELP = `wisp font embed <doc> --name <name> --file <font.ttf> [--chars "…" | --from-doc] [--range ascii|latin1|digits]
   --name <name>    Font key in the document's fonts map.
@@ -343,7 +343,7 @@ async function render(file: string, args: Args, write: Write): Promise<number> {
   const canvas = renderToCanvas(list, { scale });
   if (args.flags.has("bones")) {
     const { drawBones } = await boneOverlay();
-    drawBones(canvas.getContext("2d") as never, inst.bones?.() ?? [], [scale, 0, 0, scale, 0, 0], { unit: Math.max(1, scale) });
+    drawBones(canvas.getContext("2d") as never, inst.bones?.() ?? [], [scale, 0, 0, scale, 0, 0], { unit: Math.max(1, scale), constraints: inst.constraints?.() });
   }
   writeFileSync(out, encodePng(canvas));
   const heldOut = held.length ? { held } : {};
@@ -395,7 +395,7 @@ async function compareWithBaseline(canvas: import("@napi-rs/canvas").Canvas, bas
   return { ratio: totalPixels ? diff / totalPixels : 0, diffPixels: diff, totalPixels };
 }
 
-interface Frame { label: string; list: DisplayList; row?: string; bones?: BoneInfo[] }
+interface Frame { label: string; list: DisplayList; row?: string; bones?: BoneInfo[]; constraints?: ConstraintInfo[] }
 interface SheetNote { row: string; state: string; exitedAt: number; to: string; via: string; note: string }
 function buildStandaloneComponentDoc(doc: WispDoc, compName: string, core: CoreApi): WispDoc {
   const comp = doc.components && Object.prototype.hasOwnProperty.call(doc.components, compName)
@@ -563,7 +563,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
       advanceSeconds(inst, elapsed);
       if (live && !exitNoted) advanceSeconds(live, elapsed);
       frame = targetFrame;
-      frames.push({ label: `${labelPrefix} t=${t.toFixed(2)}`, list: inst.displayList(), row: labelPrefix, ...(wantBones ? { bones: inst.bones?.() ?? [] } : {}) });
+      frames.push({ label: `${labelPrefix} t=${t.toFixed(2)}`, list: inst.displayList(), row: labelPrefix, ...(wantBones ? { bones: inst.bones?.() ?? [], constraints: inst.constraints?.() } : {}) });
     }
   };
   const stateWindow = (layer: Layer, state: string): number => {
@@ -601,7 +601,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
         const targetFrame = Math.round(t * 60);
         advanceSeconds(inst, (targetFrame - frame) / 60);
         frame = targetFrame;
-        frames.push({ label: `${compName} t=${t.toFixed(2)}`, list: inst.displayList(), row: compName, ...(wantBones ? { bones: inst.bones?.() ?? [] } : {}) });
+        frames.push({ label: `${compName} t=${t.toFixed(2)}`, list: inst.displayList(), row: compName, ...(wantBones ? { bones: inst.bones?.() ?? [], constraints: inst.constraints?.() } : {}) });
       }
       expectedRows += 1;
     }
@@ -630,7 +630,7 @@ async function sheet(file: string, args: Args, write: Write): Promise<number> {
       rowFrames.forEach((f, ci) => {
         const x = pad + ci * (cw + pad);
         const cell = renderToCanvas(f.list, { scale });
-        if (drawBones && f.bones) drawBones(cell.getContext("2d") as never, f.bones, [scale, 0, 0, scale, 0, 0], { labels: scale >= 0.75 });
+        if (drawBones && f.bones) drawBones(cell.getContext("2d") as never, f.bones, [scale, 0, 0, scale, 0, 0], { labels: scale >= 0.75, constraints: f.constraints });
         ctx.drawImage(cell as never, x, y);
         ctx.fillStyle = "#222222"; ctx.fillRect(x, y + ch, cw, bar);
         ctx.fillStyle = "#ffffff"; ctx.font = "13px sans-serif"; ctx.textBaseline = "middle";
@@ -873,12 +873,62 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
     points: sk.geometry ? sk.geometry.rows.length : 0,
     segments: sk.geometry ? sk.geometry.template.length : 0,
   }));
-  const constraints = (doc.constraints ?? []).map((c, i) => ({
-    index: i, type: c.type, bones: c.bones,
-    ...(c.type === "ik" ? { target: c.target, ...(c.bend !== undefined ? { bend: c.bend } : {}) } : {}),
-    mix: c.mix ?? 1,
-    rotations: Object.fromEntries(c.bones.map((b) => [b, round(Number(inst.value(`${b}.rotation`) ?? 0))])),
-  }));
+  // Constraints, with the numbers that answer "why does my arm not reach": how far the target is from
+  // the first pivot, how far the bones can reach, and the gap left between the tip and the target.
+  const liveBones = new Map((inst.bones?.() ?? []).map((b) => [b.id, b]));
+  const dist = (p: readonly number[], q: readonly number[]): number => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!);
+  // An engine without constraints() still gets the document's own list, without the live numbers.
+  const liveConstraints: (Omit<ConstraintInfo, "mix"> & { mix?: number })[] = inst.constraints?.()
+    ?? (doc.constraints ?? []).map((c, index) => ({ scope: "", index, type: c.type, bones: c.bones }));
+  /** The constraint as written: the document's, or the component's that the scope's instance places. */
+  const authoredConstraint = (scopePath: string, index: number): Constraint | undefined => {
+    let scene: Pick<ComponentDef, "nodes" | "constraints"> | undefined = doc;
+    for (const seg of scopePath === "" ? [] : scopePath.split("/")) {
+      const find = (list: WispDoc["nodes"]): WispDoc["nodes"][number] | undefined => {
+        for (const n of list) {
+          if (n.id === seg) return n;
+          const hit = find(childNodes(n) ?? []);
+          if (hit) return hit;
+        }
+        return undefined;
+      };
+      const host: WispDoc["nodes"][number] | undefined = scene ? find(scene.nodes) : undefined;
+      scene = host?.type === "instance" ? doc.components?.[host.of] : undefined;
+    }
+    return scene?.constraints?.[index];
+  };
+  const constraints = liveConstraints.map((live) => {
+    const c = authoredConstraint(live.scope, live.index);
+    const chain = live.bones.map((id) => liveBones.get(id)).filter((b): b is BoneInfo => b !== undefined);
+    const base = {
+      index: live.index, type: live.type, bones: live.bones,
+      ...(live.scope ? { scope: live.scope } : {}),
+      ...(c?.type === "ik" ? { target: c.target, ...(c.bend !== undefined ? { bend: c.bend } : {}) } : {}),
+      mix: c?.mix ?? 1,
+      mixNow: live.mix === undefined ? null : round(live.mix, 4),
+      rotations: Object.fromEntries(live.bones.map((b) => [b, round(Number(inst.value(`${b}.rotation`) ?? 0))])),
+    };
+    if (live.type === "ik" && live.target && chain.length === live.bones.length && chain.length > 0) {
+      const lengths = chain.map((b) => dist(b.from, b.to));
+      const reach = lengths.reduce((n, l) => n + l, 0);
+      const distance = dist(chain[0]!.from, live.target);
+      const fold = lengths.length === 2 ? Math.abs(lengths[0]! - lengths[1]!) : 0;
+      // The engine's own tests, in artboard pixels: on the pivot, beyond full reach, inside the fold.
+      const clamped = distance < 0.001 * reach ? "pivot" : lengths.length === 2 && distance > reach * (1 - 1e-6) ? "reach" : lengths.length === 2 && distance < fold ? "fold" : null;
+      return {
+        ...base,
+        targetAt: [round(live.target[0]), round(live.target[1])],
+        distance: round(distance), reach: round(reach), clamped, soften: c?.type === "ik" ? (c.soften ?? 0) : 0,
+        gap: round(dist(chain[chain.length - 1]!.to, live.target)),
+        // How far the target still is from where its spring is taking it.
+        ...(live.goal ? { springLag: round(dist(live.target, live.goal)) } : {}),
+      };
+    }
+    if (live.type === "follow" && live.followers) {
+      return { ...base, lag: live.followers.map((p, i) => (chain[i] ? round(dist(chain[i]!.to, p)) : 0)) };
+    }
+    return base;
+  });
 
   const skinFlag = flag(args, "skin");
   if (skinFlag !== undefined) {
@@ -953,7 +1003,24 @@ async function inspect(file: string, args: Args, write: Write): Promise<number> 
   }
   if (constraints.length) {
     write("constraints:");
-    for (const c of constraints) write(`  ${c.index} ${c.type} [${c.bones.join(", ")}]${c.target === undefined ? "" : ` -> ${typeof c.target === "string" ? c.target : `(${c.target.x}, ${c.target.y})`}`} mix ${typeof c.mix === "string" ? `\`${c.mix}\`` : c.mix}: ${Object.entries(c.rotations).map(([b, r]) => `${b}=${r}`).join(" ")}`);
+    for (const c of constraints) {
+      const target = "target" in c && c.target !== undefined ? ` -> ${typeof c.target === "string" ? c.target : `(${c.target.x}, ${c.target.y})`}` : "";
+      write(`  ${c.index} ${c.type} [${c.bones.join(", ")}]${target} mix ${typeof c.mix === "string" ? `\`${c.mix}\`${c.mixNow === null ? "" : ` = ${c.mixNow}`}` : c.mix}: ${Object.entries(c.rotations).map(([b, r]) => `${b}=${r}`).join(" ")}`);
+      if ("distance" in c) {
+        const why = c.mixNow === 0 ? "mix is 0: the ik is off and the bones keep their animated pose"
+          : c.clamped === "reach" ? `out of reach by ${round(c.distance - c.reach)} px: the limb points at the target`
+          : c.clamped === "fold" ? "closer than the two bones can fold: the tip stops short"
+          : c.clamped === "pivot" ? "on the pivot: the limb keeps its animated direction"
+          : c.mixNow !== null && c.mixNow < 1 ? `mix is ${c.mixNow}: the pose is part way between the animated one and the solved one`
+          : c.bones.length === 1 ? "one bone aims at its target; it takes two to reach it"
+          : c.soften > 0 && c.distance > c.reach - c.soften ? `within the last ${c.soften} px of reach, where soften eases the limb in`
+          : c.gap > 0.5 ? "within reach, but the tip is short of it: check for a scale or skew between the two bones"
+          : "reached";
+        write(`      target at [${c.targetAt.join(",")}], ${c.distance} px from the first pivot; reach ${c.reach} px; tip is ${c.gap} px from the target: ${why}`);
+        if ("springLag" in c && (c.springLag ?? 0) > 0.5) write(`      the target is still ${c.springLag} px from where its spring is taking it`);
+      }
+      if ("lag" in c) write(`      lag ${c.lag.join(", ")} px (each tip behind where it is carried)`);
+    }
   }
   return 0;
 }
@@ -1237,9 +1304,10 @@ async function newCmd(name: string | undefined, args: Args, write: Write): Promi
 export const SKILL_TOPICS: Record<string, { path: string[]; what: string }> = {
   guide: { path: ["skills", "wisp", "SKILL.md"], what: "the authoring guide: starters, the look, motion numbers, format, recipes, verifying" },
   authoring: { path: ["docs", "AUTHORING.md"], what: "the long-form workflow: rigs, layer planning, springs, debugging, full widget recipes" },
-  cookbook: { path: ["docs", "COOKBOOK.md"], what: "14 small complete documents, one idea each" },
+  cookbook: { path: ["docs", "COOKBOOK.md"], what: "16 small complete documents, one idea each" },
   format: { path: ["docs", "FORMAT.md"], what: "field-by-field reference, runtime signatures and limits" },
   spec: { path: ["docs", "SPEC.md"], what: "the normative semantics" },
+  rigging: { path: ["skills", "wisp", "RIGGING.md"], what: "bones, skins and ik: limbs that bend, paws that reach, tails that follow" },
 };
 
 function skillCmd(topicArg: string | undefined, args: Args, write: Write): number {

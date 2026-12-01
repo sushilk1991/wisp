@@ -3,6 +3,7 @@ import type {
   Binding,
   BoneInfo,
   Bounds,
+  ConstraintInfo,
   ComponentDef,
   Constraint,
   DisplayList,
@@ -371,6 +372,8 @@ interface RuntimeConstraint {
   prevOut: Float64Array;
   movedOnLastStep: boolean;
   lastMix: number;
+  /** ik: the target after its spring, in artboard coordinates, for inspection; NaN until there is one. */
+  lastTarget: Float64Array;
 }
 
 /** One skinned path's state: what it was last computed from, so an unchanged rig costs nothing. */
@@ -381,9 +384,13 @@ interface RuntimeSkin {
   lastM: Mat | null;
   lastD: PathSeg[] | null;
   out: PathSeg[] | null;
-  q: Float64Array;
-  outPts: Float64Array;
 }
+
+/**
+ * Scratch for skin deformation, shared by every skin of every instance. The work is synchronous, and
+ * a buffer per instance would multiply a long path by the number of instances that place it.
+ */
+let skinScratch = new Float64Array(0);
 
 interface ParticleState {
   id: string;
@@ -572,6 +579,75 @@ export function getInstanceSubtrees(inst: WispInstance): InstanceSubtreeInfo[] {
   return root.childrenInOrder.map(buildInfo);
 }
 
+/** Every scope of an instance, the document's first, then its instances in document order. */
+function scopesOf(inst: WispInstance): RuntimeScope[] {
+  const root = instanceRootScopes.get(inst);
+  const out: RuntimeScope[] = [];
+  const walk = (scope: RuntimeScope): void => {
+    out.push(scope);
+    scope.childrenInOrder.forEach(walk);
+  };
+  if (root) walk(root);
+  return out;
+}
+
+/**
+ * Every bone as placed by the latest step (SPEC §22.6). Tools reach it as `instance.bones()`;
+ * it lives here, outside the instance, so the web player's bundle does not carry it.
+ */
+export function rigBones(inst: WispInstance): BoneInfo[] {
+  const out: BoneInfo[] = [];
+  for (const scope of scopesOf(inst)) {
+    const prefix = scope.path === "" ? "" : `${scope.path}/`;
+    const nodes = scope.compiled.nodes;
+    for (const bi of scope.compiled.boneIndices) {
+      const b = nodes[bi];
+      const wm = scope.worldMats[bi];
+      const parent = b.parentIndex >= 0 && nodes[b.parentIndex].boneTo ? nodes[b.parentIndex].id : undefined;
+      out.push({
+        id: `${prefix}${b.id}`,
+        from: applyPoint(wm, b.originX, b.originY),
+        to: applyPoint(wm, b.boneTo![0], b.boneTo![1]),
+        ...(parent !== undefined ? { parent: `${prefix}${parent}` } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** What each constraint worked with on the latest step (SPEC §22.6); `instance.constraints()` for tools. */
+export function rigConstraints(inst: WispInstance): ConstraintInfo[] {
+  const out: ConstraintInfo[] = [];
+  for (const scope of scopesOf(inst)) {
+    const prefix = scope.path === "" ? "" : `${scope.path}/`;
+    const nodes = scope.compiled.nodes;
+    for (const rc of scope.constraintStates) {
+      const tpl = rc.tpl;
+      const info: ConstraintInfo = {
+        scope: scope.path,
+        index: tpl.index,
+        type: tpl.kind,
+        bones: tpl.bones.map((bi) => `${prefix}${nodes[bi].id}`),
+        mix: rc.lastMix,
+      };
+      if (tpl.kind === "ik" && Number.isFinite(rc.lastTarget[0]) && Number.isFinite(rc.lastTarget[1])) {
+        info.target = [rc.lastTarget[0], rc.lastTarget[1]];
+        if (tpl.spring && rc.springInitialized) {
+          // What the spring follows is kept in the scope's coordinates; the host node carries it to the artboard.
+          const host = scope.parent ? scope.parent.worldMats[scope.hostNodeIndex] : null;
+          const gx = rc.springTarget[0], gy = rc.springTarget[1];
+          info.goal = host ? applyPoint(host, gx, gy) : [gx, gy];
+        }
+      }
+      if (tpl.kind === "follow" && rc.springInitialized) {
+        info.followers = tpl.bones.map((_, i) => [rc.spring[i * 4], rc.spring[i * 4 + 2]] as [number, number]);
+      }
+      out.push(info);
+    }
+  }
+  return out;
+}
+
 // ─────────────────────────── Pure Helpers ───────────────────────────
 
 function deriveStreamSeed(docSeed: number, label: string): number {
@@ -680,16 +756,20 @@ function stepSmoothState(state: { s: number; v: number }, g: number, smooth: num
   state.s = g + (d + temp) * exp;
 }
 
+/** One fixed substep of a spring of either kind (SPEC §7), on a state `{ s, v }`. */
+function stepSpringState(state: { s: number; v: number }, sp: CompiledSpring, g: number, h: number): void {
+  if (sp.kind === "smooth") {
+    stepSmoothState(state, g, sp.smooth, h);
+  } else {
+    const a = (sp.stiffness * (g - state.s) - sp.damping * state.v) / sp.mass;
+    state.v += a * h;
+    state.s += state.v * h;
+  }
+}
+
 function stepSingleSpring(b: RuntimeBinding, g: number, h: number): void {
   const sp = b.tpl.spring;
-  if (!sp) return;
-  if (sp.kind === "smooth") {
-    stepSmoothState(b, g, sp.smooth, h);
-  } else {
-    const a = (sp.stiffness * (g - b.s) - sp.damping * b.v) / sp.mass;
-    b.v += a * h;
-    b.s += b.v * h;
-  }
+  if (sp) stepSpringState(b, sp, g, h);
 }
 
 function compileSpring(sp: SpringSpec): CompiledSpring {
@@ -702,23 +782,11 @@ const SPRING_SCRATCH = { s: 0, v: 0 };
 
 /** Step one axis of a constraint spring kept as [value, velocity] at `o` in `state`: the binding integrators. */
 function stepArraySpring(sp: CompiledSpring, state: Float64Array, o: number, g: number, substeps: number): void {
-  if (sp.kind === "smooth") {
-    SPRING_SCRATCH.s = state[o];
-    SPRING_SCRATCH.v = state[o + 1];
-    for (let i = 0; i < substeps; i++) stepSmoothState(SPRING_SCRATCH, g, sp.smooth, FIXED_H);
-    state[o] = SPRING_SCRATCH.s;
-    state[o + 1] = SPRING_SCRATCH.v;
-  } else {
-    let x = state[o];
-    let v = state[o + 1];
-    for (let i = 0; i < substeps; i++) {
-      const a = (sp.stiffness * (g - x) - sp.damping * v) / sp.mass;
-      v += a * FIXED_H;
-      x += v * FIXED_H;
-    }
-    state[o] = x;
-    state[o + 1] = v;
-  }
+  SPRING_SCRATCH.s = state[o];
+  SPRING_SCRATCH.v = state[o + 1];
+  for (let i = 0; i < substeps; i++) stepSpringState(SPRING_SCRATCH, sp, g, FIXED_H);
+  state[o] = SPRING_SCRATCH.s;
+  state[o + 1] = SPRING_SCRATCH.v;
 }
 
 // ─────────────────────────── Scene Compilation (once per component / root) ───────────────────────────
@@ -1481,6 +1549,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         prevOut: new Float64Array(tpl.bones.length),
         movedOnLastStep: false,
         lastMix: 0,
+        lastTarget: new Float64Array([NaN, NaN]),
       };
     });
     const skinStates: RuntimeSkin[] = compiled.skins.map((tpl) => ({
@@ -1490,8 +1559,6 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
       lastM: null,
       lastD: null,
       out: null,
-      q: new Float64Array(tpl.bindQ.length),
-      outPts: new Float64Array(tpl.bindQ.length),
     }));
 
     const emitters: RuntimeEmitter[] = [];
@@ -2427,33 +2494,15 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
   ): void => {
     const nodes = scope.compiled.nodes;
     const wp = scope.workingProps;
+    refreshScopeMatrices(scope, 0, nodes.length - 1, parentWorldMat);
     for (let i = 0; i < nodes.length; i++) {
       const cn = nodes[i];
       const n = cn.node;
       const k = cn.k;
-      const local = cn.staticLocalMat ?? nodeLocalMatrix(
-        numKey(wp, k[K_X], n.x ?? 0),
-        numKey(wp, k[K_Y], n.y ?? 0),
-        cn.originX,
-        cn.originY,
-        numKey(wp, k[K_ROT], n.rotation ?? 0),
-        numKey(wp, k[K_SKEWX], n.skewX ?? 0),
-        numKey(wp, k[K_SX], n.scaleX ?? 1),
-        numKey(wp, k[K_SY], n.scaleY ?? 1),
-      );
       const op = k[K_OP] ? clamp(numKey(wp, k[K_OP], n.opacity ?? 1), 0, 1) : cn.staticOpacity;
       const vis = boolKey(wp, k[K_VIS], n.visible ?? true);
 
-      const scopeMat = cn.parentIndex >= 0 ? mul(scope.scopeMats[cn.parentIndex], local) : local;
-      scope.scopeMats[i] = scopeMat;
-      const world =
-        cn.parentIndex >= 0
-          ? mul(scope.worldMats[cn.parentIndex], local)
-          : parentWorldMat !== null
-            ? mul(parentWorldMat, local)
-            : local;
-      scope.worldMats[i] = world;
-
+      const scopeMat = scope.scopeMats[i];
       const [sxPos, syPos] = applyPoint(scopeMat, cn.originX, cn.originY);
       scope.scopeOriginsX[i] = sxPos;
       scope.scopeOriginsY[i] = syPos;
@@ -2631,6 +2680,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
             tx = rc.spring[0];
             ty = rc.spring[2];
           }
+          rc.lastTarget[0] = parentWorldMat ? parentWorldMat[0] * tx + parentWorldMat[2] * ty + parentWorldMat[4] : tx;
+          rc.lastTarget[1] = parentWorldMat ? parentWorldMat[1] * tx + parentWorldMat[3] * ty + parentWorldMat[5] : ty;
           const inv = first.parentIndex >= 0 ? invert(scope.scopeMats[first.parentIndex]) : identity();
           if (inv && mix > 0) {
             [tx, ty] = applyPoint(inv, tx, ty);
@@ -2754,6 +2805,9 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           continue;
         }
       }
+      const n = sk.bindQ.length;
+      if (skinScratch.length < n * 2) skinScratch = new Float64Array(n * 2);
+      const outPts = skinScratch.subarray(0, n);
       let q = sk.bindQ;
       if (cur !== nodes[idx].baseSegs) {
         // A morphing `d`: the same split, then into the space of the root's parent.
@@ -2761,7 +2815,7 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           rs.out = null;
           continue;
         }
-        q = flattenPoints(subdivide(cur, sk.counts), rs.q);
+        q = flattenPoints(subdivide(cur, sk.counts), skinScratch.subarray(n, n * 2));
         const t = sk.toAnchor;
         for (let pi = 0; pi < q.length; pi += 2) {
           const x = q[pi], y = q[pi + 1];
@@ -2769,8 +2823,8 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
           q[pi + 1] = t[1] * x + t[3] * y + t[5];
         }
       }
-      deformPoints(rs.outPts, q, sk.shares, pose, m);
-      rs.out = segsFromPoints(sk.template, rs.outPts);
+      deformPoints(outPts, q, sk.shares, pose, m);
+      rs.out = segsFromPoints(sk.template, outPts);
       rs.lastD = cur;
       rs.lastM = m;
       rs.lastPose.set(pose);
@@ -3101,23 +3155,11 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
 
   const seedRestTransforms = (scope: RuntimeScope, parentWorldMat: Mat | null): void => {
     const nodes = scope.compiled.nodes;
+    // Nothing has been evaluated yet, so the working values are empty and every node is at rest.
+    refreshScopeMatrices(scope, 0, nodes.length - 1, parentWorldMat);
     for (let i = 0; i < nodes.length; i++) {
       const cn = nodes[i];
-      const n = cn.node;
-      const local = cn.staticLocalMat ?? nodeLocalMatrix(
-        n.x ?? 0, n.y ?? 0, cn.originX, cn.originY,
-        n.rotation ?? 0, n.skewX ?? 0, n.scaleX ?? 1, n.scaleY ?? 1,
-      );
-      const scopeMat = cn.parentIndex >= 0 ? mul(scope.scopeMats[cn.parentIndex], local) : local;
-      scope.scopeMats[i] = scopeMat;
-      const world =
-        cn.parentIndex >= 0
-          ? mul(scope.worldMats[cn.parentIndex], local)
-          : parentWorldMat !== null
-            ? mul(parentWorldMat, local)
-            : local;
-      scope.worldMats[i] = world;
-      const [sxPos, syPos] = applyPoint(scopeMat, cn.originX, cn.originY);
+      const [sxPos, syPos] = applyPoint(scope.scopeMats[i], cn.originX, cn.originY);
       scope.scopeOriginsX[i] = sxPos;
       scope.scopeOriginsY[i] = syPos;
     }
@@ -3882,25 +3924,6 @@ export function createInstance(doc: WispDoc, opts?: InstanceOptions): WispInstan
         }
       }
       return hits;
-    },
-    bones(): BoneInfo[] {
-      const out: BoneInfo[] = [];
-      for (const scope of allScopes) {
-        const prefix = scope.path === "" ? "" : `${scope.path}/`;
-        const nodes = scope.compiled.nodes;
-        for (const bi of scope.compiled.boneIndices) {
-          const b = nodes[bi];
-          const wm = scope.worldMats[bi];
-          const parent = b.parentIndex >= 0 && nodes[b.parentIndex].boneTo ? nodes[b.parentIndex].id : undefined;
-          out.push({
-            id: `${prefix}${b.id}`,
-            from: applyPoint(wm, b.originX, b.originY),
-            to: applyPoint(wm, b.boneTo![0], b.boneTo![1]),
-            ...(parent !== undefined ? { parent: `${prefix}${parent}` } : {}),
-          });
-        }
-      }
-      return out;
     },
   };
 

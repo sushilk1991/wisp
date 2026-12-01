@@ -1,4 +1,4 @@
-# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.2.5
+# Authoring a Wisp animation — Wisp format 0.1 · spec revision 0.3.0
 
 This is the long-form workflow. The single file an agent should load first is
 [`skills/wisp/SKILL.md`](../skills/wisp/SKILL.md); this document explains *why* the recipes look the
@@ -243,6 +243,27 @@ on `at`), and embed `--range ascii` (or `--range latin1`) so every character has
 Short strings stay at `size: 20`; long strings shrink in the same step (no settling frame) so no
 line's advance width exceeds `132` px. Check the fitted size in a sim or with `inspect` via the
 read-only `pillText.fitSize`.
+
+### 4.3 Limbs, reach and tails: bones
+
+When a part has to **bend** (an elbow, a knee, a tail) rather than swing as one rigid piece, rig it
+with bones (spec §22). The full guide is [`skills/wisp/RIGGING.md`](../skills/wisp/RIGGING.md)
+(`wisp skill rigging`); the plan is short:
+
+1. **A limb is its centre line with a thick round stroke**, drawn straight, with two `bone` nodes
+   end to end along it and `"skin": { "bones": [...] }` on the path. An outline is the same line
+   again, wider, behind it. Pose it with `rotation` on the bones.
+2. **Keys or `ik`.** Keys on `<bone>.rotation` for a gesture. An `ik` entry in `constraints` when the
+   end has to be somewhere: a paw on the pointer, a foot on the ground. Give it a `bend`, a `spring`
+   when the target is the pointer, and a `mix` that a layer fades (`mix("reach", "out")`).
+3. **A tail is a tapered filled shape on a run of bones** (`"type": "bones"`, six to eight of them,
+   `falloff` about one bone length), moved by `wave` and `follow`.
+4. **Look at it with `--bones`**: `wisp render … --bones` draws the skeleton and a cross on every `ik`
+   target; `wisp inspect` says how far each target is and whether it is in reach.
+
+Follow-through on something rigid (a hat, a bow) is still `output: "lag"` (§4.1). Follow-through
+on something that bends is `follow`. `examples/cookbook/arm-reach` and `tail-wag` are the two
+recipes; `examples/bones/` is a whole character.
 
 ## 5. Debugging
 

@@ -1,0 +1,30 @@
+{
+  "wisp": "0.1",
+  "name": "arm-reach",
+  "description": "An arm that reaches for the pointer. The arm is one stroked line bent by two bones; an ik constraint puts the hand on the pointer while it is over the artboard, and the arm hangs relaxed when it leaves. Wire pointer move and leave; nothing else.",
+  "artboard": { "width": 320, "height": 240, "background": "#fff6e8" },
+  "nodes": [
+    { "id": "body", "type": "rect", "cx": 96, "cy": 150, "width": 72, "height": 150, "radius": 30, "fill": "#ff8a5c", "stroke": { "color": "#3b2b3f", "width": 4 } },
+    { "id": "armLine", "type": "path", "d": "M 120 104 L 240 104", "fill": null,
+      "stroke": { "color": "#3b2b3f", "width": 30, "cap": "round", "join": "round" },
+      "skin": { "bones": ["upper", "fore"] } },
+    { "id": "arm", "type": "path", "d": "M 120 104 L 240 104", "fill": null,
+      "stroke": { "color": "#ff8a5c", "width": 22, "cap": "round", "join": "round" },
+      "skin": { "bones": ["upper", "fore"] } },
+    { "id": "upper", "type": "bone", "from": [120, 104], "to": [180, 104], "rotation": 62, "children": [
+      { "id": "fore", "type": "bone", "to": [240, 104], "rotation": 24, "children": [
+        { "id": "hand", "type": "ellipse", "cx": 240, "cy": 104, "rx": 15, "ry": 15, "fill": "#ffb38a", "stroke": { "color": "#3b2b3f", "width": 4 } } ] } ] }
+  ],
+  "machine": {
+    "layers": [
+      { "name": "reach", "initial": "rest", "states": { "rest": {}, "out": {} },
+        "transitions": [ { "from": "rest", "to": "out", "when": "pointer.inside", "duration": 0.3 },
+                         { "from": "out", "to": "rest", "when": "!pointer.inside", "duration": 0.5 } ] }
+    ]
+  },
+  "constraints": [
+    { "type": "ik", "bones": ["upper", "fore"], "bend": 1, "soften": 12,
+      "target": { "x": "max(pointer.x, 150)", "y": "pointer.y" }, "spring": { "smooth": 0.1 },
+      "mix": "mix(\"reach\", \"out\")" }
+  ]
+}

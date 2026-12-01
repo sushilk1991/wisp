@@ -807,7 +807,11 @@ function drawOverlay(): void {
   if (showOverlay) {
     const bones = inst.bones?.() ?? [];
     if (bones.length > 0) {
-      drawBones(octx, bones, getStageViewTransform(), { unit: dpr, highlight: new Set(selectedNodeId ? [selectedNodeId] : []) });
+      drawBones(octx, bones, getStageViewTransform(), {
+        unit: dpr,
+        highlight: new Set(selectedNodeId ? [selectedNodeId] : []),
+        constraints: inst.constraints?.(),
+      });
     }
   }
 

@@ -258,7 +258,7 @@ plus a custom element `<wisp-player src="…" pointer="window">` wrapping the sa
 | `typegen <file> -o bindings.d.ts` | TypeScript declarations for a document's host contract: input names and types, trigger names, layer and state names, event names. |
 | `import-svg in.svg -o out.wisp.json` | Convert layered SVG: `id` → node id, `data-pivot="x,y"` → `origin`, `display="none"` → `visible:false`, gradients and basic shapes mapped. |
 | `new <name>` | Scaffold a minimal valid document and its sim script (`<name>.sim.json`), so `check` passes from the start. |
-| `skill` | Print the authoring guide for agents (`skills/wisp/SKILL.md`). |
+| `skill [rigging]` | Print the authoring guide for agents (`skills/wisp/SKILL.md`); `skill rigging` prints the guide to bones, skins and ik (`skills/wisp/RIGGING.md`). |
 | `dev <file> [--port n]` | Serve the studio with live reload. |
 | `diff a.wisp.json b.wisp.json` | Structural difference between two documents (nodes, clips, states, inputs, bindings added, removed or changed). |
 | `export <file> --html out.html` | One self-contained HTML file (runtime and document inlined) that plays offline. |
@@ -294,6 +294,8 @@ Ordering: steps are applied in `at` order (stable for ties). The sim advances in
 
 ## 11. Lints
 
+A finding is about the document, not about how it is spelled: lint gives the same findings, at the same paths, for a document as written and for the same document as `parse` returns it. A lint therefore never asks whether a default was written out or left out.
+
 | Code | Finding |
 | --- | --- |
 | `L201` | Looping clip track whose first and last values differ (loop seam). |
@@ -314,7 +316,7 @@ Ordering: steps are applied in `at` order (stable for ties). The sim advances in
 | `L218` | `blend` on a group or an instance. A blend mode applies to what a shape draws (path, ellipse, rect, text); on a container it has no effect. Hint: put the blend on the shapes inside. |
 | `L219` | (bones) A listed bone moves no point of its skin, or a point of a skinned path is farther than twice the longest listed bone from every one of them: the bones are probably not where the path is. |
 | `L220` | (bones) An `ik` over two bones drawn in line with no `bend`: it bends clockwise by default; say which way. |
-| `L221` | (bones) An `ik` target that will not behave as meant: it reads `pointer.*` with no `spring` (the limb snaps to the cursor; the twin of `L206`), or it is an ellipse or rect with no `origin`, whose target point is the (0, 0) of its coordinates and not its centre. |
+| `L221` | (bones) An `ik` target that will not behave as meant: it reads `pointer.*` with no `spring` (the limb snaps to the cursor; the twin of `L206`), or it is an ellipse or rect whose `origin` is (0, 0), left out or written, while its centre (`cx`, `cy`) is somewhere else: its target point is the (0, 0) of its coordinates and not its centre. |
 | `L222` | (bones) A clip, pose or binding drives `x`, `y`, `rotation`, `scale` or `skewX` of a skinned path. The bones place its points, so this moves nothing. |
 | `L223` | (bones) A closed skinned path whose fold will show: `fillRule: "evenodd"` (the overlap is a hole); or an outline bent by an `ik`, or a stroked outline keyed past 100°, which crosses itself inside the joint. Hint: draw a limb as an open centre line with a thick round stroke. |
 | `L224` | (bones) Keys or bindings on the rotation of a bone that an `ik` with a constant `mix` of 1 always overwrites. |
@@ -572,7 +574,7 @@ Engines must produce the same display list within 1e-9. The formulas above are w
 
 ### 22.6 Tools
 
-- `render` and `sheet` take `--bones`: every bone is drawn over the picture from its pivot (a dot) to its tip, with its id. The overlay is never part of the display list.
-- `inspect` lists bones (pivot and tip in artboard coordinates, length, rotation), skins (bones, `falloff`, `detail`, points, segments) and constraints with the rotations they give. `inspect --skin <id>` prints every point of the subdivided path with its weight per bone, in the form `weights` takes.
+- `render` and `sheet` take `--bones`: every bone is drawn over the picture from its pivot (a dot) to its tip, with its id, and every `ik` target (after its spring) as a cross, joined by a line to the tip that reaches for it. While the `mix` of an `ik` is 0 its cross is faint and has no line. The overlay is never part of the display list.
+- `inspect` lists bones (pivot and tip in artboard coordinates, length, rotation), skins (bones, `falloff`, `detail`, points, segments) and constraints with the rotations they give and `mix` as evaluated. For an `ik` it adds, in artboard pixels: where the target is after its spring (`targetAt`), its `distance` from the first pivot, the `reach`, the `gap` left between the tip and the target, which case applies (`clamped`: `"reach"` beyond full reach, `"fold"` closer than the two bones can fold, `"pivot"` on the pivot, or `null`), and with a `spring` how far the target still is from where it is heading (`springLag`). These are measured on the bones as drawn, so under a parent that is scaled unevenly or skewed they describe the picture and not the solve. For a `follow` it adds each tip's `lag`. `inspect --skin <id>` prints every point of the subdivided path with its weight per bone; with `--json` the rows are exact and can be used as `weights`.
 - `describe` says which bones exist, which paths they bend and what each constraint does. `schema` covers `bone`, `bones`, `skin` and the constraints. A sim `expect.values` accepts `<bone>.tipX` and `tipY`.
-- Studio draws the same overlay with its bounds overlay. The instance has an optional `bones()` for tools: id, pivot and tip of every bone in artboard coordinates, and its parent bone.
+- Studio draws the same overlay with its bounds overlay. The instance has two optional methods for tools: `bones()` (id, pivot and tip of every bone in artboard coordinates, and its parent bone) and `constraints()` (for each constraint its scope, index, type, bones and `mix` as evaluated and clamped to 0..1; for an `ik` its `target` after its spring and, with a `spring`, the `goal` the target is heading for; for a `follow` the `followers`, one point per bone; all points in artboard coordinates). An engine built only to play, such as the web player, may leave both out.

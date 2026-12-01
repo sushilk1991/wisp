@@ -1,4 +1,4 @@
-# Cookbook — 14 small documents, each one idea · Wisp format 0.1 · spec revision 0.2.5
+# Cookbook — 16 small documents, each one idea · Wisp format 0.1 · spec revision 0.3.0
 
 Every file in [`examples/cookbook/`](../examples/cookbook/) is a complete, valid Wisp format 0.1 document with a
 matching sim script. Copy one and grow it; run its script to see the behaviour before you change it.
@@ -27,6 +27,8 @@ sheet; run `sim`, `sheet --clip` or `render` on their own for a closer look.
 | `progress-ring-trim` | `stroke.trimEnd` bound to a `0..1` `progress` input through a smooth spring | `set progress=0..1` | arc sweeping clockwise from 12 o'clock smoothly as `progress` changes |
 | `text-stagger` | static glyph paths baked by `wisp text`, staggered per-glyph `outBack` pops | fire `go` | letters of `"hello!"` popping up from their baseline one after another |
 | `counter` | 0.2 preview `text` node with embedded subsetted font (`wisp font embed`) and `${value:0}` template | click, or fire `increment` / `set value=n` | live counter text incrementing and popping on each step |
+| `arm-reach` | bones (0.3.0): a limb is one stroked line bent by two bones; an `ik` constraint puts the hand on the pointer through a spring, `mix("reach", "out")` fades it in and out with a layer, and the target is kept off the shoulder | the pointer | the hand on the pointer when it is in reach, a straight arm pointing at it when it is not, a round elbow at every angle; add `--bones` to see the skeleton and the target |
+| `tail-wag` | bones (0.3.0): a tapered shape on a run of six bones (`"type": "bones"`); `wave` sways it, `follow` makes it trail the body, `falloff` of one bone length makes it curve | `set turn=-1..1` | the tail curving, never showing joints, and whipping behind the body when `turn` changes |
 
 ## What each one demonstrates technically
 
@@ -142,11 +144,11 @@ triggers a short pop state.
 
 ## Beyond the cookbook: complete proofs
 
-These 14 teach one idea each; a production widget composes several at once.
+These 16 teach one idea each; a production widget composes several at once.
 [`examples/proof/login-buddy/`](../examples/proof/login-buddy/) ("Pip") is a complete login-form
 companion — pointer gaze, caret following with `aimX/aimY`, password eye-cover with a peek,
 success hop with multi-color confetti, error shake, click wiggle — and
 [`examples/proof/weather/`](../examples/proof/weather/) is a live weather card combining animated
 gradients, smoothed number inputs, shortest-path 360° spin crossfades, and `0.2` embedded-font
 `${temp:0}°` text readouts. `AUTHORING.md` §9 distils Pip into a copyable skeleton; start
-from the proofs when composing many layers, and from these 14 when you want one behaviour.
+from the proofs when composing many layers, and from these 16 when you want one behaviour.

@@ -1,0 +1,12 @@
+{
+  "seed": 1,
+  "until": 5,
+  "steps": [
+    { "at": 0.5, "expect": { "drawn": ["tailFur", "torso"], "values": { "tail6.rotation": { "gt": -10, "lt": 10 } }, "settled": false } },
+    { "at": 1.0, "set": { "turn": 1 } },
+    { "at": 1.15, "expect": { "values": { "tail6.tipY": { "lt": 150 }, "body.rotation": { "gt": 5 } } } },
+    { "at": 4.0, "expect": { "values": { "body.rotation": { "near": 22, "tol": 0.3 }, "tail6.tipY": { "gt": 170 } } } },
+    { "at": 4.2, "set": { "turn": -1 } },
+    { "at": 4.9, "expect": { "values": { "body.rotation": { "lt": -15 } } } }
+  ]
+}

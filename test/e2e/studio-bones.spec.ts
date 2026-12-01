@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 
 /**
  * Studio and bones (SPEC §22.6): a rigged document opens without complaint, the instance reports its
- * bones, and the Bounds overlay draws them over the stage. Runs against the Vite dev server.
+ * bones, and the Bounds overlay draws them, and a cross on each ik target, over the stage. Runs
+ * against the Vite dev server.
  */
 test.beforeEach(() => {
   test.skip(process.env.WISP_E2E_SITE === "1", "dev-server spec");
@@ -41,6 +42,16 @@ test("Studio draws a rig's bones over the stage", async ({ page }) => {
       return n;
     });
   await expect.poll(inked).toBeGreaterThan(400);
+  /** Pixels in the red of an ik target's cross. The two legs reach for their feet, so two solid crosses. */
+  const crossRed = () =>
+    page.evaluate(() => {
+      const c = document.getElementById("overlay-canvas") as HTMLCanvasElement;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i]! > 200 && d[i + 1]! < 110 && d[i + 2]! < 110 && d[i + 3]! > 200) n++;
+      return n;
+    });
+  await expect.poll(crossRed).toBeGreaterThan(20);
   await page.screenshot({ path: `${OUT}/bones-overlay.png` });
 
   // The overlay button turns them off with the rest of the overlay.

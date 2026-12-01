@@ -207,6 +207,7 @@ function studio() {
 function assets() {
   const copies = [
     ["skills/wisp/SKILL.md", "skills/wisp/SKILL.md"],
+    ["skills/wisp/RIGGING.md", "skills/wisp/RIGGING.md"],
     ["docs/SPEC.md", "docs/SPEC.md"],
     ["docs/FORMAT.md", "docs/FORMAT.md"],
     ["docs/AUTHORING.md", "docs/AUTHORING.md"],
@@ -266,6 +267,7 @@ function manifest() {
       "./types": { types: "./types/core/types.d.ts" },
       "./dist/*": "./dist/*",
       "./skills/wisp/SKILL.md": "./skills/wisp/SKILL.md",
+      "./skills/wisp/RIGGING.md": "./skills/wisp/RIGGING.md",
       "./docs/*": "./docs/*",
       "./package.json": "./package.json",
     },

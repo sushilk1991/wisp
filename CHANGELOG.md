@@ -3,6 +3,36 @@
 Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
 `"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
 
+## 0.3.0 — unreleased
+
+### Make things
+
+- **Limbs that bend.** Give a character bones. An arm is one stroked line and two bones, and it bends
+  with a round elbow at any angle; a hand, a hat or a sleeve rides the bone it belongs to.
+- **Reach for things.** An `ik` constraint puts a paw on the pointer, a hand on a button or a foot on
+  the ground, and solves the elbow or knee for you. It follows through a spring, fades in and out
+  with a layer, and points at a target it cannot reach instead of stretching.
+- **Tails, hair and ears that follow.** A tapered shape on a run of bones curves along its whole
+  length. `wave` gives it a life of its own; `follow` makes it trail the body, so a turn becomes a
+  whip without a single key.
+- **A new showcase.** [Saffron](examples/bones/) the cat reaches for your pointer with whichever paw
+  is nearer, keeps her feet planted while she bobs, and swings a striped tail. Two small recipes,
+  `arm-reach` and `tail-wag`, are in the cookbook.
+
+### Check things
+
+- `wisp render` and `wisp sheet` take `--bones`: the skeleton over the picture, and a cross on every
+  target a limb is reaching for.
+- `wisp inspect` says why a limb is where it is: how far its target is, how far it can reach, and
+  whether it got there. `wisp inspect --skin <path>` shows which bone moves which point.
+- Lint catches the rigging mistakes that are hard to see: bones that are not on their path, an elbow
+  with no bend direction, a hand that will snap to the pointer, an outline that will fold over itself.
+- `wisp skill rigging` prints a guide to all of it, written for agents.
+
+### For hosts
+
+- Nothing to wire: bones live in the document. The web player is about 6 KB larger (brotli).
+
 ## 0.2.6 — 2026-12-01
 
 ### Make things

@@ -303,6 +303,7 @@ node), `blend` (canvas composite mode), `note`.
 | `ellipse` | `cx`, `cy`, `rx`, `ry`, `fill`, `stroke`, `fillRule`, `shadow` |
 | `rect` | `cx`, `cy`, `width`, `height`, `radius` (center-based, like `ellipse`) |
 | `text` | `text` (supports `${expr}` / `${expr:N}` templates), `font` (key of `fonts`), `size` (animatable), `at` `[x, y]` (baseline anchor, default `origin`), `align` (`left`\|`center`\|`right`), `letterSpacing` (animatable), `lineHeight`, `maxWidth` (px > 0, static shrink-to-fit; read-only `fitSize`), `fill`, `stroke`, `shadow` (always `"nonzero"`; no `fillRule`) — 0.2 preview (§7.4) |
+| `bone` | `from`, `to`, `children`: a pivot with a tip that carries its children and bends the paths that name it in `skin`. Limbs, `ik` and tails are in **`RIGGING.md`**, beside this file (`wisp skill rigging`) |
 | `emitter` | `particle` (a path/ellipse/rect **without** `id`), `colors` (optional `Color[]`: each particle takes one at spawn as its solid fill), `rate`, `max`, `life`, `speed`, `angle`, `spawnX`, `spawnY`, `gravity`, `drag`, `spin`, `scaleOverLife`, `opacityOverLife` (each a `[start, end]` pair, not timed keys) |
 
 Paint: `fill` (color, gradient `{"type":"linear"|"radial", …, "stops":[{"offset":0,"color":"#fff"}]}`,

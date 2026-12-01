@@ -579,6 +579,25 @@ export interface Bounds {
   height: number;
 }
 
+/** What a constraint worked with on the latest step, for overlays and inspection (SPEC §22.6). */
+export interface ConstraintInfo {
+  /** The scope that owns it: "" for the document, otherwise an instance path. */
+  scope: string;
+  /** Its index in that scope's `constraints`. */
+  index: number;
+  type: Constraint["type"];
+  /** Its bones, with ids as `bones()` reports them. */
+  bones: string[];
+  /** `mix` as evaluated on the latest step, 0..1. */
+  mix: number;
+  /** `ik`: the target after its spring, in artboard coordinates. Absent until the target is finite. */
+  target?: [number, number];
+  /** `ik` with a `spring`: where the target is heading (the target before its spring), in artboard coordinates. */
+  goal?: [number, number];
+  /** `follow`: the point each bone's tip trails toward, in artboard coordinates. */
+  followers?: [number, number][];
+}
+
 /** One bone as placed by the latest step, for overlays and inspection (SPEC §22.6). */
 export interface BoneInfo {
   /** Bone id; inside a component instance, `instance/bone`. */
@@ -635,6 +654,8 @@ export interface WispInstance {
   hitTest(x: number, y: number): string[];
   /** Every bone as placed by the latest step, in document order (optional, for overlays and tools). */
   bones?(): BoneInfo[];
+  /** What each constraint worked with on the latest step (optional, for overlays and tools). */
+  constraints?(): ConstraintInfo[];
 }
 
 export interface ParseResult {

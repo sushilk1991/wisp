@@ -1,9 +1,10 @@
 /**
- * The bone overlay: every bone drawn as a kite from its pivot to its tip, over the picture.
+ * The bone overlay: every bone drawn as a kite from its pivot to its tip, over the picture, and
+ * every ik target as a cross.
  * It is how an author (or an agent looking at a sheet) sees where the bones really are.
  * Sizes are in canvas pixels, so the overlay reads the same at any scale.
  */
-import type { BoneInfo, Mat } from "../core/types.ts";
+import type { BoneInfo, ConstraintInfo, Mat } from "../core/types.ts";
 
 /** The part of a 2D context the overlay needs; a browser or node canvas context fits. */
 export interface BoneOverlayCtx {
@@ -35,11 +36,14 @@ export interface BoneOverlayOptions {
   highlight?: ReadonlySet<string>;
   /** Size of the overlay's own marks, in canvas pixels per unit. Default 1; pass the device pixel ratio or the render scale. */
   unit?: number;
+  /** `instance.constraints()`: every `ik` target is marked with a cross, joined to the tip that reaches for it (faint, no line, while its mix is 0). */
+  constraints?: readonly ConstraintInfo[];
 }
 
 const INK = "#10131a";
 const BODY = "#ffffff";
 const ACCENT = "#ffd23f";
+const TARGET = "#e5484d";
 
 /** Draw `bones` (artboard coordinates, as `instance.bones()` returns them) through `mat` onto `ctx`. */
 export function drawBones(ctx: BoneOverlayCtx, bones: readonly BoneInfo[], mat: Mat, opts: BoneOverlayOptions = {}): void {
@@ -86,6 +90,34 @@ export function drawBones(ctx: BoneOverlayCtx, bones: readonly BoneInfo[], mat: 
     ctx.arc(ax, ay, 1.25 * u, 0, Math.PI * 2);
     ctx.fillStyle = BODY;
     ctx.fill();
+  }
+  // Each ik target: a cross, and a line from the tip that reaches for it. A line you can see is the
+  // answer to "why does my arm not reach": out of reach, or mix below 1. An ik that is off (mix 0)
+  // gets a faint cross and no line: its limb is not reaching for anything.
+  const tips = new Map(bones.map((b) => [b.id, b.to]));
+  for (const c of opts.constraints ?? []) {
+    if (c.type !== "ik" || !c.target) continue;
+    const [tx, ty] = px(c.target[0], c.target[1]);
+    const tip = tips.get(c.bones[c.bones.length - 1]);
+    const on = c.mix > 0;
+    for (const [color, width] of [[BODY, 3.5 * u], [TARGET, 1.5 * u]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.globalAlpha = on ? 1 : 0.4;
+      ctx.beginPath();
+      if (tip && on) {
+        const [ex, ey] = px(tip[0], tip[1]);
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(tx, ty);
+      }
+      const s = 5 * u;
+      ctx.moveTo(tx - s, ty - s);
+      ctx.lineTo(tx + s, ty + s);
+      ctx.moveTo(tx - s, ty + s);
+      ctx.lineTo(tx + s, ty - s);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
   if (labels && ctx.fillText) {
     ctx.font = `${Math.round(10 * u)}px sans-serif`;

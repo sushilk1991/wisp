@@ -32,7 +32,7 @@ import {
   rectToPath,
 } from "./path.ts";
 import { childNodes, getPropKind, getRestPropValue, parsePropPath, type PropKind } from "./props.ts";
-import { defaultBend, resolveDocSkins, segmentDistance } from "./rig.ts";
+import { collectBoneRuns, defaultBend, expandBoneList, expandBoneNodes, resolveDocSkins, segmentDistance } from "./rig.ts";
 import { parseColor } from "./color.ts";
 import { clamp, joinPointer } from "./util.ts";
 import { hasOwn, MAX_PATH_SEGS_PER_SHAPE } from "./limits.ts";
@@ -232,11 +232,23 @@ export function lint(doc: WispDoc): Diagnostic[] {
   }
 
   const lintScope = (
-    scene: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings" | "constraints">,
+    authored: Pick<ComponentDef, "nodes" | "poses" | "clips" | "machine" | "bindings" | "constraints">,
     basePath: string,
     isRoot: boolean,
   ): boolean => {
     const sp = (...segs: (string | number)[]) => joinPointer(basePath, ...segs);
+    // Rigs are linted in the form parse() leaves them: runs written out as nested bones, every `from`
+    // filled in, run ids in `bones` lists replaced by their bones. A document that was not parsed is
+    // brought to that form here, so a finding never depends on which of the two lint was handed.
+    // (`origin` cannot be told apart after parse(): no lint may ask whether it was written.)
+    const runs = collectBoneRuns(authored.nodes);
+    const scene = {
+      ...authored,
+      nodes: expandBoneNodes(authored.nodes),
+      ...(runs.size > 0 && authored.constraints
+        ? { constraints: authored.constraints.map((c) => ({ ...c, bones: expandBoneList(c.bones, runs) })) }
+        : {}),
+    };
     const { list: indexedNodes, byId: nodeById } = collectNodesWithPointers(scene.nodes, basePath);
     const compiledPoses = compilePoses({ poses: scene.poses, palette: doc.palette }, nodeById);
     const compiledClips = compileClips({ clips: scene.clips, palette: doc.palette }, nodeById, compiledPoses);
@@ -651,11 +663,14 @@ export function lint(doc: WispDoc): Diagnostic[] {
         }
         if (typeof c.target === "string") {
           const t = nodeById.get(c.target);
-          if (t && (t.type === "ellipse" || t.type === "rect") && t.origin === undefined && ((t.cx ?? 0) !== 0 || (t.cy ?? 0) !== 0)) {
+          // Asked of the value, not of the spelling: an omitted origin and a written [0, 0] are the same
+          // target point, and after parse() the same document.
+          const atZero = t !== undefined && (t.origin?.[0] ?? 0) === 0 && (t.origin?.[1] ?? 0) === 0;
+          if (t && (t.type === "ellipse" || t.type === "rect") && atZero && ((t.cx ?? 0) !== 0 || (t.cy ?? 0) !== 0)) {
             warn(
               "L221",
               cp,
-              `The ik on "${c.bones[0]}" reaches for "${c.target}", which has no "origin": a node's target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at (${t.cx ?? 0}, ${t.cy ?? 0}).`,
+              `The ik on "${c.bones[0]}" reaches for "${c.target}", whose "origin" is (0, 0): a node's target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at (${t.cx ?? 0}, ${t.cy ?? 0}).`,
               `Add "origin": [${t.cx ?? 0}, ${t.cy ?? 0}] to "${c.target}", or aim at a group placed where the hand should go.`,
             );
           }
@@ -681,7 +696,8 @@ export function lint(doc: WispDoc): Diagnostic[] {
       }
 
       const SKIN_TRANSFORM_PROPS = ["x", "y", "rotation", "scaleX", "scaleY", "skewX"];
-      const skins = resolveDocSkins(scene.nodes, MAX_PATH_SEGS_PER_SHAPE);
+      // The authored nodes: a skin may still name a run, which only they can resolve.
+      const skins = resolveDocSkins(authored.nodes, MAX_PATH_SEGS_PER_SHAPE);
       for (const skin of skins) {
         for (const id of skin.bones) bonesInSkin.add(id);
         const item = indexedNodes.find((x) => x.node.id === skin.pathId);

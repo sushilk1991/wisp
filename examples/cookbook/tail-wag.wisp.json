@@ -1,0 +1,27 @@
+{
+  "wisp": "0.1",
+  "name": "tail-wag",
+  "description": "A tail that sways by itself and whips when the body turns. The tail is one tapered shape on a run of six bones; wave sways it, follow makes it trail the body. Input: turn (number, -1 to 1) turns the body.",
+  "artboard": { "width": 320, "height": 240, "background": "#fff6e8" },
+  "nodes": [
+    { "id": "body", "type": "group", "origin": [96, 130], "children": [
+      { "id": "tailFur", "type": "path", "fill": "#7c5cff", "stroke": { "color": "#2c2350", "width": 4, "join": "round" },
+        "d": "M 120 114 L 270 126 A 4 4 0 0 1 270 134 L 120 146 Z",
+        "skin": { "bones": ["tail"], "falloff": 22 } },
+      { "id": "tail", "type": "bones", "points": [[120, 130], [145, 130], [170, 130], [195, 130], [220, 130], [245, 130], [270, 130]] },
+      { "id": "torso", "type": "ellipse", "cx": 96, "cy": 130, "rx": 50, "ry": 38, "fill": "#7c5cff", "stroke": { "color": "#2c2350", "width": 4 } },
+      { "id": "eye", "type": "ellipse", "cx": 74, "cy": 120, "rx": 5, "ry": 6, "fill": "#2c2350" }
+    ] }
+  ],
+  "machine": {
+    "inputs": { "turn": { "type": "number", "default": 0, "min": -1, "max": 1, "note": "-1 turns the body up, 1 down" } },
+    "layers": [ { "name": "main", "initial": "idle", "states": { "idle": {} } } ]
+  },
+  "bindings": [
+    { "target": "body.rotation", "expr": "turn * 22", "mode": "set", "spring": { "smooth": 0.14 } }
+  ],
+  "constraints": [
+    { "type": "wave", "bones": ["tail"], "amp": [1, 9], "freq": 0.7 },
+    { "type": "follow", "bones": ["tail"], "spring": { "smooth": 0.08 } }
+  ]
+}

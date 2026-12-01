@@ -77,6 +77,53 @@ describe("wisp CLI: bones", () => {
     expect(text).toContain("constraints:");
   });
 
+  it("inspect says how far an ik target is, how far the limb reaches, and why the tip is not on it", async () => {
+    // The shoulder is at (60,120) and the two bones are 70 px each: reach 140.
+    const at = async (pointer: string) => JSON.parse((await cli(["inspect", doc, "--t", "3", "--pointer", pointer, "--json"])).text).constraints[0];
+    const far = await at("300,120");
+    expect(far).toMatchObject({ reach: 140, clamped: "reach", mixNow: 1, targetAt: [300, 120] });
+    expect(far.distance).toBeCloseTo(240, 1);
+    expect(far.gap).toBeCloseTo(100, 1); // the arm lies straight along +x and stops 100 px short
+    const inReach = await at("150,60");
+    expect(inReach.clamped).toBeNull();
+    expect(inReach.distance).toBeCloseTo(Math.hypot(90, 60), 1);
+    expect(inReach.gap).toBeLessThan(0.05);
+    expect(inReach.springLag).toBeLessThan(0.05);
+    expect((await at("60,120")).clamped).toBe("pivot");
+
+    const text = async (pointer: string) => (await cli(["inspect", doc, "--t", "3", "--pointer", pointer])).text;
+    expect(await text("300,120")).toContain("reach 140 px; tip is 100 px from the target: out of reach by 100 px");
+    expect(await text("150,60")).toContain("tip is 0 px from the target: reached");
+    // Just after the pointer moves, the spring has not brought the target there yet.
+    expect((await cli(["inspect", doc, "--t", "0.05", "--pointer", "150,60"])).text).toContain("px from where its spring is taking it");
+  });
+
+  it("inspect names the reason when an ik is off, and reads constraints inside a component", async () => {
+    const off = join(dir, "off.wisp.json");
+    writeFileSync(off, JSON.stringify({ ...ARM, constraints: [{ ...ARM.constraints[0], mix: 0 }] }));
+    expect((await cli(["inspect", off, "--t", "1", "--pointer", "150,60"])).text).toContain("mix is 0: the ik is off");
+
+    const placed = join(dir, "placed.wisp.json");
+    writeFileSync(placed, JSON.stringify({
+      ...ARM, nodes: [{ id: "L", type: "instance", of: "limb", x: 20, y: 0 }],
+      components: { limb: { nodes: ARM.nodes, constraints: [{ type: "ik", bones: ["upperArm", "forearm"], bend: -1, soften: 0, target: { x: "150", y: "60" } }] } },
+      constraints: undefined,
+    }));
+    const c = JSON.parse((await cli(["inspect", placed, "--t", "1", "--json"])).text).constraints[0];
+    expect(c).toMatchObject({ scope: "L", bones: ["L/upperArm", "L/forearm"], bend: -1, targetAt: [170, 60], reach: 140, clamped: null });
+    expect(c.gap).toBeLessThan(0.05);
+  });
+
+  it("skill rigging prints the rigging guide; an unknown guide is a usage error", async () => {
+    const guide = await cli(["skill", "rigging"]);
+    expect(guide.code).toBe(0);
+    expect(guide.text).toContain("# Rigging");
+    expect(guide.text).toContain("one straight line with a thick round stroke");
+    expect(JSON.parse((await cli(["skill", "rigging", "--json"])).text).skill).toContain("# Rigging");
+    expect((await cli(["skill"])).text).toContain("# Wisp authoring guide");
+    expect((await cli(["skill", "nope"])).code).toBe(2);
+  });
+
   it("inspect --skin prints one row per subdivided point, summing to 1", async () => {
     const r = JSON.parse((await cli(["inspect", doc, "--skin", "arm", "--json"])).text);
     expect(r.skin.bones).toEqual(["upperArm", "forearm"]);

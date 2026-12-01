@@ -31,6 +31,90 @@ const ALL_REVISIONS: SpecRevision[] = [
   "0.3.0",
 ];
 
+/**
+ * The player's parser checks a rig's shape and limits, not its sense: a skin whose bones are not one
+ * tree, an ik over three bones, weights with the wrong rows. parse() rejects each of these; the
+ * player may accept them, and then the engine has to skip the skin or the constraint and keep playing.
+ */
+describe("parseRuntime: a rig that makes no sense is skipped, never a crash (SPEC §22)", () => {
+  const stroke = { fill: null, stroke: { color: "#000", width: 20, cap: "round", join: "round" } };
+  const run = { id: "t", type: "bones", points: [[20, 60], [50, 60], [80, 60], [110, 60]] };
+  const base = (over: Record<string, unknown> = {}) => ({
+    wisp: "0.1", name: "rig", artboard: { width: 200, height: 120 },
+    nodes: [
+      { id: "p", type: "path", d: "M 20 60 L 110 60", ...stroke, skin: { bones: ["t"] } },
+      run,
+      { id: "dot", type: "ellipse", cx: 0, cy: 0, x: 150, y: 30, rx: 4, ry: 4, fill: "#000" },
+    ],
+    clips: { sway: { duration: 1, loop: "loop", tracks: { "t1.rotation": [{ t: 0, v: 0 }, { t: 0.5, v: 40 }, { t: 1, v: 0 }] } } },
+    machine: { layers: [{ name: "m", initial: "s", states: { s: { clip: "sway" } } }] },
+    ...over,
+  });
+  const skin = (s: Record<string, unknown>) => base({ nodes: [{ id: "p", type: "path", d: "M 20 60 L 110 60", ...stroke, skin: s }, run, base().nodes[2]] });
+  const xy = { x: "pointer.x", y: "pointer.y" };
+  const cases: [string, unknown][] = [
+    ["a skin that lists a bone twice", skin({ bones: ["t1", "t1"] })],
+    ["a skin that lists a child before its parent", skin({ bones: ["t2", "t1"] })],
+    ["a skin that skips a bone of the chain", skin({ bones: ["t1", "t3"] })],
+    ["a skin that names a node that is not a bone", skin({ bones: ["dot"] })],
+    ["a skin that names nothing that exists", skin({ bones: ["nope"] })],
+    ["weights with too few rows", skin({ bones: ["t"], weights: [[1, 0, 0]] })],
+    ["weights with too few columns", skin({ bones: ["t"], weights: Array.from({ length: 40 }, () => [1]) })],
+    ["an ik over three bones", base({ constraints: [{ type: "ik", bones: ["t"], target: xy }] })],
+    ["an ik over bones that are not parent and child", base({ constraints: [{ type: "ik", bones: ["t1", "t3"], target: xy }] })],
+    ["two iks on one bone", base({ constraints: [{ type: "ik", bones: ["t1", "t2"], target: xy }, { type: "ik", bones: ["t2", "t3"], target: xy }] })],
+    ["an ik that aims at its own bone", base({ constraints: [{ type: "ik", bones: ["t1", "t2"], target: "t2" }] })],
+    ["an ik that aims at a node that does not exist", base({ constraints: [{ type: "ik", bones: ["t1", "t2"], target: "nope" }] })],
+    ["an ik with no bones", base({ constraints: [{ type: "ik", bones: [], target: xy }] })],
+    ["a follow over bones that are not a chain", base({ constraints: [{ type: "follow", bones: ["t1", "t3"], spring: { smooth: 0.1 } }] })],
+    ["a wave over bones in the wrong order", base({ constraints: [{ type: "wave", bones: ["t2", "t1"], amp: 5, freq: 1 }] })],
+    ["a wave over a node that is not a bone", base({ constraints: [{ type: "wave", bones: ["dot"], amp: 5, freq: 1 }] })],
+  ];
+
+  const allFinite = (v: unknown): boolean =>
+    typeof v === "number" ? Number.isFinite(v) : Array.isArray(v) ? v.every(allFinite) : v !== null && typeof v === "object" ? Object.values(v).every(allFinite) : true;
+
+  it.each(cases)("%s: parse() rejects it; the player plays on", (_name, raw) => {
+    expect(parse(raw).doc, "parse() should reject this document").toBeUndefined();
+    const rt = parseRuntime(raw);
+    if (!rt.doc) return; // the player's parser may reject it too
+    const inst = createInstance(rt.doc, { seed: 1 });
+    inst.pointerMove(150, 30);
+    for (let i = 0; i < 90; i++) {
+      inst.advance(1 / 60);
+      if (i === 30) inst.pointerMove(40, 100);
+    }
+    const list = inst.displayList();
+    expect(list.ops.length).toBeGreaterThan(0);
+    expect(allFinite(list.ops)).toBe(true);
+  });
+
+  it("the valid form of the same rig still parses the same through both parsers", () => {
+    const raw = base({ constraints: [{ type: "ik", bones: ["t1", "t2"], bend: 1, target: "dot" }, { type: "wave", bones: ["t"], amp: 3, freq: 1 }] });
+    const full = parse(raw), rt = parseRuntime(raw);
+    expect(full.doc).toBeDefined();
+    expect(rt.diagnostics).toEqual([]);
+    const a = createInstance(full.doc!, { seed: 1 }), b = createInstance(rt.doc!, { seed: 1 });
+    for (let i = 0; i < 30; i++) { a.advance(1 / 60); b.advance(1 / 60); }
+    const diff = compareValues(a.displayList(), b.displayList(), 1e-12);
+    expect(diff.structuralDifferences + diff.numericDifferences).toBe(0);
+  });
+
+  it("still enforces the limits: bones in a skin, constraints in a scope, parts of a skinned path (E170)", () => {
+    const codes = (raw: unknown) => parseRuntime(raw).diagnostics.map((d) => d.code);
+    const many = { id: "m", type: "bones", points: Array.from({ length: 34 }, (_, i) => [i * 5, 0]) };
+    expect(codes(base({ nodes: [{ id: "p", type: "path", d: "M 0 0 L 165 0", ...stroke, skin: { bones: ["m"] } }, many, run] }))).toContain("E170");
+    expect(codes(base({ constraints: Array.from({ length: 257 }, () => ({ type: "wave", bones: ["t"], amp: 1, freq: 1 })) }))).toContain("E170");
+    let d = "M 0 0";
+    for (let i = 1; i <= 400; i++) d += ` L ${i % 2 ? 1000 : 0} ${i}`;
+    expect(codes(base({ nodes: [{ id: "p", type: "path", d, ...stroke, skin: { bones: ["t"], detail: 1 } }, run] }))).toContain("E170");
+    // And the shapes the engine relies on.
+    expect(codes(base({ nodes: [{ id: "b", type: "bone", from: [0, 0], to: [0, 0] }] }))).toContain("E201");
+    expect(codes(base({ constraints: [{ type: "follow", bones: ["t"] }] }))).toContain("E103");
+    expect(codes(base({ constraints: [{ type: "ik", bones: ["t1", "t2"], target: 5 }] }))).toContain("E206");
+  });
+});
+
 describe("parseRuntime (SPEC 0.2.5 parity)", () => {
   it("accepts every examples/**/*.wisp.json and produces the same initial displayList as parse()", () => {
     const files = findExampleDocs("examples");

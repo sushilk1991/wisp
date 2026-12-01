@@ -42,8 +42,13 @@ function near(actual: [number, number], expected: [number, number], digits = 6):
   expect(actual[1]).toBeCloseTo(expected[1], digits);
 }
 const lintCodes = (raw: Record<string, unknown>): string[] => {
-  const r = parse({ wisp: "0.1", name: "t", artboard: { width: 400, height: 300 }, nodes: [], ...raw });
+  const written = { wisp: "0.1", name: "t", artboard: { width: 400, height: 300 }, nodes: [], ...raw };
+  const r = parse(written);
   if (!r.doc) throw new Error("does not parse: " + JSON.stringify(r.diagnostics));
+  // §11: a finding is about the document, not its spelling. The document as written and the document
+  // as parse() returns it (runs written out, every `from` and `origin` filled in) get the same findings.
+  const findings = (doc: unknown) => lint(doc as Parameters<typeof lint>[0]).map((d) => `${d.code} ${d.path}`);
+  expect(findings(written)).toEqual(findings(r.doc));
   return lint(r.doc).map((d) => d.code);
 };
 
@@ -803,6 +808,59 @@ describe("§22.4 and §22.6: rest, limits and tools", () => {
     expect(list[0]!.parent).toBeUndefined();
     expect(list[1]!.parent).toBe("u");
   });
+
+  it("offers constraints() to tools: scope, index, type, bones and mix as evaluated", () => {
+    const inst = mk({ nodes: [arm()], constraints: [
+      ik({ x: "150", y: "100" }, { mix: "0.25" }),
+      { type: "wave", bones: ["u", "v"], amp: 2, freq: 1, mix: 3 },
+    ] });
+    const list = inst.constraints?.();
+    if (!list) return; // optional in the API
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ scope: "", index: 0, type: "ik", bones: ["u", "v"], mix: 0.25 });
+    near(list[0]!.target!, [150, 100]);
+    expect(list[0]!.goal).toBeUndefined(); // no spring
+    // mix is clamped to 0..1 before it is used; a wave has no target and no followers.
+    expect(list[1]).toEqual({ scope: "", index: 1, type: "wave", bones: ["u", "v"], mix: 1 });
+  });
+
+  it("constraints(): an ik's target after its spring, and where it is heading", () => {
+    const inst = mk({ nodes: [arm()], constraints: [ik({ x: "pointer.x", y: "pointer.y" }, { spring: { smooth: 0.1 } })] });
+    if (!inst.constraints) return;
+    inst.pointerMove(150, 100);
+    step(inst, 1);
+    const early = inst.constraints()[0]!;
+    near(early.goal!, [150, 100]);
+    // One step into a 0.1 s spring the target has left where it was and is not there yet.
+    const gap = Math.hypot(early.target![0] - 150, early.target![1] - 100);
+    expect(gap).toBeGreaterThan(1);
+    step(inst, 300);
+    const late = inst.constraints()[0]!;
+    near(late.target!, [150, 100], 3);
+    near(late.goal!, [150, 100]);
+    // The tip is on the target the instance reports, at every moment: that is what the overlay's cross shows.
+    near(tip(inst, "v"), late.target!, 3);
+  });
+
+  it("constraints(): in artboard coordinates inside a placed component, with the instance path", () => {
+    const inst = mk({
+      components: { limb: { nodes: [arm()], constraints: [
+        ik({ x: "150", y: "60" }),
+        { type: "follow", bones: ["u", "v"], spring: { smooth: 0.1 } },
+      ] } },
+      nodes: [{ id: "L", type: "instance", of: "limb", x: 100, y: 10 }],
+    });
+    const list = inst.constraints?.();
+    if (!list) return;
+    expect(list[0]).toMatchObject({ scope: "L", index: 0, type: "ik", bones: ["L/u", "L/v"], mix: 1 });
+    // (150, 60) in the component is (250, 70) on the artboard.
+    near(list[0]!.target!, [250, 70]);
+    near(tip(inst, "L/v"), [250, 70]);
+    // A follow reports one point per bone: at rest, each bone's own tip.
+    expect(list[1]!.type).toBe("follow");
+    expect(list[1]!.followers).toHaveLength(2);
+    near(list[1]!.followers![1]!, tip(inst, "L/v"));
+  });
 });
 
 describe("§11 lints for rigs", () => {
@@ -831,6 +889,60 @@ describe("§11 lints for rigs", () => {
 
   it("L221: an ik that follows the pointer with no spring", () => {
     expect(lintCodes({ ...life, nodes: [limbPath(), arm()], constraints: [ik({ x: "pointer.x", y: "pointer.y" })] })).toContain("L221");
+  });
+
+  it("L221: an ik target shape whose origin is (0, 0) while its centre is elsewhere, left out or written", () => {
+    const withTarget = (dot: Record<string, unknown>) => lintCodes({ ...life, nodes: [limbPath(), arm(), { id: "dot", fill: "#000", ...dot }],
+      constraints: [ik("dot")] });
+    const ellipse = { type: "ellipse", cx: 60, cy: 40, rx: 5, ry: 5 };
+    const rect = { type: "rect", cx: 60, cy: 40, width: 10, height: 10 };
+    // No origin: the target point is the (0, 0) of the shape's coordinates, 72 px from where it is drawn.
+    expect(withTarget(ellipse)).toContain("L221");
+    expect(withTarget(rect)).toContain("L221");
+    // Written as [0, 0] it is the same document, so the same finding.
+    expect(withTarget({ ...ellipse, origin: [0, 0] })).toContain("L221");
+    // The origin on the centre, or a centre at (0, 0) placed with x and y: the target is on the shape.
+    expect(withTarget({ ...ellipse, origin: [60, 40] })).not.toContain("L221");
+    expect(withTarget({ type: "ellipse", x: 60, y: 40, cx: 0, cy: 0, rx: 5, ry: 5 })).not.toContain("L221");
+    // A group has no centre to miss.
+    expect(lintCodes({ ...life, nodes: [limbPath(), arm(), { id: "dot", type: "group", x: 60, y: 40, children: [] }], constraints: [ik("dot")] })).not.toContain("L221");
+  });
+
+  it("gives the same findings however the rig is spelled: a pivot left out, a run, a run id in a list", () => {
+    // lintCodes() lints each document as written and as parsed and requires the two to agree.
+    const stripe = { fill: null, stroke: { color: "#000", width: 6, cap: "round", join: "round" } };
+    const run = (n: number, extra: Record<string, unknown> = {}) => ({ id: "t", type: "bones", points: Array.from({ length: n + 1 }, (_, i) => [i * 10, 0]), ...extra });
+    const tail = (d: string) => ({ id: "p", type: "path", d, ...stripe, skin: { bones: ["t"] } });
+    // The child bone's `from` is left out (it is the parent's `to`): still drawn in line, still no bend.
+    expect(lintCodes({ ...life, nodes: [limbPath(), arm()], constraints: [{ type: "ik", bones: ["u", "v"], target: { x: "150", y: "60" } }] })).toContain("L220");
+    // A run of two bones named by its id.
+    expect(lintCodes({ ...life, nodes: [tail("M 0 0 L 20 0"), run(2)], constraints: [{ type: "ik", bones: ["t"], target: { x: "5", y: "5" } }] })).toContain("L220");
+    // A run nothing uses: its last bone carries nothing (the first carries the second).
+    expect(lintCodes({ ...life, nodes: [run(2)] }).filter((c) => c === "L205")).toHaveLength(1);
+    // A run of four under a path that only reaches the first two.
+    expect(lintCodes({ ...life, nodes: [tail("M 0 0 L 12 0"), run(4)] })).toContain("L219");
+    // Keys on a bone of a run that an always-on ik owns.
+    expect(lintCodes({
+      nodes: [tail("M 0 0 L 20 0"), run(2)],
+      clips: { c: { duration: 1, tracks: { "t2.rotation": [{ t: 0, v: 0 }, { t: 0.5, v: 20 }, { t: 1, v: 0 }] } } },
+      machine: { layers: [layer({ s: { clip: "c" } })] },
+      constraints: [{ type: "ik", bones: ["t"], bend: 1, target: { x: "5", y: "5" } }],
+    })).toContain("L224");
+    // A closed outline on a run under an ik.
+    expect(lintCodes({ ...life, nodes: [{ id: "p", type: "path", d: "M 0 -5 L 20 -5 L 20 5 L 0 5 Z", fill: "#000", skin: { bones: ["t"] } }, run(2)],
+      constraints: [{ type: "ik", bones: ["t"], bend: 1, target: { x: "5", y: "5" } }] })).toContain("L223");
+    // In a component: a rider on the run, and a target shape beside it with no origin.
+    expect(lintCodes({
+      components: { limb: { nodes: [
+        tail("M 0 0 L 20 0"),
+        run(2, { children: [{ id: "knob", type: "ellipse", cx: 20, cy: 0, rx: 2, ry: 2, fill: "#000" }] }),
+        { id: "dot", type: "ellipse", cx: 30, cy: 10, rx: 2, ry: 2, fill: "#000" },
+      ], constraints: [{ type: "ik", bones: ["t"], target: "dot" }] } },
+      nodes: [{ id: "L", type: "instance", of: "limb", x: 50, y: 50 }],
+    })).toEqual(expect.arrayContaining(["L220", "L221"]));
+    // A clean tail: nothing either way.
+    expect(lintCodes({ nodes: [{ ...tail("M 0 0 L 40 0"), skin: { bones: ["t"], falloff: 10 } }, run(4)],
+      constraints: [{ type: "wave", bones: ["t"], amp: 4, freq: 1 }, { type: "follow", bones: ["t"], spring: { smooth: 0.1 } }] })).toEqual([]);
   });
 
   it("L222: something animates the transform of a skinned path", () => {

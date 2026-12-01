@@ -247,32 +247,39 @@ export function parseRuntime(input: string | unknown): ParseResult {
     let nodes = 0;
     let nodeLim = false;
     let maxDepth = 0;
-    // Bones (SPEC §22): pivot, tip and parent bone; runs; skins to resolve once every node is known.
-    const bones = new Map<string, { from: [number, number]; to: [number, number]; parent: string | null }>();
+    // Bones (SPEC §22). The engine skips a skin or a constraint it cannot make sense of (a list that
+    // is not a tree, an ik over three bones, an unknown target), so this parser checks only what the
+    // engine relies on: shapes, number ranges and limits.
+    const boneLength = new Map<string, number>();
     const runs = new Map<string, string[]>();
-    const parentOf = new Map<string, string | null>();
     const skins: { path: string; skin: Record<string, unknown>; segs: PathSeg[] | null }[] = [];
     const pt = (v: unknown, path: string): [number, number] | null => {
-      if (!Array.isArray(v) || v.length !== 2 || !num(v[0], path) || !num(v[1], path)) {
-        if (!Array.isArray(v) || v.length !== 2) err("E103", path);
-        return null;
-      }
-      return [v[0] as number, v[1] as number];
+      if (Array.isArray(v) && v.length === 2) return num(v[0], path) && num(v[1], path) ? (v as [number, number]) : null;
+      err("E103", path);
+      return null;
     };
-    const boneList = (v: unknown, path: string, code: string): string[] | null => {
-      if (!Array.isArray(v) || v.length === 0) { err(code, path); return null; }
-      const out: string[] = [];
-      for (let i = 0; i < v.length; i++) {
-        const id = v[i];
-        const run = typeof id === "string" ? runs.get(id) : undefined;
-        if (run) out.push(...run);
-        else if (typeof id === "string" && bones.has(id)) out.push(id);
-        else { err(typeof id === "string" && id.includes("/") ? "E193" : "E200", `${path}/${i}`); return null; }
+    /** Register a bone; its length must be positive (E201). */
+    const bone = (id: string | null, from: [number, number] | null, to: [number, number] | null, path: string): void => {
+      const len = from && to ? Math.sqrt((to[0] - from[0]) ** 2 + (to[1] - from[1]) ** 2) : 0;
+      if (!(len > 0)) err("E201", path);
+      else if (id) boneLength.set(id, len);
+    };
+    const children = (n: Record<string, unknown>, path: string, depth: number, parentTo: [number, number] | null): void => {
+      if (n.children === undefined) return;
+      if (!Array.isArray(n.children)) err("E103", `${path}/children`);
+      else n.children.forEach((c, i) => checkNode(c, `${path}/children/${i}`, depth, parentTo));
+    };
+    const spring = (v: unknown, path: string): void => {
+      if (!isPlainObject(v)) err("E103", path);
+      else if ("smooth" in v) num(v.smooth, `${path}/smooth`, undefined, 0);
+      else {
+        num(v.stiffness, `${path}/stiffness`, undefined, 0);
+        num(v.damping, `${path}/damping`, 0);
+        optNum(v, path, "mass", undefined, 0);
       }
-      return out;
     };
 
-    const checkNode = (n: unknown, path: string, depth: number, parentId: string | null = null, parentTo: [number, number] | null = null): void => {
+    const checkNode = (n: unknown, path: string, depth: number, parentTo: [number, number] | null = null): void => {
       if (depth > maxDepth) maxDepth = depth;
       if (depth > MAX_TREE_DEPTH) {
         err("E170", path);
@@ -295,7 +302,6 @@ export function parseRuntime(input: string | unknown): ParseResult {
       else {
         id = n.id;
         nodeMap.set(n.id, n as unknown as Node);
-        parentOf.set(n.id, parentId);
       }
 
       for (const k of TRANSFORM_NUM_KEYS) optNum(n, path, k);
@@ -304,61 +310,33 @@ export function parseRuntime(input: string | unknown): ParseResult {
       if (n.skin !== undefined && t !== "path") err("E202", `${path}/skin`);
       if (t === "group") {
         if (!Array.isArray(n.children)) err("E103", `${path}/children`);
-        else n.children.forEach((c, i) => checkNode(c, `${path}/children/${i}`, depth + 1, id));
+        else children(n, path, depth + 1, null);
       } else if (t === "bone") {
-        let from: [number, number] | null = null;
-        if (n.from !== undefined) from = pt(n.from, `${path}/from`);
-        else if (parentTo) from = parentTo;
-        else err("E201", path);
-        let to = pt(n.to, `${path}/to`);
-        if (from && to && from[0] === to[0] && from[1] === to[1]) {
-          err("E201", `${path}/to`);
-          to = null;
-        }
-        if (id && from && to) bones.set(id, { from, to, parent: parentTo ? parentId : null });
-        if (n.children !== undefined) {
-          if (!Array.isArray(n.children)) err("E103", `${path}/children`);
-          else n.children.forEach((c, i) => checkNode(c, `${path}/children/${i}`, depth + 1, id, to ?? [0, 0]));
-        }
+        const to = pt(n.to, `${path}/to`);
+        bone(id, n.from === undefined ? parentTo : pt(n.from, `${path}/from`), to, path);
+        children(n, path, depth + 1, to ?? [0, 0]);
       } else if (t === "bones") {
-        const pts: [number, number][] = [];
-        let ok = Array.isArray(n.points) && n.points.length >= 2;
-        if (!ok) err("E103", `${path}/points`);
-        else {
-          (n.points as unknown[]).forEach((v, i) => {
-            const p = pt(v, `${path}/points/${i}`);
-            const prev = pts[pts.length - 1];
-            if (!p) ok = false;
-            else {
-              if (prev && prev[0] === p[0] && prev[1] === p[1]) { ok = false; err("E201", `${path}/points/${i}`); }
-              pts.push(p);
-            }
-          });
+        const pts = Array.isArray(n.points) ? n.points.map((v, i) => pt(v, `${path}/points/${i}`)) : [];
+        const count = pts.length - 1;
+        if (count < 1 || pts.includes(null)) {
+          err("E103", `${path}/points`);
+          return;
         }
-        const levels = ok ? pts.length - 1 : 1;
-        if (depth + levels - 1 > MAX_TREE_DEPTH) { err("E170", path); return; }
-        if (depth + levels - 1 > maxDepth) maxDepth = depth + levels - 1;
-        let lastId: string | null = null;
-        let lastTo: [number, number] = [0, 0];
-        if (id && ok) {
-          const ids = runBoneIds(id, pts.length);
-          nodes += ids.length - 1;
-          if (ids.some((b) => nodeMap.has(b))) err("E110", `${path}/id`);
-          else {
-            runs.set(id, ids);
-            ids.forEach((b, i) => {
-              nodeMap.set(b, { type: "bone", id: b, from: pts[i], to: pts[i + 1] } as BoneNode);
-              bones.set(b, { from: pts[i], to: pts[i + 1], parent: i > 0 ? ids[i - 1] : parentTo ? parentId : null });
-              parentOf.set(b, i > 0 ? ids[i - 1] : parentId);
-            });
-            lastId = ids[ids.length - 1];
-            lastTo = pts[pts.length - 1];
-          }
+        // A run of `count` bones is that many levels of the tree and that many nodes.
+        if (depth + count - 1 > MAX_TREE_DEPTH) {
+          err("E170", path);
+          return;
         }
-        if (n.children !== undefined) {
-          if (!Array.isArray(n.children)) err("E103", `${path}/children`);
-          else n.children.forEach((c, i) => checkNode(c, `${path}/children/${i}`, depth + levels, lastId, lastTo));
-        }
+        if (depth + count - 1 > maxDepth) maxDepth = depth + count - 1;
+        nodes += count - 1;
+        const ids = id ? runBoneIds(id, pts.length) : [];
+        if (id) runs.set(id, ids);
+        ids.forEach((b, i) => {
+          if (nodeMap.has(b)) err("E110", `${path}/id`);
+          else nodeMap.set(b, { type: "bone", id: b, from: pts[i], to: pts[i + 1] } as BoneNode);
+          bone(b, pts[i], pts[i + 1], `${path}/points/${i + 1}`);
+        });
+        children(n, path, depth + count, pts[count]);
       } else if (t === "path") {
         let segs: PathSeg[] | null = null;
         if (typeof n.d !== "string") err("E103", `${path}/d`);
@@ -442,50 +420,34 @@ export function parseRuntime(input: string | unknown): ParseResult {
     if (!Array.isArray(scopeRaw.nodes)) err("E103", sp("nodes"));
     else scopeRaw.nodes.forEach((n, i) => checkNode(n, sp("nodes", i), 1));
 
-    // Skins (SPEC §22.2): the bones exist and form one tree under the first; the subdivided path stays within limits.
+    // Skins (SPEC §22.2): at most 32 bones, and the subdivided path within the segment limits.
     for (const { path, skin, segs } of skins) {
-      if (skin.falloff !== undefined) num(skin.falloff, `${path}/falloff`, undefined, 0);
-      if (skin.detail !== undefined) num(skin.detail, `${path}/detail`, 1);
-      const list = boneList(skin.bones, `${path}/bones`, "E202");
-      if (!list) continue;
-      if (list.length > MAX_SKIN_BONES) { err("E170", `${path}/bones`); continue; }
-      const seen = new Set<string>();
-      let ok = true;
-      let shortest = Infinity;
-      for (let k = 0; k < list.length && ok; k++) {
-        const b = bones.get(list[k])!;
-        if (seen.has(list[k]) || (k > 0 && (b.parent === null || !seen.has(b.parent)))) ok = false;
-        seen.add(list[k]);
-        const len = Math.sqrt((b.to[0] - b.from[0]) ** 2 + (b.to[1] - b.from[1]) ** 2);
-        if (len < shortest) shortest = len;
+      optNum(skin, path, "falloff", undefined, 0);
+      optNum(skin, path, "detail", 1);
+      const listed = skin.bones;
+      if (!Array.isArray(listed) || listed.length === 0 || listed.some((b) => typeof b !== "string")) {
+        err("E202", `${path}/bones`);
+        continue;
       }
-      if (!ok) { err("E202", `${path}/bones`); continue; }
-      if (!segs) continue;
-      const falloff = typeof skin.falloff === "number" && skin.falloff > 0 ? skin.falloff : defaultFalloff([shortest]);
+      const ids = (listed as string[]).flatMap((b) => runs.get(b) ?? [b]);
+      if (ids.length > MAX_SKIN_BONES) {
+        err("E170", `${path}/bones`);
+        continue;
+      }
+      const w = skin.weights;
+      if (w !== undefined && !(Array.isArray(w) && w.every((row) => Array.isArray(row) && row.every((x) => typeof x === "number" && Number.isFinite(x))))) {
+        err("E203", `${path}/weights`);
+      }
+      // What the engine will subdivide: only when every listed id is a bone.
+      const lengths = ids.map((b) => boneLength.get(b) ?? 0);
+      if (!segs || lengths.includes(0)) continue;
+      const falloff = typeof skin.falloff === "number" && skin.falloff > 0 ? skin.falloff : defaultFalloff(lengths);
       const detail = typeof skin.detail === "number" && skin.detail >= 1 ? skin.detail : defaultDetail(falloff);
       const refined = subdividedSegmentCount(segs, planSubdivision(segs, detail));
-      if (refined > MAX_PATH_SEGS_PER_SHAPE) { err("E170", path); continue; }
-      totalSegs += refined - segs.length;
-      if (totalSegs > MAX_TOTAL_PATH_SEGS && !totalSegsReported) {
-        totalSegsReported = true;
+      totalSegs += Math.max(0, refined - segs.length);
+      if (refined > MAX_PATH_SEGS_PER_SHAPE || (totalSegs > MAX_TOTAL_PATH_SEGS && !totalSegsReported)) {
+        if (totalSegs > MAX_TOTAL_PATH_SEGS) totalSegsReported = true;
         err("E170", path);
-      }
-      if (skin.weights !== undefined) {
-        const rows = skin.weights;
-        let good = Array.isArray(rows);
-        if (good) {
-          for (const row of rows as unknown[]) {
-            if (!Array.isArray(row) || row.length !== list.length) { good = false; break; }
-            let sum = 0;
-            for (const w of row) {
-              if (typeof w !== "number" || !Number.isFinite(w) || w < 0) good = false;
-              else sum += w;
-            }
-            if (Math.abs(sum - 1) > 1e-6) good = false;
-            if (!good) break;
-          }
-        }
-        if (!good) err("E203", `${path}/weights`);
       }
     }
 
@@ -570,69 +532,41 @@ export function parseRuntime(input: string | unknown): ParseResult {
       });
     }
 
-    // Constraints (SPEC §22.3)
-    if (scopeRaw.constraints !== undefined) {
+    // Constraints (SPEC §22.3): at most 256, each a known type with numbers where the engine expects them.
+    const constraints = scopeRaw.constraints;
+    if (constraints !== undefined) {
       const csp = sp("constraints");
-      if (!Array.isArray(scopeRaw.constraints)) err("E103", csp);
-      else if (scopeRaw.constraints.length > MAX_CONSTRAINTS) err("E170", csp);
+      if (!Array.isArray(constraints)) err("E103", csp);
+      else if (constraints.length > MAX_CONSTRAINTS) err("E170", csp);
       else {
-        const ikBones = new Set<string>();
-        scopeRaw.constraints.forEach((c, i) => {
+        constraints.forEach((c, i) => {
           const cp = `${csp}/${i}`;
-          if (!isPlainObject(c)) { err("E103", cp); return; }
-          const t = c.type;
-          if (t !== "ik" && t !== "follow" && t !== "wave") { err("E103", `${cp}/type`); return; }
-          const list = boneList(c.bones, `${cp}/bones`, t === "ik" ? "E205" : "E103");
-          if (typeof c.mix === "string") checkExpr(c.mix, `${cp}/mix`);
-          else if (c.mix !== undefined) num(c.mix, `${cp}/mix`);
-          const isRun = (l: string[]): boolean => l.every((b, k) => k === 0 || bones.get(b)?.parent === l[k - 1]);
-          if (t === "ik") {
-            if (list) {
-              if (list.length > 2 || !isRun(list) || list.some((b) => ikBones.has(b))) err("E205", `${cp}/bones`);
-              else list.forEach((b) => ikBones.add(b));
-            }
-            const tp = `${cp}/target`;
-            if (typeof c.target === "string") {
-              if (c.target.includes("/")) err("E193", tp);
-              else if (!nodeMap.has(c.target) || runs.has(c.target)) err("E112", tp);
-              else if (list && list.length > 0) {
-                let inside = list.includes(c.target);
-                for (let cur: string | null | undefined = c.target, g = 0; cur && !inside && g < 4096; g++) {
-                  cur = parentOf.get(cur);
-                  if (cur === list[0]) inside = true;
-                }
-                if (inside) err("E206", tp);
-              }
-            } else if (isPlainObject(c.target) && typeof c.target.x === "string" && typeof c.target.y === "string") {
-              checkExpr(c.target.x, `${tp}/x`);
-              checkExpr(c.target.y, `${tp}/y`);
-            } else {
-              err("E206", tp);
-            }
-            if (c.bend !== undefined && c.bend !== 1 && c.bend !== -1) err("E103", `${cp}/bend`);
-            optNum(c, cp, "soften", 0);
-          } else {
-            if (list && !isRun(list)) err("E207", `${cp}/bones`);
-            if (t === "follow") {
-              if (!isPlainObject(c.spring)) err("E103", `${cp}/spring`);
-              optNum(c, cp, "gain");
-            } else {
-              if (Array.isArray(c.amp)) pt(c.amp, `${cp}/amp`);
-              else num(c.amp, `${cp}/amp`);
-              num(c.freq, `${cp}/freq`, 0);
-              optNum(c, cp, "spread");
-              optNum(c, cp, "phase");
-            }
+          if (!isPlainObject(c) || !Array.isArray(c.bones) || c.bones.some((b) => typeof b !== "string")) {
+            err("E103", cp);
+            return;
           }
-          if (isPlainObject(c.spring)) {
-            if ("smooth" in c.spring) num(c.spring.smooth, `${cp}/spring/smooth`, undefined, 0);
-            else {
-              num(c.spring.stiffness, `${cp}/spring/stiffness`, undefined, 0);
-              num(c.spring.damping, `${cp}/spring/damping`, 0);
-              if (c.spring.mass !== undefined) num(c.spring.mass, `${cp}/spring/mass`, undefined, 0);
+          if (typeof c.mix === "string") checkExpr(c.mix, `${cp}/mix`);
+          else optNum(c, cp, "mix");
+          if (c.type === "ik") {
+            if (isPlainObject(c.target) && typeof c.target.x === "string" && typeof c.target.y === "string") {
+              checkExpr(c.target.x, `${cp}/target/x`);
+              checkExpr(c.target.y, `${cp}/target/y`);
+            } else if (typeof c.target !== "string") {
+              err("E206", `${cp}/target`);
             }
-          } else if (c.spring !== undefined) {
-            err("E103", `${cp}/spring`);
+            optNum(c, cp, "soften", 0);
+            if (c.spring !== undefined) spring(c.spring, `${cp}/spring`);
+          } else if (c.type === "follow") {
+            optNum(c, cp, "gain");
+            spring(c.spring, `${cp}/spring`);
+          } else if (c.type === "wave") {
+            if (Array.isArray(c.amp)) pt(c.amp, `${cp}/amp`);
+            else num(c.amp, `${cp}/amp`);
+            num(c.freq, `${cp}/freq`, 0);
+            optNum(c, cp, "spread");
+            optNum(c, cp, "phase");
+          } else {
+            err("E103", `${cp}/type`);
           }
         });
       }

@@ -512,7 +512,7 @@ font · `L216` (0.2 preview) a `text` node shows a string input but its font doe
 ASCII · `L217` (components preview) a component that is never placed ·
 `L219` (0.3.0, spec §22) a listed bone moves no point of its skin, or a point lies far from every
 listed bone · `L220` an `ik` over bones drawn in line with no `bend` · `L221` an `ik` target that
-reads the pointer with no `spring`, or a shape target with no `origin` · `L222` something animates
+reads the pointer with no `spring`, or a shape target whose `origin` is not on the shape (left at 0, 0) · `L222` something animates
 the transform of a skinned path · `L223` a closed skinned path whose fold will show (`evenodd`, or an
 outline bent by an `ik` or keyed past 100°) · `L224` keys on a bone that an always-on `ik` overwrites.
 `L205` also reports a bone that nothing uses.

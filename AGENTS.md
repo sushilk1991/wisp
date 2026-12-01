@@ -15,11 +15,12 @@ printed by `pnpm wisp skill`. Read it before writing or editing any document.
 | `src/core/` | the engine: `parse`, `lint`, `createInstance` (`src/core/index.ts`). |
 | `docs/FORMAT.md` | field-by-field reference generated from `types.ts`. |
 | `docs/AUTHORING.md` | the long-form workflow: rigs, layers, springs, debugging. |
-| `docs/COOKBOOK.md` | 14 small complete documents + sim scripts, one idea each. |
-| `examples/` | `hello/`, `embed/`, `baby/` and `mochi/` (flagship scenes), `ui-kit/` (9 UI controls), `cookbook/` (14 recipes) and `proof/` (fresh-agent authoring proofs). |
+| `docs/COOKBOOK.md` | 16 small complete documents + sim scripts, one idea each. |
+| `examples/` | `hello/`, `embed/`, `baby/` and `mochi/` (flagship scenes), `ui-kit/` (9 UI controls), `cookbook/` (16 recipes) and `proof/` (fresh-agent authoring proofs). |
 | `test/core/` | the engine's own unit tests. |
 | `test/conformance/` | black-box spec conformance tests (independent of `test/core`, on purpose). |
 | `skills/wisp/SKILL.md` | the authoring guide agents load. |
+| `skills/wisp/RIGGING.md` | bones, skins and ik: how to rig a limb that bends and a tail that follows (`wisp skill rigging`). |
 | `bin/wisp.mjs` | the CLI entry point — run it directly (`./bin/wisp.mjs …`); `pnpm -s wisp …` also works. |
 
 ## Commands
@@ -50,7 +51,7 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 ./bin/wisp.mjs new <name> [--kind character|icon|scene] [--palette fresh|calm|warm|berry|night]
                                           # a working document and its sim script; --kind writes a
                                           # finished-looking starter whose subject you then redraw
-./bin/wisp.mjs skill [authoring|cookbook|format|spec]  # print the authoring guide, or a longer document
+./bin/wisp.mjs skill [authoring|cookbook|format|spec|rigging]  # print the authoring guide, or a longer document
 ./bin/wisp.mjs install-skill [--dir path] # install the skill for other agents (dry-run by default)
 ./bin/wisp.mjs dev <file> [--port n]
 ./bin/wisp.mjs mcp                        # Model Context Protocol server (stdio)

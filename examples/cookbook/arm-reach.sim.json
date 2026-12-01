@@ -1,0 +1,16 @@
+{
+  "seed": 1,
+  "until": 6,
+  "steps": [
+    { "at": 0.2, "expect": { "states": { "reach": "rest" }, "drawn": ["arm", "armLine", "hand"],
+                             "values": { "upper.rotation": { "near": 62, "tol": 0.01 }, "fore.rotation": { "near": 24, "tol": 0.01 } },
+                             "settled": true } },
+    { "at": 0.5, "pointer": [215, 60] },
+    { "at": 2.0, "expect": { "states": { "reach": "out" },
+                             "values": { "fore.tipX": { "near": 215, "tol": 1 }, "fore.tipY": { "near": 60, "tol": 1 } } } },
+    { "at": 2.2, "pointer": [200, 180] },
+    { "at": 3.6, "expect": { "values": { "fore.tipX": { "near": 200, "tol": 1 }, "fore.tipY": { "near": 180, "tol": 1 } } } },
+    { "at": 3.8, "pointer": null },
+    { "at": 5.9, "expect": { "states": { "reach": "rest" }, "values": { "fore.rotation": { "near": 24, "tol": 0.5 } }, "settled": true } }
+  ]
+}

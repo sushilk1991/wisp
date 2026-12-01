@@ -1,92 +1,1600 @@
 {
   "wisp": "0.1",
   "name": "bones",
-  "description": "Pip, a character rigged with bones. Move the pointer over the artboard: the paw on that side reaches for it (two-bone IK), the body leans toward it and the eyes follow. The tail sways on its own and whips when the body leans. The feet stay planted while the body bobs. Click anywhere, or fire(\"hello\"), and the left arm waves. Host wiring: pointer move, down, up and leave; nothing else.",
-  "palette": { "ink": "#3b2b3f", "fur": "#ff8a5c", "belly": "#ffe2c6", "paw": "#ffb38a" },
-  "artboard": { "width": 480, "height": 380, "background": "#fff4e2" },
+  "description": "Saffron, a cat rigged with bones. Move the pointer over the artboard: the paw on that side reaches for it (two-bone IK), the body leans toward it and the eyes follow. The tail sways on its own and whips when the body leans. The feet stay planted while the body bobs. Press anywhere, or fire(\"hello\"), and the left arm waves. Host wiring: pointer move, down, up and leave; nothing else.",
+  "palette": {
+    "ground": "#FFF4EA",
+    "glow": "#FFE4CE",
+    "body": "#FF8E6B",
+    "shade": "#E25A45",
+    "light": "#FFCDB3",
+    "accent": "#FFC53D",
+    "accentLight": "#FFE49A",
+    "ink": "#3B2233",
+    "shadow": "#3B223324",
+    "blush": "#FFB59CE6",
+    "white": "#FFFDF9"
+  },
+  "artboard": {
+    "width": 480,
+    "height": 380,
+    "background": "$ground"
+  },
   "nodes": [
-    { "id": "shadow", "type": "ellipse", "cx": 240, "cy": 342, "rx": 104, "ry": 11, "fill": "#3b2b3f1f" },
-    { "id": "body", "type": "group", "origin": [240, 270], "note": "everything that leans and bobs: the skinned paths and their bones share this group's coordinates", "children": [
-        { "id": "tailLine", "type": "path", "d": "M 212.0 289.0 C 208.6 289.3 198.1 290.7 191.6 290.5 C 185.2 290.4 179.2 289.7 173.3 288.1 C 167.5 286.5 161.8 284.2 156.7 280.9 C 151.7 277.7 146.9 273.6 143.0 268.8 C 139.2 264.1 136.0 258.2 133.5 252.3 C 131.0 246.3 129.1 239.8 128.0 233.1 C 126.8 226.4 126.8 215.5 126.6 212.0 A 7 7 0 0 0 112.6 212.0 C 112.4 215.8 110.8 227.1 111.2 234.9 C 111.6 242.7 112.7 250.9 114.9 258.7 C 117.1 266.5 120.1 274.7 124.6 281.8 C 129.0 288.9 134.9 295.8 141.5 301.3 C 148.0 306.7 155.8 311.3 163.7 314.7 C 171.5 318.1 180.3 320.1 188.4 321.5 C 196.4 322.9 208.1 322.7 212.0 323.0 A 17 17 0 0 0 212.0 289.0 Z", "fill": "$ink", "skin": { "bones": ["tail"], "falloff": 20 } },
-        { "id": "tailFur", "type": "path", "d": "M 212.0 293.0 C 208.5 293.2 197.9 294.7 191.2 294.5 C 184.5 294.3 178.1 293.6 172.0 291.9 C 165.8 290.1 159.7 287.6 154.3 284.1 C 149.0 280.7 143.9 276.2 139.8 271.1 C 135.7 266.0 132.4 259.9 129.7 253.6 C 127.1 247.3 125.2 240.5 124.0 233.5 C 122.8 226.6 122.8 215.6 122.6 212.0 A 3 3 0 0 0 116.6 212.0 C 116.4 215.7 114.9 226.9 115.2 234.5 C 115.5 242.0 116.6 249.9 118.7 257.4 C 120.8 264.9 123.6 272.7 127.8 279.5 C 132.0 286.3 137.7 292.8 143.9 298.1 C 150.1 303.3 157.5 307.7 165.0 310.9 C 172.5 314.2 181.0 316.2 188.8 317.5 C 196.6 318.9 208.1 318.8 212.0 319.0 A 13 13 0 0 0 212.0 293.0 Z", "fill": "$fur", "skin": { "bones": ["tail"], "falloff": 20 } },
-        { "id": "tail", "type": "bones", "points": [[212.0, 306.0], [190.0, 306.0], [168.5, 301.4], [149.1, 291.1], [133.8, 275.3], [124.2, 255.5], [119.6, 234.0], [119.6, 212.0]] },
-        { "id": "legLLine", "type": "path", "d": "M 224 270 L 208 298 L 216 328", "fill": null, "stroke": { "color": "$ink", "width": 24, "cap": "round", "join": "round" }, "skin": { "bones": ["legLUpper", "legLLower"] } },
-        { "id": "legL", "type": "path", "d": "M 224 270 L 208 298 L 216 328", "fill": null, "stroke": { "color": "$fur", "width": 16, "cap": "round", "join": "round" }, "skin": { "bones": ["legLUpper", "legLLower"] } },
-        { "id": "legLUpper", "type": "bone", "from": [224, 270], "to": [208, 298], "children": [
-          { "id": "legLLower", "type": "bone", "to": [216, 328] } ] },
-        { "id": "legRLine", "type": "path", "d": "M 256 270 L 272 298 L 264 328", "fill": null, "stroke": { "color": "$ink", "width": 24, "cap": "round", "join": "round" }, "skin": { "bones": ["legRUpper", "legRLower"] } },
-        { "id": "legR", "type": "path", "d": "M 256 270 L 272 298 L 264 328", "fill": null, "stroke": { "color": "$fur", "width": 16, "cap": "round", "join": "round" }, "skin": { "bones": ["legRUpper", "legRLower"] } },
-        { "id": "legRUpper", "type": "bone", "from": [256, 270], "to": [272, 298], "children": [
-          { "id": "legRLower", "type": "bone", "to": [264, 328] } ] },
-        { "id": "torso", "type": "ellipse", "cx": 240, "cy": 226, "rx": 56, "ry": 62, "fill": "$fur", "stroke": { "color": "$ink", "width": 4 } },
-        { "id": "belly", "type": "ellipse", "cx": 240, "cy": 240, "rx": 32, "ry": 38, "fill": "$belly" },
-        { "id": "head", "type": "group", "origin": [240, 180], "children": [
-          { "id": "earL", "type": "path", "d": "M 192 122 L 186 74 L 228 100 Z", "fill": "$fur", "stroke": { "color": "$ink", "width": 4, "join": "round" } },
-          { "id": "earR", "type": "path", "d": "M 288 122 L 294 74 L 252 100 Z", "fill": "$fur", "stroke": { "color": "$ink", "width": 4, "join": "round" } },
-          { "id": "face", "type": "ellipse", "cx": 240, "cy": 138, "rx": 62, "ry": 50, "fill": "$fur", "stroke": { "color": "$ink", "width": 4 } },
-          { "id": "muzzle", "type": "ellipse", "cx": 240, "cy": 156, "rx": 30, "ry": 20, "fill": "$belly" },
-          { "id": "eyeL", "type": "ellipse", "cx": 216, "cy": 130, "rx": 12, "ry": 13, "fill": "#ffffff", "stroke": { "color": "$ink", "width": 3 } },
-          { "id": "eyeR", "type": "ellipse", "cx": 264, "cy": 130, "rx": 12, "ry": 13, "fill": "#ffffff", "stroke": { "color": "$ink", "width": 3 } },
-          { "id": "pupilL", "type": "ellipse", "cx": 216, "cy": 131, "rx": 5.5, "ry": 6, "fill": "$ink", "origin": [216, 131] },
-          { "id": "pupilR", "type": "ellipse", "cx": 264, "cy": 131, "rx": 5.5, "ry": 6, "fill": "$ink", "origin": [264, 131] },
-          { "id": "nose", "type": "ellipse", "cx": 240, "cy": 150, "rx": 6, "ry": 4.5, "fill": "$ink" },
-          { "id": "mouth", "type": "path", "d": "M 228 160 C 233 167 240 166 240 159 C 240 166 247 167 252 160", "fill": null, "stroke": { "color": "$ink", "width": 3, "cap": "round" } } ] },
-        { "id": "armLLine", "type": "path", "d": "M 194 200 L 172 288", "fill": null, "stroke": { "color": "$ink", "width": 24, "cap": "round", "join": "round" }, "skin": { "bones": ["armLUpper", "armLFore"] } },
-        { "id": "armL", "type": "path", "d": "M 194 200 L 172 288", "fill": null, "stroke": { "color": "$fur", "width": 16, "cap": "round", "join": "round" }, "skin": { "bones": ["armLUpper", "armLFore"] } },
-        { "id": "armLUpper", "type": "bone", "from": [194, 200], "to": [183, 244], "children": [
-          { "id": "armLFore", "type": "bone", "to": [172, 288], "rotation": 16, "children": [ { "id": "pawL", "type": "ellipse", "cx": 172, "cy": 288, "rx": 11, "ry": 11, "fill": "$paw", "stroke": { "color": "$ink", "width": 4 } } ] } ] },
-        { "id": "armRLine", "type": "path", "d": "M 286 200 L 308 288", "fill": null, "stroke": { "color": "$ink", "width": 24, "cap": "round", "join": "round" }, "skin": { "bones": ["armRUpper", "armRFore"] } },
-        { "id": "armR", "type": "path", "d": "M 286 200 L 308 288", "fill": null, "stroke": { "color": "$fur", "width": 16, "cap": "round", "join": "round" }, "skin": { "bones": ["armRUpper", "armRFore"] } },
-        { "id": "armRUpper", "type": "bone", "from": [286, 200], "to": [297, 244], "children": [
-          { "id": "armRFore", "type": "bone", "to": [308, 288], "rotation": -16, "children": [ { "id": "pawR", "type": "ellipse", "cx": 308, "cy": 288, "rx": 11, "ry": 11, "fill": "$paw", "stroke": { "color": "$ink", "width": 4 } } ] } ] } ] },
-    { "id": "footL", "type": "group", "origin": [216, 328], "children": [ { "id": "footLShape", "type": "ellipse", "cx": 216, "cy": 334, "rx": 17, "ry": 9, "fill": "$paw", "stroke": { "color": "$ink", "width": 4 } } ] },
-    { "id": "footR", "type": "group", "origin": [264, 328], "children": [ { "id": "footRShape", "type": "ellipse", "cx": 264, "cy": 334, "rx": 17, "ry": 9, "fill": "$paw", "stroke": { "color": "$ink", "width": 4 } } ] }
+    {
+      "id": "glow",
+      "type": "ellipse",
+      "cx": 240,
+      "cy": 196,
+      "rx": 178,
+      "ry": 170,
+      "fill": {
+        "type": "radial",
+        "cx": 240,
+        "cy": 196,
+        "r": 178,
+        "stops": [
+          {
+            "offset": 0,
+            "color": "$glow"
+          },
+          {
+            "offset": 1,
+            "color": "$ground"
+          }
+        ]
+      }
+    },
+    {
+      "id": "dot",
+      "type": "ellipse",
+      "cx": 88,
+      "cy": 104,
+      "rx": 5.5,
+      "ry": 5.5,
+      "fill": "$accent",
+      "origin": [
+        88,
+        104
+      ]
+    },
+    {
+      "id": "ring",
+      "type": "ellipse",
+      "cx": 402,
+      "cy": 86,
+      "rx": 9,
+      "ry": 9,
+      "fill": null,
+      "stroke": {
+        "color": "$light",
+        "width": 3,
+        "cap": "round",
+        "join": "round"
+      },
+      "origin": [
+        402,
+        86
+      ]
+    },
+    {
+      "id": "star",
+      "type": "path",
+      "d": "M 414 239 Q 414 248 423 248 Q 414 248 414 257 Q 414 248 405 248 Q 414 248 414 239 Z",
+      "fill": "$accentLight",
+      "origin": [
+        414,
+        248
+      ]
+    },
+    {
+      "id": "mote",
+      "type": "ellipse",
+      "cx": 66,
+      "cy": 240,
+      "rx": 3.5,
+      "ry": 3.5,
+      "fill": "$light",
+      "origin": [
+        66,
+        240
+      ]
+    },
+    {
+      "id": "shadow",
+      "type": "ellipse",
+      "cx": 240,
+      "cy": 344,
+      "rx": 108,
+      "ry": 13,
+      "fill": "$shadow",
+      "origin": [
+        240,
+        344
+      ]
+    },
+    {
+      "id": "body",
+      "type": "group",
+      "origin": [
+        240,
+        270
+      ],
+      "note": "everything that leans and bobs: the skinned paths and their bones share this group's coordinates",
+      "children": [
+        {
+          "id": "tailLine",
+          "type": "path",
+          "d": "M 212 289 C 208.6 289.3 198.1 290.7 191.6 290.5 C 185.2 290.4 179.2 289.7 173.3 288.1 C 167.5 286.5 161.8 284.2 156.7 280.9 C 151.7 277.7 146.9 273.6 143 268.8 C 139.2 264.1 136 258.2 133.5 252.3 C 131 246.3 129.1 239.8 128 233.1 C 126.8 226.4 126.8 215.5 126.6 212 A 7 7 0 0 0 112.6 212 C 112.4 215.8 110.8 227.1 111.2 234.9 C 111.6 242.7 112.7 250.9 114.9 258.7 C 117.1 266.5 120.1 274.7 124.6 281.8 C 129 288.9 134.9 295.8 141.5 301.3 C 148 306.7 155.8 311.3 163.7 314.7 C 171.5 318.1 180.3 320.1 188.4 321.5 C 196.4 322.9 208.1 322.7 212 323 A 17 17 0 0 0 212 289 Z",
+          "fill": "$ink",
+          "skin": {
+            "bones": [
+              "tail"
+            ],
+            "falloff": 20
+          }
+        },
+        {
+          "id": "tailFur",
+          "type": "path",
+          "d": "M 212 293 C 208.5 293.2 197.9 294.7 191.2 294.5 C 184.5 294.3 178.1 293.6 172 291.9 C 165.8 290.1 159.7 287.6 154.3 284.1 C 149 280.7 143.9 276.2 139.8 271.1 C 135.7 266 132.4 259.9 129.7 253.6 C 127.1 247.3 125.2 240.5 124 233.5 C 122.8 226.6 122.8 215.6 122.6 212 A 3 3 0 0 0 116.6 212 C 116.4 215.7 114.9 226.9 115.2 234.5 C 115.5 242 116.6 249.9 118.7 257.4 C 120.8 264.9 123.6 272.7 127.8 279.5 C 132 286.3 137.7 292.8 143.9 298.1 C 150.1 303.3 157.5 307.7 165 310.9 C 172.5 314.2 181 316.2 188.8 317.5 C 196.6 318.9 208.1 318.8 212 319 A 13 13 0 0 0 212 293 Z",
+          "fill": {
+            "type": "linear",
+            "x1": 212,
+            "y1": 306,
+            "x2": 119.6,
+            "y2": 212,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$shade"
+              },
+              {
+                "offset": 0.5,
+                "color": "$body"
+              },
+              {
+                "offset": 1,
+                "color": "$body"
+              }
+            ]
+          },
+          "skin": {
+            "bones": [
+              "tail"
+            ],
+            "falloff": 20
+          }
+        },
+        {
+          "id": "tailTip",
+          "type": "path",
+          "d": "M 129.9 254.3 C 128.9 250.8 125.2 240.6 124 233.5 C 122.8 226.5 122.8 215.6 122.6 212 A 3 3 0 0 0 116.6 212 C 116.4 215.7 114.9 227 115.2 234.5 C 115.5 241.9 117.9 253 118.5 256.7 A 5.9 5.9 0 0 0 129.9 254.3 Z",
+          "fill": "$light",
+          "skin": {
+            "bones": [
+              "tail"
+            ],
+            "falloff": 20
+          }
+        },
+        {
+          "id": "tailStripes",
+          "type": "path",
+          "d": "M 190.7 299.7 L 189.3 312.3 M 170.4 296.2 L 166.6 306.6 M 152 287.3 L 146.2 294.9",
+          "fill": null,
+          "stroke": {
+            "color": "$shade",
+            "width": 5,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "tail1",
+              "tail2",
+              "tail3"
+            ],
+            "falloff": 20
+          }
+        },
+        {
+          "id": "tail",
+          "type": "bones",
+          "points": [
+            [
+              212,
+              306
+            ],
+            [
+              190,
+              306
+            ],
+            [
+              168.5,
+              301.4
+            ],
+            [
+              149.1,
+              291.1
+            ],
+            [
+              133.8,
+              275.3
+            ],
+            [
+              124.2,
+              255.5
+            ],
+            [
+              119.6,
+              234
+            ],
+            [
+              119.6,
+              212
+            ]
+          ]
+        },
+        {
+          "id": "legLLine",
+          "type": "path",
+          "d": "M 224 270 L 224 334",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 24,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "legLUpper",
+              "legLLower"
+            ]
+          }
+        },
+        {
+          "id": "legL",
+          "type": "path",
+          "d": "M 224 270 L 224 334",
+          "fill": null,
+          "stroke": {
+            "color": "$shade",
+            "width": 16,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "legLUpper",
+              "legLLower"
+            ]
+          }
+        },
+        {
+          "id": "legLUpper",
+          "type": "bone",
+          "from": [
+            224,
+            270
+          ],
+          "to": [
+            224,
+            302
+          ],
+          "children": [
+            {
+              "id": "legLLower",
+              "type": "bone",
+              "to": [
+                224,
+                334
+              ]
+            }
+          ]
+        },
+        {
+          "id": "legRLine",
+          "type": "path",
+          "d": "M 256 270 L 256 334",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 24,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "legRUpper",
+              "legRLower"
+            ]
+          }
+        },
+        {
+          "id": "legR",
+          "type": "path",
+          "d": "M 256 270 L 256 334",
+          "fill": null,
+          "stroke": {
+            "color": "$shade",
+            "width": 16,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "legRUpper",
+              "legRLower"
+            ]
+          }
+        },
+        {
+          "id": "legRUpper",
+          "type": "bone",
+          "from": [
+            256,
+            270
+          ],
+          "to": [
+            256,
+            302
+          ],
+          "children": [
+            {
+              "id": "legRLower",
+              "type": "bone",
+              "to": [
+                256,
+                334
+              ]
+            }
+          ]
+        },
+        {
+          "id": "torso",
+          "type": "ellipse",
+          "cx": 240,
+          "cy": 226,
+          "rx": 56,
+          "ry": 62,
+          "fill": {
+            "type": "radial",
+            "cx": 220.4,
+            "cy": 198.1,
+            "r": 124,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$light"
+              },
+              {
+                "offset": 0.45,
+                "color": "$body"
+              },
+              {
+                "offset": 1,
+                "color": "$shade"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$ink",
+            "width": 4,
+            "cap": "round",
+            "join": "round"
+          },
+          "origin": [
+            240,
+            288
+          ]
+        },
+        {
+          "id": "belly",
+          "type": "ellipse",
+          "cx": 240,
+          "cy": 240,
+          "rx": 32,
+          "ry": 38,
+          "fill": {
+            "type": "radial",
+            "cx": 228.8,
+            "cy": 222.9,
+            "r": 76,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$ground"
+              },
+              {
+                "offset": 0.45,
+                "color": "$light"
+              },
+              {
+                "offset": 1,
+                "color": "$light"
+              }
+            ]
+          }
+        },
+        {
+          "id": "collar",
+          "type": "path",
+          "d": "M 204 186 C 222 198 258 198 276 186",
+          "fill": null,
+          "stroke": {
+            "color": "$shade",
+            "width": 7,
+            "cap": "round",
+            "join": "round"
+          }
+        },
+        {
+          "id": "tag",
+          "type": "ellipse",
+          "cx": 250,
+          "cy": 199,
+          "rx": 6.5,
+          "ry": 6.5,
+          "fill": {
+            "type": "radial",
+            "cx": 247.7,
+            "cy": 196.1,
+            "r": 13,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$accentLight"
+              },
+              {
+                "offset": 0.45,
+                "color": "$accent"
+              },
+              {
+                "offset": 1,
+                "color": "$accent"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$ink",
+            "width": 2.5,
+            "cap": "round",
+            "join": "round"
+          }
+        },
+        {
+          "id": "head",
+          "type": "group",
+          "origin": [
+            240,
+            180
+          ],
+          "children": [
+            {
+              "id": "earL",
+              "type": "path",
+              "d": "M 192 122 L 184 72 L 230 100 Z",
+              "fill": {
+                "type": "linear",
+                "x1": 240,
+                "y1": 74,
+                "x2": 240,
+                "y2": 124,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "$body"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "$shade"
+                  }
+                ]
+              },
+              "stroke": {
+                "color": "$ink",
+                "width": 4,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "earInnerL",
+              "type": "path",
+              "d": "M 197 112 L 192 86 L 216 101 Z",
+              "fill": "$light"
+            },
+            {
+              "id": "earR",
+              "type": "path",
+              "d": "M 288 122 L 298 76 L 252 100 Z",
+              "fill": {
+                "type": "linear",
+                "x1": 240,
+                "y1": 74,
+                "x2": 240,
+                "y2": 124,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "$body"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "$shade"
+                  }
+                ]
+              },
+              "stroke": {
+                "color": "$ink",
+                "width": 4,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "earInnerR",
+              "type": "path",
+              "d": "M 283 112 L 289 89 L 265 101 Z",
+              "fill": "$light"
+            },
+            {
+              "id": "face",
+              "type": "ellipse",
+              "cx": 240,
+              "cy": 138,
+              "rx": 62,
+              "ry": 50,
+              "fill": {
+                "type": "radial",
+                "cx": 218.3,
+                "cy": 115.5,
+                "r": 124,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "$light"
+                  },
+                  {
+                    "offset": 0.45,
+                    "color": "$body"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "$shade"
+                  }
+                ]
+              },
+              "stroke": {
+                "color": "$ink",
+                "width": 4,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "stripes",
+              "type": "path",
+              "d": "M 228 92 L 230 104 M 240 90 L 240 104 M 252 92 L 250 104",
+              "fill": null,
+              "stroke": {
+                "color": "$shade",
+                "width": 4,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "muzzle",
+              "type": "ellipse",
+              "cx": 240,
+              "cy": 157,
+              "rx": 30,
+              "ry": 20,
+              "fill": {
+                "type": "radial",
+                "cx": 229.5,
+                "cy": 148,
+                "r": 60,
+                "stops": [
+                  {
+                    "offset": 0,
+                    "color": "$ground"
+                  },
+                  {
+                    "offset": 0.45,
+                    "color": "$light"
+                  },
+                  {
+                    "offset": 1,
+                    "color": "$light"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "cheekL",
+              "type": "ellipse",
+              "cx": 198,
+              "cy": 152,
+              "rx": 9,
+              "ry": 6,
+              "fill": "$blush"
+            },
+            {
+              "id": "cheekR",
+              "type": "ellipse",
+              "cx": 282,
+              "cy": 152,
+              "rx": 9,
+              "ry": 6,
+              "fill": "$blush"
+            },
+            {
+              "id": "eyeL",
+              "type": "group",
+              "origin": [
+                216,
+                130
+              ],
+              "children": [
+                {
+                  "id": "eyeWhiteL",
+                  "type": "ellipse",
+                  "cx": 216,
+                  "cy": 130,
+                  "rx": 13,
+                  "ry": 14,
+                  "fill": "$white",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 3,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "pupilL",
+                  "type": "group",
+                  "origin": [
+                    216,
+                    131
+                  ],
+                  "clip": "eyeWhiteL",
+                  "children": [
+                    {
+                      "id": "irisL",
+                      "type": "ellipse",
+                      "cx": 216,
+                      "cy": 131,
+                      "rx": 7.5,
+                      "ry": 8.5,
+                      "fill": "$ink"
+                    },
+                    {
+                      "id": "glintL",
+                      "type": "ellipse",
+                      "cx": 213,
+                      "cy": 127.5,
+                      "rx": 3,
+                      "ry": 3,
+                      "fill": "$white"
+                    },
+                    {
+                      "id": "sparkL",
+                      "type": "ellipse",
+                      "cx": 219,
+                      "cy": 135,
+                      "rx": 1.4,
+                      "ry": 1.4,
+                      "fill": "$white",
+                      "opacity": 0.8
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "eyeR",
+              "type": "group",
+              "origin": [
+                264,
+                130
+              ],
+              "children": [
+                {
+                  "id": "eyeWhiteR",
+                  "type": "ellipse",
+                  "cx": 264,
+                  "cy": 130,
+                  "rx": 13,
+                  "ry": 14,
+                  "fill": "$white",
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 3,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                },
+                {
+                  "id": "pupilR",
+                  "type": "group",
+                  "origin": [
+                    264,
+                    131
+                  ],
+                  "clip": "eyeWhiteR",
+                  "children": [
+                    {
+                      "id": "irisR",
+                      "type": "ellipse",
+                      "cx": 264,
+                      "cy": 131,
+                      "rx": 7.5,
+                      "ry": 8.5,
+                      "fill": "$ink"
+                    },
+                    {
+                      "id": "glintR",
+                      "type": "ellipse",
+                      "cx": 261,
+                      "cy": 127.5,
+                      "rx": 3,
+                      "ry": 3,
+                      "fill": "$white"
+                    },
+                    {
+                      "id": "sparkR",
+                      "type": "ellipse",
+                      "cx": 267,
+                      "cy": 135,
+                      "rx": 1.4,
+                      "ry": 1.4,
+                      "fill": "$white",
+                      "opacity": 0.8
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nose",
+              "type": "path",
+              "d": "M 234 148 L 246 148 L 240 155 Z",
+              "fill": "$ink",
+              "stroke": {
+                "color": "$ink",
+                "width": 2,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "mouth",
+              "type": "path",
+              "d": "M 228 160 C 233 167 240 166 240 159 C 240 166 247 167 252 160",
+              "fill": null,
+              "stroke": {
+                "color": "$ink",
+                "width": 3,
+                "cap": "round",
+                "join": "round"
+              }
+            },
+            {
+              "id": "whiskers",
+              "type": "path",
+              "d": "M 206 158 L 184 154 M 207 164 L 186 168 M 274 158 L 296 154 M 273 164 L 294 168",
+              "fill": null,
+              "stroke": {
+                "color": "$ink",
+                "width": 2,
+                "cap": "round",
+                "join": "round"
+              },
+              "opacity": 0.45
+            },
+            {
+              "id": "shine",
+              "type": "ellipse",
+              "cx": 212,
+              "cy": 106,
+              "rx": 15,
+              "ry": 7,
+              "fill": "$white",
+              "origin": [
+                212,
+                106
+              ],
+              "rotation": -30,
+              "opacity": 0.42
+            }
+          ]
+        },
+        {
+          "id": "armLLine",
+          "type": "path",
+          "d": "M 194 200 L 172 288",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 24,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "armLUpper",
+              "armLFore"
+            ]
+          }
+        },
+        {
+          "id": "armL",
+          "type": "path",
+          "d": "M 194 200 L 172 288",
+          "fill": null,
+          "stroke": {
+            "color": "$body",
+            "width": 16,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "armLUpper",
+              "armLFore"
+            ]
+          }
+        },
+        {
+          "id": "armLShine",
+          "type": "path",
+          "d": "M 186.6 215.6 L 173.4 268.4",
+          "fill": null,
+          "stroke": {
+            "color": "$light",
+            "width": 4,
+            "cap": "round",
+            "join": "round"
+          },
+          "opacity": 0.7,
+          "skin": {
+            "bones": [
+              "armLUpper",
+              "armLFore"
+            ]
+          }
+        },
+        {
+          "id": "armLUpper",
+          "type": "bone",
+          "from": [
+            194,
+            200
+          ],
+          "to": [
+            183,
+            244
+          ],
+          "children": [
+            {
+              "id": "armLFore",
+              "type": "bone",
+              "to": [
+                172,
+                288
+              ],
+              "rotation": 16,
+              "children": [
+                {
+                  "id": "pawL",
+                  "type": "ellipse",
+                  "cx": 172,
+                  "cy": 288,
+                  "rx": 11,
+                  "ry": 11,
+                  "fill": {
+                    "type": "radial",
+                    "cx": 168.2,
+                    "cy": 283.1,
+                    "r": 22,
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "color": "$light"
+                      },
+                      {
+                        "offset": 0.45,
+                        "color": "$body"
+                      },
+                      {
+                        "offset": 1,
+                        "color": "$shade"
+                      }
+                    ]
+                  },
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "armRLine",
+          "type": "path",
+          "d": "M 286 200 L 308 288",
+          "fill": null,
+          "stroke": {
+            "color": "$ink",
+            "width": 24,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "armRUpper",
+              "armRFore"
+            ]
+          }
+        },
+        {
+          "id": "armR",
+          "type": "path",
+          "d": "M 286 200 L 308 288",
+          "fill": null,
+          "stroke": {
+            "color": "$body",
+            "width": 16,
+            "cap": "round",
+            "join": "round"
+          },
+          "skin": {
+            "bones": [
+              "armRUpper",
+              "armRFore"
+            ]
+          }
+        },
+        {
+          "id": "armRShine",
+          "type": "path",
+          "d": "M 287.4 215.6 L 300.6 268.4",
+          "fill": null,
+          "stroke": {
+            "color": "$light",
+            "width": 4,
+            "cap": "round",
+            "join": "round"
+          },
+          "opacity": 0.7,
+          "skin": {
+            "bones": [
+              "armRUpper",
+              "armRFore"
+            ]
+          }
+        },
+        {
+          "id": "armRUpper",
+          "type": "bone",
+          "from": [
+            286,
+            200
+          ],
+          "to": [
+            297,
+            244
+          ],
+          "children": [
+            {
+              "id": "armRFore",
+              "type": "bone",
+              "to": [
+                308,
+                288
+              ],
+              "rotation": -16,
+              "children": [
+                {
+                  "id": "pawR",
+                  "type": "ellipse",
+                  "cx": 308,
+                  "cy": 288,
+                  "rx": 11,
+                  "ry": 11,
+                  "fill": {
+                    "type": "radial",
+                    "cx": 304.2,
+                    "cy": 283.1,
+                    "r": 22,
+                    "stops": [
+                      {
+                        "offset": 0,
+                        "color": "$light"
+                      },
+                      {
+                        "offset": 0.45,
+                        "color": "$body"
+                      },
+                      {
+                        "offset": 1,
+                        "color": "$shade"
+                      }
+                    ]
+                  },
+                  "stroke": {
+                    "color": "$ink",
+                    "width": 4,
+                    "cap": "round",
+                    "join": "round"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footL",
+      "type": "group",
+      "origin": [
+        216,
+        328
+      ],
+      "children": [
+        {
+          "id": "footLShape",
+          "type": "ellipse",
+          "cx": 216,
+          "cy": 334,
+          "rx": 17,
+          "ry": 9,
+          "fill": {
+            "type": "radial",
+            "cx": 210.1,
+            "cy": 330,
+            "r": 34,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$light"
+              },
+              {
+                "offset": 0.45,
+                "color": "$body"
+              },
+              {
+                "offset": 1,
+                "color": "$shade"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$ink",
+            "width": 4,
+            "cap": "round",
+            "join": "round"
+          }
+        }
+      ]
+    },
+    {
+      "id": "footR",
+      "type": "group",
+      "origin": [
+        264,
+        328
+      ],
+      "children": [
+        {
+          "id": "footRShape",
+          "type": "ellipse",
+          "cx": 264,
+          "cy": 334,
+          "rx": 17,
+          "ry": 9,
+          "fill": {
+            "type": "radial",
+            "cx": 258.1,
+            "cy": 330,
+            "r": 34,
+            "stops": [
+              {
+                "offset": 0,
+                "color": "$light"
+              },
+              {
+                "offset": 0.45,
+                "color": "$body"
+              },
+              {
+                "offset": 1,
+                "color": "$shade"
+              }
+            ]
+          },
+          "stroke": {
+            "color": "$ink",
+            "width": 4,
+            "cap": "round",
+            "join": "round"
+          }
+        }
+      ]
+    }
   ],
   "clips": {
-    "idle": { "duration": 4, "loop": "loop",
-      "osc": { "body.y": { "wave": "sine", "amp": 3, "freq": 0.5, "bias": 1 }, "head.rotation": { "wave": "sine", "amp": 2, "freq": 0.25 } },
+    "idle": {
+      "duration": 4,
+      "loop": "loop",
+      "osc": {
+        "body.y": {
+          "wave": "sine",
+          "amp": 3,
+          "freq": 0.5,
+          "bias": 1
+        },
+        "head.rotation": {
+          "wave": "sine",
+          "amp": 2,
+          "freq": 0.25
+        },
+        "dot.y": {
+          "wave": "sine",
+          "amp": 5,
+          "freq": 0.21
+        },
+        "ring.y": {
+          "wave": "sine",
+          "amp": 6,
+          "freq": 0.17,
+          "phase": 0.3
+        },
+        "star.y": {
+          "wave": "sine",
+          "amp": 4,
+          "freq": 0.26,
+          "phase": 0.6
+        },
+        "star.rotation": {
+          "wave": "sine",
+          "amp": 12,
+          "freq": 0.13
+        },
+        "mote.y": {
+          "wave": "sine",
+          "amp": 5,
+          "freq": 0.3,
+          "phase": 0.8
+        }
+      },
       "tracks": {
-        "armLUpper.rotation": [ { "t": 0, "v": 0 }, { "t": 2, "v": 5 }, { "t": 4, "v": 0 } ],
-        "armLFore.rotation":  [ { "t": 0, "v": 16 }, { "t": 2.3, "v": 26 }, { "t": 4, "v": 16 } ],
-        "armRUpper.rotation": [ { "t": 0, "v": 0 }, { "t": 2, "v": -5 }, { "t": 4, "v": 0 } ],
-        "armRFore.rotation":  [ { "t": 0, "v": -16 }, { "t": 2.3, "v": -26 }, { "t": 4, "v": -16 } ] } },
-    "hello": { "duration": 1.8, "loop": "once", "note": "the left arm swings up and the forearm waves twice: plain keys on bone rotations",
+        "torso.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.68,
+            "v": 1.03
+          },
+          {
+            "t": 4,
+            "v": 1
+          }
+        ],
+        "torso.scaleX": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 1.68,
+            "v": 0.985
+          },
+          {
+            "t": 4,
+            "v": 1
+          }
+        ],
+        "armLUpper.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 2,
+            "v": 5
+          },
+          {
+            "t": 4,
+            "v": 0
+          }
+        ],
+        "armLFore.rotation": [
+          {
+            "t": 0,
+            "v": 16
+          },
+          {
+            "t": 2.3,
+            "v": 26
+          },
+          {
+            "t": 4,
+            "v": 16
+          }
+        ],
+        "armRUpper.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 2,
+            "v": -5
+          },
+          {
+            "t": 4,
+            "v": 0
+          }
+        ],
+        "armRFore.rotation": [
+          {
+            "t": 0,
+            "v": -16
+          },
+          {
+            "t": 2.3,
+            "v": -26
+          },
+          {
+            "t": 4,
+            "v": -16
+          }
+        ]
+      }
+    },
+    "hello": {
+      "duration": 1.8,
+      "loop": "once",
+      "note": "the left arm swings up and the forearm waves twice: plain keys on bone rotations",
       "tracks": {
-        "armLUpper.rotation": [ { "t": 0, "v": 0 }, { "t": 0.35, "v": 118, "ease": "outBack" }, { "t": 1.4, "v": 118 }, { "t": 1.8, "v": 0, "ease": "inOutCubic" } ],
-        "armLFore.rotation":  [ { "t": 0, "v": 16 }, { "t": 0.35, "v": 30 }, { "t": 0.6, "v": 80 }, { "t": 0.85, "v": 30 }, { "t": 1.1, "v": 80 }, { "t": 1.4, "v": 30 }, { "t": 1.8, "v": 16, "ease": "inOutCubic" } ] } }
+        "armLUpper.rotation": [
+          {
+            "t": 0,
+            "v": 0
+          },
+          {
+            "t": 0.1,
+            "v": -8,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.42,
+            "v": 118,
+            "ease": "outBack"
+          },
+          {
+            "t": 1.4,
+            "v": 118
+          },
+          {
+            "t": 1.8,
+            "v": 0,
+            "ease": "inOutCubic"
+          }
+        ],
+        "armLFore.rotation": [
+          {
+            "t": 0,
+            "v": 16
+          },
+          {
+            "t": 0.42,
+            "v": 30
+          },
+          {
+            "t": 0.64,
+            "v": 80
+          },
+          {
+            "t": 0.88,
+            "v": 30
+          },
+          {
+            "t": 1.12,
+            "v": 80
+          },
+          {
+            "t": 1.4,
+            "v": 30
+          },
+          {
+            "t": 1.8,
+            "v": 16,
+            "ease": "inOutCubic"
+          }
+        ]
+      }
+    },
+    "blink": {
+      "duration": 0.22,
+      "loop": "once",
+      "tracks": {
+        "eyeL.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.09,
+            "v": 0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outQuad"
+          }
+        ],
+        "eyeR.scaleY": [
+          {
+            "t": 0,
+            "v": 1
+          },
+          {
+            "t": 0.09,
+            "v": 0.08,
+            "ease": "inQuad"
+          },
+          {
+            "t": 0.22,
+            "v": 1,
+            "ease": "outQuad"
+          }
+        ]
+      }
+    }
   },
   "machine": {
-    "inputs": { "hello": { "type": "trigger", "note": "wave the left arm" } },
+    "inputs": {
+      "hello": {
+        "type": "trigger",
+        "note": "wave the left arm"
+      }
+    },
     "layers": [
-      { "name": "life", "initial": "idle", "states": { "idle": { "clip": "idle" } } },
-      { "name": "greet", "initial": "quiet", "states": { "quiet": {}, "wave": { "clip": "hello" } },
-        "transitions": [ { "from": "quiet", "to": "wave", "when": "hello", "duration": 0.12 },
-                         { "from": "wave", "to": "quiet", "onDone": true, "duration": 0.2 } ] },
-      { "name": "reach", "initial": "rest", "states": { "rest": {}, "out": {} },
-        "transitions": [ { "from": "rest", "to": "out", "when": "pointer.inside", "duration": 0.35 },
-                         { "from": "out", "to": "rest", "when": "!pointer.inside", "duration": 0.6 } ] }
+      {
+        "name": "life",
+        "initial": "idle",
+        "states": {
+          "idle": {
+            "clip": "idle"
+          }
+        }
+      },
+      {
+        "name": "eyes",
+        "initial": "open",
+        "states": {
+          "open": {},
+          "blink": {
+            "clip": "blink"
+          }
+        },
+        "transitions": [
+          {
+            "from": "open",
+            "to": "blink",
+            "after": [
+              2.4,
+              5.2
+            ],
+            "duration": 0
+          },
+          {
+            "from": "blink",
+            "to": "open",
+            "onDone": true,
+            "duration": 0
+          }
+        ]
+      },
+      {
+        "name": "greet",
+        "initial": "quiet",
+        "states": {
+          "quiet": {},
+          "wave": {
+            "clip": "hello"
+          }
+        },
+        "transitions": [
+          {
+            "from": "quiet",
+            "to": "wave",
+            "when": "hello",
+            "duration": 0.12
+          },
+          {
+            "from": "wave",
+            "to": "quiet",
+            "onDone": true,
+            "duration": 0.2
+          }
+        ]
+      },
+      {
+        "name": "reach",
+        "initial": "rest",
+        "states": {
+          "rest": {},
+          "out": {}
+        },
+        "transitions": [
+          {
+            "from": "rest",
+            "to": "out",
+            "when": "pointer.inside",
+            "duration": 0.35
+          },
+          {
+            "from": "out",
+            "to": "rest",
+            "when": "!pointer.inside",
+            "duration": 0.6
+          }
+        ]
+      }
     ],
-    "listeners": [ { "on": "click", "do": [ { "fire": "hello" } ] } ]
+    "listeners": [
+      {
+        "on": "pointerdown",
+        "do": [
+          {
+            "fire": "hello"
+          }
+        ]
+      }
+    ]
   },
   "bindings": [
-    { "target": "body.rotation", "expr": "pointer.present ? clamp((pointer.x - 240) / 240, -1, 1) * 6 : 0", "mode": "add", "spring": { "smooth": 0.22 }, "note": "lean toward the pointer; the tail's follow turns this into a whip" },
-    { "target": "pupilL.x", "expr": "lookX(\"pupilL\", 4, 160)", "mode": "add", "spring": { "smooth": 0.07 } },
-    { "target": "pupilL.y", "expr": "lookY(\"pupilL\", 4, 160)", "mode": "add", "spring": { "smooth": 0.07 } },
-    { "target": "pupilR.x", "expr": "lookX(\"pupilR\", 4, 160)", "mode": "add", "spring": { "smooth": 0.07 } },
-    { "target": "pupilR.y", "expr": "lookY(\"pupilR\", 4, 160)", "mode": "add", "spring": { "smooth": 0.07 } }
+    {
+      "target": "body.rotation",
+      "expr": "pointer.present ? clamp((pointer.x - 240) / 240, -1, 1) * 6 : 0",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.3
+      },
+      "note": "lean toward the pointer; the tail's follow turns this into a whip"
+    },
+    {
+      "target": "shadow.scaleX",
+      "expr": "clamp(1 - prop(\"body.y\") / 110, 0.5, 1.1)",
+      "mode": "mul",
+      "note": "the ground shadow tightens as the body rises"
+    },
+    {
+      "target": "pupilL.x",
+      "expr": "lookX(\"pupilL\", 4, 160)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "target": "pupilL.y",
+      "expr": "lookY(\"pupilL\", 4, 160)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "target": "pupilR.x",
+      "expr": "lookX(\"pupilR\", 4, 160)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.06
+      }
+    },
+    {
+      "target": "pupilR.y",
+      "expr": "lookY(\"pupilR\", 4, 160)",
+      "mode": "add",
+      "spring": {
+        "smooth": 0.06
+      }
+    }
   ],
   "constraints": [
-    { "type": "ik", "bones": ["legLUpper", "legLLower"], "target": "footL", "bend": -1, "note": "feet stay planted while the body bobs and leans" },
-    { "type": "ik", "bones": ["legRUpper", "legRLower"], "target": "footR", "bend": 1 },
-    { "type": "ik", "bones": ["armRUpper", "armRFore"], "bend": -1, "soften": 10,
-      "target": { "x": "max(pointer.x, 320)", "y": "pointer.y" }, "spring": { "smooth": 0.09 },
+    {
+      "type": "ik",
+      "bones": [
+        "legLUpper",
+        "legLLower"
+      ],
+      "target": "footL",
+      "bend": -1,
+      "note": "feet stay planted while the body bobs and leans"
+    },
+    {
+      "type": "ik",
+      "bones": [
+        "legRUpper",
+        "legRLower"
+      ],
+      "target": "footR",
+      "bend": 1
+    },
+    {
+      "type": "ik",
+      "bones": [
+        "armRUpper",
+        "armRFore"
+      ],
+      "bend": -1,
+      "soften": 10,
+      "target": {
+        "x": "max(pointer.x, 320)",
+        "y": "pointer.y"
+      },
+      "spring": {
+        "smooth": 0.09
+      },
       "mix": "mix(\"reach\", \"out\") * smoothstep(1.2, 2.4, prop(\"body.rotation\"))",
-      "note": "the right paw reaches for a pointer on its side. The mix reads the lean, which already follows the pointer through a spring, so the paw fades in and out; the target never crosses the shoulder, where an arm would flip" },
-    { "type": "ik", "bones": ["armLUpper", "armLFore"], "bend": 1, "soften": 10,
-      "target": { "x": "min(pointer.x, 160)", "y": "pointer.y" }, "spring": { "smooth": 0.09 },
+      "note": "the right paw reaches for a pointer on its side. The mix reads the lean, which already follows the pointer through a spring, so the paw fades in and out; the target never crosses the shoulder, where an arm would flip"
+    },
+    {
+      "type": "ik",
+      "bones": [
+        "armLUpper",
+        "armLFore"
+      ],
+      "bend": 1,
+      "soften": 10,
+      "target": {
+        "x": "min(pointer.x, 160)",
+        "y": "pointer.y"
+      },
+      "spring": {
+        "smooth": 0.09
+      },
       "mix": "mix(\"reach\", \"out\") * smoothstep(1.2, 2.4, -prop(\"body.rotation\")) * (1 - mix(\"greet\", \"wave\"))",
-      "note": "the left paw takes the other side, and lets go while it waves" },
-    { "type": "wave", "bones": ["tail"], "amp": [1, 7], "freq": 0.6, "note": "an idle sway that grows toward the tip" },
-    { "type": "follow", "bones": ["tail"], "spring": { "smooth": 0.07 }, "note": "the tail trails the body" }
+      "note": "the left paw takes the other side, and lets go while it waves"
+    },
+    {
+      "type": "wave",
+      "bones": [
+        "tail"
+      ],
+      "amp": [
+        1,
+        7
+      ],
+      "freq": 0.6,
+      "note": "an idle sway that grows toward the tip"
+    },
+    {
+      "type": "follow",
+      "bones": [
+        "tail"
+      ],
+      "spring": {
+        "smooth": 0.07
+      },
+      "note": "the tail trails the body"
+    }
   ]
 }

@@ -1,5 +1,5 @@
 /**
- * Every `wisp …` command in a fenced block of skills/wisp/SKILL.md and AGENTS.md is true:
+ * Every `wisp …` command in a fenced block of skills/wisp/SKILL.md, RIGGING.md and AGENTS.md is true:
  *
  * - a concrete command runs against a scratch copy of examples/ (and the test font) and must
  *   exit 0 — or the code its trailing comment declares, e.g. `# exit 1`;
@@ -18,7 +18,7 @@ import { BOOL_FLAGS, COMMANDS, VALUE_FLAGS } from "../../src/cli/main.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const BIN = join(ROOT, "bin", "wisp.mjs");
-const DOCS = ["skills/wisp/SKILL.md", "AGENTS.md"];
+const DOCS = ["skills/wisp/SKILL.md", "skills/wisp/RIGGING.md", "AGENTS.md"];
 const PREFIX = /^(?:\$\s+)?(?:\.\/bin\/wisp\.mjs|npx wisp|pnpm -s wisp|pnpm wisp|wisp)\s+/;
 const LONG_RUNNING = new Set(["dev", "mcp"]);
 

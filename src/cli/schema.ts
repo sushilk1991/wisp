@@ -440,7 +440,7 @@ export const LINTS: CodeMeta[] = [
   { code: "L218", meaning: "blend on a group or an instance has no effect; put blend on the shapes inside" },
   { code: "L219", meaning: "(bones) a listed bone moves no point of its skin, or a point of a skinned path is far from every listed bone" },
   { code: "L220", meaning: "(bones) an ik over two bones drawn in line with no `bend`: say which way the joint bends" },
-  { code: "L221", meaning: "(bones) an ik target reads the pointer with no spring, or is a shape with no `origin`" },
+  { code: "L221", meaning: "(bones) an ik target reads the pointer with no spring, or is a shape whose `origin` is left at (0, 0), away from its centre" },
   { code: "L222", meaning: "(bones) something animates the transform of a skinned path; its bones place its points" },
   { code: "L223", meaning: "(bones) a closed skinned path whose fold will show: evenodd, or an outline bent by an ik or keyed past 100 degrees" },
   { code: "L224", meaning: "(bones) keys on the rotation of a bone that an ik with a constant mix of 1 always overwrites" },
