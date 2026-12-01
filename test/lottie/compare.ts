@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createCanvas, loadImage, type Canvas } from "@napi-rs/canvas";
 import { chromium, type Browser } from "@playwright/test";
+import { importLottie } from "../../src/cli/import-lottie.ts";
 import { renderToCanvas } from "../../src/cli/raster.ts";
 import { createInstance, parse } from "../../src/core/index.ts";
 import type { Diagnostic, WispDoc } from "../../src/core/types.ts";
@@ -25,7 +26,7 @@ const pairTile = 70;
 const tile = 180, gap = 10, rowHeight = tile + 23;
 
 type Source = { w: number; h: number; fr: number; ip: number; op: number; layers: { ip?: number; op?: number }[] };
-type Frame = { frame: number; seconds: number; foregroundMean: number; affectedPixels: number; canvasMean: number; foreground: number; referenceForeground: number; linearized?: number; frozenParents?: number };
+type Frame = { frame: number; seconds: number; foregroundMean: number; affectedPixels: number; canvasMean: number; foreground: number; referenceForeground: number; linearized?: number; frozenParents?: number; roundedColors?: number };
 type Result = { id: string; oracle: "light" | "svg"; imported: boolean; supported: boolean; within: boolean; reason: string; warnings: Finding[]; diagnostics: Diagnostic[]; frames: Frame[]; sheet?: string; worst?: Frame; referenceRepeat?: boolean };
 
 function renderAt(document: WispDoc, seconds: number, scale: number): Canvas {
@@ -72,6 +73,33 @@ const primaryLoss = (warnings: Finding[]) => {
     findings.find(({ code, category }) => category === "dropped" && code !== "LOTTIE_MATTE_SOURCE") ?? findings[0];
 };
 
+/** Exercise round-to-nearest RGB instead of the importer's floor rule for Two Hearts. */
+function roundStaticColors(source: Source): WispDoc {
+  const rounded = structuredClone(source);
+  let changed = 0;
+  const visit = (raw: unknown): void => {
+    if (!raw || typeof raw !== "object") return;
+    if (!Array.isArray(raw)) {
+      const { ty, c } = raw as { ty?: string; c?: { a: number; k: number[] } };
+      if (ty === "fl" || ty === "st") {
+        if (c?.a !== 0 || !Array.isArray(c.k) || !c.k.slice(0, 3).every((v) => Number.isFinite(v) && v >= 0 && v <= 1)) {
+          throw new Error("Two Hearts color fault requires static normalized RGB");
+        }
+        for (let i = 0; i < 3; i++) {
+          const byte = c.k[i] * 255;
+          if (Math.round(byte) !== Math.floor(byte)) changed++;
+          c.k[i] = Math.round(byte) / 255;
+        }
+      }
+    }
+    for (const child of Object.values(raw)) visit(child);
+  };
+  visit(rounded);
+  const { doc } = importLottie(JSON.stringify(rounded));
+  if (!changed || !doc) throw new Error("Two Hearts color fault did not produce a rounded import");
+  return doc;
+}
+
 async function measure(browser: Browser, fixture: Fixture & { local?: string }): Promise<Result> {
   const target = join(output, fixture.id);
   mkdirSync(target, { recursive: true });
@@ -113,6 +141,7 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
     const tracks = controls.frozenParents.clips?.playback.tracks ?? {};
     for (const target of Object.keys(tracks)) if (target.includes("_parent_") && target.endsWith(".rotation")) delete tracks[target];
   }
+  const roundedColors = fixture.id === "noto-two-hearts" ? roundStaticColors(source) : undefined;
   const longest = Math.max(source.w, source.h);
   const scale = Math.min(4, Math.max(1, 160 / longest), 512 / longest);
   const w = Math.max(1, Math.round(source.w * scale)), h = Math.max(1, Math.round(source.h * scale));
@@ -178,13 +207,17 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
         const probes = [["layer", 30, 20], ["group", 20, 50], ["precomp", 30, 80], ["single", 66, 20]] as const;
         const pixel = (ctx: typeof actualCtx, x: number, y: number) => Array.from(ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data);
         const samples = probes.map(([scope, x, y]) => ({ scope, point: [x, y], reference: pixel(refCtx, x, y), wisp: pixel(actualCtx, x, y) }));
+        if (samples.some(({ scope, reference, wisp }) => reference.join() !== "0,0,255,128" ||
+            (scope === "single" ? wisp.join() !== "0,0,255,127" : wisp.join() !== "85,0,170,191"))) {
+          throw new Error(`opacity fixture no longer reproduces the isolated composite: ${JSON.stringify(samples)}`);
+        }
         writeFileSync(join(target, "pixels.json"), JSON.stringify(samples, null, 2) + "\n");
         console.log(JSON.stringify({ opacityPixels: samples }));
       }
       const controlError = (doc: WispDoc) => compare(referencePixels, renderAt(doc, seconds, scale).getContext("2d").getImageData(0, 0, w, h).data).foregroundMean;
       result.frames.push({ frame, seconds, ...metrics, ...(controls && {
         linearized: controlError(controls.linearized), frozenParents: controlError(controls.frozenParents),
-      }) });
+      }), ...(roundedColors && { roundedColors: controlError(roundedColors) }) });
       diff.getContext("2d").putImageData(heatmap, 0, 0);
       const y = 52 + index * rowHeight;
       const fit = Math.min(tile / w, tile / h);

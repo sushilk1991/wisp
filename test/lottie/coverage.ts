@@ -12,7 +12,7 @@ export type CorpusResult = {
   reason: string;
   warnings: Finding[];
   referenceRepeat?: boolean;
-  frames: { foregroundMean: number; affectedPixels: number; referenceForeground: number; linearized?: number; frozenParents?: number }[];
+  frames: { foregroundMean: number; affectedPixels: number; referenceForeground: number; linearized?: number; frozenParents?: number; roundedColors?: number }[];
 };
 
 export const visualFindings = (warnings: Finding[]) => warnings.filter(({ code, category }) =>

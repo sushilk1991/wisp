@@ -95,25 +95,20 @@ short continuous samples of the imported spatial curves. Its continuity check pa
 Measured 2 December 2026 on Linux with Chromium 159.0.8154.6. All **47/47** sources imported and
 validated. **37/47** are within their calibrated fidelity budgets, including 28 with no reported
 visual loss and nine with reported approximations or omissions. Ten known misses retain specific
-report entries and per-file regression ceilings. All 453 probes were measured.
+report entries. All 453 probes were measured.
 
-| Cohort | Files | Observed maxima, mean / affected | CI limit, mean / affected |
-| --- | ---: | ---: | ---: |
-| Supported vector | 25 | 0.442% / 0.926% | 0.55% / 1.40% |
-| Supported gradient | 3 | 0.791% / 0.000% | 0.95% / 1.00% |
-| Reported, small drift | 7 | 0.462% / 2.597% | 0.60% / 3.30% |
-| Reported, orientation or production composition | 2 | 2.455% / 8.175% | 3.05% / 10.25% |
-| Reported misses | 10 | Per file | Per file |
+Each of 46 corpus files has a ceiling for both metrics. The [baseline](../test/lottie/baseline.json)
+adds the larger of 10% of the observed maximum or an absolute allowance of 0.07 percentage points
+for foreground mean and 0.22 points for affected pixels. It rounds up to 0.001 points and caps
+values at 100%. The absolute allowances leave room for edge and single-byte rasterizer differences
+on near-zero cases. The image fixture instead asserts the exact source-located `LOTTIE_IMAGE`
+diagnostic. Its pixel difference is still measured and shown.
 
-The ordinary-vector and gradient mean limits leave 24% and 20% margin over their measured maxima.
-The vector affected-pixel limit leaves 0.47 percentage points for edge rasterization. The gradient
-affected limit leaves a 1-point allowance from zero. The two passing reported cohorts leave roughly
-24–30% above their measured mean and affected maxima. For each known miss, the gate uses its measured
-worst values plus 5% relative margin and 0.25 percentage points, rounded up to a tenth and capped at
-100%. The [committed gate](../test/lottie/gate.ts) and [baseline](../test/lottie/baseline.json) also
-compare the reported code, category, pointer and layer per file. A new finding or a degraded image
-can therefore fail CI independently. Deliberately linearized timing and frozen parents measured
-24.42% and 5.34% mean on Two Hearts and both failed its 0.55% budget.
+The [gate](../test/lottie/gate.ts) compares reported code, category, pointer and layer for all 47
+files. Two Hearts measured 0.154% foreground mean against its 0.224% ceiling. All three controls
+were rejected: linearized timing at 24.416%, frozen parents at 5.339%, and rounding static RGB to the
+nearest byte instead of flooring at 0.535%. The rounding control was inside the old 0.55% cohort
+limit.
 
 | Known miss | Worst foreground mean | Main reported losses |
 | --- | ---: | --- |
@@ -135,6 +130,8 @@ pnpm exec playwright install chromium
 pnpm exec tsx test/lottie/cache.ts
 pnpm exec tsx test/lottie/compare.ts out/lottie-corpus/review
 pnpm exec tsx test/lottie/gate.ts out/lottie-corpus/review/summary.json
+pnpm exec tsx test/lottie/compare.ts out/lottie-corpus/authored painted-parent fractional-clock sampled-polystar group-opacity
+pnpm exec tsx test/lottie/gate.ts --authored out/lottie-corpus/authored/summary.json
 ```
 
 The reference is checksum-pinned lottie-web 5.13.0 in headless Chromium. It uses the light SVG build
