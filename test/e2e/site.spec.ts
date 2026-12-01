@@ -796,7 +796,7 @@ test("phone sizes next to Rive: worded from the numbers either way, with the req
   // The published page: the download figures and every required note, no installed-size headline.
   await page.goto("./");
   const slot = page.locator("#compare .native-sizes");
-  await expect(slot.locator(".native-fig")).toHaveText(["0.9 MB vs 2.3 MB", "1.1 MB vs 3.3 MB"]);
+  await expect(slot.locator(".native-fig")).toHaveText(["1.0 MB vs 2.3 MB", "1.1 MB vs 3.3 MB"]);
   await expect(slot).toContainText("About 40 percent of what Rive adds");
   await expect(slot).toContainText("About a third of what Rive adds");
   const note = page.locator("#compare .native-note");

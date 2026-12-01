@@ -1,6 +1,6 @@
 # What was verified, and how to check it yourself
 
-Numbers in the README come from here. Everything on this page was measured on 30 November 2026.
+Numbers in the README come from here. Everything on this page was measured on 30 November 2026, or on 1 December 2026 where it says so.
 Where a result was only checked by a unit test, or not checked at all, it says so.
 
 ## Engines
@@ -75,20 +75,20 @@ location, text and hint. A test now holds every message template in place
 
 ## Native app size
 
-What a runtime adds to an otherwise empty phone app, measured on 30 November 2026 for Wisp and for Rive
-with one method. Each row is the app with one runtime view on screen minus the same app without it. No app
+What a runtime adds to an otherwise empty phone app, measured with one method on 1 December 2026 for
+Wisp and 30 November 2026 for Rive. Each row is the app with one runtime view on screen minus the same app without it. No app
 contains an animation file.
 
 | Platform | Runtime | Added to download | Added installed |
 | --- | --- | ---: | ---: |
-| Android, arm64-v8a | Wisp at 5eac9f9 | 1,069,361 B (1.07 MB) | 2,383,567 B (2.38 MB) |
+| Android, arm64-v8a | Wisp at f0f43a5 | 1,137,604 B (1.14 MB) | 2,545,863 B (2.55 MB) |
 | Android, arm64-v8a | `rive-android` 11.17.0 | 3,260,700 B (3.26 MB) | 8,591,876 B (8.59 MB) |
-| iOS, arm64 | Wisp at 5eac9f9 | 924,784 B (0.92 MB) | 2,014,472 B (2.01 MB) |
+| iOS, arm64 | Wisp at f0f43a5 | 992,172 B (0.99 MB) | 2,169,144 B (2.17 MB) |
 | iOS, arm64 | `RiveRuntime` 6.31.0 | 2,341,258 B (2.34 MB) | 5,790,657 B (5.79 MB) |
 
 - Android: release APKs, R8 and resource shrinking on, one ABI. Download is the `apkanalyzer apk
   download-size` estimate; installed is the sum of the APK entries' uncompressed sizes. Wisp's native
-  library is 1,977,272 B and it brings a 157,720 B JNA dispatch library; Rive's is 6,368,360 B plus a
+  library is 2,139,568 B and it brings a 157,720 B JNA dispatch library; Rive's is 6,368,360 B plus a
   1,292,904 B shared C++ standard library.
 - iOS: unsigned Release archives built with `CODE_SIGNING_ALLOWED=NO`. Download is the size of the `.app`
   zipped at the highest level, an estimate; installed is the `.app`'s file bytes. Apple's App Thinning
@@ -98,7 +98,7 @@ contains an animation file.
   7.03 MB for Android arm64, on a [page](https://rive.app/docs/runtimes/runtime-sizes) dated January 2026.
   Its Android figures exclude the scripting engine, which the current package includes. Our Rive figures
   are larger than those, so the ratios quoted in the README would be smaller against Rive's own numbers:
-  Wisp's download cost is 45 percent of Rive's published Android figure and 55 percent of its iOS one.
+  Wisp's download cost is 47 percent of Rive's published Android figure and 59 percent of its iOS one.
 - Rive's runtime includes text shaping, audio, layout, scripting and a GPU renderer. Wisp's does not.
 - Not tested: a physical phone, App Store or Play Store delivery, other ABIs.
 
