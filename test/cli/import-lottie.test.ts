@@ -273,3 +273,132 @@ describe("bounded import sampling", () => {
     }
   });
 });
+
+describe("composition, clipping and markers", () => {
+  const key = (t: number, x: number) => ({ t, s: [x, 0] });
+  const motion = { p: { a: 1, k: [key(0, 0), key(60, 60)] } };
+  const placed = (ind: number, refId: string, data = {}) => ({ ind, ty: 0, nm: `Placement ${ind}`, refId, w: 36, h: 28, ...data });
+  const sprite = layer(1, "Travel", [rect(), fill([1, 0, 0])], { ks: motion, ip: 5, op: 55 });
+  const makePlayer = (doc: NonNullable<ReturnType<typeof importLottie>["doc"]>, seconds: number) => {
+    const player = createInstance(doc);
+    while (seconds > 0.25) { player.advance(0.25); seconds -= 0.25; }
+    player.advance(seconds);
+    return player;
+  };
+
+  it("uses a fresh local clock per nested placement and its own rectangular viewport", () => {
+    const assets = [{ id: "nested", layers: [placed(1, "sprite", { ip: 4, st: 4 })] }, { id: "sprite", layers: [sprite] }];
+    const { doc, warnings } = converted(composition([placed(1, "nested", { ip: 10, st: 10, sr: 2, ks: { p: prop([10, 5]) } }), placed(2, "sprite")], { assets }));
+    expect(warnings).toEqual([]);
+    const ops = makePlayer(doc, 28 / 60).displayList().ops;
+    const paths = ops.filter((op) => op.op === "path");
+    expect(paths.map((op) => op.transform[4])).toEqual([28, 15]);
+    const clips = ops.filter((op) => op.op === "clip");
+    expect(clips.length).toBe(3);
+    expect(clips.at(-1)?.transform.slice(4)).toEqual([10, 5]);
+    expect(makePlayer(doc, 18.999 / 60).displayList().ops.filter((op) => op.op === "path")).toHaveLength(1);
+  });
+
+  it("maps an affine remap across its placement and reports a nonlinear fallback", () => {
+    const assets = [{ id: "sprite", layers: [sprite] }];
+    const tm = { a: 1, k: [{ t: 10, s: [0] }, { t: 60, s: [1] }] };
+    const { doc } = converted(composition([placed(1, "sprite", { ip: 10, st: 9, sr: 0.5, tm })], { assets }));
+    expect(makePlayer(doc, 35 / 60).value("Travel.x")).toBeCloseTo(30, 8);
+    const curved = { a: 1, k: [{ t: 10, s: [0], o: { x: 0.4, y: 0 }, i: { x: 0.6, y: 1 } }, { t: 60, s: [1] }] };
+    expect(converted(composition([placed(1, "sprite", { ip: 10, tm: curved })], { assets })).warnings)
+      .toMatchObject([{ code: "LOTTIE_TIME_REMAP", path: "/layers/0/tm", layer: "Placement 1" }]);
+  });
+
+  it("rejects missing and cyclic asset links without emitting a document", () => {
+    for (const assets of [[], [{ id: "loop", layers: [placed(1, "loop")] }]]) {
+      expect(importLottie(composition([placed(1, "loop")], { assets }))).toMatchObject({ diagnostics: [{ code: "LOTTIE_INPUT", message: expect.stringContaining("missing or cyclic") }] });
+    }
+  });
+
+  it("clips to an opaque animated mask in layer space, and reports additive union", () => {
+    const contour = (x: number) => ({ c: true, i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]], v: [[x, 2], [24, 2], [24, 28]] });
+    const mask = { mode: "a", inv: false, pt: { a: 1, k: [{ t: 0, s: [contour(2)] }, { t: 60, s: [contour(8)] }] }, o: prop(100), x: prop(0) };
+    const shapes = [rect(), fill([1, 0, 0])];
+    const { doc, warnings } = converted(composition([layer(1, "Masked", shapes, { ks: { p: prop([10, 4]) }, masksProperties: [mask] })]));
+    expect(warnings).toEqual([]);
+    const player = makePlayer(doc, 0.5);
+    const clip = player.displayList().ops.find((op) => op.op === "clip");
+    expect(clip?.transform.slice(4)).toEqual([10, 4]);
+    expect(clip?.segs[0]).toEqual(["M", 5, 2]);
+    const loss = converted(composition([layer(1, "Masked", shapes, { masksProperties: [mask, mask] })])).warnings;
+    expect(loss.map(({ code, path, layer }) => ({ code, path, layer }))).toEqual([0, 1].map((i) => ({ code: "LOTTIE_MASK", path: `/layers/0/masksProperties/${i}`, layer: "Masked" })));
+  });
+
+  it("uses a single opaque alpha silhouette as world-space clip geometry", () => {
+    const source = layer(1, "Silhouette", [rect(), fill([1, 0, 0])], { td: 1, ks: { p: prop([12, 8]) } });
+    const target = layer(2, "Target", [rect(), fill([0, 0, 1])], { tt: 1, tp: 1, ks: { p: prop([10, 5]) } });
+    const { doc, warnings } = converted(composition([source, target]));
+    expect(warnings).toEqual([]);
+    const ops = makePlayer(doc, 0.5).displayList().ops;
+    expect(ops.filter((op) => op.op === "path")).toHaveLength(1);
+    expect(ops.find((op) => op.op === "clip")?.transform.slice(4)).toEqual([12, 8]);
+    expect(converted(composition([source, { ...target, tt: 2 }])).warnings).toMatchObject([
+      { code: "LOTTIE_MATTE", path: "/layers/1/tt", layer: "Target" },
+      { code: "LOTTIE_MATTE_SOURCE", path: "/layers/0", layer: "Silhouette" },
+    ]);
+  });
+
+  it("slices markers through eased segments, disambiguates names and emits point events", () => {
+    const p = { a: 1, k: [{ ...key(0, 0), o: { x: 0.25, y: 0 }, i: { x: 0.75, y: 1 } }, key(60, 60)] };
+    const { doc, warnings } = converted(composition([layer(1, "Travel", [rect(), fill([1, 0, 0])], { ks: { p } })], { markers: [
+      { cm: "half run", tm: 12, dr: 30 }, { cm: '{"name":"half run"}', tm: 16, dr: 12 }, { cm: "beat", tm: 9, dr: 0 },
+    ] }));
+    expect(Object.keys(doc.clips!)).toEqual(["playback", "marker_half_run", "marker_half_run_2"]);
+    expect(doc.clips!.marker_half_run.duration).toBeCloseTo(0.5, 12);
+    expect(doc.clips!.playback.events).toEqual([{ t: 0.15, name: "marker_beat" }]);
+    expect(warnings).toMatchObject([{ code: "LOTTIE_MARKER", path: "/markers/2" }]);
+    const marker = createInstance(doc);
+    marker.forceState("main", "marker_half_run");
+    marker.advance(0);
+    expect(marker.value("Travel.x")).toBeCloseTo(Number(makePlayer(doc, 0.2).value("Travel.x")), 6);
+    marker.advance(0.22);
+    expect(marker.value("Travel.x")).toBeCloseTo(Number(makePlayer(doc, 0.42).value("Travel.x")), 4);
+  });
+});
+
+describe("dotLottie archives", () => {
+  const fixture = (version: number) => readFileSync(new URL(`../lottie/fixtures/dotlottie-v${version}.lottie`, import.meta.url));
+  it.each([1, 2])("imports v%i defaults and permits explicit animation selection", async (version) => {
+    const dir = mkdtempSync(join(tmpdir(), "wisp-dotlottie-"));
+    const input = join(dir, "fixture.lottie"), output = join(dir, "out.wisp.json");
+    try {
+      writeFileSync(input, fixture(version));
+      const lines: string[] = [];
+      const call = (...extra: string[]) => run(["import", "lottie", input, "-o", output, "--json", ...extra], (line) => lines.push(line));
+      expect(await call()).toBe(0);
+      const raw = readFileSync(new URL("../lottie/fixtures/fractional-clock.json", import.meta.url), "utf8");
+      expect(JSON.parse(readFileSync(output, "utf8"))).toEqual(JSON.parse(JSON.stringify(importLottie(raw).doc)));
+      expect(JSON.parse(lines[0])).toMatchObject({ animationId: "clock", warnings: [expect.objectContaining({ code: "LOTTIE_PACKAGE_ANIMATION" }), ...(version === 2 ? [expect.objectContaining({ code: "LOTTIE_PACKAGE_METADATA" })] : [])] });
+      expect(await call("--animation", "fallback")).toBe(0);
+      expect(JSON.parse(readFileSync(output, "utf8")).artboard.width).toBe(32);
+      expect(await call("--animation", "missing")).toBe(1);
+      expect(JSON.parse(readFileSync(output, "utf8")).artboard.width).toBe(32);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("rejects truncated archives, traversal paths, inconsistent metadata and size overruns", async () => {
+    const { unpackLottie } = await import("../../src/cli/lottie/dotlottie.ts");
+    const zip = fixture(2);
+    const end = zip.length - 22;
+    const directory = zip.readUInt32LE(end + 16);
+    const traverse = Buffer.from(zip);
+    traverse[30] = 47;
+    traverse[directory + 46] = 47;
+    const corrupt = Buffer.from(zip);
+    corrupt[directory + 16] ^= 1;
+    const oversized = Buffer.from(zip);
+    oversized.writeUInt32LE(128 * 1024 * 1024, directory + 24);
+    for (const [bad, reason] of [[zip.subarray(0, end), "end-of-directory"], [traverse, "unsafe or duplicate"], [corrupt, "metadata disagree"], [oversized, "expanded budget"]] as const) {
+      expect(() => unpackLottie(bad)).toThrow(reason);
+    }
+    const badCrc = Buffer.from(zip);
+    badCrc[directory + 16] ^= 1;
+    badCrc[14] ^= 1;
+    expect(() => unpackLottie(badCrc)).toThrow("checksum mismatch");
+  });
+});

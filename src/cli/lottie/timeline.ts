@@ -95,24 +95,33 @@ export function sample<T>(curve: Curve<T>, frame: number, mix: Mix<T>): T {
 }
 
 export class Timeline {
-  readonly tracks = nullDict<Keyframe[]>();
-  private totalKeys = 0;
-  constructor(readonly ip: number, readonly op: number, readonly fr: number, readonly ctx: ImportContext) {}
+  constructor(readonly ip: number, readonly op: number, readonly fr: number, readonly ctx: ImportContext,
+    private readonly start = 0, private readonly end = (op - ip) / fr, private readonly sink = { tracks: nullDict<Keyframe[]>(), totalKeys: 0 }) {}
 
-  seconds(frame: number): number { return (frame - this.ip) / this.fr; }
+  get tracks(): Record<string, Keyframe[]> { return this.sink.tracks; }
+
+  seconds(frame: number): number {
+    if (frame === this.op && this.ip !== this.op) return this.end;
+    return this.start + (frame - this.ip) / this.fr;
+  }
+
+  child(inPoint: number, outPoint: number, firstFrame: number, rate: number): Timeline {
+    return new Timeline(firstFrame, firstFrame + (outPoint - inPoint) * rate, rate ? this.fr * rate : this.fr,
+      this.ctx, this.seconds(inPoint), this.seconds(outPoint), this.sink);
+  }
 
   put(id: string, field: string, keys: Keyframe[], site: Site): void {
     if (keys.length < 2 || keys.every((key) => key.v === keys[0].v)) return;
-    this.totalKeys += keys.length;
-    if (keys.length > MAX_KEYFRAMES_PER_TRACK || this.totalKeys > 100_000) invalid(site, "expanded animation exceeds the import keyframe budget");
+    this.sink.totalKeys += keys.length;
+    if (keys.length > MAX_KEYFRAMES_PER_TRACK || this.sink.totalKeys > 100_000) invalid(site, "expanded animation exceeds the import keyframe budget");
     this.tracks[`${id}.${field}`] = keys;
   }
 
   add<T, V extends Value>(id: string, field: string, curve: Curve<T>, site: Site, mix: Mix<T>, encode: (value: T) => V): V {
     const initial = encode(sample(curve, this.ip, mix));
-    if (!curve.keys.length) return initial;
+    if (!curve.keys.length || this.ip === this.op) return initial;
     const frames = [this.ip, ...curve.keys.filter((key) => key.frame > this.ip && key.frame < this.op).map((key) => key.frame), this.op];
-    const keys: Keyframe[] = [{ t: 0, v: initial }];
+    const keys: Keyframe[] = [{ t: this.seconds(this.ip), v: initial }];
     for (let j = 1; j < frames.length; j++) {
       const start = frames[j - 1], end = frames[j];
       const i = nextKey(curve, start);

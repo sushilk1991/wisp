@@ -8,7 +8,7 @@ export type Item = { data: Obj; site: Site };
 export type Shape = PathNode | EllipseNode | RectNode;
 export type Geometry = { item: Item; outline?: PathSeg[]; make(id: string, ordered: boolean): Shape };
 
-function rawShape(value: unknown, site: Site): PathSeg[] {
+export function rawShape(value: unknown, site: Site): PathSeg[] {
   const data = object(Array.isArray(value) && value.length === 1 ? value[0] : value, site);
   const points = (key: string) => array(data[key], at(site, key), MAX_PATH_SEGS_PER_SHAPE - 2)
     .map((point, index) => pair(point, at(at(site, key), index)));

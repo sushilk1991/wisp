@@ -33,6 +33,7 @@ export function text(value: unknown, fallback: string): string {
 export const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 
 export class ImportContext {
+  sourceFr = 1;
   readonly findings: Finding[] = [];
   private readonly seen = new Set<string>();
   private readonly ids = new Set<string>();
@@ -40,6 +41,7 @@ export class ImportContext {
   private segments = 0;
   private paintLinks = 0;
   private samples = 0;
+  private layers = 0;
 
   loss(site: Site, feature: string, message: string, category: Finding["category"] = "dropped"): void {
     const code = `LOTTIE_${feature}`;
@@ -59,6 +61,11 @@ export class ImportContext {
     this.ids.add(id);
     if (this.ids.size > MAX_NODES) invalid(site, "expanded nodes exceed the Wisp limit");
     return id;
+  }
+
+  reserveLayers(count: number, site: Site): void {
+    this.layers += count;
+    if (this.layers > MAX_NODES) invalid(site, "expanded composition layers exceed the import budget");
   }
 
   reserveSamples(count: number, site: Site): void {
