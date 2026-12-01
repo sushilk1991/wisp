@@ -1,10 +1,10 @@
 import type { GradientStop, LinearGradient, RadialGradient, Stroke } from "../../core/types.ts";
 import { array, at, clamp, finite, invalid, object, type Site } from "./source.ts";
-import { lerp, numeric, readCurve, type Timeline } from "./timeline.ts";
+import { lerp, numeric, readCurve, type Curve, type Timeline } from "./timeline.ts";
 import type { Item, Shape } from "./geometry.ts";
 
 type Color = [number, number, number];
-const rgb = (color: Color, quantize = Math.floor) => `rgb(${color.map((channel) => quantize(clamp(channel, 0, 1) * 255)).join(",")})`;
+const rgb = (color: Color) => `rgb(${color.map((channel) => Math.floor(clamp(channel, 0, 1) * 255)).join(",")})`;
 const rgba = (color: Color, alpha: number) => `rgba(${color.map((channel) => channel * 255).join(",")},${alpha})`;
 const mixColor = (a: Color, b: Color, u: number): Color => [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
 
@@ -12,6 +12,21 @@ function readColor(value: unknown, site: Site): Color {
   const values = array(value, site, 4);
   if (values.length < 3) invalid(site, "expected at least three color channels");
   return [finite(values[0], at(site, 0)), finite(values[1], at(site, 1)), finite(values[2], at(site, 2))];
+}
+
+function reportPaintEases(curve: Curve<unknown>, site: Site, clock: Timeline): void {
+  for (const { source } of curve.keys.slice(0, -1)) {
+    for (const handle of [source.o, source.i]) {
+      if (!handle || typeof handle !== "object") continue;
+      for (const axis of ["x", "y"]) {
+        const values = (handle as Record<string, unknown>)[axis];
+        if (Array.isArray(values) && values.some((value) => value !== values[0])) {
+          clock.ctx.loss(site, "PAINT_EASE", "paint components with different eases share the first component's ease", "approximated");
+          return;
+        }
+      }
+    }
+  }
 }
 
 function scalarTrack(clock: Timeline, id: string, field: string, item: Item, key: string, fallback: number, encode = (v: number) => v): number {
@@ -46,6 +61,7 @@ function gradient(shape: Shape, item: Item, clock: Timeline): LinearGradient | R
     return offsets.map((t) => ({ t, color: valueAt(colors, t, (stop) => stop.rgb, mixColor), alpha: opacity.length ? valueAt(opacity, t, (stop) => stop.v, lerp) : 1 }));
   };
   const curve = readCurve(g.k, stopSite, ctx, decode);
+  reportPaintEases(curve, stopSite, clock);
   const stable = curve.keys.every((key) => key.value.length === curve.rest.length);
   if (!stable) ctx.loss(stopSite, "GRADIENT_TOPOLOGY", "animated stop layout kept at its first key", "approximated");
   if (stable && curve.keys.length && curve.keys.some((key) => key.value.some((stop) => stop.alpha !== 1))) {
@@ -117,6 +133,7 @@ export function applyPaint(shape: Shape, item: Item, trim: Item | undefined, clo
   if (data.ty === "gf") shape.fill = gradient(shape, item, clock);
   else {
     const curve = readCurve(data.c, at(site, "c"), clock.ctx, readColor);
+    reportPaintEases(curve, at(site, "c"), clock);
     const color = clock.add(id, data.ty === "st" ? "stroke.color" : "fill", curve, site, mixColor, rgb);
     if (data.ty === "st") {
       shape.fill = null;

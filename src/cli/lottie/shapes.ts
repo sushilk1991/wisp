@@ -1,6 +1,7 @@
 import { formatPath } from "../../core/path.ts";
 import type { Node, PathSeg } from "../../core/types.ts";
 import { geometry, type Geometry, type Item } from "./geometry.ts";
+import { polystar } from "./polystar.ts";
 import { applyPaint } from "./paint.ts";
 import { array, at, checkDepth, invalid, object, text, type Obj, type Site } from "./source.ts";
 import { shapeTransform, type Timeline } from "./timeline.ts";
@@ -60,10 +61,10 @@ export function shapes(raw: unknown, site: Site, clock: Timeline, depth = 0, inh
         if (trim) ctx.loss(childSite, "TRIM_STACK", "only the last trim in an overlapping modifier stack was applied", "approximated");
         else trim = item;
         break;
-      case "el": case "rc": case "sh": {
+      case "el": case "rc": case "sh": case "sr": {
         hasGeometry = true;
         if (paints.length) {
-          const path = geometry(item, clock);
+          const path = data.ty === "sr" ? polystar(item, clock) : geometry(item, clock);
           if (path) {
             ctx.reservePaintLinks(paints.length, childSite);
             for (const paint of paints) paint.parts.push({ geometry: path, trim });

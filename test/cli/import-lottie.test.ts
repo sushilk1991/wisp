@@ -171,6 +171,15 @@ describe("Lottie contours and paints", () => {
     expect(op.fill).toMatchObject({ type: "linear", stops: [{ offset: 0, color: [0.5, 0.5, 0, 1] }, { offset: 1, color: [0, 0, 1, 1] }] });
   });
 
+  it("reports independent paint-component eases when Wisp needs one color ease", () => {
+    const color = { a: 1, k: [
+      { t: 0, s: [1, 0, 0], o: { x: [0.2, 0.5, 0.2], y: [0, 0, 0] }, i: { x: 0.8, y: 1 } },
+      { t: 60, s: [0, 1, 0] },
+    ] };
+    const { warnings } = converted(composition([layer(1, "Paint", [rect(), { ...fill([0, 0, 0]), c: color }])]));
+    expect(warnings).toMatchObject([{ code: "LOTTIE_PAINT_EASE", layer: "Paint", path: "/layers/0/shapes/1/c" }]);
+  });
+
   it("reports unsupported gradient strokes and incompatible path topology", () => {
     const input = composition([layer(1, "Stroke layer", [
       { ty: "sh", ks: { a: 1, k: [{ t: 0, s: [contour(8)] }, { t: 20, s: [{ ...contour(8), c: true }] }] } },
@@ -181,5 +190,86 @@ describe("Lottie contours and paints", () => {
       { code: "LOTTIE_GRADIENT_STROKE", layer: "Stroke layer" }, { code: "LOTTIE_PATH_TOPOLOGY", layer: "Stroke layer" },
     ]);
     expect(strokes(input)).toHaveLength(0);
+  });
+});
+
+describe("bounded import sampling", () => {
+  function atThirds(doc: ReturnType<typeof converted>["doc"], seconds: number) {
+    const player = createInstance(doc);
+    for (let i = 0; i < 5; i++) player.advance(seconds / 5);
+    return player;
+  }
+  const keyed = (a: number, b: number) => ({ a: 1, k: [{ t: 0, s: [a] }, { t: 60, s: [b] }] });
+  const star = (rotation: object, points = prop(5)) => ({ ty: "sr", nm: "star", sy: 1, d: 1, pt: points, p: prop([40, 40]), r: rotation, or: prop(30), ir: prop(14), os: prop(35), is: prop(25) });
+
+  it("stays close to independently integrated arc-length position at off-grid points", () => {
+    const input = composition([layer(1, "Curve", [rect(), fill([1, 0, 0])], { ks: { p: { a: 1, k: [
+      { t: 0, s: [10, 50], to: [20, -65], ti: [-20, -55] }, { t: 60, s: [90, 50] },
+    ] } } })]);
+    const { doc, warnings } = converted(input);
+    expect(warnings).toMatchObject([{ code: "LOTTIE_SPATIAL_SAMPLED", layer: "Curve" }]);
+    const knots = doc.clips!.playback.tracks!["Curve.x"] as Array<{ t: number }>;
+    expect(knots.length).toBeGreaterThan(8);
+    expect(knots.length).toBeLessThan(120);
+    const samples: [number, number, number][] = [[10, 50, 0]];
+    for (let i = 1; i <= 8000; i++) {
+      const u = i / 8000, v = 1 - u;
+      const x = 10 * v ** 3 + 90 * u ** 3 + 90 * v ** 2 * u + 210 * v * u ** 2;
+      const y = 50 * (v ** 3 + u ** 3) - 45 * v ** 2 * u - 15 * v * u ** 2;
+      const [px, py, d] = samples.at(-1)!;
+      samples.push([x, y, d + Math.hypot(x - px, y - py)]);
+    }
+    const length = samples.at(-1)![2];
+    let worst = 0;
+    for (let i = 1; i <= 79; i++) {
+      const time = i / 80.17;
+      const desired = length * time;
+      const j = samples.findIndex((p) => p[2] >= desired);
+      const [ax, ay, ad] = samples[j - 1], [bx, by, bd] = samples[j];
+      const u = (desired - ad) / (bd - ad);
+      const player = atThirds(doc, time);
+      worst = Math.max(worst, Math.hypot(Number(player.value("Curve.x")) - (ax + (bx - ax) * u),
+        Number(player.value("Curve.y")) - (ay + (by - ay) * u)));
+    }
+    expect(worst).toBeLessThan(0.16);
+  });
+
+  it("samples the rotating polystar through off-grid and extreme poses within its key budget", () => {
+    const { doc, warnings } = converted(composition([layer(1, "Orbit", [star(keyed(0, 270)), fill([0.9, 0, 0.3])])]));
+    expect(warnings).toMatchObject([{ code: "LOTTIE_POLYSTAR_SAMPLED", layer: "Orbit" }]);
+    const keys = doc.clips!.playback.tracks!["star.d"] as Array<{ t: number }>;
+    expect(keys.length).toBeGreaterThan(8);
+    expect(keys.length).toBeLessThan(150);
+    for (const time of [0, 0.017, 0.1319, 0.274, 0.4321, 0.678, 0.961, 1]) {
+      const op = atThirds(doc, time).displayList().ops.find((op) => op.op === "path");
+      expect(op?.segs[0]?.[0]).toBe("M");
+      const heading = (270 * time - 90) * Math.PI / 180;
+      expect(Math.hypot(Number(op?.segs[0]?.[1]) - (40 + 30 * Math.cos(heading)), Number(op?.segs[0]?.[2]) - (40 + 30 * Math.sin(heading)))).toBeLessThan(0.16);
+    }
+  });
+
+  it("reports changing topology and exhausted sampling, and rejects excessive source key counts", () => {
+    const layers = [layer(1, "Variable", [star(prop(0), keyed(4, 5)), fill([1, 0, 0])]),
+      layer(2, "Too fast", [star(keyed(0, 10_000_000)), fill([1, 0, 0])])];
+    expect(converted(composition(layers)).warnings).toMatchObject([
+      { code: "LOTTIE_POLYSTAR_BUDGET", layer: "Too fast" }, { code: "LOTTIE_POLYSTAR_TOPOLOGY", layer: "Variable" },
+    ]);
+    const overLimit = { a: 1, k: Array.from({ length: 10_001 }, (_, i) => ({ t: i, s: [i] })) };
+    const result = importLottie(composition([layer(1, "Too many keys", [star(overLimit), fill([1, 0, 0])])]));
+    expect(result.doc).toBeUndefined();
+    expect(result.diagnostics[0]).toMatchObject({ code: "LOTTIE_INPUT", message: expect.stringContaining("10000") });
+  });
+
+  it("never throws or emits invalid Wisp for a seeded mix of malformed source values", () => {
+    let seed = 0x735731da;
+    const choose = (max: number) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed % max; };
+    const values = [null, -1, 1e100, true, "constructor", [], { a: 1, k: [null] }, { a: 0, k: ["x", null] }, JSON.parse('{"__proto__":{"a":1},"constructor":0}')];
+    const targets = ["p", "s", "r", "ks", "pt", "it", "c", "o", "g", "ty"];
+    for (let i = 0; i < 500; i++) {
+      const shape = { ...[rect(), star(prop(0)), { ty: "gr", it: [] }, { ty: "sh", ks: prop(null) }][choose(4)], [targets[choose(targets.length)]]: values[choose(values.length)] };
+      const result = importLottie(composition([layer(1, `seed${seed}`, [shape, fill([1, 1, 0])])]));
+      if (result.doc) expect(parse(JSON.stringify(result.doc, null, 2) + "\n").doc).toBeDefined();
+      else expect(result.diagnostics[0]).toMatchObject({ severity: "error", code: expect.any(String), path: expect.any(String) });
+    }
   });
 });

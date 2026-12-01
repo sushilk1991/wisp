@@ -145,3 +145,14 @@ The 47 entries above include 31 targeted upstream fixtures, 10 Noto animations a
 - Defer live text, complex mattes and gradient strokes from the first coverage milestone. Keep every occurrence in the loss report. Revisit scope after counting the affected files and measured errors.
 - Add a painted parent whose opacity and visibility differ from its child, with an unrelated sibling between their paint slots. Pair that with a nonzero in-point and fractional-time timing fixture. These cases test assumptions the Two Hearts run leaves open.
 - Keep equal-interval sampling and add fault controls and per-file boundary probes. With the same source and renderers, the timing and parenting controls made the worst foreground frame 24.59677% and 5.37573% respectively, against 0.08149% for the actual import. Treat that as a harness sensitivity check and calibrate release thresholds from the wider corpus.
+
+## Spec proposals
+
+**Allow gradients on a stroke.** Wisp currently accepts a solid `stroke.color` and already has reusable linear and radial gradient semantics for fills. A future proposal could use that same local-space paint type for the stroke pass. Keep the stroke geometry, caps, joins, trim and dash rules independent of paint. A scan of all 47 source files found gradient strokes in **two files**. It is the one reported visual blocker in `shape-style-stroke-gradient` (91.27% worst foreground error). Its second occurrence is inside a precomp in `noto-fire`, so that file still needs composition work. These are source and report counts. Any improvement requires a prototype and a fidelity run.
+
+## Changes to the Phase 3 brief after Phase 2
+
+- Prioritize flattened precomps with correct clocks and rectangular clipping, then add single-geometry masks and positive-duration marker clips. Defer component reuse for retimed precomps, multiple-mask Boolean operations and luma/soft mattes until the loss inventory justifies them.
+- Keep dotLottie work to bounded extraction and deterministic animation selection. Report package interaction, themes and other animations explicitly.
+- Keep the 47 files and the fault controls. Calibrate a separate coverage gate, retaining the exact renderer choice and per-file exclusions in the report. Test SVG auto-orient with the pinned full SVG build for the fixed expression-free fixture. The lightweight renderer used for the rest of the corpus does not apply heading.
+- Use the production Two Hearts conversion as the interactive showcase baseline. Add an assertion for the inherited motion while the pointer changes state. Add focused diagnostics for loss within imported precomp trees and examples of an expected warning, a rejected malformed file and a threshold regression.

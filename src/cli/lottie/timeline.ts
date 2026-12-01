@@ -1,6 +1,7 @@
 import { cubicBezier } from "../../core/ease.ts";
 import { MAX_KEYFRAMES_PER_TRACK, nullDict } from "../../core/limits.ts";
 import type { Ease, GroupNode, Keyframe, Node, Value } from "../../core/types.ts";
+import { sampleOrientation, samplePosition } from "./spatial.ts";
 import { array, at, clamp, finite, invalid, object, pair, property, scalar, type ImportContext, type Obj, type Site } from "./source.ts";
 
 type Cubic = [number, number, number, number];
@@ -133,31 +134,33 @@ export function numeric(raw: unknown, site: Site, ctx: ImportContext, dimension?
   return readCurve(raw, site, ctx, dimension === undefined ? scalar : (value, loc) => pair(value, loc)[dimension], dimension);
 }
 
-export function positionCurves(data: Obj, site: Site, ctx: ImportContext): [Curve<number>, Curve<number>] {
-  const split = data.p !== undefined && [true, 1].includes(object(data.p, at(site, "p")).s as true | 1);
-  const position = split ? object(data.p, at(site, "p")) : undefined;
-  const [px, py] = position ? [numeric(position.x, at(at(site, "p"), "x"), ctx), numeric(position.y, at(at(site, "p"), "y"), ctx)]
-    : data.p === undefined ? [{ rest: 0, keys: [] }, { rest: 0, keys: [] }]
-      : [numeric(data.p, at(site, "p"), ctx, 0), numeric(data.p, at(site, "p"), ctx, 1)];
-  for (let i = 0; i + 1 < px.keys.length && !split; i++) {
-    const key = px.keys[i], handles = key.source;
-    if (handles.to === undefined && handles.ti === undefined) continue;
-    const [x1, y1] = pair(handles.to, at(site, "p")), [x2, y2] = pair(handles.ti, at(site, "p"));
-    if (x1 || y1 || x2 || y2) ctx.loss(at(site, "p"), "SPATIAL", "spatial position tangents omitted pending bounded sampling", "approximated");
-  }
-  return [px, py];
+function position(data: Obj, site: Site, ctx: ImportContext) {
+  const location = at(site, "p");
+  const prop = data.p === undefined ? undefined : object(data.p, location);
+  const split = prop?.s === true || prop?.s === 1;
+  const axes: [Curve<number>, Curve<number>] = split
+    ? [numeric(prop.x, at(location, "x"), ctx), numeric(prop.y, at(location, "y"), ctx)]
+    : prop ? [numeric(prop, location, ctx, 0), numeric(prop, location, ctx, 1)]
+      : [{ rest: 0, keys: [] }, { rest: 0, keys: [] }];
+  return samplePosition(axes, ctx, location, progress, (curve, frame) => sample(curve, frame, lerp), !split);
 }
 
-export function shapeTransform(data: Obj, site: Site, clock: Timeline, id: string, children: Node[], inheritOnly = false): GroupNode {
+export function positionCurves(data: Obj, site: Site, ctx: ImportContext): [Curve<number>, Curve<number>] {
+  return position(data, site, ctx).axes;
+}
+
+export function shapeTransform(data: Obj, site: Site, clock: Timeline, id: string, children: Node[], inheritOnly = false, autoOrient?: Site): GroupNode {
   const { ctx } = clock;
   const curve = (key: string, fallback: number, dimension?: number) => data[key] === undefined
     ? { rest: fallback, keys: [] } : numeric(data[key], at(site, key), ctx, dimension);
   const field = (nodeId: string, name: string, source: Curve<number>, key: string, encode = (v: number) => v) =>
     clock.add(nodeId, name, source, at(site, key), lerp, encode);
   const ax = curve("a", 0, 0), ay = curve("a", 0, 1);
-  const r = curve("r", 0), scaleX = curve("s", 100, 0), scaleY = curve("s", 100, 1);
+  const authoredRotation = curve("r", 0), scaleX = curve("s", 100, 0), scaleY = curve("s", 100, 1);
   const skew = curve("sk", 0), axis = curve("sa", 0);
-  const [px, py] = positionCurves(data, site, ctx);
+  const motion = position(data, site, ctx);
+  const [px, py] = motion.axes;
+  const r = autoOrient ? sampleOrientation(motion, authoredRotation, clock.ip, clock.op, ctx, autoOrient, (c, frame) => sample(c, frame, lerp)) : authoredRotation;
   const opacity = inheritOnly ? undefined : field(id, "opacity", curve("o", 100), "o", (v) => clamp(v / 100, 0, 1));
   const group: GroupNode = { id, type: "group", children, rotation: field(id, "rotation", r, "r"), opacity };
   if (!ax.keys.length && !ay.keys.length && !axis.keys.length && !axis.rest) {

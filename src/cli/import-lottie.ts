@@ -51,7 +51,7 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
       }
       if (data.ddd) ctx.loss(at(site, "ddd"), "3D", "3D layer omitted");
       if (data.bm) ctx.loss(at(site, "bm"), "BLEND", "layer blend mode omitted");
-      if (data.ao) ctx.loss(at(site, "ao"), "AUTO_ORIENT", "orientation along motion omitted");
+      if (data.ao && data.ddd) ctx.loss(at(site, "ao"), "AUTO_ORIENT", "3D orientation along motion omitted");
       if (data.tt || data.td) ctx.loss(at(site, data.tt ? "tt" : "td"), "MATTE", "track matte relationship omitted");
       for (const [field, code, label] of [["masksProperties", "MASK", "mask"], ["ef", "EFFECT", "effect"]]) {
         if (data[field] !== undefined) array(data[field], at(site, field)).forEach((_, i) => ctx.loss(at(at(site, field), i), code, `${label} omitted`));
@@ -88,7 +88,7 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
           ctx.loss(location, "PARENT_3D", "3D parent transform cannot be inherited");
           return { id: branchId, type: "group" as const, children: content };
         }
-        return shapeTransform(part.data.ks === undefined ? {} : object(part.data.ks, location), location, clock, branchId, content, inheritOnly);
+        return shapeTransform(part.data.ks === undefined ? {} : object(part.data.ks, location), location, clock, branchId, content, inheritOnly, part.data.ao ? at(part.site, "ao") : undefined);
       };
       let branch = readTransform(layer, id, children, false);
       const layerIn = data.ip === undefined ? ip : finite(data.ip, at(site, "ip"));

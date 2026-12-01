@@ -7,10 +7,10 @@ import { renderToCanvas } from "../../src/cli/raster.ts";
 import { createInstance, parse } from "../../src/core/index.ts";
 import type { Diagnostic, WispDoc } from "../../src/core/types.ts";
 import type { Finding } from "../../src/cli/lottie/source.ts";
-import { cache, fixtures, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
+import { cache, fixtures, orientationRendererHash, orientationRendererPath, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
 
 const [output = "out/lottie-corpus/latest", ...selectors] = process.argv.slice(2);
-const authored = ["painted-parent", "fractional-clock"].map((id) => {
+const authored = ["painted-parent", "fractional-clock", "sampled-polystar"].map((id) => {
   const local = `test/lottie/fixtures/${id}.json`;
   return { id, local, name: id, licence: "MIT", sha256: sha256(readFileSync(local)), url: "", coverage: "authored regression" };
 });
@@ -24,9 +24,9 @@ const tile = 180, gap = 10, rowHeight = tile + 23;
 
 type Source = { w: number; h: number; fr: number; ip: number; op: number; layers: { ip?: number; op?: number }[] };
 type Frame = { frame: number; seconds: number; foregroundMean: number; affectedPixels: number; canvasMean: number; foreground: number; referenceForeground: number; linearized?: number; frozenParents?: number };
-type Result = { id: string; imported: boolean; supported: boolean; within: boolean; reason: string; warnings: Finding[]; diagnostics: Diagnostic[]; frames: Frame[]; sheet?: string; worst?: Frame; referenceRepeat?: boolean };
+type Result = { id: string; oracle: "light" | "svg"; imported: boolean; supported: boolean; within: boolean; reason: string; warnings: Finding[]; diagnostics: Diagnostic[]; frames: Frame[]; sheet?: string; worst?: Frame; referenceRepeat?: boolean };
 
-export function renderAt(document: WispDoc, seconds: number, scale: number): Canvas {
+function renderAt(document: WispDoc, seconds: number, scale: number): Canvas {
   const player = createInstance(document);
   // Imported playback uses only clip tracks. There is no step-sensitive state to integrate.
   const steps = Math.floor(seconds / 0.25);
@@ -64,7 +64,7 @@ function frameNumbers(source: Source, referenceStart: number, playableFrames: nu
 }
 
 const rank = (frame: Frame) => Math.max(frame.foregroundMean / thresholds.foregroundMean, frame.affectedPixels / thresholds.affectedPixels);
-const visualWarnings = (warnings: Finding[]) => warnings.filter((w) => !["LOTTIE_MARKER", "LOTTIE_SPATIAL_SAMPLED", "LOTTIE_POLYSTAR_SAMPLED"].includes(w.code));
+const visualWarnings = (warnings: Finding[]) => warnings.filter((w) => !["LOTTIE_MARKER", "LOTTIE_SPATIAL_SAMPLED", "LOTTIE_POLYSTAR_SAMPLED", "LOTTIE_ORIENTATION_SAMPLED"].includes(w.code));
 
 async function measure(browser: Browser, fixture: Fixture & { local?: string }): Promise<Result> {
   const target = join(output, fixture.id);
@@ -72,12 +72,28 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
   const input = fixture.local ?? join(cache, `${fixture.id}.json`);
   const bytes = readFileSync(input);
   if (sha256(bytes) !== fixture.sha256) throw new Error(`Invalid checksum ${fixture.id}`);
-  const source: Source = JSON.parse(bytes.toString("utf8"));
+  const sourceText = bytes.toString("utf8");
+  const source: Source = JSON.parse(sourceText);
+  // The light build omits the getValueAtTime hook used by auto-orient.
+  // The full build is restricted to this exact curated expression-free fixture.
+  const oracle = fixture.id === "properties-position-path-auto-orient" ? "svg" : "light";
+  let browserScript = renderer;
+  if (oracle === "svg") {
+    const pending: unknown[] = [source];
+    while (pending.length) {
+      const value = pending.pop();
+      if (!value || typeof value !== "object") continue;
+      if (!Array.isArray(value) && typeof (value as Record<string, unknown>).x === "string") throw new Error("Full reference renderer requires an expression-free fixture");
+      for (const child of Object.values(value)) pending.push(child);
+    }
+    browserScript = readFileSync(orientationRendererPath, "utf8");
+    if (sha256(browserScript) !== orientationRendererHash) throw new Error("Full SVG renderer checksum mismatch");
+  }
   const wispPath = join(target, "import.wisp.json");
   const cli = spawnSync(process.execPath, ["bin/wisp.mjs", "import", "lottie", input, "-o", wispPath, "--report", join(target, "import-report.json"), "--json"], { encoding: "utf8", timeout: 30_000, maxBuffer: 10 * 1024 * 1024 });
   if (cli.error || ![0, 1].includes(cli.status ?? -1)) throw new Error(`CLI failed for ${fixture.id}: ${cli.error ?? cli.stderr}`);
   const { warnings, diagnostics }: { warnings: Finding[]; diagnostics: Diagnostic[] } = JSON.parse(cli.stdout);
-  const result: Result = { id: fixture.id, imported: cli.status === 0, supported: cli.status === 0 && !visualWarnings(warnings).length,
+  const result: Result = { id: fixture.id, oracle, imported: cli.status === 0, supported: cli.status === 0 && !visualWarnings(warnings).length,
     within: false, reason: diagnostics[0]?.message ?? "", warnings, diagnostics, frames: [] };
   const importedDoc = result.imported ? parse(readFileSync(wispPath, "utf8")).doc : undefined;
   if (result.imported && !importedDoc) throw new Error(`CLI wrote invalid Wisp for ${fixture.id}`);
@@ -98,7 +114,7 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
   await page.route("**/*", (route) => route.abort());
   try {
     await page.setContent(`<body style="margin:0"><div id="stage" style="width:${w}px;height:${h}px"></div></body>`);
-    await page.addScriptTag({ content: renderer });
+    await page.addScriptTag({ content: browserScript });
     const { firstFrame, totalFrames } = await page.evaluate(async (sourceAnimation) => {
       type Player = { firstFrame: number; totalFrames: number; addEventListener(name: string, fn: () => void): void;
         setSubframe(enabled: boolean): void; goToAndStop(frame: number, asFrames: boolean): void; destroy(): void };
@@ -200,7 +216,7 @@ try {
   const supported = ordered.filter((result) => result.supported && result.worst && result.referenceRepeat).reverse();
   const inspectedCandidates = [supported[0], supported[Math.floor(supported.length / 2)], supported.at(-1)]
     .map((x) => x && ({ id: x.id, sheet: x.sheet, worst: x.worst }));
-  const summary = { reference: `lottie-web 5.13.0 light SVG / Chromium ${browser.version()}`, thresholds, files: results.length,
+  const summary = { reference: `lottie-web 5.13.0 SVG (light except auto-orient) / Chromium ${browser.version()}`, thresholds, files: results.length,
     imported: results.filter((r) => r.imported).length, within: results.filter((r) => r.within).length,
     supported: supported.length, unmeasured: results.filter((r) => !r.worst).length, worst, inspectedCandidates };
   writeFileSync(join(output, "summary.json"), JSON.stringify({ ...summary, results }, null, 2) + "\n");

@@ -39,6 +39,7 @@ export class ImportContext {
   private readonly suffixes = new Map<string, number>();
   private segments = 0;
   private paintLinks = 0;
+  private samples = 0;
 
   loss(site: Site, feature: string, message: string, category: Finding["category"] = "dropped"): void {
     const code = `LOTTIE_${feature}`;
@@ -58,6 +59,11 @@ export class ImportContext {
     this.ids.add(id);
     if (this.ids.size > MAX_NODES) invalid(site, "expanded nodes exceed the Wisp limit");
     return id;
+  }
+
+  reserveSamples(count: number, site: Site): void {
+    this.samples += count;
+    if (this.samples > 200_000) invalid(site, "source exceeds the sampling work budget");
   }
 
   reservePaintLinks(count: number, site: Site): void {
