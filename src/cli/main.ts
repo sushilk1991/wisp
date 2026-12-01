@@ -41,8 +41,8 @@ async function loadCore(): Promise<CoreApi> {
 
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
 /** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
-export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "version", "help"] as const;
-export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background", "kind", "palette", "skin"]);
+export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "import", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "version", "help"] as const;
+export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background", "kind", "palette", "skin", "report"]);
 export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "version", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict", "bones"]);
 
 function parseArgs(argv: string[]): Args {
@@ -187,6 +187,7 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   text "<string>" --font f.ttf --size px [--id name] [--fill color] [--align left|center|right] [--x n --y n] [--letter-spacing n] [--single-path] [-o out.json]
   font embed <doc> --name n --file f.ttf [--chars "…" | --from-doc] [--range ascii|latin1|digits] [--subsetter builtin|fonttools]   subset a TrueType font for the 0.2 text preview
   import-svg in.svg -o out.wisp.json
+  import lottie in.json -o out.wisp.json [--report report.json]
   new <name> [--kind character|icon|scene] [--palette fresh|calm|warm|berry|night] [-o out.wisp.json]
                                       a finished-looking, working starter and its sim script (no --kind: the smallest skeleton)
   dev <file> [--port n]               open Wisp Studio on a document with live reload
@@ -246,6 +247,14 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case "export": needFile(cmd, file); return await exportCmd(file!, args, write);
       case "record": needFile(cmd, file); return await recordCmd(file!, args, write);
       case "import-svg": needFile(cmd, file); return await importSvgCmd(file!, args, write);
+      case "import": {
+        const input = args.positional[2];
+        const out = flag(args, "out");
+        if (file !== "lottie" || !input || !out || args.positional.length !== 3) {
+          throw usage("expected import lottie <file> -o <output>", "run `wisp import lottie --help` for usage");
+        }
+        return (await import("./import-lottie.ts")).importLottieFile(input, out, flag(args, "report"), args.json, write);
+      }
       case "new": return await newCmd(file, args, write);
       case "schema": return await schemaCmd(file, args, write);
       case "typegen": needFile(cmd, file); return await typegenCmd(file!, args, write);
