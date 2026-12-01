@@ -55,7 +55,7 @@ describe("Lottie import", () => {
   it.each([
     ["{", ""], ["null", ""], [composition([], { w: 100_000 }), "/w"],
     [composition([null]), "/layers/0"], [composition([layer(1, "A", [], { parent: 1 })]), "/layers/0/parent"],
-    [composition([layer(1, "A", [rect(), { ty: "fl", c: prop(null) }])]), "/layers/0/shapes/1/c"],
+    [composition([layer(1, "A", [rect(), { ty: "fl", c: prop(null) }])]), "/layers/0/shapes/1/c/k"],
   ])("rejects malformed or invalid input %#", (source, path) => {
     const result = importLottie(source);
     expect(result.doc).toBeUndefined();
@@ -134,5 +134,52 @@ describe("Lottie timeline and transforms", () => {
     player.advance(0.2);
     expect(player.value("moving.x")).toBeGreaterThan(40);
     expect(player.value("moving.y")).toBeLessThan(30);
+  });
+});
+
+describe("Lottie contours and paints", () => {
+  const contour = (x: number) => ({ c: false, v: [[x, 10], [60, 20]], i: [[0, 0], [-3, -2]], o: [[4, 2], [0, 0]] });
+  const stroke = { ty: "st", c: prop([0.2, 0.35, 0.6]), w: prop(4), lc: 2, lj: 3, d: [
+    { n: "d", v: prop(6) }, { n: "g", v: prop(4) }, { n: "o", v: prop(2) },
+  ] };
+  const strokes = (source: string, t = 0) => {
+    const { doc } = converted(source);
+    const player = createInstance(doc);
+    player.advance(t);
+    return player.displayList().ops.filter((op) => op.op === "path");
+  };
+
+  it("morphs compatible cubics, retaining dash, stroke and trim values", () => {
+    const source = composition([layer(1, "Curved line", [
+      { ty: "sh", ks: { a: 1, k: [{ t: 0, s: [contour(8)] }, { t: 20, s: [contour(20)] }] } },
+      { ty: "tm", s: prop(10), e: prop(90), o: prop(45), m: 1 }, stroke,
+    ])]);
+    const [op] = strokes(source, 10 / 60);
+    expect(op.segs).toEqual([["M", 14, 10], ["C", 18, 12, 57, 18, 60, 20]]);
+    expect(op.stroke).toMatchObject({ width: 4, cap: "round", join: "bevel", dash: [6, 4], dashOffset: 2 });
+    expect(op.strokeSegs).toBeDefined();
+    expect(op.strokeSegs).not.toEqual(op.segs);
+  });
+
+  it("keeps compound fills as one draw and animates existing gradient stops", () => {
+    const [op] = strokes(composition([layer(1, "Window", [rect("outer"), rect("inner"), {
+      ty: "gf", t: 1, r: 2, s: prop([0, 0]), e: prop([80, 0]),
+      g: { p: 2, k: { a: 1, k: [{ t: 0, s: [0, 1, 0, 0, 1, 0, 0, 1] }, { t: 20, s: [0, 0, 1, 0, 1, 0, 0, 1] }] } },
+    }])]), 10 / 60);
+    expect(op.fillRule).toBe("evenodd");
+    expect(op.segs.filter((segment) => segment[0] === "M")).toHaveLength(2);
+    expect(op.fill).toMatchObject({ type: "linear", stops: [{ offset: 0, color: [0.5, 0.5, 0, 1] }, { offset: 1, color: [0, 0, 1, 1] }] });
+  });
+
+  it("reports unsupported gradient strokes and incompatible path topology", () => {
+    const input = composition([layer(1, "Stroke layer", [
+      { ty: "sh", ks: { a: 1, k: [{ t: 0, s: [contour(8)] }, { t: 20, s: [{ ...contour(8), c: true }] }] } },
+      { ty: "gs" }, stroke,
+    ])]);
+    const { warnings } = converted(input);
+    expect(warnings).toMatchObject([
+      { code: "LOTTIE_GRADIENT_STROKE", layer: "Stroke layer" }, { code: "LOTTIE_PATH_TOPOLOGY", layer: "Stroke layer" },
+    ]);
+    expect(strokes(input)).toHaveLength(0);
   });
 });

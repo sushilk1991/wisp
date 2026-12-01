@@ -6,19 +6,14 @@ The fixture has ten painted paths on two shape layers. Each shape layer is paren
 
 ## Reproduce
 
-From the repository root, with the pinned pnpm and Node toolchain. The `tar` command extracts the only part of the npm package used by the spike. The harness checks SHA-256 of both the renderer and the fixture.
+The Phase 2 importer replaces the spike converter. Use the corpus runner to recheck Two Hearts through the production CLI.
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm exec playwright install chromium
-mkdir -p out
-curl -fsSL https://registry.npmjs.org/lottie-web/-/lottie-web-5.13.0.tgz -o out/lottie-web-5.13.0.tgz
-tar -xOf out/lottie-web-5.13.0.tgz package/build/player/lottie_light.min.js > out/lottie-web-light-5.13.0.min.js
-pnpm exec tsx test/lottie-spike/compare.ts
-./bin/wisp.mjs check out/lottie-spike/two-hearts.wisp.json --script test/lottie-spike/two-hearts.sim.json --strict --sheet out/lottie-spike/wisp-states.png
+pnpm exec tsx test/lottie/cache.ts
+pnpm exec tsx test/lottie/compare.ts out/lottie-corpus/two-hearts noto-two-hearts
 ```
 
-`compare.ts` writes the editable document, a contact sheet and metrics to `out/lottie-spike`. The committed evidence was produced with Chromium 159.0.8154.6 on Linux. [Editable Wisp document](two-hearts.wisp.json) · [Contact sheet](contact-sheet.png) · [Full measurements](metrics.json). Both sides rendered on the transparent 1024 × 1024 artboard. The eight samples are equally spaced over the half-open playback interval and include fractional frames. Re-seeking to the first frame after the last produced a byte-identical reference PNG.
+The historical Phase 1 evidence below was produced with Chromium 159.0.8154.6 on Linux. [Editable Wisp document](two-hearts.wisp.json) · [Contact sheet](contact-sheet.png) · [Full measurements](metrics.json). Both sides rendered on the transparent 1024 × 1024 artboard. The eight samples are equally spaced over the half-open playback interval and include fractional frames. Re-seeking to the first frame after the last produced a byte-identical reference PNG.
 
 | Measurement across eight samples | Mean | Worst frame |
 | --- | ---: | ---: |

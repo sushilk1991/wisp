@@ -23,7 +23,7 @@ const sampleCount = 8;
 const tile = 180, gap = 10, rowHeight = tile + 23;
 
 type Source = { w: number; h: number; fr: number; ip: number; op: number; layers: { ip?: number; op?: number }[] };
-type Frame = { frame: number; seconds: number; foregroundMean: number; affectedPixels: number; canvasMean: number; foreground: number; referenceForeground: number };
+type Frame = { frame: number; seconds: number; foregroundMean: number; affectedPixels: number; canvasMean: number; foreground: number; referenceForeground: number; linearized?: number; frozenParents?: number };
 type Result = { id: string; imported: boolean; supported: boolean; within: boolean; reason: string; warnings: Finding[]; diagnostics: Diagnostic[]; frames: Frame[]; sheet?: string; worst?: Frame; referenceRepeat?: boolean };
 
 export function renderAt(document: WispDoc, seconds: number, scale: number): Canvas {
@@ -35,7 +35,7 @@ export function renderAt(document: WispDoc, seconds: number, scale: number): Can
   return renderToCanvas(player.displayList(), { scale });
 }
 
-function compare(ref: Uint8ClampedArray, actual: Uint8ClampedArray, heatmap: Uint8ClampedArray) {
+function compare(ref: Uint8ClampedArray, actual: Uint8ClampedArray, heatmap?: Uint8ClampedArray) {
   let sum = 0, foreground = 0, referenceForeground = 0, changed = 0;
   for (let i = 0; i < ref.length; i += 4) {
     const a = ref[i + 3] / 255, b = actual[i + 3] / 255;
@@ -45,8 +45,10 @@ function compare(ref: Uint8ClampedArray, actual: Uint8ClampedArray, heatmap: Uin
     if (a) referenceForeground++;
     if (delta > 16) changed++;
     sum += delta;
-    heatmap[i] = heatmap[i + 1] = heatmap[i + 2] = Math.min(255, delta * 4);
-    heatmap[i + 3] = 255;
+    if (heatmap) {
+      heatmap[i] = heatmap[i + 1] = heatmap[i + 2] = Math.min(255, delta * 4);
+      heatmap[i + 3] = 255;
+    }
   }
   return { canvasMean: 100 * sum / (255 * ref.length / 4), foregroundMean: foreground ? 100 * sum / (255 * foreground) : 0,
     affectedPixels: foreground ? 100 * changed / foreground : 0, foreground, referenceForeground };
@@ -79,6 +81,16 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
     within: false, reason: diagnostics[0]?.message ?? "", warnings, diagnostics, frames: [] };
   const importedDoc = result.imported ? parse(readFileSync(wispPath, "utf8")).doc : undefined;
   if (result.imported && !importedDoc) throw new Error(`CLI wrote invalid Wisp for ${fixture.id}`);
+  const controls = importedDoc && ["noto-two-hearts", "painted-parent", "fractional-clock"].includes(fixture.id) ? {
+    linearized: structuredClone(importedDoc), frozenParents: structuredClone(importedDoc),
+  } : undefined;
+  if (controls) {
+    for (const track of Object.values(controls.linearized.clips?.playback.tracks ?? {})) {
+      if (Array.isArray(track)) for (const key of track) if (Array.isArray(key.ease)) key.ease = "linear";
+    }
+    const tracks = controls.frozenParents.clips?.playback.tracks ?? {};
+    for (const target of Object.keys(tracks)) if (target.includes("_parent_") && target.endsWith(".rotation")) delete tracks[target];
+  }
   const longest = Math.max(source.w, source.h);
   const scale = Math.min(4, Math.max(1, 160 / longest), 512 / longest);
   const w = Math.max(1, Math.round(source.w * scale)), h = Math.max(1, Math.round(source.h * scale));
@@ -135,8 +147,12 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
       const seconds = (frame - source.ip) / source.fr;
       const current = importedDoc ? renderAt(importedDoc, seconds, scale) : createCanvas(w, h);
       const diff = createCanvas(w, h), heatmap = diff.getContext("2d").createImageData(w, h);
-      const metrics = compare(refCtx.getImageData(0, 0, w, h).data, current.getContext("2d").getImageData(0, 0, w, h).data, heatmap.data);
-      result.frames.push({ frame, seconds, ...metrics });
+      const referencePixels = refCtx.getImageData(0, 0, w, h).data;
+      const metrics = compare(referencePixels, current.getContext("2d").getImageData(0, 0, w, h).data, heatmap.data);
+      const controlError = (doc: WispDoc) => compare(referencePixels, renderAt(doc, seconds, scale).getContext("2d").getImageData(0, 0, w, h).data).foregroundMean;
+      result.frames.push({ frame, seconds, ...metrics, ...(controls && {
+        linearized: controlError(controls.linearized), frozenParents: controlError(controls.frozenParents),
+      }) });
       diff.getContext("2d").putImageData(heatmap, 0, 0);
       const y = 52 + index * rowHeight;
       const fit = Math.min(tile / w, tile / h);

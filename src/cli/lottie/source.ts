@@ -1,4 +1,4 @@
-import { MAX_KEYFRAMES_PER_TRACK, MAX_NODES, MAX_NUMBER_MAGNITUDE, MAX_PATH_SEGS_PER_SHAPE, MAX_TOTAL_PATH_SEGS, MAX_TREE_DEPTH } from "../../core/limits.ts";
+import { MAX_NODES, MAX_NUMBER_MAGNITUDE, MAX_PATH_SEGS_PER_SHAPE, MAX_TOTAL_PATH_SEGS, MAX_TREE_DEPTH } from "../../core/limits.ts";
 import type { Diagnostic } from "../../core/types.ts";
 import { CliError, diag } from "../common.ts";
 
@@ -38,6 +38,7 @@ export class ImportContext {
   private readonly ids = new Set<string>();
   private readonly suffixes = new Map<string, number>();
   private segments = 0;
+  private paintLinks = 0;
 
   loss(site: Site, feature: string, message: string, category: Finding["category"] = "dropped"): void {
     const code = `LOTTIE_${feature}`;
@@ -59,9 +60,14 @@ export class ImportContext {
     return id;
   }
 
-  reservePath(count: number, site: Site): void {
+  reservePaintLinks(count: number, site: Site): void {
+    this.paintLinks += count;
+    if (this.paintLinks > 100_000) invalid(site, "expanded paint scopes exceed the import budget");
+  }
+
+  reservePath(count: number, site: Site, perShape = count): void {
     this.segments += count;
-    if (count > MAX_PATH_SEGS_PER_SHAPE || this.segments > MAX_TOTAL_PATH_SEGS) invalid(site, "expanded path segments exceed the Wisp limit");
+    if (perShape > MAX_PATH_SEGS_PER_SHAPE || this.segments > MAX_TOTAL_PATH_SEGS) invalid(site, "expanded path segments exceed the Wisp limit");
   }
 }
 
@@ -72,15 +78,6 @@ export function property(raw: unknown, site: Site, ctx: ImportContext): { prop: 
   if (prop.a !== 0 && prop.a !== 1 && prop.a !== undefined) invalid(site, "property animation flag must be 0 or 1");
   const animated = prop.a === 1 || (Array.isArray(prop.k) && prop.k[0] !== null && typeof prop.k[0] === "object" && !Array.isArray(prop.k[0]) && "t" in prop.k[0]);
   return { prop, animated };
-}
-
-export function firstValue(raw: unknown, site: Site, ctx: ImportContext): unknown {
-  const { prop, animated } = property(raw, site, ctx);
-  if (!animated) return prop.k;
-  const keys = array(prop.k, at(site, "k"), MAX_KEYFRAMES_PER_TRACK);
-  if (!keys.length) invalid(site, "animated property has no keys");
-  ctx.loss(site, "TIMELINE", "animation kept at its first authored value", "approximated");
-  return object(keys[0], at(at(site, "k"), 0)).s;
 }
 
 export function scalar(value: unknown, site: Site): number {
