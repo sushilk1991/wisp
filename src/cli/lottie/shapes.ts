@@ -1,17 +1,24 @@
 import type { EllipseNode, Node, RectNode } from "../../core/types.ts";
-import { array, at, checkDepth, clamp, firstValue, invalid, object, pair, scalar, text, type ImportContext, type Obj, type Site } from "./source.ts";
-import { transform } from "./timeline.ts";
+import { array, at, checkDepth, clamp, firstValue, invalid, object, scalar, text, type ImportContext, type Obj, type Site } from "./source.ts";
+import { lerp, numeric, positionCurves, shapeTransform, type Timeline } from "./timeline.ts";
 
 type Primitive = Omit<RectNode, "id"> | Omit<EllipseNode, "id">;
 type Item = { data: Obj; site: Site };
 
-function primitive({ data, site }: Item, ctx: ImportContext): Primitive {
-  const [cx, cy] = pair(firstValue(data.p, at(site, "p"), ctx), at(site, "p"));
-  const [width, height] = pair(firstValue(data.s, at(site, "s"), ctx), at(site, "s"));
-  if (width < 0 || height < 0) invalid(at(site, "s"), "shape size must be nonnegative");
-  if (data.ty === "el") return { type: "ellipse", cx, cy, rx: width / 2, ry: height / 2 };
-  const radius = data.r === undefined ? 0 : scalar(firstValue(data.r, at(site, "r"), ctx), at(site, "r"));
-  return { type: "rect", cx, cy, width, height, radius: clamp(radius, 0, Math.min(width, height) / 2) };
+function primitive({ data, site }: Item, id: string, clock: Timeline): Primitive {
+  if (data.p === undefined) invalid(at(site, "p"), "missing shape position");
+  const [x, y] = positionCurves(data, site, clock.ctx);
+  const add = (field: string, curve: ReturnType<typeof numeric>, scale = 1) => clock.add(id, field, curve, site, lerp, (v) => v * scale);
+  const cx = add("cx", x), cy = add("cy", y);
+  const size = (dimension: number) => {
+    const curve = numeric(data.s, at(site, "s"), clock.ctx, dimension);
+    if (curve.rest < 0 || curve.keys.some((key) => key.value < 0)) invalid(at(site, "s"), "shape size must be nonnegative");
+    return curve;
+  };
+  if (data.ty === "el") return { type: "ellipse", cx, cy, rx: add("rx", size(0), 0.5), ry: add("ry", size(1), 0.5) };
+  const width = add("width", size(0)), height = add("height", size(1));
+  const radius = data.r === undefined ? 0 : add("radius", numeric(data.r, at(site, "r"), clock.ctx));
+  return { type: "rect", cx, cy, width, height, radius };
 }
 
 export function rgb(value: unknown, site: Site): string {
@@ -21,7 +28,8 @@ export function rgb(value: unknown, site: Site): string {
   return `rgb(${bytes.join(",")})`;
 }
 
-export function shapes(raw: unknown, site: Site, ctx: ImportContext, depth = 0, inheritedPaint = false): Node[] {
+export function shapes(raw: unknown, site: Site, clock: Timeline, depth = 0, inheritedPaint = false): Node[] {
+  const { ctx } = clock;
   checkDepth(depth, site);
   const items = array(raw, site).map((value, index): Item => ({ site: at(site, index), data: object(value, at(site, index)) }));
   const nodes: Node[] = [];
@@ -45,12 +53,12 @@ export function shapes(raw: unknown, site: Site, ctx: ImportContext, depth = 0, 
         for (const paint of paints) paint.parts.push(item);
         break;
       case "gr": {
-        const children = shapes(data.it, at(childSite, "it"), ctx, depth + 1, inheritedPaint || paints.length > 0);
+        const children = shapes(data.it, at(childSite, "it"), clock, depth + 1, inheritedPaint || paints.length > 0);
         const groupItems = array(data.it, at(childSite, "it"));
         const xfIndex = groupItems.findIndex((value) => (value as Obj)?.ty === "tr");
         const xfSite = at(at(childSite, "it"), xfIndex);
-        const xf = xfIndex >= 0 ? transform(object(groupItems[xfIndex], xfSite), xfSite, ctx) : {};
-        nodes.push({ ...xf, id: ctx.id(text(data.nm, "group"), childSite), type: "group", children });
+        const xf = xfIndex >= 0 ? object(groupItems[xfIndex], xfSite) : {};
+        nodes.push(shapeTransform(xf, xfSite, clock, ctx.id(text(data.nm, "group"), childSite), children));
         entries.push([nodes[nodes.length - 1]]);
         break;
       }
@@ -67,7 +75,10 @@ export function shapes(raw: unknown, site: Site, ctx: ImportContext, depth = 0, 
     const opacity = item.data.o === undefined ? 1 : clamp(scalar(firstValue(item.data.o, at(item.site, "o"), ctx), at(item.site, "o")) / 100, 0, 1);
     const fillRule = item.data.r === 2 ? "evenodd" : "nonzero";
     if (parts.length > 1) ctx.loss(item.site, "COMPOUND_PAINT", "compound paint split into primitive draws", "approximated");
-    for (const part of parts) output.push({ ...primitive(part, ctx), id: ctx.id(text(part.data.nm, "shape"), part.site), opacity, fill, fillRule });
+    for (const part of parts) {
+      const id = ctx.id(text(part.data.nm, "shape"), part.site);
+      output.push({ ...primitive(part, id, clock), id, opacity, fill, fillRule });
+    }
   }
   return entries.flat();
 }

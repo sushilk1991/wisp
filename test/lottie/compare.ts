@@ -10,7 +10,11 @@ import type { Finding } from "../../src/cli/lottie/source.ts";
 import { cache, fixtures, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
 
 const [output = "out/lottie-corpus/latest", ...selectors] = process.argv.slice(2);
-const selected = selectors.length ? fixtures.filter((fixture) => selectors.includes(fixture.id)) : fixtures;
+const authored = ["painted-parent", "fractional-clock"].map((id) => {
+  const local = `test/lottie/fixtures/${id}.json`;
+  return { id, local, name: id, licence: "MIT", sha256: sha256(readFileSync(local)), url: "", coverage: "authored regression" };
+});
+const selected = selectors.length ? [...fixtures, ...authored].filter((fixture) => selectors.includes(fixture.id)) : fixtures;
 if (!selected.length || (selectors.length && selected.length !== selectors.length)) throw new Error("Unknown corpus selector");
 const renderer = readFileSync(rendererPath, "utf8");
 if (sha256(renderer) !== rendererHash) throw new Error("Reference renderer checksum mismatch");
@@ -60,10 +64,10 @@ function frameNumbers(source: Source, referenceStart: number, playableFrames: nu
 const rank = (frame: Frame) => Math.max(frame.foregroundMean / thresholds.foregroundMean, frame.affectedPixels / thresholds.affectedPixels);
 const visualWarnings = (warnings: Finding[]) => warnings.filter((w) => !["LOTTIE_MARKER", "LOTTIE_SPATIAL_SAMPLED", "LOTTIE_POLYSTAR_SAMPLED"].includes(w.code));
 
-async function measure(browser: Browser, fixture: Fixture): Promise<Result> {
+async function measure(browser: Browser, fixture: Fixture & { local?: string }): Promise<Result> {
   const target = join(output, fixture.id);
   mkdirSync(target, { recursive: true });
-  const input = join(cache, `${fixture.id}.json`);
+  const input = fixture.local ?? join(cache, `${fixture.id}.json`);
   const bytes = readFileSync(input);
   if (sha256(bytes) !== fixture.sha256) throw new Error(`Invalid checksum ${fixture.id}`);
   const source: Source = JSON.parse(bytes.toString("utf8"));
@@ -113,7 +117,7 @@ async function measure(browser: Browser, fixture: Fixture): Promise<Result> {
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     ctx.fillStyle = "#211927";
     ctx.font = "bold 15px sans-serif";
-    const credit = fixture.licence === "CC BY 4.0" ? "Google Noto Emoji, adapted" : fixture.licence === "MIT" ? "useAnimations, adapted" : "LottieFiles/test-files";
+    const credit = fixture.licence === "CC BY 4.0" ? "Google Noto Emoji, adapted" : fixture.licence === "MIT" ? (fixture.local ? "Wisp test fixture" : "useAnimations, adapted") : "LottieFiles/test-files";
     ctx.fillText(`${fixture.name} · ${credit} · ${fixture.licence}`, gap, 22, width - gap * 2);
     ctx.font = "12px sans-serif";
     ["Reference SVG", "Imported Wisp", "Difference (4×)"].forEach((label, i) => ctx.fillText(label, gap + i * (tile + gap), 43));

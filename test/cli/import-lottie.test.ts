@@ -85,3 +85,54 @@ describe("Lottie import", () => {
     }
   });
 });
+
+describe("Lottie timeline and transforms", () => {
+  const playing = (name: string) => {
+    const source = readFileSync(new URL(`../lottie/fixtures/${name}.json`, import.meta.url), "utf8");
+    const { doc, warnings } = converted(source);
+    expect(warnings).toEqual([]);
+    const at = (t: number) => {
+      const player = createInstance(doc);
+      let remaining = t;
+      while (remaining > 0.25) { player.advance(0.25); remaining -= 0.25; }
+      player.advance(remaining);
+      return player;
+    };
+    return { doc, at };
+  };
+
+  it("inherits animated parent transforms but keeps its opacity, lifetime and paint order separate", () => {
+    const { at } = playing("painted-parent");
+    const draws = (frame: number) => at(frame / 60).displayList().ops.filter((op) => op.op === "path");
+    expect(draws(14).map((op) => op.id)).toEqual(["middle_path", "child_path"]);
+    expect(draws(15).map((op) => op.id)).toEqual(["parent_path", "middle_path", "child_path"]);
+    expect(draws(24).map((op) => op.opacity)).toEqual([0.25, 1, 1]);
+    expect(draws(39.99).at(-1)?.transform).not.toEqual(draws(15).at(-1)?.transform);
+    expect(draws(40.01).map((op) => op.id)).toEqual(["middle_path", "child_path"]);
+  });
+
+  it("keeps subframes, legacy terminal e, animated anchor, held endpoints and absolute layer gates", () => {
+    const { doc, at } = playing("fractional-clock");
+    const player = (frame: number) => at((frame - 11) / 29);
+    expect(doc.clips!.playback.duration).toBe(25 / 29);
+    expect(player(12.999).value("clock.visible")).toBe(false);
+    expect(player(13).value("clock.visible")).toBe(true);
+    expect(player(18.999).value("clock.y")).toBe(35);
+    expect(player(19).value("clock.y")).toBe(55);
+    expect(player(31).value("clock.visible")).toBe(false);
+    expect(player(22.5).value("clock.x")).toBeCloseTo(50, 5);
+    expect(player(22.5).value("clock_anchor.x")).toBeLessThan(0);
+  });
+
+  it("uses distinct receiving eases for dimensions and preserves authored overshoot", () => {
+    const { doc } = converted(composition([layer(1, "moving", [rect(), fill([1, 0, 0])], { ks: { p: { a: 1, k: [
+      { t: 0, s: [0, 0], o: { x: [0.2, 0.8], y: [1.8, 0] }, i: { x: [0.7, 0.9], y: [1.5, 1] } },
+      { t: 50, s: [40, 60] },
+    ] } } })]));
+    const player = createInstance(doc);
+    player.advance(0.25);
+    player.advance(0.2);
+    expect(player.value("moving.x")).toBeGreaterThan(40);
+    expect(player.value("moving.y")).toBeLessThan(30);
+  });
+});

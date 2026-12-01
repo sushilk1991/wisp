@@ -3,12 +3,12 @@ import { closeSync, constants, fstatSync, mkdirSync, mkdtempSync, openSync, read
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { parse } from "../core/index.ts";
 import { MAX_DOC_BYTES } from "../core/limits.ts";
-import type { Diagnostic, GroupNode, WispDoc } from "../core/types.ts";
+import type { Diagnostic, WispDoc } from "../core/types.ts";
 import { CliError, diag, type Write } from "./common.ts";
 import { MAX_RASTER_DIM, MAX_RASTER_PIXELS } from "./raster-limits.ts";
 import { shapes } from "./lottie/shapes.ts";
 import { array, at, checkDepth, finite, ImportContext, invalid, object, text, type Finding, type Obj, type Site } from "./lottie/source.ts";
-import { transform } from "./lottie/timeline.ts";
+import { shapeTransform, Timeline } from "./lottie/timeline.ts";
 
 export type ImportResult = { doc?: WispDoc; warnings: Finding[]; diagnostics: Diagnostic[] };
 type Layer = { data: Obj; site: Site; index?: number; parent?: number; type: number };
@@ -27,6 +27,7 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
     }
     const fr = finite(root.fr, { path: "/fr" }), ip = finite(root.ip, { path: "/ip" }), op = finite(root.op, { path: "/op" });
     if (fr <= 0 || ip >= op || (op - ip) / fr > 1e9) invalid({ path: "/fr" }, "expected a positive rate and playback duration within Wisp limits");
+    const clock = new Timeline(ip, op, fr, ctx);
     const byIndex = new Map<number, Layer>();
     const layers = array(root.layers, { path: "/layers" }).map((value, i): Layer => {
       const path = `/layers/${i}`;
@@ -55,9 +56,10 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
       for (const [field, code, label] of [["masksProperties", "MASK", "mask"], ["ef", "EFFECT", "effect"]]) {
         if (data[field] !== undefined) array(data[field], at(site, field)).forEach((_, i) => ctx.loss(at(at(site, field), i), code, `${label} omitted`));
       }
-      if ((data.ip !== undefined && data.ip !== ip) || (data.op !== undefined && data.op !== op) || (data.st !== undefined && data.st !== 0) || (data.sr !== undefined && data.sr !== 1)) {
-        ctx.loss(site, "LAYER_TIMING", "layer timing is outside the static importer", "approximated");
-      }
+      if (data.st !== undefined) finite(data.st, at(site, "st"));
+      if (data.sr !== undefined && finite(data.sr, at(site, "sr")) <= 0) ctx.loss(at(site, "sr"), "TIME_STRETCH", "nonpositive stretch is outside the supported timing subset");
+      // In lottie-web, st cancels in ordinary property key time and visibility.
+      // sr only changes nested composition time, whose precomp layer is reported above.
     }
     const nodes = [];
     for (const layer of [...layers].reverse()) {
@@ -74,28 +76,40 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
       }
       if (data.hd || data.ddd || (type !== 1 && type !== 4)) continue;
       const id = ctx.id(site.layer!, site);
-      const children = type === 4 ? shapes(data.shapes, at(site, "shapes"), ctx) : [];
+      const children = type === 4 ? shapes(data.shapes, at(site, "shapes"), clock) : [];
       if (type === 1) {
         const sw = finite(data.sw, at(site, "sw")), sh = finite(data.sh, at(site, "sh"));
         if (sw <= 0 || sh <= 0 || typeof data.sc !== "string" || !/^#[a-f\d]{6}$/i.test(data.sc)) invalid(site, "invalid solid layer dimensions or color");
         children.push({ type: "rect", id: ctx.id(`${id}_solid`, site), cx: sw / 2, cy: sh / 2, width: sw, height: sh, fill: data.sc });
       }
-      const readTransform = (part: Layer, inheritOnly: boolean) => {
+      const readTransform = (part: Layer, branchId: string, content: typeof children, inheritOnly: boolean) => {
         const location = at(part.site, "ks");
         if (part.data.ddd) {
           ctx.loss(location, "PARENT_3D", "3D parent transform cannot be inherited");
-          return {};
+          return { id: branchId, type: "group" as const, children: content };
         }
-        return transform(part.data.ks === undefined ? {} : object(part.data.ks, location), location, ctx, inheritOnly);
+        return shapeTransform(part.data.ks === undefined ? {} : object(part.data.ks, location), location, clock, branchId, content, inheritOnly);
       };
-      let branch: GroupNode = { ...readTransform(layer, false), id, type: "group", children };
+      let branch = readTransform(layer, id, children, false);
+      const layerIn = data.ip === undefined ? ip : finite(data.ip, at(site, "ip"));
+      const layerOut = data.op === undefined ? op : finite(data.op, at(site, "op"));
+      if (layerOut < layerIn) invalid(site, "layer out point precedes its in point");
+      branch.visible = ip >= layerIn && ip < layerOut;
+      const gates = [{ t: 0, v: branch.visible }];
+      if (layerIn > ip && layerIn < op && layerIn < layerOut) gates.push({ t: clock.seconds(layerIn), v: true });
+      if (layerOut > ip && layerOut < op && layerIn < layerOut) gates.push({ t: clock.seconds(layerOut), v: false });
+      clock.put(id, "visible", gates, site);
       for (const parent of ancestors) {
-        branch = { ...readTransform(parent, true), id: ctx.id(`${id}_parent_${parent.site.layer}`, site), type: "group", children: [branch] };
+        branch = readTransform(parent, ctx.id(`${id}_parent_${parent.site.layer}`, site), [branch], true);
       }
       nodes.push(branch);
     }
     const name = text(root.nm, fallback);
     const doc: WispDoc = { wisp: "0.1", name, description: `Imported from Lottie. No host inputs or pointer listeners.`, artboard: { width, height, background: null }, nodes };
+    if (Object.keys(clock.tracks).length) {
+      doc.clips = { playback: { duration: clock.seconds(op), loop: "once", tracks: clock.tracks } };
+      doc.machine = { inputs: {}, layers: [{ name: "main", initial: "playback", states: { playback: { clip: "playback" } } }] };
+    }
     const checked = parse(JSON.stringify(doc, null, 2) + "\n");
     return { doc: checked.doc ? doc : undefined, warnings: ctx.findings, diagnostics: checked.diagnostics };
   } catch (error) {

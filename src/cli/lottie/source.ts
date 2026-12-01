@@ -65,12 +65,17 @@ export class ImportContext {
   }
 }
 
-export function firstValue(raw: unknown, site: Site, ctx: ImportContext): unknown {
+export function property(raw: unknown, site: Site, ctx: ImportContext): { prop: Obj; animated: boolean } {
   const prop = object(raw, site);
   if (typeof prop.x === "string") ctx.loss(site, "EXPRESSION", "expression omitted and never evaluated");
   if (prop.sid !== undefined) ctx.loss(site, "SLOT", "package slot substitution omitted");
   if (prop.a !== 0 && prop.a !== 1 && prop.a !== undefined) invalid(site, "property animation flag must be 0 or 1");
   const animated = prop.a === 1 || (Array.isArray(prop.k) && prop.k[0] !== null && typeof prop.k[0] === "object" && !Array.isArray(prop.k[0]) && "t" in prop.k[0]);
+  return { prop, animated };
+}
+
+export function firstValue(raw: unknown, site: Site, ctx: ImportContext): unknown {
+  const { prop, animated } = property(raw, site, ctx);
   if (!animated) return prop.k;
   const keys = array(prop.k, at(site, "k"), MAX_KEYFRAMES_PER_TRACK);
   if (!keys.length) invalid(site, "animated property has no keys");
