@@ -287,7 +287,7 @@ fn frame_component(doc: &mut Document) {
             scale_x: 1.0,
             scale_y: 1.0,
             skew_x: 0.0,
-            origin: Some([0.0, 0.0]),
+            origin: [0.0, 0.0],
             opacity: 1.0,
             visible: true,
             clip: None,

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { lint as lintReference, parse as parseReference } from "../core/index.ts";
-import type { EllipseNode, WispDoc } from "../core/types.ts";
+import { parse as parseReference } from "../core/index.ts";
+import type { WispDoc } from "../core/types.ts";
 import { initWispWasm, lint, parse } from "./index.ts";
 
 const wasm = await readFile(new URL("../../dist/core-wasm/wisp_wasm_bg.wasm", import.meta.url));
@@ -52,21 +52,60 @@ test("oversized run lists count every bone and still diagnose a target beyond th
   assert.deepEqual(parse(raw).diagnostics.filter(filter), reference);
 });
 
-test("L221 detects an omitted target origin and respects an explicit zero origin", () => {
-  const dot: EllipseNode = { id: "dot", type: "ellipse", cx: 60, cy: 40, rx: 4, ry: 4, fill: "#000" };
-  const raw: WispDoc = {
-    ...doc, wisp: "0.1",
-    nodes: [{ id: "upper", type: "bone", from: [0, 0], to: [50, 0] }, dot],
-    constraints: [{ type: "ik", bones: ["upper"], target: "dot" }],
+function lintBoth(raw: Record<string, unknown>) {
+  const written = { ...doc, ...raw };
+  const parsed = parse(written);
+  assert(parsed.doc, JSON.stringify(parsed.diagnostics));
+  const findings = lint(written as unknown as WispDoc);
+  assert.deepEqual(lint(parsed.doc), findings);
+  return { parsed: parsed.doc, findings };
+}
+
+test("L221 treats omitted and written zero origins as the same target", () => {
+  const ellipse = { id: "dot", type: "ellipse", cx: 60, cy: 40, rx: 4, ry: 4, fill: "#000" };
+  const rect = { id: "dot", type: "rect", cx: 60, cy: 40, width: 8, height: 8, fill: "#000" };
+  const target = (node: Record<string, unknown>) => lintBoth({
+    nodes: [{ id: "upper", type: "bone", from: [0, 0], to: [50, 0] }, node],
+    constraints: [{ ...ik, bones: ["upper"], target: "dot" }],
+  });
+  const expected = {
+    severity: "warning", code: "L221", path: "/constraints/0",
+    message: 'The ik on "upper" reaches for "dot", whose "origin" is (0, 0): a node\'s target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at (60, 40).',
+    hint: 'Add "origin": [60, 40] to "dot", or aim at a group placed where the hand should go.',
   };
-  const filter = (d: { code: string }) => d.code === "L221";
-  const reference = lintReference(raw).filter(filter);
-  const parsed = parse(raw).doc;
-  assert(parsed);
-  assert.equal(reference.length, 1);
-  assert.deepEqual(lint(parsed).filter(filter), reference);
-  dot.origin = [0, 0];
-  const explicit = parse(raw).doc;
-  assert(explicit);
-  assert.deepEqual(lint(explicit).filter(filter), []);
+  for (const shape of [ellipse, rect]) {
+    const omitted = target(shape);
+    const explicit = target({ ...shape, origin: [0, 0] });
+    assert.deepEqual(explicit.findings, omitted.findings);
+    assert.deepEqual(omitted.parsed, explicit.parsed);
+    assert.deepEqual(omitted.findings.filter((d) => d.code === "L221"), [expected]);
+    assert(!target({ ...shape, origin: [60, 40] }).findings.some((d) => d.code === "L221"));
+    assert(!target({ ...shape, cx: 0, cy: 0, x: 60, y: 40 }).findings.some((d) => d.code === "L221"));
+  }
+  assert(!target({ id: "dot", type: "group", x: 60, y: 40, children: [] }).findings.some((d) => d.code === "L221"));
+});
+
+test("rig lint paths survive implicit pivots, run expansion and component scopes", () => {
+  const chain = (count: number) => ({
+    id: "tail", type: "bones", points: Array.from({ length: count + 1 }, (_, i) => [i * 10, 0]),
+  });
+  const reach = { type: "ik", bones: ["tail"], target: { x: "15", y: "8" } };
+  const limb = (d: string) => ({ ...skin(["tail"]), d, fill: "#000" });
+  const cases = [
+    [{ nodes: [arm], constraints: [{ ...reach, bones: ["upper", "lower"] }] }, "L220", "/constraints/0"],
+    [{ nodes: [chain(2)] }, "L205", "/nodes/0/children/0"],
+    [{ nodes: [limb("M0 0 L12 0"), chain(4)] }, "L219", "/nodes/0/skin/bones"],
+    [{ nodes: [limb("M0 -4 L20 -4 L20 4 L0 4 Z"), chain(2)], constraints: [reach] }, "L223", "/nodes/0"],
+    [{
+      nodes: [chain(2)], constraints: [reach],
+      bindings: [{ target: "tail2.rotation", expr: "10", mode: "set" }],
+    }, "L224", "/constraints/0"],
+    [{
+      components: { limb: { nodes: [chain(2)], constraints: [reach] } },
+      nodes: [{ id: "L", type: "instance", of: "limb" }],
+    }, "L220", "/components/limb/constraints/0"],
+  ] as const;
+  for (const [scope, code, path] of cases) {
+    assert(lintBoth(scope).findings.some((d) => d.code === code && d.path === path), `${code} at ${path}`);
+  }
 });

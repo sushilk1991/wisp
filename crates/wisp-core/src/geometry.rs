@@ -19,7 +19,7 @@ pub fn multiply(a: Mat, b: Mat) -> Mat {
 pub fn local(t: &Transform) -> Mat {
     local_parts(
         [t.x, t.y],
-        t.origin.unwrap_or_default(),
+        t.origin,
         t.rotation,
         t.skew_x,
         [t.scale_x, t.scale_y],

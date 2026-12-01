@@ -2232,7 +2232,7 @@ fn each_entry(object: &mut Json, key: &str, mut edit: impl FnMut(&mut Json)) {
     }
 }
 
-fn normalize_node(node: &mut Json, rig_targets: &[String]) {
+fn normalize_node(node: &mut Json) {
     if kind(node) == "bone" {
         for (key, value) in [
             ("x", json!(0)),
@@ -2243,7 +2243,7 @@ fn normalize_node(node: &mut Json, rig_targets: &[String]) {
         ] {
             default(node, key, value);
         }
-        each_array(node, "children", |child| normalize_node(child, rig_targets));
+        each_array(node, "children", normalize_node);
         return;
     }
     if kind(node) == "text" {
@@ -2260,21 +2260,14 @@ fn normalize_node(node: &mut Json, rig_targets: &[String]) {
         ("scaleX", json!(1)),
         ("scaleY", json!(1)),
         ("skewX", json!(0)),
+        ("origin", json!([0, 0])),
         ("opacity", json!(1)),
         ("visible", json!(true)),
     ] {
         default(node, key, value);
     }
-    // Keep a target shape's omitted origin distinct from an explicit [0, 0] for L221.
-    if !matches!(kind(node), "ellipse" | "rect")
-        || !node["id"]
-            .as_str()
-            .is_some_and(|id| rig_targets.iter().any(|target| target == id))
-    {
-        default(node, "origin", json!([0, 0]));
-    }
     match kind(node) {
-        "group" => each_array(node, "children", |child| normalize_node(child, rig_targets)),
+        "group" => each_array(node, "children", normalize_node),
         "instance" => {}
         "emitter" => {
             for key in ["rate", "speed", "angle", "spawnX", "spawnY", "drag", "spin"] {
@@ -2293,7 +2286,7 @@ fn normalize_node(node: &mut Json, rig_targets: &[String]) {
                 node["max"] = json!((max as usize).min(limits::PARTICLES));
             }
             if let Some(particle) = node.get_mut("particle") {
-                normalize_node(particle, &[]);
+                normalize_node(particle);
             }
         }
         ty => {
@@ -2334,11 +2327,7 @@ fn normalize(doc: &mut Json) {
 
 fn normalize_scope(doc: &mut Json) {
     rig::normalize_rig(doc);
-    let rig_targets: Vec<_> = items(&doc["constraints"])
-        .filter(|c| kind(c) == "ik")
-        .filter_map(|c| c["target"].as_str().map(str::to_owned))
-        .collect();
-    each_array(doc, "nodes", |node| normalize_node(node, &rig_targets));
+    each_array(doc, "nodes", normalize_node);
     each_entry(doc, "clips", |clip| {
         default(clip, "loop", json!("loop"));
         let ease = |key: &mut Json| default(key, "ease", json!("inOutSine"));

@@ -578,7 +578,7 @@ impl Scene {
                 id,
                 parent,
                 end: index,
-                origin: bone.map_or(t.origin.unwrap_or_default(), |bone| {
+                origin: bone.map_or(t.origin, |bone| {
                     bone.from
                         .or_else(|| self.nodes.get(parent)?.bone_tip())
                         .unwrap_or_default()

@@ -93,7 +93,7 @@ pub struct Transform {
     #[serde(default)]
     pub skew_x: f64,
     #[serde(default)]
-    pub origin: Option<Point>,
+    pub origin: Point,
     #[serde(default = "one")]
     pub opacity: f64,
     #[serde(default = "yes")]

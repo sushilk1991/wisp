@@ -94,7 +94,7 @@ pub(super) fn check(
             IkTarget::Node(id) => {
                 if let Some(node) = by_id
                     .get(id.as_str())
-                    .filter(|n| n.transform.origin.is_none())
+                    .filter(|n| n.transform.origin == [0.0, 0.0])
                 {
                     if let NodeKind::Shape(Shape {
                         geometry: Geometry::Ellipse { cx, cy, .. } | Geometry::Rect { cx, cy, .. },
@@ -103,7 +103,7 @@ pub(super) fn check(
                     {
                         if *cx != 0.0 || *cy != 0.0 {
                             report("L221", path.clone(),
-                                format!("The ik on \"{first}\" reaches for \"{id}\", which has no \"origin\": a node's target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at ({cx}, {cy})."),
+                                format!("The ik on \"{first}\" reaches for \"{id}\", whose \"origin\" is (0, 0): a node's target point is its origin, here the (0, 0) of its own coordinates and not the centre of the shape at ({cx}, {cy})."),
                                 &format!("Add \"origin\": [{cx}, {cy}] to \"{id}\", or aim at a group placed where the hand should go."));
                         }
                     }
