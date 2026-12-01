@@ -61,6 +61,13 @@ both without bones. These are the best times across interleaved baseline and por
 3,000-step samples per block. Measurements include display-list readback and exclude rasterization.
 Run `cargo run --locked --release -p wisp-core --example step_cost -- examples/bones/bones.wisp.json`.
 
+The phone libraries build from this core: `platforms/ios/scripts/build-xcframework.sh real` writes the
+XCFramework (device and simulator slices, 24 ABI symbols in each) and
+`bash platforms/android/scripts/use-core.sh` the arm64-v8a and x86_64 shared libraries. The CPU
+rasterizer they draw with has a test that bends a skinned line, run on the build machine. Not tested:
+a document with bones inside the iOS or Android demo app, on a simulator, an emulator or a phone. The
+iOS and Android sections below predate bones.
+
 ## Command-line speed
 
 An agent runs the command-line tool after every edit, so its start-up time is part of the product. The
@@ -170,7 +177,7 @@ widget at three sizes and through resizes: no byte differs
   mean of 180 frames and includes advancing, rasterizing and presenting the image.
 - The WispKit tests pass 8 / 8 against the real Rust library.
 - Checked by hand on the simulator: touch-follow, every mood button, live text in the weather widget.
-- Not tested: a physical iPhone or iPad.
+- Not tested: a physical iPhone or iPad; a document with bones (spec revision 0.3.0).
 
 Screenshots: `platforms/ios/out/final-*.png`.
 
@@ -209,7 +216,7 @@ physical iPhone, whose clock behaviour may differ. Screenshots: `platforms/ios/o
 - Checked by hand on the emulator: touch-follow, mood buttons, live text, pause.
 - Checked only by unit test or by reading the code: a cancelled touch end to end, launching with
   animations disabled in system settings, and a minified release build.
-- Not tested: a physical Android device.
+- Not tested: a physical Android device; a document with bones (spec revision 0.3.0).
 
 Screenshots: `platforms/android/out/final-*.png`.
 

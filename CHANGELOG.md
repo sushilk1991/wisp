@@ -35,8 +35,9 @@ Wisp's package version follows the spec revision it implements (`docs/SPEC.md`).
 
 ### Play things
 
-- **Bones play wherever a document plays.** The web player and the Rust core behind the iOS and
-  Android libraries draw a rig the same, compared frame by frame like everything else.
+- **Bones play in both engines.** The web player and the Rust core behind the iOS and Android
+  libraries draw a rig the same, compared frame by frame like everything else. The iOS and Android
+  libraries build with that core, but a rig has not yet been run inside the phone apps.
 - The web player is 40 kB with Brotli, up from 34 kB: bones, skinning and inverse kinematics are
   about 6 kB of it. A rig that is not moving costs one comparison per bent path.
 

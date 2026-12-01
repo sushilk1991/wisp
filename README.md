@@ -624,7 +624,7 @@ to build a character, the [cookbook](docs/COOKBOOK.md) has small complete exampl
 
 There are two engines, one in TypeScript and one in Rust, held to one shared test suite and compared frame
 by frame, so both draw the same frames from the same file. What was measured, on what hardware, and what
-has not been tested yet (no physical phone so far) is written down in
+has not been tested yet (no physical phone so far, and no bones inside the phone apps) is written down in
 [docs/VERIFICATION.md](docs/VERIFICATION.md).
 
 ## Where it stands
@@ -635,6 +635,8 @@ and the iOS and Android libraries on a simulator and an emulator.
 Worth knowing before you build on it:
 
 - No physical phone has been tested yet, only the iOS simulator and an Android emulator.
+- Bones are new in 0.3.0. Both engines draw a rig the same, and the iOS and Android libraries build with
+  the Rust one, but a rig has not yet been run inside the phone apps.
 - Native rendering runs on the CPU with vello_cpu. In an iPhone simulator's display loop a frame of the
   weather widget takes about 3.5 ms, down from 5.3 ms with the previous renderer, and a busy page of four
   mascots 3.5 ms, down from 11.3 ms. On an Android emulator they take about 1.6 ms. None of it has been

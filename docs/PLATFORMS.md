@@ -2,7 +2,7 @@
 
 Every host reads the same `.wisp.json` document. API entries describe what the current wrappers expose. For verification status by platform, see the [README](../README.md#status).
 
-Both native wrappers use C ABI revision 4 (24 symbols). They stop their frame callbacks while an animation is at rest and wake on the next input, pointer event or size change. They forward touch cancellation without moving the pointer or synthesizing a click. Native playback verification used the iOS Simulator and Android emulator. Physical devices are untested. [Shared C header](../platforms/wisp.h) · [ABI verification](VERIFICATION.md#engines)
+Both native wrappers use C ABI revision 4 (24 symbols). They stop their frame callbacks while an animation is at rest and wake on the next input, pointer event or size change. They forward touch cancellation without moving the pointer or synthesizing a click. Native playback verification used the iOS Simulator and Android emulator. Physical devices are untested. Bones (spec revision 0.3.0) are in the Rust core that both wrappers link, and both libraries build with it, but no document with bones has been played inside the iOS or Android demo app yet. [Shared C header](../platforms/wisp.h) · [ABI verification](VERIFICATION.md#engines)
 
 ## Web
 
