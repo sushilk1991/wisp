@@ -17,20 +17,36 @@ pub fn multiply(a: Mat, b: Mat) -> Mat {
 }
 
 pub fn local(t: &Transform) -> Mat {
-    let [ox, oy] = t.origin;
-    let (sin, cos) = (t.rotation * (PI / 180.0)).sin_cos();
-    let shear = (t.skew_x * (PI / 180.0)).tan();
-    let a = cos * t.scale_x;
-    let b = sin * t.scale_x;
-    let c = (cos * shear - sin) * t.scale_y;
-    let d = (sin * shear + cos) * t.scale_y;
+    local_parts(
+        [t.x, t.y],
+        t.origin.unwrap_or_default(),
+        t.rotation,
+        t.skew_x,
+        [t.scale_x, t.scale_y],
+    )
+}
+
+#[inline]
+pub(crate) fn local_parts(
+    [x, y]: Point,
+    [ox, oy]: Point,
+    rotation: f64,
+    skew_x: f64,
+    [sx, sy]: Point,
+) -> Mat {
+    let (sin, cos) = (rotation * (PI / 180.0)).sin_cos();
+    let shear = (skew_x * (PI / 180.0)).tan();
+    let a = cos * sx;
+    let b = sin * sx;
+    let c = (cos * shear - sin) * sy;
+    let d = (sin * shear + cos) * sy;
     [
         a,
         b,
         c,
         d,
-        t.x + ox - (a * ox + c * oy),
-        t.y + oy - (b * ox + d * oy),
+        x + ox - (a * ox + c * oy),
+        y + oy - (b * ox + d * oy),
     ]
 }
 
@@ -631,7 +647,7 @@ fn extrema([p0, p1, p2, p3]: [f64; 4]) -> [f64; 2] {
     [(-b + d) / (2.0 * a), (-b - d) / (2.0 * a)]
 }
 
-fn cubic([p0, p1, p2, p3]: [Point; 4], t: f64) -> Point {
+pub(crate) fn cubic([p0, p1, p2, p3]: [Point; 4], t: f64) -> Point {
     let u = 1.0 - t;
     std::array::from_fn(|i| {
         u * u * u * p0[i] + 3.0 * u * u * t * p1[i] + 3.0 * u * t * t * p2[i] + t * t * t * p3[i]
@@ -651,7 +667,7 @@ struct MeasuredSegment {
     cubic_lengths: Option<[f64; TRIM_STEPS + 1]>,
 }
 
-fn split_cubic([a, b, c, d]: [Point; 4], t: f64) -> ([Point; 4], [Point; 4]) {
+pub(crate) fn split_cubic([a, b, c, d]: [Point; 4], t: f64) -> ([Point; 4], [Point; 4]) {
     let ab = interpolate(a, b, t);
     let bc = interpolate(b, c, t);
     let cd = interpolate(c, d, t);

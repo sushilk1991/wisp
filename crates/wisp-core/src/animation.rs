@@ -128,6 +128,15 @@ pub(crate) struct ClipData {
 }
 
 impl ClipData {
+    pub fn drives(&self) -> impl Iterator<Item = (usize, Option<&Animated>)> {
+        self.tracks
+            .iter()
+            .flat_map(|(&index, frames)| {
+                frames.iter().map(move |frame| (index, Some(&frame.value)))
+            })
+            .chain(self.oscillators.keys().map(|&index| (index, None)))
+    }
+
     pub fn has_oscillators(&self) -> bool {
         self.oscillators.values().any(|list| !list.is_empty())
     }

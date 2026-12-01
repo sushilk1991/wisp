@@ -1,0 +1,19 @@
+{
+  "wisp": "0.1",
+  "name": "IK under a rotated and non-uniformly scaled parent",
+  "description": "Pointer movement aims a skinned two-bone limb after mapping the target through the articulated parent's inverse transform.",
+  "artboard": { "width": 280, "height": 220 },
+  "nodes": [
+    {
+      "id": "mount", "type": "group", "x": 90, "y": 100,
+      "rotation": 30, "scaleX": 1.6, "scaleY": 0.65, "skewX": 10,
+      "children": [
+        { "id": "limb", "type": "path", "d": "M 0 0 L 80 0", "stroke": { "color": "#264960", "width": 10, "cap": "round", "join": "round" }, "skin": { "bones": ["arm"] } },
+        { "id": "arm", "type": "bones", "points": [[0, 0], [45, 0], [80, 0]], "children": [
+          { "id": "hand", "type": "ellipse", "cx": 80, "cy": 0, "rx": 6, "ry": 6, "fill": "#e6a23c" }
+        ] }
+      ]
+    }
+  ],
+  "constraints": [{ "type": "ik", "bones": ["arm"], "bend": -1, "target": { "x": "pointer.x", "y": "pointer.y" }, "spring": { "smooth": 0.06 } }]
+}

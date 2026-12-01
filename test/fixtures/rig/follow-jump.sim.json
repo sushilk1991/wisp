@@ -1,0 +1,15 @@
+{
+  "until": 3.2,
+  "continuity": {
+    "ignore": ["mount.y", "tail1.rotation", "tail2.rotation", "tail3.rotation"],
+    "reason": "The steps intentionally jump the mount by 44 and 88 pixels to test the follow response."
+  },
+  "steps": [
+    { "at": 0.1, "expect": { "values": { "tail3.tipY": { "near": 110, "tol": 1e-9 } }, "settled": true } },
+    { "at": 0.4, "set": { "lift": -44 } },
+    { "at": 0.45, "expect": { "values": { "tail1.rotation": { "gt": 5 } }, "settled": false } },
+    { "at": 1.6, "expect": { "values": { "tail3.tipY": { "near": 66, "tol": 0.05 } } } },
+    { "at": 1.8, "set": { "lift": 44 } },
+    { "at": 3.1, "expect": { "values": { "tail3.tipY": { "near": 154, "tol": 0.05 } } } }
+  ]
+}

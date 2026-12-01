@@ -1,0 +1,15 @@
+{
+  "wisp": "0.1",
+  "name": "Follow chain trails a jump",
+  "description": "The lift input moves a group vertically in one step. Its skinned three-bone tail trails the movement, then settles.",
+  "artboard": { "width": 220, "height": 220 },
+  "nodes": [
+    { "id": "mount", "type": "group", "children": [
+      { "id": "ribbon", "type": "path", "d": "M 35 110 C 70 110 115 105 155 110", "stroke": { "color": "#264960", "width": 10, "cap": "round" }, "skin": { "bones": ["tail"] } },
+      { "id": "tail", "type": "bones", "points": [[35, 110], [75, 110], [115, 110], [155, 110]] }
+    ] }
+  ],
+  "machine": { "inputs": { "lift": { "type": "number" } }, "layers": [] },
+  "bindings": [{ "target": "mount.y", "expr": "lift", "mode": "set" }],
+  "constraints": [{ "type": "follow", "bones": ["tail"], "spring": { "smooth": 0.12 } }]
+}

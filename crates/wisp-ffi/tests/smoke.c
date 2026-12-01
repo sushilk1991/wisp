@@ -23,7 +23,7 @@ static const char document[] =
 
 int main(void) {
     assert(wisp_abi_revision() == 4);
-    assert(strcmp(wisp_version(), "0.2.3") == 0);
+    assert(strcmp(wisp_version(), "0.3.0") == 0);
     const char invalid_utf8[] = {(char)0xff, '\0'};
     assert(wisp_create(NULL, 0) == NULL);
     assert(wisp_create("{", 0) == NULL);

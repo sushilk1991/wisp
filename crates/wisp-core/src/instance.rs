@@ -15,7 +15,9 @@ use std::{cmp::Reverse, collections::BTreeSet, sync::Arc};
 const STEP: f64 = 1.0 / 120.0;
 const MAX_TRANSITIONS: usize = 8;
 mod components;
+mod constraints;
 use components::{ChildEvent, Composition, Placement};
+use constraints::{ConstraintBlocker, ConstraintProgram, ConstraintState};
 
 pub struct Instance {
     scopes: Vec<Scope>,
@@ -43,6 +45,7 @@ struct Program {
     clips: Map<ClipData>,
     poses: PoseMap,
     bindings: Vec<BindingProgram>,
+    constraints: Vec<ConstraintProgram>,
     listeners: Vec<ListenerProgram>,
     targets: Vec<Option<usize>>,
     placements: Vec<Placement>,
@@ -158,6 +161,21 @@ enum SpringProgram {
     },
 }
 impl SpringProgram {
+    fn compile(spec: &Spring) -> Self {
+        match *spec {
+            Spring::Smooth { smooth } => Self::smooth(smooth),
+            Spring::Physical {
+                stiffness,
+                damping,
+                mass,
+            } => Self::Physical {
+                stiffness,
+                damping,
+                mass,
+            },
+        }
+    }
+
     fn smooth(seconds: f64) -> Self {
         let omega = 2.14619322 / seconds;
         Self::Smooth {
@@ -336,6 +354,8 @@ struct Engine {
     advanced: bool,
     awake: Vec<Awake>,
     binding_outputs: Vec<[f64; 2]>,
+    constraint_states: Vec<ConstraintState>,
+    rig_matrices: Vec<crate::scene::RigMatrices>,
 }
 
 enum Awake {
@@ -351,6 +371,7 @@ enum Awake {
     TransitionClock(usize, &'static str),
     BindingMotion(usize),
     MappingClock(usize, usize, &'static str),
+    Constraint(usize, ConstraintBlocker),
 }
 
 impl Awake {
@@ -360,7 +381,7 @@ impl Awake {
             Self::Fade(_) => 2,
             Self::Playing(..) => 3,
             Self::Delay(_) => 4,
-            Self::InputSpring(_) | Self::BindingSpring(_) => 5,
+            Self::InputSpring(_) | Self::BindingSpring(_) | Self::Constraint(..) => 5,
             Self::Emitter(_) => 6,
             Self::BindingClock(..)
             | Self::TextClock(..)
@@ -491,6 +512,11 @@ impl Program {
             clips,
             poses,
             bindings: vec![],
+            constraints: doc
+                .constraints
+                .iter()
+                .filter_map(|spec| ConstraintProgram::compile(spec, scene))
+                .collect(),
             listeners: vec![],
             targets: vec![],
             placements: Placement::compile(doc, scene, definitions),
@@ -670,18 +696,7 @@ impl Program {
             .bindings
             .iter()
             .filter_map(|binding| {
-                let spring = binding.spring.as_ref().map(|spring| match *spring {
-                    Spring::Smooth { smooth } => SpringProgram::smooth(smooth),
-                    Spring::Physical {
-                        stiffness,
-                        damping,
-                        mass,
-                    } => SpringProgram::Physical {
-                        stiffness,
-                        damping,
-                        mass,
-                    },
-                });
+                let spring = binding.spring.as_ref().map(SpringProgram::compile);
                 let expr = compile_expr(&binding.expr)?;
                 let weight = binding.weight.as_deref().and_then(compile_expr);
                 let mut clock = ClockReads::default();
@@ -1047,6 +1062,16 @@ impl Engine {
             advanced: false,
             awake: Vec::new(),
             binding_outputs: vec![[0.0; 2]; program.bindings.len()],
+            constraint_states: program
+                .constraints
+                .iter()
+                .map(ConstraintProgram::state)
+                .collect(),
+            rig_matrices: if program.constraints.is_empty() {
+                Vec::new()
+            } else {
+                vec![crate::scene::RigMatrices::default(); scene.count()]
+            },
         }
     }
 
@@ -1599,6 +1624,9 @@ impl Engine {
             self.compose_layer(program, layer, index);
         }
         self.bindings(program, scene, steps);
+        if !program.constraints.is_empty() {
+            self.constraints(program, scene, steps);
+        }
         if let Some(steps) = steps {
             scene.step_emitters(&self.working, steps, STEP, |index| {
                 self.awake.push(Awake::Emitter(index));
@@ -1726,6 +1754,7 @@ impl Scope {
                 )
             }
             Awake::BindingMotion(i) => format!("binding {} is still moving", bindings[*i].name),
+            Awake::Constraint(index, blocker) => self.program.constraints[*index].reason(*blocker),
             Awake::MappingClock(placement, input, name) => {
                 let placement = &self.program.placements[*placement];
                 format!(
@@ -1941,6 +1970,14 @@ impl Scope {
         }
         if let Some(id) = path.strip_suffix(".fitSize") {
             return self.scene.text_fit_size(id).map(Value::Number);
+        }
+        if let Some((id, property)) = path.split_once('.') {
+            if property == "tipX" || property == "tipY" {
+                return self
+                    .scene
+                    .bone_tip(id)
+                    .map(|tip| Value::Number(tip[usize::from(property == "tipY")]));
+            }
         }
         let index = *self.scene.property.get(path)?;
         Some(self.engine.previous[index].external())

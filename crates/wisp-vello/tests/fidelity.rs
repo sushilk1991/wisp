@@ -92,3 +92,36 @@ fn vello_matches_the_reference_within_the_floors() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn vello_draws_the_deformed_skin() {
+    let parsed = wisp_core::parse(
+        r##"{
+        "wisp":"0.1", "name":"skinned line", "artboard":{"width":80,"height":80},
+        "nodes":[
+            {"id":"arm","type":"path","d":"M20 20 L60 20",
+             "stroke":{"color":"#c24","width":8},"skin":{"bones":["b"]}},
+            {"id":"b","type":"bone","from":[20,20],"to":[60,20]}
+        ],
+        "machine":{"inputs":{"angle":{"type":"number"}},"layers":[]},
+        "bindings":[{"target":"b.rotation","expr":"angle","mode":"set"}]
+    }"##,
+    );
+    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+    let doc = parsed.doc.unwrap();
+    let mut instance = wisp_core::Instance::new(&doc, 1.0);
+    let size = [80, 80];
+    let mut frame = vec![0; 80 * 80 * 4];
+    let mut renderer = VelloRenderer::default();
+    let mut draw = |instance: &wisp_core::Instance| {
+        renderer
+            .draw_rgba(&mut frame, size, instance.display_list(), view(&doc, size))
+            .unwrap();
+        let alpha = |x: usize, y: usize| frame[(y * 80 + x) * 4 + 3];
+        [alpha(50, 20), alpha(20, 50)]
+    };
+    assert_eq!(draw(&instance), [255, 0]);
+    instance.set_number("angle", 90.0);
+    instance.advance(1.0 / 60.0);
+    assert_eq!(draw(&instance), [0, 255]);
+}

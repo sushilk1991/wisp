@@ -36,6 +36,30 @@ Notes:
   player file and through an exported HTML page.
 - Both phone libraries export the 24 symbols of C ABI revision 4 (`platforms/wisp.h`).
 
+### Rust bones, skinning and constraints (spec revision 0.3.0, 1 December 2026)
+
+The shared suite passes 387 / 387 tests through WebAssembly, including all 68 bone tests.
+The default frame comparison covers 14,286 frames across 24 scripts. It compares bone rotations and
+artboard-space tips in addition to display lists and rest state for rigged documents.
+
+| Rig fixture | Frames matched | Largest absolute difference |
+| --- | ---: | ---: |
+| Bones showcase | 601 / 601 | 5.68e-13 |
+| IK at full reach, the pivot and just beyond reach | 91 / 91 | 0 |
+| IK under a rotated and non-uniformly scaled parent | 97 / 97 | 2.84e-14 |
+| Follow chain driven by a jump | 193 / 193 | 9.24e-14 |
+
+Run the comparison with `pnpm exec tsx src/core-wasm/parity.ts`. Run
+`pnpm -s fuzz -- --cases 500 --spec 0.3.0` for the revision's 500 differential cases
+and 500 malformed inputs. The differential run compares the two engines. The malformed-input run
+checks the TypeScript core validator and standalone player parser.
+
+On an Apple M5 Pro, the Rust bones showcase took 13.78 µs per 60 Hz step in release mode.
+The same pointer sweep measured 14.91 → 14.68 µs for Baby and 12.53 → 12.48 µs for Mochi,
+both without bones. These are the best times across interleaved baseline and port blocks, with seven
+3,000-step samples per block. Measurements include display-list readback and exclude rasterization.
+Run `cargo run --locked --release -p wisp-core --example step_cost -- examples/bones/bones.wisp.json`.
+
 ## Command-line speed
 
 An agent runs the command-line tool after every edit, so its start-up time is part of the product. The

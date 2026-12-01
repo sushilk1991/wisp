@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as reference from "../core/index.ts";
-import type { CoreApi, DisplayList, WispInstance } from "../core/types.ts";
+import type { CoreApi, DisplayList, Node, WispDoc, WispInstance } from "../core/types.ts";
 import { core as rust, initWispWasm } from "./index.ts";
 
 const DT = 1 / 60;
@@ -113,6 +113,24 @@ function load(core: CoreApi, source: string, seed: number, engine: string): Wisp
   return core.createInstance(result.doc, { seed });
 }
 
+function rigProperties(doc: WispDoc): string[] {
+  const paths: string[] = [];
+  function walk(nodes: Node[], scope: string): void {
+    for (const node of nodes) {
+      if (node.type === "bone") {
+        for (const property of ["rotation", "tipX", "tipY"]) paths.push(`${scope}${node.id}.${property}`);
+      }
+      if (node.type === "group" || node.type === "bone") walk(node.children ?? [], scope);
+      if (node.type === "instance") {
+        const component = doc.components?.[node.of];
+        if (component) walk(component.nodes, `${scope}${node.id}/`);
+      }
+    }
+  }
+  walk(doc.nodes, "");
+  return paths;
+}
+
 function opId(list: DisplayList, path: string): string | undefined {
   const index = /^\/ops\/(\d+)/.exec(path)?.[1];
   const op = index === undefined ? undefined : list.ops[Number(index)];
@@ -127,6 +145,11 @@ function run({ document, name, script }: Scenario) {
   const steps = (script.steps ?? []).slice().sort((a, b) => a.at - b.at);
   const ts = load(reference, start, script.seed ?? 1, "TypeScript");
   const wasm = load(rust, start, script.seed ?? 1, "Rust/WASM");
+  const rig = rigProperties(ts.doc);
+  const frameData = (instance: WispInstance, list: DisplayList) => rig.length === 0 ? list : {
+    ...list,
+    rig: Object.fromEntries(rig.map((path) => [path, instance.value(path)])),
+  };
   const samples: (Difference & { frame: number; time: number; referenceOp?: string; rustOp?: string })[] = [];
   const sampled = new Set<string>();
   let step = 0, matchingFrames = 0, structuralFrames = 0, numericFrames = 0, maxAbsDelta = 0;
@@ -138,7 +161,7 @@ function run({ document, name, script }: Scenario) {
       wasm.advance(dt);
       const time = frame / 60;
       const left = ts.displayList(), right = wasm.displayList();
-      const diff = compare(left, right, EPSILON);
+      const diff = compare(frameData(ts, left), frameData(wasm, right), EPSILON);
       if (ts.settled !== wasm.settled) {
         diff.structuralDifferences++;
         diff.samples.unshift({ path: "/settled", reference: String(ts.settled), rust: String(wasm.settled) });
@@ -218,6 +241,19 @@ function scenarios(args: string[]): Scenario[] {
       const script = JSON.parse(readFileSync(join(directory, name), "utf8")) as Script;
       cases.push({ document, name, script });
     }
+  }
+  const rigs = join(root, "test", "fixtures", "rig");
+  for (const [dir, name] of [
+    [join(examples, "bones"), "bones"],
+    [rigs, "ik-boundaries"],
+    [rigs, "transformed-parent"],
+    [rigs, "follow-jump"],
+  ] as const) {
+    cases.push({
+      document: join(dir, `${name}.wisp.json`),
+      name,
+      script: JSON.parse(readFileSync(join(dir, `${name}.sim.json`), "utf8")) as Script,
+    });
   }
   return cases;
 }

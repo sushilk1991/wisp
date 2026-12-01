@@ -1,0 +1,14 @@
+{
+  "wisp": "0.1",
+  "name": "Straight arm at the IK boundaries",
+  "description": "The two 50 px bones aim at the numeric inputs tx and ty. The sim visits full reach, the pivot and 1e-9 past full reach.",
+  "artboard": { "width": 160, "height": 160 },
+  "nodes": [
+    { "id": "limb", "type": "path", "d": "M 20 80 L 120 80", "stroke": { "color": "#264960", "width": 8, "cap": "round", "join": "round" }, "skin": { "bones": ["arm"] } },
+    { "id": "arm", "type": "bones", "points": [[20, 80], [70, 80], [120, 80]], "children": [
+      { "id": "hand", "type": "ellipse", "cx": 120, "cy": 80, "rx": 5, "ry": 5, "fill": "#e6a23c" }
+    ] }
+  ],
+  "machine": { "inputs": { "tx": { "type": "number", "default": 120 }, "ty": { "type": "number", "default": 80 } }, "layers": [] },
+  "constraints": [{ "type": "ik", "bones": ["arm"], "bend": 1, "target": { "x": "tx", "y": "ty" } }]
+}

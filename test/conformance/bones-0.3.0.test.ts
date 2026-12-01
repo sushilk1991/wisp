@@ -14,12 +14,9 @@
  *
  * Every number expected here is computed from the formulas in the spec, not read from an engine.
  */
-import { describe as describeAny, it, expect, mk, expectCode, diags, step, num, pathOp, layer } from "./helpers.ts";
+import { describe, it, expect, mk, expectCode, diags, step, num, pathOp, layer } from "./helpers.ts";
 import { parse, lint } from "../../src/core/index.ts";
 import type { WispInstance, PathOp } from "./helpers.ts";
-
-// The second engine learns §22 in its own milestone; until then this suite runs on the TypeScript engine only.
-const describe = process.env.WISP_ENGINE === "wasm" ? describeAny.skip : describeAny;
 
 const DEG = Math.PI / 180;
 

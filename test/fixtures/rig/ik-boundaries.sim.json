@@ -1,0 +1,11 @@
+{
+  "until": 1.5,
+  "continuity": { "ignore": ["arm1.rotation", "arm2.rotation"], "reason": "The target jumps between full reach and the pivot to exercise the IK margins." },
+  "steps": [
+    { "at": 0.1, "expect": { "values": { "arm2.tipX": { "near": 119.9999, "tol": 1e-8 } } } },
+    { "at": 0.4, "set": { "tx": 20 } },
+    { "at": 0.6, "expect": { "values": { "arm2.tipX": { "near": 20.1, "tol": 1e-8 } } } },
+    { "at": 0.8, "set": { "tx": 120.000000001 } },
+    { "at": 1.1, "expect": { "values": { "arm2.tipX": { "near": 119.9999, "tol": 1e-8 } } } }
+  ]
+}

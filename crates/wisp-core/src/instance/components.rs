@@ -37,72 +37,66 @@ impl Placement {
             placements: &mut Vec<Placement>,
         ) {
             for node in nodes {
-                match &node.kind {
-                    NodeKind::Group(group) => {
-                        collect(&group.children, parent, scene, definitions, placements)
-                    }
-                    NodeKind::Instance(instance) => {
-                        let Some(index) = scene.find(&node.id) else {
-                            continue;
-                        };
-                        let Some(def) = definitions.get(&instance.of) else {
-                            continue;
-                        };
-                        let inputs = instance
-                            .inputs
-                            .iter()
-                            .filter_map(|(name, value)| {
-                                let mut clock = ClockReads::default();
-                                let (input, _, def) =
-                                    def.machine.as_ref()?.inputs.get_full(name)?;
-                                let value = match def {
-                                    InputDef::String { .. } => {
-                                        let Value::Text(source) = value else {
-                                            return None;
-                                        };
-                                        let template = Template::parse(source, |name| {
-                                            parent?.string_input(name)
-                                        })
-                                        .ok()?;
-                                        for part in &template.0 {
-                                            if let Part::Expression { tree, .. } = part {
-                                                clock.include(tree);
-                                            }
-                                        }
-                                        MappingValue::Text(template)
-                                    }
-                                    InputDef::Trigger => {
-                                        let Value::Text(source) = value else {
-                                            return None;
-                                        };
-                                        let tree = compile_expr(source)?;
-                                        clock.include(&tree);
-                                        MappingValue::Trigger(tree)
-                                    }
-                                    _ => {
-                                        let formula = compile_formula(Some(value), 0.0);
-                                        if let Formula::Dynamic(tree) = &formula {
-                                            clock.include(tree);
-                                        }
-                                        MappingValue::Number(formula)
-                                    }
+                let NodeKind::Instance(instance) = &node.kind else {
+                    collect(node.children(), parent, scene, definitions, placements);
+                    continue;
+                };
+                let Some(index) = scene.find(&node.id) else {
+                    continue;
+                };
+                let Some(def) = definitions.get(&instance.of) else {
+                    continue;
+                };
+                let inputs = instance
+                    .inputs
+                    .iter()
+                    .filter_map(|(name, value)| {
+                        let mut clock = ClockReads::default();
+                        let (input, _, def) = def.machine.as_ref()?.inputs.get_full(name)?;
+                        let value = match def {
+                            InputDef::String { .. } => {
+                                let Value::Text(source) = value else {
+                                    return None;
                                 };
-                                Some(Mapping {
-                                    input,
-                                    value,
-                                    clock,
-                                    name: name.clone(),
-                                })
-                            })
-                            .collect();
-                        placements.push(Placement {
-                            node: index,
-                            component: instance.of.clone(),
-                            inputs,
-                        });
-                    }
-                    _ => {}
-                }
+                                let template =
+                                    Template::parse(source, |name| parent?.string_input(name))
+                                        .ok()?;
+                                for part in &template.0 {
+                                    if let Part::Expression { tree, .. } = part {
+                                        clock.include(tree);
+                                    }
+                                }
+                                MappingValue::Text(template)
+                            }
+                            InputDef::Trigger => {
+                                let Value::Text(source) = value else {
+                                    return None;
+                                };
+                                let tree = compile_expr(source)?;
+                                clock.include(&tree);
+                                MappingValue::Trigger(tree)
+                            }
+                            _ => {
+                                let formula = compile_formula(Some(value), 0.0);
+                                if let Formula::Dynamic(tree) = &formula {
+                                    clock.include(tree);
+                                }
+                                MappingValue::Number(formula)
+                            }
+                        };
+                        Some(Mapping {
+                            input,
+                            value,
+                            clock,
+                            name: name.clone(),
+                        })
+                    })
+                    .collect();
+                placements.push(Placement {
+                    node: index,
+                    component: instance.of.clone(),
+                    inputs,
+                });
             }
         }
         let mut placements = Vec::new();
@@ -392,6 +386,7 @@ impl Instance {
         let root = &before[0];
         let pointer = &root.engine.inputs_pointer;
         let inside = pointer.present && root.scene.contains(pointer.position);
+        after[0].scene.artboard_parent = Some(matrices[scope]);
         after[0].set_local_pointer(pointer, inside, matrices[scope]);
     }
 

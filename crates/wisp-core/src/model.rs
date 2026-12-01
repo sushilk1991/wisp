@@ -25,6 +25,8 @@ pub struct Document {
     pub machine: Option<Machine>,
     #[serde(default)]
     pub bindings: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<Constraint>,
     #[serde(default, skip_serializing_if = "Map::is_empty")]
     pub components: Map<ComponentDef>,
 }
@@ -40,6 +42,8 @@ pub struct ComponentDef {
     pub machine: Option<Machine>,
     #[serde(default)]
     pub bindings: Vec<Binding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<Constraint>,
 }
 
 impl Document {
@@ -60,6 +64,7 @@ impl Document {
             clips: component.clips.clone(),
             machine: component.machine.clone(),
             bindings: component.bindings.clone(),
+            constraints: component.constraints.clone(),
             components: Map::new(),
         })
     }
@@ -88,7 +93,7 @@ pub struct Transform {
     #[serde(default)]
     pub skew_x: f64,
     #[serde(default)]
-    pub origin: Point,
+    pub origin: Option<Point>,
     #[serde(default = "one")]
     pub opacity: f64,
     #[serde(default = "yes")]
@@ -125,6 +130,7 @@ pub struct Node {
 #[serde(untagged)]
 pub enum NodeKind {
     Group(GroupNode),
+    Bone(BoneNode),
     Shape(Shape),
     Emitter(EmitterNode),
     Instance(InstanceNode),
@@ -154,6 +160,79 @@ pub struct GroupNode {
 #[serde(rename_all = "lowercase")]
 pub enum GroupTag {
     Group,
+}
+
+impl Node {
+    pub(crate) fn children(&self) -> &[Node] {
+        match &self.kind {
+            NodeKind::Group(group) => &group.children,
+            NodeKind::Bone(bone) => &bone.children,
+            _ => &[],
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BoneNode {
+    #[serde(rename = "type")]
+    pub kind: BoneTag,
+    pub from: Option<Point>,
+    pub to: Point,
+    #[serde(default)]
+    pub children: Vec<Node>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BoneTag {
+    Bone,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Skin {
+    pub bones: Vec<String>,
+    pub falloff: Option<f64>,
+    pub detail: Option<f64>,
+    pub weights: Option<Vec<Vec<f64>>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Constraint {
+    pub bones: Vec<String>,
+    pub mix: Option<Value>,
+    #[serde(flatten)]
+    pub kind: ConstraintKind,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum ConstraintKind {
+    Ik {
+        target: IkTarget,
+        bend: Option<f64>,
+        spring: Option<Spring>,
+        #[serde(default)]
+        soften: f64,
+    },
+    Follow {
+        spring: Spring,
+        #[serde(default = "one")]
+        gain: f64,
+    },
+    Wave {
+        amp: Range,
+        freq: f64,
+        spread: Option<f64>,
+        #[serde(default)]
+        phase: f64,
+    },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum IkTarget {
+    Node(String),
+    Point { x: String, y: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -225,6 +304,8 @@ pub struct Particle {
 pub struct Shape {
     #[serde(flatten)]
     pub geometry: Geometry,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skin: Option<Skin>,
     pub fill: Option<Paint>,
     pub stroke: Option<Stroke>,
     #[serde(default)]

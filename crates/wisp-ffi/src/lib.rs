@@ -39,7 +39,7 @@ pub struct WispInstance {
 thread_local! {
     static LAST_ERROR: RefCell<Cow<'static, CStr>> = const { RefCell::new(Cow::Borrowed(c"[]")) };
 }
-const VERSION: &CStr = c"0.2.3";
+const VERSION: &CStr = c"0.3.0";
 const ABI_REVISION: u32 = 4;
 const MAX_DIMENSION: u32 = 16_384;
 const CREATE_FAILURE: &CStr = c"[{\"severity\":\"error\",\"code\":\"E199\",\"path\":\"/\",\"message\":\"Internal error while creating the Wisp instance.\",\"hint\":\"Check the engine build and retry with a validated document.\"}]";

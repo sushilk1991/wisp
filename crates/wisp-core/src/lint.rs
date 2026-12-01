@@ -7,6 +7,8 @@ use crate::text::{Part, Template};
 use crate::validate::{join, path_parts};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod rig;
+
 pub fn lint(doc: &Document) -> Vec<Diagnostic> {
     let mut diagnostics = lint_scope(doc, &doc.components);
     if doc.components.is_empty() {
@@ -15,7 +17,9 @@ pub fn lint(doc: &Document) -> Vec<Diagnostic> {
     fn referenced(nodes: &[Node], definitions: &Map<ComponentDef>, placed: &mut BTreeSet<String>) {
         for node in nodes {
             match &node.kind {
-                NodeKind::Group(group) => referenced(&group.children, definitions, placed),
+                NodeKind::Group(_) | NodeKind::Bone(_) => {
+                    referenced(node.children(), definitions, placed)
+                }
                 NodeKind::Instance(instance) => {
                     if let Some(component) = definitions.get(&instance.of) {
                         if placed.insert(instance.of.clone()) {
@@ -537,6 +541,25 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
         }
     }
 
+    if !doc.constraints.is_empty()
+        || nodes.iter().any(|(node, _)| {
+            matches!(
+                node.kind,
+                NodeKind::Bone(_) | NodeKind::Shape(Shape { skin: Some(_), .. })
+            )
+        })
+    {
+        rig::check(
+            doc,
+            &scene,
+            &nodes,
+            &poses,
+            &clips,
+            &mut used_inputs,
+            &mut report,
+        );
+    }
+
     for (key, names, used) in [
         ("/poses", doc.poses.keys().collect::<Vec<_>>(), used_poses),
         (
@@ -584,7 +607,8 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
                     );
                 }
             }
-            NodeKind::Shape(_) | NodeKind::Group(_) | NodeKind::Instance(_) => {}
+            NodeKind::Shape(_) | NodeKind::Group(_) | NodeKind::Instance(_) | NodeKind::Bone(_) => {
+            }
         }
     }
     let moved = doc
@@ -659,7 +683,7 @@ fn lint_scope(doc: &Document, components: &Map<ComponentDef>) -> Vec<Diagnostic>
                         .is_some_and(|clip| clip.r#loop != Loop::Once || !clip.osc.is_empty())
                 })
         });
-    if doc.bindings.is_empty() && !has_idle_motion {
+    if doc.bindings.is_empty() && doc.constraints.is_empty() && !has_idle_motion {
         report(
             "L211",
             if doc.machine.is_some() {
@@ -727,10 +751,8 @@ fn short(duration: f64, ease: Option<&Ease>) -> bool {
 fn collect<'a>(nodes: &'a [Node], path: &str, out: &mut Vec<(&'a Node, String)>) {
     for (i, node) in nodes.iter().enumerate() {
         let at = join(path, i);
-        if let NodeKind::Group(group) = &node.kind {
-            collect(&group.children, &join(&at, "children"), out);
-        }
-        out.push((node, at));
+        out.push((node, at.clone()));
+        collect(node.children(), &join(&at, "children"), out);
     }
 }
 fn stranded_nodes<'a>(
@@ -744,10 +766,10 @@ fn stranded_nodes<'a>(
     let moves = ancestor_moves || moved.contains(node.id.as_str());
     let first = stranded.len();
     let (drawn, outside) = match &node.kind {
-        NodeKind::Group(group) => {
+        NodeKind::Group(_) | NodeKind::Bone(_) => {
             let mut total = (0, 0);
             let children = join(&path, "children");
-            for (i, child) in group.children.iter().enumerate() {
+            for (i, child) in node.children().iter().enumerate() {
                 let (drawn, outside) =
                     stranded_nodes(child, join(&children, i), moves, moved, scene, stranded);
                 total.0 += drawn;

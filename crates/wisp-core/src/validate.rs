@@ -7,7 +7,11 @@ use crate::model::{Diagnostic, Ease, ParseResult, Severity};
 use crate::text::{Part, Template};
 use serde::Deserialize;
 use serde_json::{json, Map, Value as Json};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+
+mod rig;
+use rig::{BoneInfo, SkinRef};
 
 type Object = Map<String, Json>;
 type Drives = BTreeMap<String, Option<(String, String)>>;
@@ -33,6 +37,12 @@ const LISTENERS: &[&str] = &[
 
 fn property_for(node: &Json, path: &str) -> Option<Property> {
     use Property::*;
+    let node_kind = kind(node);
+    if node_kind == "bones"
+        || node_kind == "bone" && matches!(path, "scale" | "scaleX" | "scaleY" | "skewX")
+    {
+        return None;
+    }
     match path {
         "x" | "y" | "rotation" | "scale" | "scaleX" | "scaleY" | "skewX" | "opacity" => {
             return Some(Number)
@@ -40,7 +50,6 @@ fn property_for(node: &Json, path: &str) -> Option<Property> {
         "visible" => return Some(Bool),
         _ => {}
     }
-    let node_kind = kind(node);
     if shape_kind(node_kind) {
         if path == "fill" {
             return (!node["fill"].is_object()).then_some(Color);
@@ -307,7 +316,12 @@ struct Validator<'a> {
     clips: Option<&'a Object>,
     inputs: Option<&'a Object>,
     layers: BTreeMap<&'a str, &'a Json>,
-    nodes: BTreeMap<&'a str, &'a Json>,
+    nodes: crate::model::Map<Cow<'a, Json>>,
+    parents: crate::model::Map<Option<String>>,
+    bones: crate::model::Map<BoneInfo>,
+    runs: crate::model::Map<Vec<String>>,
+    skins: Vec<SkinRef<'a>>,
+    skinned_paths: Vec<(String, String)>,
     clips_to_shapes: Vec<(&'a str, String)>,
     pose_drives: BTreeMap<String, Drives>,
     clip_drives: BTreeMap<String, Drives>,
@@ -386,14 +400,19 @@ impl<'a> Validator<'a> {
         let mut pending: Vec<_> = items(&raw["nodes"]).map(|node| (node, 1)).collect();
         let mut count = 0;
         while let Some((node, depth)) = pending.pop() {
-            count += 1;
+            let span = rig::node_span(node);
+            count += span;
             if self.exceeds("/nodes", "Node count", count, limits::NODES)
-                || self.exceeds("/nodes", "Tree depth", depth, limits::TREE_DEPTH)
+                || kind(node) != "bones"
+                    && self.exceeds("/nodes", "Tree depth", depth, limits::TREE_DEPTH)
             {
                 return false;
             }
-            if kind(node) == "group" {
-                pending.extend(items(&node["children"]).map(|child| (child, depth + 1)));
+            if matches!(kind(node), "group" | "bone" | "bones") {
+                // The authored run gets a more specific depth diagnostic during node validation.
+                if depth + span - 1 <= limits::TREE_DEPTH {
+                    pending.extend(items(&node["children"]).map(|child| (child, depth + span)));
+                }
             }
         }
         let layers = &raw["machine"]["layers"];
@@ -480,15 +499,16 @@ impl<'a> Validator<'a> {
             .collect();
         let mut total = Expansion::default();
         while let Some((node, at, depth)) = pending.pop() {
-            total.nodes = total.nodes.saturating_add(1);
-            total.tree_depth = total.tree_depth.max(depth);
+            let span = rig::node_span(node);
+            total.nodes = total.nodes.saturating_add(span);
+            total.tree_depth = total.tree_depth.max(depth + span - 1);
             match kind(node) {
-                "group" => {
+                "group" | "bone" | "bones" => {
                     let children = join(&at, "children");
                     pending.extend(
                         items(&node["children"])
                             .enumerate()
-                            .map(|(i, child)| (child, join(&children, i), depth + 1)),
+                            .map(|(i, child)| (child, join(&children, i), depth + span)),
                     );
                 }
                 "instance" => {
@@ -656,7 +676,7 @@ impl<'a> Validator<'a> {
         if !self.scene_limits(raw) {
             return;
         }
-        self.object(raw,"","wisp:any name:!name description:s artboard:!o palette:o fonts:o nodes:!a poses:o clips:o machine:o bindings:a components:o");
+        self.object(raw,"","wisp:any name:!name description:s artboard:!o palette:o fonts:o nodes:!a poses:o clips:o machine:o bindings:a components:o constraints:any");
         if raw["wisp"].as_str() != Some("0.1") {
             self.err(
                 "E101",
@@ -690,7 +710,7 @@ impl<'a> Validator<'a> {
             if !self.object(
                 value,
                 &path,
-                "nodes:!a poses:o clips:o machine:o bindings:a note:s",
+                "nodes:!a poses:o clips:o machine:o bindings:a constraints:any note:s",
             ) {
                 continue;
             }
@@ -733,8 +753,9 @@ impl<'a> Validator<'a> {
             }
         }
         for (i, value) in items(&raw["nodes"]).enumerate() {
-            self.node(value, &join("/nodes", i), false);
+            self.node(value, &join("/nodes", i), false, None, None, 1);
         }
+        self.resolve_skins();
         for (id, path) in std::mem::take(&mut self.clips_to_shapes) {
             if id.contains('/') {
                 self.outside_scope(id, &path);
@@ -764,6 +785,10 @@ impl<'a> Validator<'a> {
         for (i, value) in items(&raw["bindings"]).enumerate() {
             self.binding(value, &join("/bindings", i));
         }
+        if let Some(constraints) = raw.get("constraints") {
+            self.constraints(constraints);
+        }
+        self.check_skin_morphs(raw);
         for (path, template) in std::mem::take(&mut self.templates) {
             for part in template.0 {
                 if let Part::Expression { tree, .. } = part {
@@ -864,10 +889,20 @@ impl<'a> Validator<'a> {
         }
     }
 
-    fn node(&mut self, value: &'a Json, path: &str, particle: bool) {
+    fn node(
+        &mut self,
+        value: &'a Json,
+        path: &str,
+        particle: bool,
+        parent: Option<&str>,
+        parent_tip: Option<[f64; 2]>,
+        depth: usize,
+    ) {
         let ty = kind(value);
         let fields = match ty {
             "group" if !particle => "children:!a",
+            "bone" if !particle => "from:any to:any children:any",
+            "bones" if !particle => "points:any children:any",
             "instance" if !particle => "of:!s inputs:o",
             "emitter" if !particle => "particle:!o rate:+ max:int life:!range@ speed:range@ angle:range@ spawnX:range@ spawnY:range@ gravity:pair@ drag:+ spin:range@ scaleOverLife:pair@ opacityOverLife:pair colors:a",
             "path" => "d:!s fillRule:s",
@@ -877,10 +912,17 @@ impl<'a> Validator<'a> {
             _ => { self.type_error(&join(path,"type"),"a valid node type"); return; }
         };
         let shape = shape_kind(ty);
+        let base = match ty {
+            "bone" => "x:n@ y:n@ rotation:n@ opacity:u visible:b clip:s note:s",
+            "bones" => "opacity:u visible:b clip:s note:s",
+            _ => BASE,
+        };
+        let skin = value.get("skin").is_some();
         let schema = format!(
-            "type:!s {} {BASE} {} {fields}",
+            "type:!s {} {base} {} {fields} {}",
             if particle { "" } else { "id:!s" },
-            if shape { STYLE } else { "" }
+            if shape { STYLE } else { "" },
+            if skin && !particle { "skin:any" } else { "" },
         );
         if !self.object(value, path, &schema) {
             return;
@@ -891,7 +933,8 @@ impl<'a> Validator<'a> {
                 if !identifier(id) {
                     self.err("E111",&at,format!("Invalid node id {id:?}."),"Use ASCII letters, digits and underscores, beginning with a letter or underscore.");
                 }
-                if self.nodes.insert(id, value).is_some() {
+                self.parents.insert(id.into(), parent.map(str::to_owned));
+                if self.nodes.insert(id.into(), Cow::Borrowed(value)).is_some() {
                     self.err(
                         "E110",
                         &at,
@@ -904,15 +947,39 @@ impl<'a> Validator<'a> {
         if let Some(id) = value["clip"].as_str() {
             self.clips_to_shapes.push((id, join(path, "clip")));
         }
+        let id = value["id"].as_str();
+        if skin && !particle && ty != "path" {
+            self.err("E202", &join(path, "skin"), format!("Only a path can have a \"skin\"; this node is a \"{ty}\"."),
+                if matches!(ty, "ellipse" | "rect") {
+                    "Write the shape as a \"path\" with the same outline, then add the skin."
+                } else {
+                    "Put \"skin\" on the path node the bones should bend. To make a node ride a bone rigidly, make it a child of the bone."
+                });
+        }
         match ty {
+            "bone" | "bones" => self.bone_node(value, path, id, parent, parent_tip, depth),
             "group" => {
                 for (i, child) in items(&value["children"]).enumerate() {
-                    self.node(child, &join(&join(path, "children"), i), false);
+                    self.node(
+                        child,
+                        &join(&join(path, "children"), i),
+                        false,
+                        id,
+                        None,
+                        depth + 1,
+                    );
                 }
             }
             "instance" => self.instance(value, path),
             "emitter" => {
-                self.node(&value["particle"], &join(path, "particle"), true);
+                self.node(
+                    &value["particle"],
+                    &join(path, "particle"),
+                    true,
+                    None,
+                    None,
+                    depth,
+                );
                 if value["colors"].as_array().is_some_and(Vec::is_empty) {
                     self.type_error(&join(path, "colors"), "a non-empty array of colors");
                 }
@@ -958,6 +1025,9 @@ impl<'a> Validator<'a> {
                 }
                 if ty == "path" {
                     self.geometry(&value["d"], &join(path, "d"));
+                    if let Some(skin) = value.get("skin").filter(|_| !particle) {
+                        self.skin_ref(value, skin, &join(path, "skin"), id);
+                    }
                 } else if ty == "text" {
                     self.text(value, path);
                 }
@@ -1123,6 +1193,10 @@ impl<'a> Validator<'a> {
             return None;
         };
         let animation = property_for(node, property);
+        if animation.is_none() && matches!(kind(node), "bone" | "bones") {
+            self.bone_property_error(id, property, path, kind(node) == "bones");
+            return None;
+        }
         if animation.is_none() {
             self.err("E120",path,format!("Property {property:?} on {id:?} is not animatable."),
                 "Choose a transform, opacity, visibility, numeric geometry, paint, path data, or emitter rate property supported by the node.");
@@ -2038,7 +2112,7 @@ impl<'a> Validator<'a> {
                             format!("Unknown node {first:?}."),
                             format!(
                                 "Choose a defined node. Closest: {}.",
-                                closest(first, self.nodes.keys().copied())
+                                closest(first, self.nodes.keys().map(String::as_str))
                             ),
                         );
                     }
@@ -2158,7 +2232,20 @@ fn each_entry(object: &mut Json, key: &str, mut edit: impl FnMut(&mut Json)) {
     }
 }
 
-fn normalize_node(node: &mut Json) {
+fn normalize_node(node: &mut Json, rig_targets: &[String]) {
+    if kind(node) == "bone" {
+        for (key, value) in [
+            ("x", json!(0)),
+            ("y", json!(0)),
+            ("rotation", json!(0)),
+            ("opacity", json!(1)),
+            ("visible", json!(true)),
+        ] {
+            default(node, key, value);
+        }
+        each_array(node, "children", |child| normalize_node(child, rig_targets));
+        return;
+    }
     if kind(node) == "text" {
         default(node, "at", json!([0, 0]));
         default(node, "origin", node["at"].clone());
@@ -2173,14 +2260,21 @@ fn normalize_node(node: &mut Json) {
         ("scaleX", json!(1)),
         ("scaleY", json!(1)),
         ("skewX", json!(0)),
-        ("origin", json!([0, 0])),
         ("opacity", json!(1)),
         ("visible", json!(true)),
     ] {
         default(node, key, value);
     }
+    // Keep a target shape's omitted origin distinct from an explicit [0, 0] for L221.
+    if !matches!(kind(node), "ellipse" | "rect")
+        || !node["id"]
+            .as_str()
+            .is_some_and(|id| rig_targets.iter().any(|target| target == id))
+    {
+        default(node, "origin", json!([0, 0]));
+    }
     match kind(node) {
-        "group" => each_array(node, "children", normalize_node),
+        "group" => each_array(node, "children", |child| normalize_node(child, rig_targets)),
         "instance" => {}
         "emitter" => {
             for key in ["rate", "speed", "angle", "spawnX", "spawnY", "drag", "spin"] {
@@ -2199,7 +2293,7 @@ fn normalize_node(node: &mut Json) {
                 node["max"] = json!((max as usize).min(limits::PARTICLES));
             }
             if let Some(particle) = node.get_mut("particle") {
-                normalize_node(particle);
+                normalize_node(particle, &[]);
             }
         }
         ty => {
@@ -2239,7 +2333,12 @@ fn normalize(doc: &mut Json) {
 }
 
 fn normalize_scope(doc: &mut Json) {
-    each_array(doc, "nodes", normalize_node);
+    rig::normalize_rig(doc);
+    let rig_targets: Vec<_> = items(&doc["constraints"])
+        .filter(|c| kind(c) == "ik")
+        .filter_map(|c| c["target"].as_str().map(str::to_owned))
+        .collect();
+    each_array(doc, "nodes", |node| normalize_node(node, &rig_targets));
     each_entry(doc, "clips", |clip| {
         default(clip, "loop", json!("loop"));
         let ease = |key: &mut Json| default(key, "ease", json!("inOutSine"));

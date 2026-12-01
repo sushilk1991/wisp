@@ -1,0 +1,10 @@
+{
+  "until": 1.6,
+  "steps": [
+    { "at": 0, "pointer": [146, 128] },
+    { "at": 0.35, "expect": { "values": { "arm2.tipX": { "near": 146, "tol": 0.05 }, "arm2.tipY": { "near": 128, "tol": 0.05 } } } },
+    { "at": 0.6, "pointer": [165, 128] },
+    { "at": 1, "expect": { "values": { "arm2.tipX": { "near": 165, "tol": 0.05 }, "arm2.tipY": { "near": 128, "tol": 0.05 } } } },
+    { "at": 1.2, "pointer": [131, 145] }
+  ]
+}

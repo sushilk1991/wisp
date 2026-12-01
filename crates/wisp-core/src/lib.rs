@@ -11,6 +11,7 @@ mod limits;
 pub mod lint;
 pub mod model;
 mod rest;
+mod rig;
 mod scene;
 mod text;
 pub mod validate;

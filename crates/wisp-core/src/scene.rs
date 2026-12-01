@@ -6,6 +6,7 @@ use crate::font::Font;
 use crate::geometry::{self, lerp, Bounds, Segment, IDENTITY};
 use crate::model::*;
 use crate::rest::ClockReads;
+use crate::rig::{BonePose, SkinGeometry};
 use crate::text::{Part, Template};
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ pub(crate) struct Scene {
     pub placements: Vec<(usize, usize)>,
     emitters: Vec<usize>,
     text_clocks: Vec<(usize, ClockReads)>,
+    skins: Vec<SceneSkin>,
+    pub artboard_parent: Option<Mat>,
     pub list: DisplayList,
 }
 
@@ -45,6 +48,7 @@ struct NodeData {
 #[derive(Clone)]
 enum Kind {
     Group,
+    Bone(Point),
     Instance,
     Shape(StyledShape, ShapeSource),
     Emitter(Box<EmitterData>),
@@ -72,6 +76,31 @@ struct StyledShape {
     stroke: Option<ResolvedStroke>,
     fill_rule: FillRule,
     shadow: Option<Shadow<Rgba>>,
+}
+
+#[derive(Clone)]
+struct SceneSkin {
+    node: usize,
+    path: usize,
+    anchor: usize,
+    bones: Vec<usize>,
+    to_anchor: Mat,
+    geometry: Arc<SkinGeometry>,
+    cache: Option<SkinCache>,
+}
+
+#[derive(Clone)]
+struct SkinCache {
+    source: Arc<[Segment]>,
+    matrix: Mat,
+    pose: Vec<BonePose>,
+    segments: Arc<[Segment]>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct RigMatrices {
+    pub scope: Mat,
+    pub world: Mat,
 }
 
 #[derive(Clone)]
@@ -345,9 +374,7 @@ fn path(geometry: &Geometry) -> Arc<[Segment]> {
 fn index_nodes(nodes: &[Node], indices: &mut Map<usize>) {
     for node in nodes {
         indices.insert(node.id.clone(), indices.len());
-        if let NodeKind::Group(group) = &node.kind {
-            index_nodes(&group.children, indices);
-        }
+        index_nodes(node.children(), indices);
     }
 }
 
@@ -369,6 +396,8 @@ impl Scene {
             placements: Vec::new(),
             emitters: Vec::new(),
             text_clocks: Vec::new(),
+            skins: Vec::new(),
+            artboard_parent: None,
             list: DisplayList {
                 width: doc.artboard.width,
                 height: doc.artboard.height,
@@ -381,13 +410,16 @@ impl Scene {
             },
         };
         index_nodes(&doc.nodes, &mut scene.by_id);
+        let mut skins = Vec::new();
         scene.register(
             &doc.nodes,
             NO_PARENT,
             &doc.palette,
             seed,
             doc.machine.as_ref(),
+            &mut skins,
         );
+        scene.prepare_skins(skins);
         scene.world.resize(scene.nodes.len(), World::default());
         scene
     }
@@ -399,13 +431,19 @@ impl Scene {
         palette: &Map<String>,
         seed: u32,
         machine: Option<&Machine>,
+        skins: &mut Vec<(usize, usize, Skin)>,
     ) {
         use Animated::{Bool, Color, Number, Path};
         for node in nodes {
+            let index = self.nodes.len();
             let mut field = |name: &str, value| {
                 let index = self.rest.len();
+                let exposed = !matches!(node.kind, NodeKind::Bone(_))
+                    || !matches!(name, "scaleX" | "scaleY" | "skewX");
                 let name = format!("{}.{name}", node.id);
-                self.property.insert(name.clone(), index);
+                if exposed {
+                    self.property.insert(name.clone(), index);
+                }
                 self.property_names.push(name);
                 self.rest.push(value);
                 index
@@ -419,8 +457,13 @@ impl Scene {
             field("skewX", Number(t.skew_x));
             field("opacity", Number(t.opacity));
             field("visible", Bool(t.visible));
+            let bone = match &node.kind {
+                NodeKind::Bone(bone) => Some(bone),
+                _ => None,
+            };
             let kind = match &node.kind {
                 NodeKind::Group(_) => Kind::Group,
+                NodeKind::Bone(bone) => Kind::Bone(bone.to),
                 NodeKind::Instance(_) => Kind::Instance,
                 NodeKind::Emitter(emitter) => {
                     let e = &emitter.config;
@@ -466,7 +509,11 @@ impl Scene {
                     );
                     let source = match &shape.geometry {
                         Geometry::Path { .. } => {
-                            ShapeSource::Path(field("d", Path(path(&shape.geometry))))
+                            let property = field("d", Path(path(&shape.geometry)));
+                            if let Some(skin) = &shape.skin {
+                                skins.push((index, property, skin.clone()));
+                            }
+                            ShapeSource::Path(property)
                         }
                         Geometry::Ellipse { cx, cy, rx, ry } => {
                             let start = field("cx", Number(*cx));
@@ -508,8 +555,9 @@ impl Scene {
                     Kind::Shape(style, source)
                 }
             };
-            self.property.insert(format!("{}.scale", node.id), sx);
-            let index = self.nodes.len();
+            if bone.is_none() {
+                self.property.insert(format!("{}.scale", node.id), sx);
+            }
             let id: Arc<str> = Arc::from(node.id.as_str());
             match &kind {
                 Kind::Emitter(_) => self.emitters.push(index),
@@ -530,16 +578,200 @@ impl Scene {
                 id,
                 parent,
                 end: index,
-                origin: t.origin,
+                origin: bone.map_or(t.origin.unwrap_or_default(), |bone| {
+                    bone.from
+                        .or_else(|| self.nodes.get(parent)?.bone_tip())
+                        .unwrap_or_default()
+                }),
                 base,
                 clip: t.clip.as_ref().and_then(|id| self.by_id.get(id).copied()),
                 blend: t.blend.as_deref().map(Arc::from),
                 kind,
             });
-            if let NodeKind::Group(group) = &node.kind {
-                self.register(&group.children, index, palette, seed, machine);
-            }
+            self.register(node.children(), index, palette, seed, machine, skins);
             self.nodes[index].end = self.nodes.len() - 1;
+        }
+    }
+
+    fn prepare_skins(&mut self, skins: Vec<(usize, usize, Skin)>) {
+        if skins.is_empty() {
+            return;
+        }
+        let mut bind = vec![IDENTITY; self.nodes.len()];
+        for (index, node) in self.nodes.iter().enumerate() {
+            let matrix = if node.bone_tip().is_some() {
+                IDENTITY
+            } else {
+                node.local(&self.rest)
+            };
+            bind[index] = bind
+                .get(node.parent)
+                .map_or(matrix, |&parent| geometry::multiply(parent, matrix));
+        }
+        for (node, path, skin) in skins {
+            let Some(bones) = self.bone_list(&skin.bones) else {
+                continue;
+            };
+            let Some(&root) = bones.first() else { continue };
+            let anchor = self.nodes[root].parent;
+            let to_anchor = if let Some(&matrix) = bind.get(anchor) {
+                let Some(inverse) = geometry::invert(matrix) else {
+                    continue;
+                };
+                geometry::multiply(inverse, bind[node])
+            } else {
+                bind[node]
+            };
+            let parents = bones
+                .iter()
+                .enumerate()
+                .map(|(i, &b)| {
+                    bones[..i]
+                        .iter()
+                        .position(|&parent| parent == self.nodes[b].parent)
+                })
+                .collect::<Vec<_>>();
+            let segments = bones
+                .iter()
+                .map(|&b| [self.nodes[b].origin, self.nodes[b].bone_tip().unwrap()])
+                .collect::<Vec<_>>();
+            let Animated::Path(base) = &self.rest[path] else {
+                continue;
+            };
+            if let Some(geometry) = SkinGeometry::new(base, to_anchor, &segments, &parents, &skin) {
+                self.skins.push(SceneSkin {
+                    node,
+                    path,
+                    anchor,
+                    bones,
+                    to_anchor,
+                    geometry: Arc::new(geometry),
+                    cache: None,
+                });
+            }
+        }
+    }
+
+    pub fn skin_geometry(&self, id: &str) -> Option<&SkinGeometry> {
+        let node = self.find(id)?;
+        self.skins
+            .iter()
+            .find(|s| s.node == node)
+            .map(|s| s.geometry.as_ref())
+    }
+
+    pub fn bone_list(&self, bones: &[String]) -> Option<Vec<usize>> {
+        bones
+            .iter()
+            .map(|id| {
+                self.find(id)
+                    .filter(|&index| self.nodes[index].bone_tip().is_some())
+            })
+            .collect()
+    }
+
+    pub fn bone(&self, index: usize, values: &[Animated]) -> (BonePose, Point) {
+        let node = &self.nodes[index];
+        (node.pose(values), node.bone_tip().expect("compiled bone"))
+    }
+
+    pub fn node_parent(&self, index: usize) -> usize {
+        self.nodes[index].parent
+    }
+
+    pub fn node_origin(&self, index: usize) -> Point {
+        self.nodes[index].origin
+    }
+
+    pub fn rotation_property(&self, index: usize) -> usize {
+        self.nodes[index].base + 2
+    }
+
+    pub fn update_rig_matrices(
+        &self,
+        start: Option<usize>,
+        values: &[Animated],
+        matrices: &mut [RigMatrices],
+    ) {
+        let range = start.map_or(0..self.nodes.len(), |i| i..self.nodes[i].end + 1);
+        for index in range {
+            let node = &self.nodes[index];
+            let local = node.local(values);
+            matrices[index] = if let Some(parent) = matrices.get(node.parent) {
+                RigMatrices {
+                    scope: geometry::multiply(parent.scope, local),
+                    world: geometry::multiply(parent.world, local),
+                }
+            } else {
+                RigMatrices {
+                    scope: local,
+                    world: self
+                        .artboard_parent
+                        .map_or(local, |m| geometry::multiply(m, local)),
+                }
+            };
+        }
+    }
+
+    pub fn bone_tip(&self, id: &str) -> Option<Point> {
+        let index = self.find(id)?;
+        let local = self.world[index].matrix;
+        let world = self
+            .artboard_parent
+            .map_or(local, |parent| geometry::multiply(parent, local));
+        Some(geometry::apply(world, self.nodes[index].bone_tip()?))
+    }
+
+    fn apply_skins(&mut self, values: &[Animated]) {
+        for skin in &mut self.skins {
+            let Animated::Path(source) = &values[skin.path] else {
+                continue;
+            };
+            let world = &self.world;
+            let Some(inverse) = geometry::invert(world[skin.node].matrix) else {
+                skin.cache = None;
+                continue;
+            };
+            let matrix = world
+                .get(skin.anchor)
+                .map_or(inverse, |w| geometry::multiply(inverse, w.matrix));
+            let mut pose = [BonePose {
+                from: [0.0; 2],
+                translation: [0.0; 2],
+                rotation: 0.0,
+            }; crate::limits::SKIN_BONES];
+            let pose = &mut pose[..skin.bones.len()];
+            for (pose, &bone) in pose.iter_mut().zip(&skin.bones) {
+                *pose = self.nodes[bone].pose(values);
+            }
+            if let Some(cache) = &skin.cache {
+                if Arc::ptr_eq(source, &cache.source)
+                    && cache.matrix == matrix
+                    && cache.pose == pose
+                {
+                    self.world[skin.node].segs = cache.segments.clone();
+                    continue;
+                }
+            }
+            let Animated::Path(base) = &self.rest[skin.path] else {
+                unreachable!()
+            };
+            let morph = if Arc::ptr_eq(base, source) {
+                None
+            } else if geometry::compatible(base, source) {
+                Some((source.as_ref(), skin.to_anchor))
+            } else {
+                skin.cache = None;
+                continue;
+            };
+            let segments: Arc<[Segment]> = skin.geometry.deform(morph, pose, matrix).into();
+            self.world[skin.node].segs = segments.clone();
+            skin.cache = Some(SkinCache {
+                source: source.clone(),
+                matrix,
+                pose: pose.to_vec(),
+                segments,
+            });
         }
     }
 
@@ -661,6 +893,10 @@ impl Scene {
                 Kind::Shape(_, shape) => update_geometry(world, shape, values),
                 _ => {}
             }
+        }
+
+        if !self.skins.is_empty() {
+            self.apply_skins(values);
         }
 
         self.list.ops.clear();
@@ -806,6 +1042,29 @@ pub(crate) fn operation_hit(op: &DrawOp, point: Point) -> bool {
     fill.is_none() || geometry::point_in_path(segs, *transform, point, *fill_rule)
 }
 
+impl NodeData {
+    fn bone_tip(&self) -> Option<Point> {
+        if let Kind::Bone(tip) = self.kind {
+            Some(tip)
+        } else {
+            None
+        }
+    }
+
+    fn pose(&self, values: &[Animated]) -> BonePose {
+        BonePose {
+            from: self.origin,
+            translation: [values[self.base].number(), values[self.base + 1].number()],
+            rotation: values[self.base + 2].number(),
+        }
+    }
+
+    fn local(&self, values: &[Animated]) -> Mat {
+        let t = |offset: usize| values[self.base + offset].number();
+        local([t(0), t(1)], self.origin, t(2), t(5), [t(3), t(4)])
+    }
+}
+
 fn local(
     [x, y]: Point,
     origin: Point,
@@ -816,19 +1075,7 @@ fn local(
     if rotation == 0.0 && skew_x == 0.0 && scale_x == 1.0 && scale_y == 1.0 {
         return [1.0, 0.0, 0.0, 1.0, x, y];
     }
-    geometry::local(&Transform {
-        x,
-        y,
-        rotation,
-        skew_x,
-        scale_x,
-        scale_y,
-        origin,
-        opacity: 1.0,
-        visible: true,
-        clip: None,
-        blend: None,
-    })
+    geometry::local_parts([x, y], origin, rotation, skew_x, [scale_x, scale_y])
 }
 
 fn update_geometry(world: &mut World, source: &ShapeSource, values: &[Animated]) {
@@ -894,7 +1141,7 @@ impl DrawResults<'_> {
         self.push_clip(n.clip);
         match &n.kind {
             Kind::Instance => self.placements.push((index, self.ops.len())),
-            Kind::Group => {
+            Kind::Group | Kind::Bone(_) => {
                 let mut i = index + 1;
                 while i <= n.end {
                     self.emit(i);

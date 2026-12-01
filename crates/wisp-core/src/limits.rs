@@ -15,3 +15,5 @@ pub(crate) const PARTICLES: usize = 2_000;
 pub(crate) const STRING_INPUTS: usize = 64;
 pub(crate) const STRING_LENGTH: usize = 4_096;
 pub(crate) const NUMBER: f64 = 1e9;
+pub(crate) const SKIN_BONES: usize = 32;
+pub(crate) const CONSTRAINTS: usize = 256;
