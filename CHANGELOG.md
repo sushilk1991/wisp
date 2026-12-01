@@ -3,6 +3,14 @@
 Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
 `"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
 
+## Unreleased
+
+### Make things
+
+- `wisp import lottie` converts supported shapes and motion from Lottie JSON and dotLottie to
+  editable Wisp nodes and clips. It reports approximations and omissions at their source locations.
+  [Import guide](docs/IMPORT-LOTTIE.md) · [Interactive Two Hearts](examples/lottie/).
+
 ## 0.3.0 — 2026-12-01
 
 ### Make things

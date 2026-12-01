@@ -1,11 +1,17 @@
 # Wisp Examples
 
-Characters, product screens, UI controls, small recipes and proofs, each with the test scripts that hold it in place. Every one of them also runs on the [hosted showcase](https://sushilk1991.github.io/wisp/) and opens in [Studio](https://sushilk1991.github.io/wisp/studio/).
+Characters, product screens, UI controls, small recipes and proofs, each with the test scripts that hold it in place. See the [hosted showcase](https://sushilk1991.github.io/wisp/) for browser demos, or open a Wisp document in [Studio](https://sushilk1991.github.io/wisp/studio/).
 
 ```sh
 ./bin/wisp.mjs dev <file>                      # run it live in the browser (pnpm dev serves the whole showcase)
 ./bin/wisp.mjs check <file> --sheet out.png    # validate, lint, run its test scripts, write a sheet to look at
 ```
+
+## Two Hearts from Lottie (`examples/lottie/`)
+
+[Two Hearts](./lottie/) keeps the imported animation playing while a separate state machine lifts it
+on hover and tucks it in when pressed. A pointer binding tilts the hearts. The [import guide](../docs/IMPORT-LOTTIE.md)
+links the simulation and contact sheet.
 
 ## Saffron, a cat on bones (`examples/bones/`)
 

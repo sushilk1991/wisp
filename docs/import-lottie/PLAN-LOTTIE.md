@@ -1,8 +1,8 @@
 # Lottie import in Wisp
 
-The first release should make common 2D shape animations editable and say precisely where conversion changes the result. Phase 1 tests whether Wisp can preserve a real export's transform hierarchy and temporal easing without engine changes. The [Two Hearts spike](test/lottie-spike/README.md) covers that one fixture. The table and build order below describe the proposed importer.
+The first release should make common 2D shape animations editable and say precisely where conversion changes the result. Phase 1 tests whether Wisp can preserve a real export's transform hierarchy and temporal easing without engine changes. The [Two Hearts spike](../../test/lottie-spike/README.md) covers that one fixture. The table and build order below describe the proposed importer.
 
-The source contracts are the [Lottie Animation Format](https://lottie.github.io/lottie-spec/latest/single-page/), [dotLottie v1](https://www.dotlottie.io/spec/1.0/), and [dotLottie v2](https://www.dotlottie.io/spec/2.0/). The destination is [Wisp 0.1, spec revision 0.3.0](docs/SPEC.md) and its [field reference](docs/FORMAT.md). For legacy Bodymovin exports, pin decisions about missing fields and overloaded encodings to fixture pairs and [lottie-web 5.13.0](https://github.com/airbnb/lottie-web/tree/bede03d25d232826e0c9dca1733d542d8a7754fb).
+The source contracts are the [Lottie Animation Format](https://lottie.github.io/lottie-spec/latest/single-page/), [dotLottie v1](https://www.dotlottie.io/spec/1.0/), and [dotLottie v2](https://www.dotlottie.io/spec/2.0/). The destination is [Wisp 0.1, spec revision 0.3.0](../../docs/SPEC.md) and its [field reference](../../docs/FORMAT.md). For legacy Bodymovin exports, pin decisions about missing fields and overloaded encodings to fixture pairs and [lottie-web 5.13.0](https://github.com/airbnb/lottie-web/tree/bede03d25d232826e0c9dca1733d542d8a7754fb).
 
 ## Mapping
 
@@ -42,7 +42,7 @@ The source contracts are the [Lottie Animation Format](https://lottie.github.io/
 
 ## CLI and module layout
 
-Follow `importSvg` in [src/cli/import-svg.ts](src/cli/import-svg.ts) and `importSvgCmd` in [src/cli/main.ts](src/cli/main.ts). The conversion returns a document plus structured findings. The command owns arguments, file I/O and diagnostics. Expose `wisp import lottie <file.json|file.lottie> -o out.wisp.json [--report report.json]` with the existing exit codes and `--json` contract. Register help/dispatch and test packaged CLI usage. The first implementation can fit in `src/cli/import-lottie.ts` and `src/cli/lottie/{source,timeline,shapes}.ts`, split only as each responsibility grows.
+Follow `importSvg` in [src/cli/import-svg.ts](../../src/cli/import-svg.ts) and `importSvgCmd` in [src/cli/main.ts](../../src/cli/main.ts). The conversion returns a document plus structured findings. The command owns arguments, file I/O and diagnostics. Expose `wisp import lottie <file.json|file.lottie> -o out.wisp.json [--report report.json]` with the existing exit codes and `--json` contract. Register help/dispatch and test packaged CLI usage. The first implementation can fit in `src/cli/import-lottie.ts` and `src/cli/lottie/{source,timeline,shapes}.ts`, split only as each responsibility grows.
 
 | Module | Responsibility |
 | --- | --- |
@@ -50,7 +50,7 @@ Follow `importSvg` in [src/cli/import-svg.ts](src/cli/import-svg.ts) and `import
 | `lottie/source.ts` | Parse bounded JSON and selected ZIP entries. Reject duplicate archive paths, traversal, unsupported ZIP features, bad local/central metadata and unbounded inflated data. Inflate only approved entries in memory. Use a CLI-only archive reader after reviewing its bounded decode API. |
 | `lottie/timeline.ts` | Normalize exporter properties into typed segments, transform conversion, visibility accounting, and bounded sampling and slicing. |
 | `lottie/shapes.ts` | Walk ordered group scopes, resolve geometry and paint passes, then map strokes, modifiers and clip reductions. Reuse Wisp's path utilities where their semantics agree. |
-| `test/cli/import-lottie.test.ts` and feature fixtures | Follow [the SVG importer tests](test/cli/import-svg.test.ts) with tiny explicit source inputs. Assert the Wisp tree, parsed track values, loss records, and CLI exit/JSON parity. |
+| `test/cli/import-lottie.test.ts` and feature fixtures | Follow [the SVG importer tests](../../test/cli/import-svg.test.ts) with tiny explicit source inputs. Assert the Wisp tree, parsed track values, loss records, and CLI exit/JSON parity. |
 | `test/lottie/` | Vendored or checksum-pinned corpus manifest, headless reference, contact-sheet and diff pipeline, baseline and CI gate. Use the existing Playwright and CLI raster tooling. Pin `lottie-web` for verification only. |
 
 For every loss, store a stable feature code, category, composition path, source JSON pointer, layer name/index, action and reason. Sort records deterministically and include counts, chosen animation id and result of validation. Fatal parse, bounds or archive errors must produce a standard error without outputting an invalid document. Use `parse` before writing the document. Write finished output via a temporary sibling and rename. Preserve the exact source motion when lint flags an intentional cut, tiny authored key interval or reflection. Keep those findings visible with a reason in the report and declare deliberate discontinuities in sim scripts. A warning-free representative import must pass strict check. Use separate expected findings for deliberately lossy or source-faithful warning cases.

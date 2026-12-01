@@ -530,6 +530,10 @@ See [docs/MCP.md](docs/MCP.md) for Claude Code, Codex and desktop clients.
 Use `npx wisp-anim`, not `npx wisp`: `wisp` on npm is a different project. Inside a project that has
 installed `wisp-anim`, the shorter `npx wisp …` works too.
 
+**Bring an animation with you.** Run `wisp import lottie motion.json -o motion.wisp.json --report import.json`
+from this checkout or a build that includes the command. It reads Lottie JSON and dotLottie archives
+and turns supported shape animation into editable Wisp nodes and clips. [Import guide](docs/IMPORT-LOTTIE.md).
+
 **Put an animation on a page.** From a CDN, no build step:
 
 ```html

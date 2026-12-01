@@ -21,6 +21,7 @@ const renderer = readFileSync(rendererPath, "utf8");
 if (sha256(renderer) !== rendererHash) throw new Error("Reference renderer checksum mismatch");
 const thresholds = { foregroundMean: 5, affectedPixels: 20 };
 const sampleCount = 8;
+const pairTile = 70;
 const tile = 180, gap = 10, rowHeight = tile + 23;
 
 type Source = { w: number; h: number; fr: number; ip: number; op: number; layers: { ip?: number; op?: number }[] };
@@ -159,6 +160,8 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
       return page.screenshot({ omitBackground: true, timeout: 8_000 });
     };
     let first: Buffer | undefined;
+    const middle = (source.ip + source.op) / 2;
+    const middleFrame = numbers.reduce((best, frame) => Math.abs(frame - middle) < Math.abs(best - middle) ? frame : best);
     for (const [index, frame] of numbers.entries()) {
       const png = await capture(frame);
       first ??= png;
@@ -182,6 +185,17 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
         ctx.fillStyle = column === 2 ? "#000000" : "#ffffff";
         ctx.fillRect(x, y, tile, tile);
         ctx.drawImage(image, x + (tile - w * fit) / 2, y + (tile - h * fit) / 2, w * fit, h * fit);
+      }
+      if (frame === middleFrame) {
+        const pair = createCanvas(pairTile * 2 + 3, pairTile);
+        const pairCtx = pair.getContext("2d");
+        pairCtx.fillStyle = "#ffffff";
+        for (const [column, image] of [reference, current].entries()) {
+          const x = column * (pairTile + 3), fit = Math.min(pairTile / w, pairTile / h);
+          pairCtx.fillRect(x, 0, pairTile, pairTile);
+          pairCtx.drawImage(image, x + (pairTile - w * fit) / 2, (pairTile - h * fit) / 2, w * fit, h * fit);
+        }
+        writeFileSync(join(target, "middle.png"), pair.toBuffer("image/png"));
       }
       ctx.fillStyle = "#211927";
       ctx.fillText(`Frame ${frame.toFixed(3)} · ${seconds.toFixed(3)} s`, gap, y + tile + 15);

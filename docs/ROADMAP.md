@@ -107,8 +107,10 @@ document longer than it should be.
 - **Studio is for looking, not drawing.** It previews, inspects and tweaks a document. Drawing paths,
   editing keyframes and building state graphs happen in the source file, which is the point when an
   agent is the author, and a limit when a person wants to nudge a curve by hand.
-- **Existing animation files need redoing.** Wisp imports a subset of SVG artwork. It cannot load Rive
-  runtime files or carry over their animations and state machines.
+- **Imports cover part of the source formats.** Wisp imports a subset of SVG artwork and converts
+  supported Lottie and dotLottie shapes and motion. The [Lottie report](IMPORT-LOTTIE.md) identifies
+  unsupported features, including package state machines, text and complex mattes. Loading Rive
+  runtime files remains outside this importer.
   [Rive runtime files](https://rive.app/docs/editor/exporting/exporting-for-runtime)
 
 If one of these blocks you, open an issue and say what you are trying to make. That is how the order

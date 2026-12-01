@@ -109,6 +109,11 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build:runtime
+      - name: Lottie import coverage and fidelity
+        run: |
+          pnpm exec tsx test/lottie/cache.ts
+          pnpm exec tsx test/lottie/compare.ts out/lottie-corpus/ci
+          pnpm exec tsx test/lottie/gate.ts out/lottie-corpus/ci/summary.json
       - run: pnpm e2e
       - run: pnpm build:npm
       - name: Packaged player from a CDN-shaped URL, <wisp-player>, ES module, exported HTML
