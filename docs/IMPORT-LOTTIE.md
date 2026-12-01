@@ -75,6 +75,13 @@ difference and **26.595%** affected pixels. In the overlap of the layer, group a
 reference RGBA was `[0,0,255,128]` and Wisp was `[85,0,170,191]`. At the single-draw control the
 values were `[0,0,255,128]` and `[0,0,255,127]`.
 
+### Malformed inputs
+
+The original 500 seeded cases mutate one field on one shape. Four additional groups run 100 seeded
+field mutations each on layers, precomps, masks and markers. Another 120 mutations exercise dotLottie
+ZIP headers, payloads, the central directory and end record, plus truncation. Each case checks for
+valid Wisp or a structured error. The archive cases also check that rejected inputs write no file.
+
 ## Interactive Two Hearts
 
 The [example](../examples/lottie/) imports Google Noto Emoji's Two Hearts. A second state machine lifts
@@ -93,9 +100,9 @@ short continuous samples of the imported spatial curves. Its continuity check pa
 ## Corpus results
 
 Measured 2 December 2026 on Linux with Chromium 159.0.8154.6. All **47/47** sources imported and
-validated. **37/47** are within their calibrated fidelity budgets, including 28 with no reported
-visual loss and nine with reported approximations or omissions. Ten known misses retain specific
-report entries. All 453 probes were measured.
+validated. **28 supported files within budget, 9 more within budget with reported losses, 10 known
+misses.** All 453 probes were measured. Noto Rocket is in the reported-loss group (2.020% worst
+foreground mean, three dropped mattes).
 
 Each of 46 corpus files has a ceiling for both metrics. The [baseline](../test/lottie/baseline.json)
 adds the larger of 10% of the observed maximum or an absolute allowance of 0.07 percentage points
@@ -106,8 +113,8 @@ diagnostic. Its pixel difference is still measured and shown.
 
 The [gate](../test/lottie/gate.ts) compares reported code, category, pointer and layer for all 47
 files. Two Hearts measured 0.154% foreground mean against its 0.224% ceiling. All three controls
-were rejected: linearized timing at 24.416%, frozen parents at 5.339%, and rounding static RGB to the
-nearest byte instead of flooring at 0.535%. The rounding control was inside the old 0.55% cohort
+were rejected. Linearized timing measured 24.416%, frozen parents measured 5.339%, and rounding static RGB to the
+nearest byte instead of flooring measured 0.535%. The rounding control was inside the old 0.55% cohort
 limit.
 
 | Known miss | Worst foreground mean | Main reported losses |
@@ -121,7 +128,7 @@ limit.
 | Noto Party Popper | 32.29% | Mattes and blend mode omitted |
 | Noto Basketball | 19.35% | Non-affine clock fallback and matte omissions |
 | Noto Waving Hand | 18.57% | Matte omitted |
-| Noto Partying Face | 17.51% | Mattes omitted |
+| Noto Partying Face | 17.51% | Mattes omitted and opacity applied per draw |
 
 Run the same gate locally.
 
