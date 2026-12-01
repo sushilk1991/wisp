@@ -1,6 +1,6 @@
 {
   "name": "wisp",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Agent-first interactive animation: vector art, clips, state machines and pointer interactivity in one readable JSON document.",
   "type": "module",

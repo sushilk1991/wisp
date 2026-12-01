@@ -38,7 +38,7 @@ async function loadCore(): Promise<CoreApi> {
 interface Args { positional: string[]; flags: Map<string, string[]>; json: boolean }
 /** Every command `run` dispatches; test/cli/docs-commands.test.ts checks documented usage against it. */
 export const COMMANDS = ["check", "validate", "lint", "inspect", "describe", "render", "sheet", "sim", "export", "record", "import-svg", "new", "schema", "typegen", "diff", "text", "font", "dev", "mcp", "install-skill", "skill", "version", "help"] as const;
-export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background"]);
+export const VALUE_FLAGS = new Set(["o", "out", "scale", "state", "set", "pointer", "t", "seed", "clip", "layer", "component", "frames", "cols", "script", "port", "search", "compare", "tolerance", "html", "fps", "dir", "font", "size", "id", "fill", "align", "x", "y", "letter-spacing", "name", "file", "chars", "range", "subsetter", "sheet", "background", "kind", "palette"]);
 export const BOOL_FLAGS = new Set(["json", "states", "check-continuity", "help", "h", "version", "animatable", "show-pointer", "dry-run", "yes", "force", "no-snapshots", "single-path", "from-doc", "why-awake", "watch", "strict"]);
 
 function parseArgs(argv: string[]): Args {
@@ -182,12 +182,13 @@ const HELP = `wisp <command> <file> [options]   (--json everywhere; exit 0 ok, 1
   text "<string>" --font f.ttf --size px [--id name] [--fill color] [--align left|center|right] [--x n --y n] [--letter-spacing n] [--single-path] [-o out.json]
   font embed <doc> --name n --file f.ttf [--chars "…" | --from-doc] [--range ascii|latin1|digits] [--subsetter builtin|fonttools]   subset a TrueType font for the 0.2 text preview
   import-svg in.svg -o out.wisp.json
-  new <name> [-o out.wisp.json]
+  new <name> [--kind character|icon|scene] [--palette fresh|calm|warm|berry|night] [-o out.wisp.json]
+                                      a finished-looking, working starter and its sim script (no --kind: the smallest skeleton)
   dev <file> [--port n]               open Wisp Studio on a document with live reload
   mcp                                 start Model Context Protocol server (stdio)
   version, --version                  print the Wisp package version
   install-skill [--dir path] [--dry-run] [--yes]   install the Wisp authoring skill (dry-run by default)
-  skill                               print the agent authoring guide`;
+  skill [authoring|cookbook|format|spec]   print the agent authoring guide, or one of the longer documents`;
 
 const FONT_HELP = `wisp font embed <doc> --name <name> --file <font.ttf> [--chars "…" | --from-doc] [--range ascii|latin1|digits]
   --name <name>    Font key in the document's fonts map.
@@ -229,7 +230,8 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case "lint": {
         needFile(cmd, file);
         const { core, doc } = await parseDoc(file!);
-        return printDiags(write, args.json, cmd, [...core.lint(doc), ...lintInvisible(doc)]);
+        const { makeStarterLint } = await import("./starter-lint.ts");
+        return printDiags(write, args.json, cmd, [...core.lint(doc), ...lintInvisible(doc), ...makeStarterLint(core.parse)(doc)]);
       }
       case "inspect": needFile(cmd, file); return await inspect(file!, args, write);
       case "describe": needFile(cmd, file); return describe(file!, args, write);
@@ -239,7 +241,7 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
       case "export": needFile(cmd, file); return await exportCmd(file!, args, write);
       case "record": needFile(cmd, file); return await recordCmd(file!, args, write);
       case "import-svg": needFile(cmd, file); return await importSvgCmd(file!, args, write);
-      case "new": return newCmd(file, args, write);
+      case "new": return await newCmd(file, args, write);
       case "schema": return await schemaCmd(file, args, write);
       case "typegen": needFile(cmd, file); return await typegenCmd(file!, args, write);
       case "diff": needFile(cmd, file); return await diffCmd(file!, args, write);
@@ -253,7 +255,7 @@ export async function run(argv: string[], write: Write = (s) => console.log(s)):
         return 0;
       }
       case "install-skill": return await installSkillCmd(args, write);
-      case "skill": return skillCmd(args, write);
+      case "skill": return skillCmd(file, args, write);
       default:
         throw usage(`unknown command "${cmd}"`, "run `wisp --help` for the command list");
     }
@@ -299,9 +301,11 @@ async function checkCmd(file: string, args: Args, write: Write): Promise<number>
   const { runCheck, printCheck, watchCheck } = await import("./check.ts");
   const core = await loadCore();
   const opts = { scripts: args.flags.get("script"), sheet: flag(args, "sheet"), strict: args.flags.has("strict") };
+  const { makeStarterLint } = await import("./starter-lint.ts");
+  const lintStarter = makeStarterLint(core.parse);
   const deps = {
     core,
-    extraLint: lintInvisible,
+    extraLint: (doc: WispDoc) => [...lintInvisible(doc), ...lintStarter(doc)],
     // A states sheet when the document has layers; otherwise a strip of its first clip.
     sheet: async (docFile: string, out: string) => {
       const { doc } = await parseDoc(docFile);
@@ -1022,12 +1026,39 @@ async function importSvgCmd(file: string, args: Args, write: Write): Promise<num
  * one-shot state entered by a trigger and left by `onDone`, a click listener and a
  * sprung pointer binding — plus its sim script, so `wisp check` passes from the start.
  */
-function newCmd(name: string | undefined, args: Args, write: Write): number {
-  if (!name) throw usage("wisp new needs a name", "pass e.g. wisp new my-anim");
+async function newCmd(name: string | undefined, args: Args, write: Write): Promise<number> {
+  if (!name) throw usage("wisp new needs a name", "pass e.g. wisp new buddy --kind character");
   const out = outPath(flag(args, "out") ?? `${name}.wisp.json`);
   const script = out.replace(/(\.wisp)?\.json$/, "") + ".sim.json";
+  const kind = flag(args, "kind"), palette = flag(args, "palette");
+  // Validate the request before touching the disk, so a typo never leaves half a starter behind.
+  const starters = kind !== undefined || palette !== undefined ? await import("./starters.ts") : undefined;
+  if (starters && kind === undefined) throw usage("--palette needs --kind", `pass e.g. wisp new ${name} --kind character --palette ${palette}`);
+  if (starters && !(starters.STARTER_KINDS as readonly string[]).includes(kind!)) {
+    throw usage(`unknown --kind "${kind}"`, `one of: ${starters.STARTER_KINDS.join(", ")}`);
+  }
+  if (starters && palette !== undefined && !(starters.PALETTE_NAMES as readonly string[]).includes(palette)) {
+    throw usage(`unknown --palette "${palette}"`, `one of: ${starters.PALETTE_NAMES.join(", ")}`);
+  }
   for (const f of [out, script]) {
     if (existsSync(f)) throw new CliError(diag("E100", f, `"${f}" already exists`, "choose another name or pass -o <path>"));
+  }
+  const next = `next: wisp check ${out} --sheet ${out.replace(/(\.wisp)?\.json$/, "")}.png`;
+  if (starters) {
+    const k = kind as (typeof starters.STARTER_KINDS)[number];
+    const pal = (palette ?? starters.DEFAULT_PALETTE[k]) as (typeof starters.PALETTE_NAMES)[number];
+    const made = starters.buildStarter(k, name, pal);
+    writeFileSync(out, JSON.stringify(made.doc, null, 2) + "\n");
+    writeFileSync(script, JSON.stringify(made.sim, null, 2) + "\n");
+    // Every agent reads this line, so it carries the one instruction that matters about a starter.
+    const hint = `every --kind ${k} starter is this same subject: keep its palette roles, shading, shadow and timing, and redraw the subject as what was asked for (a silhouette of its own, a feature the starter lacks, a reaction that fits)`;
+    if (args.json) write(JSON.stringify({ ok: true, command: "new", output: out, script, kind: k, palette: pal, hint }));
+    else {
+      write(`wrote ${out} and ${script} (${k}, ${pal} palette: ${starters.STARTER_SUMMARY[k]})`);
+      write(`a starting point, not the answer: ${hint}`);
+      write(next);
+    }
+    return 0;
   }
   const doc: WispDoc = {
     wisp: "0.1",
@@ -1035,9 +1066,10 @@ function newCmd(name: string | undefined, args: Args, write: Write): number {
     description: "A ball that breathes, leans toward the pointer and pops when clicked. Host: fire `boop` to pop it; it emits `popped`.",
     artboard: { width: 320, height: 240, background: "#fff6e8" },
     nodes: [
+      { id: "shadow", type: "ellipse", cx: 160, cy: 174, rx: 42, ry: 6, fill: "#3b223326" },
       { id: "ball", type: "group", origin: [160, 170], children: [
-        { id: "ballBody", type: "ellipse", cx: 160, cy: 130, rx: 40, ry: 40, fill: "#ff8a5c" },
-        { id: "ballShine", type: "ellipse", cx: 146, cy: 114, rx: 11, ry: 8, fill: "#ffffffaa" },
+        { id: "ballBody", type: "ellipse", cx: 160, cy: 130, rx: 40, ry: 40, fill: { type: "radial", cx: 146, cy: 112, r: 80, stops: [{ offset: 0, color: "#ffcdb3" }, { offset: 0.45, color: "#ff8e6b" }, { offset: 1, color: "#e25a45" }] } },
+        { id: "ballShine", type: "ellipse", origin: [146, 114], cx: 146, cy: 114, rx: 11, ry: 7, rotation: -30, fill: "#ffffff73" },
       ] },
     ],
     clips: {
@@ -1077,18 +1109,30 @@ function newCmd(name: string | undefined, args: Args, write: Write): number {
   writeFileSync(out, JSON.stringify(doc, null, 2) + "\n");
   writeFileSync(script, JSON.stringify(sim, null, 2) + "\n");
   if (args.json) write(JSON.stringify({ ok: true, command: "new", output: out, script }));
-  else write(`wrote ${out} and ${script} — next: wisp check ${out} --sheet ${out.replace(/(\.wisp)?\.json$/, "")}.png`);
+  else write(`wrote ${out} and ${script} — ${next}`);
   return 0;
 }
 
-function skillCmd(args: Args, write: Write): number {
+/** What `wisp skill [topic]` prints: the authoring guide, or one of the longer documents shipped beside it. */
+export const SKILL_TOPICS: Record<string, { path: string[]; what: string }> = {
+  guide: { path: ["skills", "wisp", "SKILL.md"], what: "the authoring guide: starters, the look, motion numbers, format, recipes, verifying" },
+  authoring: { path: ["docs", "AUTHORING.md"], what: "the long-form workflow: rigs, layer planning, springs, debugging, full widget recipes" },
+  cookbook: { path: ["docs", "COOKBOOK.md"], what: "14 small complete documents, one idea each" },
+  format: { path: ["docs", "FORMAT.md"], what: "field-by-field reference, runtime signatures and limits" },
+  spec: { path: ["docs", "SPEC.md"], what: "the normative semantics" },
+};
+
+function skillCmd(topicArg: string | undefined, args: Args, write: Write): number {
+  const topic = topicArg ?? "guide";
+  const entry = Object.hasOwn(SKILL_TOPICS, topic) ? SKILL_TOPICS[topic]! : undefined;
+  if (!entry) throw usage(`unknown skill topic "${topic}"`, `one of: ${Object.keys(SKILL_TOPICS).join(", ")}`);
   const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-  const path = join(root, "skills", "wisp", "SKILL.md");
+  const path = join(root, ...entry.path);
   if (!existsSync(path)) {
-    throw new CliError(diag("SKILL_MISSING", path, "the authoring guide (skills/wisp/SKILL.md) is not present in this checkout", "read docs/SPEC.md and run `wisp describe` on the examples meanwhile"));
+    throw new CliError(diag("SKILL_MISSING", path, `${entry.path.join("/")} is not present in this install`, "run `wisp schema --search <text>` for keys and `wisp describe` on a document meanwhile"));
   }
   const text = readFileSync(path, "utf8");
-  if (args.json) write(JSON.stringify({ ok: true, command: "skill", skill: text }));
+  if (args.json) write(JSON.stringify({ ok: true, command: "skill", topic, skill: text }));
   else write(text);
   return 0;
 }

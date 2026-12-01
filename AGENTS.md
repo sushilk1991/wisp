@@ -47,8 +47,10 @@ Wisp diagnostics; `pnpm -s wisp …` is the quiet-wrapper alternative (`pnpm wis
 ./bin/wisp.mjs import-svg <in.svg> -o <out.wisp.json>
 ./bin/wisp.mjs text "Hello" --font <f.ttf> --size 48 -o <out.json>  # bake text into glyph paths
 ./bin/wisp.mjs font embed <doc> --name ui --file f.ttf [--chars "…" | --from-doc]
-./bin/wisp.mjs new <name>                 # a working document and its sim script
-./bin/wisp.mjs skill                      # print the authoring guide
+./bin/wisp.mjs new <name> [--kind character|icon|scene] [--palette fresh|calm|warm|berry|night]
+                                          # a working document and its sim script; --kind writes a
+                                          # finished-looking starter whose subject you then redraw
+./bin/wisp.mjs skill [authoring|cookbook|format|spec]  # print the authoring guide, or a longer document
 ./bin/wisp.mjs install-skill [--dir path] # install the skill for other agents (dry-run by default)
 ./bin/wisp.mjs dev <file> [--port n]
 ./bin/wisp.mjs mcp                        # Model Context Protocol server (stdio)

@@ -184,9 +184,16 @@ export async function runCheck(file: string, opts: CheckOptions, deps: CheckDeps
   if (failedSims) bits.push(`${failedSims} of ${runs.length} sim script${runs.length === 1 ? "" : "s"} failed`);
   if (simProblems.length) bits.push(simProblems[0]!.message);
   if (result.sheet && !result.sheet.ok) bits.push("the sheet could not be written");
+  // A document that is still a starter passes (it is a warning), but the last line is the one a
+  // hurried reader acts on, so it says so there too.
+  const starter = lintDiags.find((d) => d.code === "STARTER");
+  const counts = `${runs.length} sim script${runs.length === 1 ? "" : "s"}, ${expects} expects, continuity clean`;
+  const look = result.sheet ? `; now LOOK at ${rel(result.sheet.output!)}` : "; now render a sheet and look at it (--sheet out.png)";
   result.summary = result.ok
-    ? `check ok — ${runs.length} sim script${runs.length === 1 ? "" : "s"}, ${expects} expects, continuity clean${result.sheet ? `; now LOOK at ${rel(result.sheet.output!)}` : "; now render a sheet and look at it (--sheet out.png)"}`
-    : `check FAILED: ${bits.join("; ")}`;
+    ? starter
+      ? `check ok, but NOT DONE: ${starter.message}. Redraw the subject (see the STARTER hint above); --strict fails until you do. ${counts}${look}`
+      : `check ok — ${counts}${look}`
+    : `check FAILED: ${bits.join("; ")}${starter && opts.strict ? ` — ${starter.message}; redraw the subject (see the STARTER hint above)` : ""}`;
   return result;
 }
 

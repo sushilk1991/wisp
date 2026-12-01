@@ -163,6 +163,13 @@ describe("wisp mcp (stdio)", () => {
     expect(skillRes.isError).toBeFalsy();
     const skillText = (skillRes.content as { type: string; text?: string }[])[0]?.text ?? "";
     expect(skillText).toContain("Wisp");
+    // The guide leads with the starters and the look; a topic returns one of the longer documents.
+    expect(skillText).toContain("wisp new buddy --kind character");
+    const cookbookRes = await client.callTool({ name: "wisp_skill", arguments: { topic: "cookbook" } });
+    expect(cookbookRes.isError).toBeFalsy();
+    expect((cookbookRes.content as { type: string; text?: string }[])[0]?.text ?? "").toMatch(/^# Cookbook/);
+    const badTopic = await client.callTool({ name: "wisp_skill", arguments: { topic: "recipes" } });
+    expect(badTopic.isError).toBe(true);
 
     const schemaRes = await client.callTool({ name: "wisp_schema", arguments: { type: "binding" } });
     expect(schemaRes.isError).toBeFalsy();
@@ -235,6 +242,18 @@ describe("wisp mcp (stdio)", () => {
       expect(made.ok).toBe(true);
       expect(existsSync(join(dir, "pop.sim.json"))).toBe(true);
       expect(payloadOf(await client.callTool({ name: "wisp_check", arguments: { file: rel("pop.wisp.json") } })).ok).toBe(true);
+      // A finished-looking starter by kind and palette, as `wisp new --kind … --palette …` writes it.
+      const starter = payloadOf(await client.callTool({ name: "wisp_new", arguments: { name: "buddy", kind: "character", palette: "calm", out: rel("buddy.wisp.json") } }));
+      expect(starter).toMatchObject({ ok: true, kind: "character", palette: "calm" });
+      const buddy = JSON.parse(readFileSync(join(dir, "buddy.wisp.json"), "utf8"));
+      expect(buddy.palette.body).toBe("#8DBB93");
+      // As written it passes, and says it is still the starter; strict fails on that until it is redrawn.
+      const asWritten = payloadOf(await client.callTool({ name: "wisp_check", arguments: { file: rel("buddy.wisp.json") } }));
+      expect(asWritten.ok).toBe(true);
+      expect(asWritten.summary).toMatch(/NOT DONE: still 100% the `character` starter/);
+      const strict = payloadOf(await client.callTool({ name: "wisp_check", arguments: { file: rel("buddy.wisp.json"), strict: true } }));
+      expect(strict.ok).toBe(false);
+      expect(strict.diagnostics.filter((d: { severity: string }) => d.severity !== "info").map((d: { code: string }) => d.code)).toEqual(["STARTER"]);
       copyFileSync(join(root, "examples/cookbook/counter.wisp.json"), join(dir, "counter.wisp.json"));
       const embedded = await client.callTool({ name: "wisp_font_embed", arguments: { file: rel("counter.wisp.json"), name: "counter", fontFile: "test/fixtures/fonts/WispTestSans-Regular.ttf", range: "digits" } });
       expect(embedded.isError).toBeFalsy();

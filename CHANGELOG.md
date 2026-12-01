@@ -3,6 +3,48 @@
 Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
 `"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
 
+## 0.2.6 — 2026-12-01
+
+### Make things
+
+- **A starter that already looks finished.** `wisp new <name> --kind character|icon|scene` writes a
+  small working animation with shading, a ground shadow, press feedback and springy motion, in any of
+  five palettes (`--palette fresh|calm|warm|berry|night`). Keep the look, redraw the subject.
+- **The agent guide now teaches the look.** It opens with eight rules with numbers (palette roles,
+  light, composition, faces, type), a motion table (press, pop, entrance, swap, burst, idle) and a
+  review list an agent can check without seeing the image. `wisp skill authoring|cookbook|format|spec`
+  prints the longer documents.
+- **Agents find the guide.** `SKILL.md` now carries the `name` and `description` header skill loaders
+  need, so `wisp install-skill` works for agents that follow the Agent Skills format.
+- **Four new examples**, each with its test scripts: twelve interactive line icons
+  (`examples/icons`), a mood check-in whose character changes with one number (`examples/mood`), an
+  aquarium with five fish that follow, feed and scatter (`examples/aquarium`), and a pocket synth with
+  keys, a knob you spin and real sound from its events (`examples/synth`). The lesson cast
+  (`examples/lesson-cast`) is also new since 0.2.5.
+
+### Check things
+
+- `wisp check` and `wisp lint` now say when a document is still mostly a `wisp new --kind` starter
+  (`STARTER`: which kind, how much, what to redraw); `check --strict` fails on it until the subject is
+  redrawn.
+- Studio agrees with the command line. Its scenario runner compares text and colour values as the CLI
+  does, follows a cancelled pointer, reads states inside a component and checks `settled`; its
+  continuity count uses the same rule as `wisp check`; and a document is offered only its own test
+  scripts.
+
+### Play things
+
+- **A faster renderer on phones.** The iOS and Android libraries draw with vello_cpu. In an iPhone
+  simulator's display loop a frame of the weather widget takes about 3.5 ms instead of 5.3 ms, and a
+  page of four mascots 3.5 ms instead of 11.3 ms; on an Android emulator they take about 1.6 ms. The
+  previous renderer stays available as a reference build. Wisp now adds 1.0 MB to an iOS app's download
+  and 1.1 MB to an Android app's. No physical phone has been timed yet.
+- Both demo apps have a showcase mode that plays a portrait document full screen.
+
+### Written down
+
+- `docs/ROADMAP.md`: what Wisp does not do yet, next to Rive, ranked, with today's workaround for each.
+
 ## 0.2.5 — 2026-11-30
 
 The first release on npm. Everything below is in it.

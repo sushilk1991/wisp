@@ -16,6 +16,13 @@ are for a closer look at one part.
 
 ## 1. Start from artwork, not from JSON
 
+**Fastest route to something that looks finished:** `pnpm wisp new <name> --kind character|icon|scene
+[--palette fresh|calm|warm|berry|night]` writes a small, working, good-looking document and its sim
+script. Keep its palette roles, shading, ground shadow and timing; change the subject. The look rules
+it follows (palette roles, gradient light from the upper left, artboard fill, face proportions) and
+the motion table are the first sections of the skill guide. The two routes below are for when you
+bring your own artwork or need a shape no starter has.
+
 ### 1.1 If you have an SVG
 
 ```
@@ -314,7 +321,7 @@ Common debugging patterns:
   `pointer.present` ("someone is there", true until leave) for absence logic, not `pointer.inside`
   (present **and** within the artboard rectangle — false over page buttons while the user is still
   around). For "cry when the user leaves", latch visited-ness in a small presence layer and fire
-  the mood from its `gone` state (recipe §4.13 in `skills/wisp/SKILL.md`); a touch lifting off is a
+  the mood from its `gone` state (§8 below); a touch lifting off is a
   `pointerup`, never a leave, so it cannot trigger it.
 - The host-contract tools are shipped: `pnpm wisp schema [--search text]` answers key/type/default/
   animatable questions live (prefer it over guessing; `docs/FORMAT.md` is the same reference on
@@ -333,3 +340,122 @@ Common debugging patterns:
   job queue's run command, to run ffmpeg through it; unset or `off` runs it directly). `pnpm wisp
   --help` is the current command list.
   Use `-o out.webm`, `-o out.mov` (ProRes 4444), or `-o frames/` (numbered PNGs) to preserve alpha. MP4 and GIF composite transparency over white. Override the artboard with `--background '#rrggbb'` or `--background transparent`.
+
+## 8. Presence: cry when the user leaves
+
+`pointer.present` is false both before the first pointer event and after leave, so "left" needs a
+visited latch — a tiny `presence` layer that fires the mood triggers (skill guide §3.13 is the short form):
+
+```json
+{ "name": "presence", "initial": "never",
+  "states": {
+    "never": {},
+    "here": {},
+    "gone": { "onEnter": [{ "fire": "cry" }] },
+    "back": { "onEnter": [{ "fire": "calm" }] }
+  },
+  "transitions": [
+    { "from": "never", "to": "here", "when": "pointer.present", "duration": 0 },
+    { "from": "here", "to": "gone", "when": "!pointer.present", "after": 4, "duration": 0 },
+    { "from": "gone", "to": "back", "when": "pointer.present", "duration": 0 },
+    { "from": "back", "to": "here", "when": "pointer.present && !is(\"mood\", \"cry\")", "duration": 0 }
+  ] }
+```
+
+The `after: 4` forgives brief exits (the transition only fires if still away after 4 s in `here`).
+Do not put `when: "!pointer.present"` directly on the mood layer — it is true at load, so the baby
+would start out crying. Do not use `pointer.inside` for "away" either: with window tracking it is
+false whenever the cursor is over page buttons. Touch end is not a leave, so lifting a finger
+never triggers this.
+
+## 9. Form companion (watch the caret, hide for the password, react to submit)
+
+A creature above a login form — the complete example with sim scripts is
+`examples/proof/login-buddy/` ("Pip"). Host contract (in `description`): `typing` (bool), `caret`
+(number 0..1 across the field), `password` (bool), `success` / `error` (triggers). Four layers:
+`base` (breathe, skill guide §3.1), `blink` (§3.2), `mood` (one-shots returning via `onDone`, §3.11) and `arms`
+(poses). Map `caret` to the field's pixels once, in the expressions (here x 96…384 at y 320), and
+make gaze one ternary per property — covered beats typing beats pointer:
+
+```json
+{ "target": "pupilL.x", "expr": "password ? 0 : (typing ? aimX(\"pupilL\", 96 + 288 * caret, 320, 10, 260) : lookX(\"pupilL\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
+{ "target": "head.rotation", "expr": "password ? 0 : (typing ? aimX(\"head\", 96 + 288 * caret, 320, 16, 320) * 0.7 : lookX(\"head\", 12, 320) * 0.7)", "mode": "add", "spring": { "smooth": 0.16 }, "clamp": [-14, 14] },
+{ "target": "caretBar.cx", "expr": "96 + 288 * caret", "mode": "set", "spring": { "smooth": 0.28 } }
+```
+
+`password ? 0 : …` inside the expression lets the spring glide the gaze home when the hands come
+up (a `weight` switch would cut it). `aimX` is a true vector, so the eyes converge a little under
+the nose and look *down* at the field's ends: correct, do not flatten it. Covering is a pose layer
+with a peek that happens only while still covered (`after` + `when` combine with AND, §3 above):
+
+```json
+"poses": { "cover": { "armL.rotation": 193, "armR.rotation": -193 },
+           "peek":  { "$extends": "cover", "fingL1.x": -10, "fingL3.x": 10 } },
+{ "name": "arms", "initial": "down",
+  "states": { "down": {}, "covered": { "pose": "cover" }, "peek": { "pose": "peek" } },
+  "transitions": [
+    { "from": ["covered", "peek"], "to": "down", "when": "!password", "duration": 0.5 },
+    { "from": "down", "to": "covered", "when": "password", "duration": 0.55 },
+    { "from": "covered", "to": "peek", "after": 1.8, "when": "password", "duration": 0.45 } ] }
+```
+
+Choose `193` (not the equivalent `-167`) so the arm swings outside the body (keyframes inside a
+clip interpolate numerically); over 0.55 s of
+`inOutSine` it reads as a swing. Guard the blink with `"when": "!password"` or Pip blinks under its
+hands. Verify the caret takeover in a sim with the pointer parked on the *opposite* side.
+
+## 10. Small recipes from the examples
+
+Each of these is taken from a working example in the repository and holds as written.
+
+**A control that toggles from a click, a host trigger and a host bool** (`examples/icons/`). One layer,
+four states; the animated states set the bool themselves, so all three ways in agree:
+
+```json
+"inputs": { "press": { "type": "trigger" }, "saved": { "type": "bool", "default": false } },
+"states": {
+  "off": {}, "on": { "pose": "on" },
+  "turnOn":  { "clip": "turnOn",  "onEnter": [ { "set": { "saved": true } },  { "emit": "change", "data": true } ] },
+  "turnOff": { "clip": "turnOff", "onEnter": [ { "set": { "saved": false } }, { "emit": "change", "data": false } ] } },
+"transitions": [
+  { "from": "off", "to": "turnOn",  "when": "press || saved",  "duration": 0.05 },
+  { "from": "on",  "to": "turnOff", "when": "press || !saved", "duration": 0.05 },
+  { "from": "turnOn",  "to": "turnOff", "when": "(press || !saved) && state.time > 0", "duration": 0.08 },
+  { "from": "turnOff", "to": "turnOn",  "when": "(press || saved) && state.time > 0",  "duration": 0.08 },
+  { "from": "turnOn",  "to": "on",  "onDone": true, "duration": 0.08 },
+  { "from": "turnOff", "to": "off", "onDone": true, "duration": 0.08 } ]
+```
+
+The `state.time > 0` guard is needed because an `onEnter` `set` is only visible from the next step:
+without it the state would read the old `saved` on its first step and leave at once. `emit` data is
+literal JSON (`true`, `"cry"`), never an expression.
+
+**A rotary knob** (`examples/synth/`). Store the pointer's angle at the last move and add the *wrapped*
+difference, so crossing the top never jumps:
+
+```json
+{ "on": "pointermove", "when": "turning && pointer.down", "do": [ { "set": {
+    "knobRaw": "clamp(knobRaw + ((deg(atan2(pointer.x - 532, 150 - pointer.y)) - pa + 540) % 360 - 180) / 270, 0, 1)",
+    "pa": "deg(atan2(pointer.x - 532, 150 - pointer.y))" } } ] }
+```
+
+`532, 150` is the knob's centre and `270` the degrees of travel for the whole 0..1 range. Both keys of
+one `set` read the values from before the action, so `knobRaw` uses the previous `pa`. Set `pa` on
+`pointerdown` as well, and stop on `pointerup` **and** `pointerleave`: an artboard-wide `pointermove`
+or `pointerup` listener does not fire while the pointer is outside the artboard, and a leave keeps
+`pointer.down` true. Keep a detent (the stepped value states route on) in its own unsmoothed input;
+`smooth` belongs on the value the artwork follows.
+
+**A raw input in the parent, a smoothed one in the component** (`examples/mood/`). Drag thresholds and
+routing need the value as the host set it; the rig wants it eased. Keep the public input a plain
+number in the parent and map it to a component input that has `"smooth"`: both behaviours stay
+declarative, and nothing routes on a smoothed value.
+
+**A composition that must come to rest.** A component input mapped from a raw per-frame difference
+keeps changing by tiny amounts after everything looks still, so `settled` never turns true. Put a
+small continuous deadband on the mapped signal (`sign(d) * max(0, abs(d) - 0.02)`). For follow-through in a part that must
+sleep, prefer lagged keys or a near-critically damped spring: an underdamped `output: "lag"` spring
+rings on for a second or two below what the eye can see.
+
+**Sheeting a 1D blend.** `sheet --layer` shows a blend state at one input value. Pass `--set` for the
+value you want and run it once per stop (`--set mood=0`, `--set mood=0.5`, `--set mood=1`).

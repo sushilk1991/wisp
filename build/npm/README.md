@@ -26,6 +26,9 @@ npx {{name}} check hello.wisp.json --sheet hello.png  # validate, lint, simulate
 npx {{name}} export hello.wisp.json --html hello.html # one self-contained page you can open
 ```
 
+For a starting point that already looks finished, add a kind: `npx {{name}} new buddy --kind character`
+(or `--kind icon`, `--kind scene`).
+
 Inside a project, install it once and the CLI is also available as `wisp`:
 
 ```sh

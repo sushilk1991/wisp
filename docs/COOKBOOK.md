@@ -56,7 +56,7 @@ groups carry `"clip": "eyeWhiteL"` so even an extreme value cannot leave the scl
 saccade; the head's `0.18` is the lag that makes the eyes lead. To look at something that is not the
 pointer — a text caret, another node — use `aimX("pupilL", tx, ty, 9, 260)`/`aimY(…)` with the same
 springs and clip (`lookX` is exactly `aimX` at `pointer.x, pointer.y`); the form-companion recipe
-(skill guide §3.15) switches between the two on a `typing` input.
+(skill guide §3.15, in full in `AUTHORING.md` §9) switches between the two on a `typing` input.
 
 ### `ghost-wave` — gesture layer + squash preserving volume
 
@@ -148,5 +148,5 @@ companion — pointer gaze, caret following with `aimX/aimY`, password eye-cover
 success hop with multi-color confetti, error shake, click wiggle — and
 [`examples/proof/weather/`](../examples/proof/weather/) is a live weather card combining animated
 gradients, smoothed number inputs, shortest-path 360° spin crossfades, and `0.2` embedded-font
-`${temp:0}°` text readouts. The skill guide's §4.15 distils Pip into a copyable skeleton; start
+`${temp:0}°` text readouts. `AUTHORING.md` §9 distils Pip into a copyable skeleton; start
 from the proofs when composing many layers, and from these 14 when you want one behaviour.

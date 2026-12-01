@@ -77,10 +77,16 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_skill",
     description:
-      "Return the complete Wisp authoring guide (skills/wisp/SKILL.md), covering document structure, keyframes, springs, pointer bindings, state machines, common pitfalls, and the craft loop. Call this first when authoring or revising a Wisp animation so your JSON follows current spec conventions.",
+      "Return the complete Wisp authoring guide (skills/wisp/SKILL.md): the finished-looking starters, the rules for palette, shading, composition and motion timing, document structure, keyframes, springs, pointer bindings, state machines, common pitfalls, and the craft loop. Call this first when authoring or revising a Wisp animation so your JSON follows current spec conventions and looks finished. Pass `topic` for one of the longer documents: authoring (workflow and full widget recipes), cookbook, format, spec.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        topic: {
+          type: "string",
+          enum: ["guide", "authoring", "cookbook", "format", "spec"],
+          description: "Which document to return (default: guide, the authoring guide).",
+        },
+      },
       additionalProperties: false,
     },
   },
@@ -297,13 +303,23 @@ export const WISP_TOOLS: Tool[] = [
   {
     name: "wisp_new",
     description:
-      "Scaffold a working starter document (`<name>.wisp.json`, or `out` inside the workspace) and its sim script beside it (`<name>.sim.json`): an idle loop, a clicked one-shot state, a pointer binding and two expectations, so `wisp_check` passes from the start.",
+      "Write a working starter document (`<name>.wisp.json`, or `out` inside the workspace) and its sim script beside it (`<name>.sim.json`), so `wisp_check` passes from the start. Pass `kind` for a starter that already looks finished (palette roles, gradient shading, a ground shadow, press feedback, motion with anticipation and overshoot): `character` (a creature that breathes, blinks, watches the pointer and hops when pressed), `icon` (a favourite button with a pressed state, a pop and a burst) or `scene` (a spot illustration with a staggered entrance and a floating idle). Keep its look and timing and redraw the subject as what was asked for. Without `kind` it writes the smallest skeleton: an idle loop, a clicked one-shot state and a pointer binding.",
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: "string",
           description: 'Document name (used for the document `name` field and default filename `<name>.wisp.json`).',
+        },
+        kind: {
+          type: "string",
+          enum: ["character", "icon", "scene"],
+          description: "Which finished-looking starter to write (omit for the smallest skeleton).",
+        },
+        palette: {
+          type: "string",
+          enum: ["fresh", "calm", "warm", "berry", "night"],
+          description: "The starter's colours (needs `kind`; each kind has a default).",
         },
         out: {
           type: "string",
@@ -612,7 +628,8 @@ export async function callWispTool(
   try {
     switch (name) {
       case "wisp_skill": {
-        const { code, payload } = await execCliJson(runCli, ["skill"]);
+        const topic = typeof args.topic === "string" ? args.topic : undefined;
+        const { code, payload } = await execCliJson(runCli, topic ? ["skill", topic] : ["skill"]);
         if (code !== 0) return jsonResult(payload, true);
         const text = typeof payload.skill === "string" ? payload.skill : JSON.stringify(payload, null, 2);
         return {
@@ -745,7 +762,11 @@ export async function callWispTool(
         const scriptTarget = outTarget.replace(/(\.wisp)?\.json$/, "") + ".sim.json";
         resolveWorkspacePath(rootDir, scriptTarget);
         const scratchOut = join(ensureScratch(), "new.wisp.json");
-        const { code, payload } = await execCliJson(runCli, ["new", safeName, "-o", scratchOut]);
+        const starterArgs = [
+          ...(typeof args.kind === "string" ? ["--kind", args.kind] : []),
+          ...(typeof args.palette === "string" ? ["--palette", args.palette] : []),
+        ];
+        const { code, payload } = await execCliJson(runCli, ["new", safeName, "-o", scratchOut, ...starterArgs]);
         if (code !== 0) return jsonResult(payload, true);
         payload.output = writeWorkspaceFile(rootDir, outTarget, readFileSync(scratchOut), { exclusive: true });
         payload.script = writeWorkspaceFile(rootDir, scriptTarget, readFileSync(join(ensureScratch(), "new.sim.json")), { exclusive: true });

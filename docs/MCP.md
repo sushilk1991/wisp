@@ -88,7 +88,7 @@ Every tool returns structured JSON metadata in text/structured content; `wisp_re
 
 | Tool | Purpose | Key Inputs | Output |
 | --- | --- | --- | --- |
-| `wisp_skill` | Read the Wisp authoring guide (`skills/wisp/SKILL.md`). | *(none)* | Markdown guide text |
+| `wisp_skill` | Read the Wisp authoring guide (`skills/wisp/SKILL.md`), or with `topic` one of the longer documents: `authoring`, `cookbook`, `format`, `spec`. | `topic?` | Markdown text |
 | `wisp_schema` | Query node/clip/binding/machine schema, easings, expressions, and error codes. | `type?`, `search?`, `animatable?` | Structured schema JSON |
 | `wisp_check` | The whole rule: validate, lint, every sim script that belongs to the document with the continuity check, and optionally a states sheet. Scripts beside a workspace `file` are found automatically. | `file` or `doc`, `scriptFiles?` or `script?`, `sheet?`, `sheetOut?`, `strict?` | `{ ok, validate, lint, sim, sheet?, diagnostics, summary }` (+ **PNG image** with `sheet`) |
 | `wisp_validate` | Check a document for schema and semantic errors (`E1xx`). | `file` or `doc` (inline JSON) | `{ ok, diagnostics }` |
@@ -98,7 +98,7 @@ Every tool returns structured JSON metadata in text/structured content; `wisp_re
 | `wisp_render` | Render one frame and return the PNG inline (plus optional pixel diff vs baseline). | `file` or `doc`, `t?`, `states?`, `set?`, `pointer?`, `scale?`, `seed?`, `out?`, `compare?`, `tolerance?` | **PNG image** + metadata (`output`, `width`, `height`, `states`, `compare`) |
 | `wisp_sheet` | Render a labeled contact sheet across a clip, all states, or one layer. | `file` or `doc`, one of `clip` \| `states: true` \| `layer`, `frames?`, `cols?`, `scale?`, `set?`, `pointer?`, `seed?`, `out?` | **PNG image** + frame labels & dimensions |
 | `wisp_sim` | Run a deterministic 60 Hz simulation script and verify expectations / continuity. | `file` or `doc`, `scriptFile` or `script` (inline JSON), `checkContinuity?` | `{ ok, trace, diagnostics, states, time }` |
-| `wisp_new` | Scaffold a working document and its sim script (`<name>.sim.json`) so `wisp_check` passes from the start. | `name`, `out?` | `{ ok, output, script }` |
+| `wisp_new` | Scaffold a working document and its sim script (`<name>.sim.json`) so `wisp_check` passes from the start. With `kind` (`character`, `icon`, `scene`) it writes a finished-looking starter in a `palette` (`fresh`, `calm`, `warm`, `berry`, `night`); `wisp_check` and `wisp_lint` then report `STARTER` until its subject is redrawn, and `strict` fails on it. | `name`, `out?`, `kind?`, `palette?` | `{ ok, output, script, kind?, palette?, hint? }` |
 | `wisp_import_svg` | Convert an SVG file or inline SVG string into a `.wisp.json` document. | `file` or `svg`, `name?`, `out?` | `{ ok, nodes, warnings, output? \| doc? }` |
 | `wisp_export_html` | Export a self-contained interactive HTML file with the IIFE runtime embedded (29.7 KB when Brotli-compressed in the docs audit). | `file` or `doc`, `html` | `{ ok, output, bytes, docName }` |
 | `wisp_record` | Simulate deterministically and encode `.mp4`, `.gif`, or `.webm` via `ffmpeg`. | `file` or `doc`, `scriptFile` or `script`, `out`, `scale?`, `fps?`, `showPointer?` | `{ ok, output, frames, fps, width, height, duration }` |

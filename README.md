@@ -502,6 +502,10 @@ npx wisp-anim check hello.wisp.json --sheet hello.png   # validate, lint, run th
 npx wisp-anim export hello.wisp.json --html hello.html  # one page you can open in a browser
 ```
 
+For a starting point that already looks finished, add a kind: `npx wisp-anim new buddy --kind character`
+writes a shaded mascot that breathes, blinks and reacts to a press; `--kind icon` and `--kind scene` do
+the same for a button and a spot illustration.
+
 Then ask your agent to change it. Give it the authoring guide first:
 
 ```sh
@@ -518,7 +522,7 @@ installed `wisp-anim`, the shorter `npx wisp …` works too.
 **Put an animation on a page.** From a CDN, no build step:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/wisp-anim@0.2.5/dist/wisp.player.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/wisp-anim@0.2.6/dist/wisp.player.iife.min.js"></script>
 <wisp-player src="hello.wisp.json" pointer="canvas" style="width:320px;height:240px"></wisp-player>
 ```
 

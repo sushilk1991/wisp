@@ -1,26 +1,62 @@
+---
+name: wisp
+description: Make and edit Wisp interactive animations (*.wisp.json) — vector art, timeline clips, a state machine and pointer interactivity in one JSON file, checked and rendered by the wisp CLI (npx wisp-anim). Use when asked for an animated mascot, character, icon, button, toggle, loader, illustration or empty state with Wisp, or to fix, review or explain any *.wisp.json document.
+---
+
 # Wisp authoring guide — Wisp format 0.1 · spec revision 0.2.5
 
 Wisp is vector art, clips, a layered state machine and pointer interactivity in **one JSON file**
-(`*.wisp.json`). You write text, never pixels, and cannot see the result: work in a loop.
+(`*.wisp.json`). You write text, never pixels, so two things decide the result: **start from something
+that already looks finished**, and **work in a loop** — edit, `wisp check`, look at the sheet, fix.
 
-## Quick start
+## Quick start: begin from a finished starter
 
 Run the CLI as `npx wisp-anim` (nothing to install), or as `./bin/wisp.mjs` in a checkout of the repository; the commands below write it as `wisp`, and the longer docs as `pnpm wisp`. Do not run a bare `npx wisp` outside a project that has installed `wisp-anim`: the npm package named `wisp` is an unrelated project.
 
 ```sh
-wisp new pop                                # pop.wisp.json + pop.sim.json: a working start
-wisp check pop.wisp.json --sheet pop.png    # validate, lint, every sim (continuity on), a states sheet
+wisp new buddy --kind character             # buddy.wisp.json + buddy.sim.json, finished-looking and working
+wisp check buddy.wisp.json --sheet buddy.png   # validate, lint, every sim (continuity on), a states sheet
 ```
 
-Edit, re-run, **open the sheet**; `--watch` re-runs on every save and prints only what changed.
-Every command takes `--json` (one JSON object); exit 0 ok, 1 findings, 2 usage. `wisp new` writes (trimmed):
+| `--kind` | What it writes | Start from it for |
+|---|---|---|
+| `character` | a creature that breathes, blinks, watches the pointer and hops with sparkles when pressed | mascots, pets, avatars, companions, anything with a face |
+| `icon` | a favourite button (a star): dips while pressed, pops with overshoot, ring + rays + sparks, a calm "off" | bookmark, follow and reaction buttons, toggles, tab or toolbar icons, any control |
+| `scene` | a spot illustration (photo cards + an add badge): staggered entrance, floating idle, pointer depth, a tap reaction | empty, success and error states, onboarding art, cards, hero illustrations, anything with several objects |
+
+`--palette fresh|calm|warm|berry|night` picks the colours (see The look, rule 1). Every starter passes
+`wisp check` as written; `--strict` fails (`STARTER`) until the subject is redrawn, because a starter
+handed back as it came answers nobody's request. Edit, re-run, **open the sheet**; `--watch` re-runs
+on every save.
+Every command takes `--json` (one JSON object); exit 0 ok, 1 findings, 2 usage.
+
+**Keep the bones, change the subject.** A starter is never the answer to the request: it is a star,
+a sprout creature, a stack of photos, and it is the *same* star, creature and photos for everyone who
+runs the command. It is the quality bar the answer starts at. Keep what makes it look finished — the
+`palette` roles, the gradient shading, the glow behind the subject, the ground shadow that reacts,
+the press feedback, the timing of each clip, the shape of the sim script — and **redraw the subject
+as what was asked for**. At the least:
+
+- **a silhouette of its own**: replace the body's or the glyph's `d`, or what is on the card;
+- **one feature the starter does not have**: ears, hair, a tail, a hat, a prop that says what the
+  product is;
+- **a reaction and a mood that fit the brief** (a bank's mascot nods, a game's mascot bounces), with
+  state, input and event names to match;
+- **a palette chosen for the product**, and your own `name` and `description`.
+
+Replace a part's `d` or sizes **in place**, keeping its `id`, `origin` and paint, so every clip and
+binding that names it keeps working; add parts in the same style. Nothing fits? Take the nearest kind
+for its look and replace the art.
+
+`wisp new pop` with no `--kind` writes the smallest skeleton instead — one node, two clips, one layer,
+one listener, one binding (trimmed):
 
 ```json
 { "wisp": "0.1", "name": "pop",
   "description": "What it is, and which inputs, triggers and events a host must wire.",
   "artboard": { "width": 320, "height": 240, "background": "#fff6e8" },
   "nodes": [ { "id": "ball", "type": "group", "origin": [160, 170], "children": [
-    { "id": "ballBody", "type": "ellipse", "cx": 160, "cy": 130, "rx": 40, "ry": 40, "fill": "#ff8a5c" } ] } ],
+    { "id": "ballBody", "type": "ellipse", "cx": 160, "cy": 130, "rx": 40, "ry": 40, "fill": "#ff8e6b" } ] } ],
   "clips": {
     "breathe": { "duration": 2, "loop": "loop", "tracks": { "ball.scaleY": [ { "t": 0, "v": 1 }, { "t": 0.85, "v": 1.04 }, { "t": 2, "v": 1 } ] } },
     "pop": { "duration": 0.5, "loop": "once", "events": [ { "t": 0.1, "name": "popped" } ],
@@ -35,8 +71,11 @@ Every command takes `--json` (one JSON object); exit 0 ok, 1 findings, 2 usage. 
   "bindings": [ { "target": "ball.x", "expr": "lookX(\"ball\", 18, 240)", "mode": "add", "spring": { "smooth": 0.18 } } ] }
 ```
 
-Nodes draw where you authored them; animation is **offsets from rest** (`ball.x` above is added to
-the authored position). `pop.sim.json` drives it and states what must be true (§5):
+Nodes draw where you authored them: `x`, `y`, `rotation` and `scale` are offsets from the drawn
+geometry, at rest 0, 0, 0 and 1 unless the node authors another value. A track **replaces** the
+property's value, so key around what the node authors (a card authored at `"rotation": -4` floats
+between −4 and −3, not between 0 and 1); an `add` binding, like `ball.x` above, adds on top.
+`pop.sim.json` drives it and states what must be true (§5):
 
 ```json
 { "seed": 1, "until": 2.5, "steps": [
@@ -46,7 +85,128 @@ the authored position). `pop.sim.json` drives it and states what must be true (�
   { "at": 0.9, "expect": { "states": { "main": "pop" }, "events": ["popped"] } } ] }
 ```
 
-**Done means all five** — `wisp check` runs the first four; the fifth is you:
+## The look: eight rules with numbers
+
+A first draft goes wrong in the same ways every time: flat single-colour fills, no shadow, a small
+subject in an empty artboard, pure black on pure white, everything centred and mirrored. These rules
+fix that, and the starters follow every one of them.
+
+**1. A palette of roles, one accent.** Put the colours in root `palette` and paint with `"$role"`
+(it works in fills, gradient stops, strokes, shadows and keyframe values), so a recolour is one edit.
+
+| Role | Paints | `fresh` | `calm` | `warm` | `berry` | `night` |
+|---|---|---|---|---|---|---|
+| `ground` | the artboard | `#EEF6F4` | `#F3F4EC` | `#FFF4EA` | `#F8F1FB` | `#14161F` |
+| `glow` | the soft shape behind the subject | `#D6EFE9` | `#E2EBD7` | `#FFE4CE` | `#ECDDF8` | `#1F2440` |
+| `surface` | a card or button face | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | `#FFFFFF` | `#2E3450` |
+| `body` | the subject's main colour | `#4DBFB0` | `#8DBB93` | `#FF8E6B` | `#A77BF3` | `#7C8CFF` |
+| `shade` | its far side, feet, back limbs | `#2A8F8A` | `#5B916E` | `#E25A45` | `#7B4FD1` | `#4B57D6` |
+| `light` | its lit side, belly, soft fills | `#B5EDE1` | `#D5EDD2` | `#FFCDB3` | `#DDCBFF` | `#BFC7FF` |
+| `accent` | the one colour that pops, under 10% of the area | `#FF8A65` | `#F4A261` | `#FFC53D` | `#FF5F8F` | `#FF7AA8` |
+| `accentLight` | the accent's lit tone | `#FFC4A8` | `#FBD3A6` | `#FFE49A` | `#FFA3BE` | `#FFB3CC` |
+| `ink` | eyes, mouth, marks: the darkest tone | `#17363B` | `#26392F` | `#3B2233` | `#2C1D45` | `#0F1120` |
+
+Derive the rest from `ink` with alpha: `shadow` = ink + `24` (14%), `line` = ink + `1F` (12%, placeholder
+bars and dividers), `mute` = ink + `73` (45%, an unselected icon). Never `#000` or `#FFF` for ground or
+ink: tint the neutrals toward the body's hue. Five to seven colours in all. A see-through accent laid
+over a different hue turns to mud (coral at 40% on teal is brown): make cheeks and overlays a **light,
+nearly opaque** tint instead (`#FFB59CE6`).
+
+**2. Fill the artboard.** One subject: 320×320 (an icon 240×240, a scene 400×300). The subject's box is
+**55–70% of the shorter side**, with at least 8% margin at its most extreme pose (the top of a jump,
+the end of a burst). Put a `glow` shape behind it — a circle with a radial gradient `$glow → $ground`,
+or a soft blob — and three or four small floaters (a dot, a ring, a sparkle) of **different sizes,
+off any grid, never mirrored**, so the subject sits in a place instead of floating in a void.
+
+**3. One light, upper left, on every form.**
+
+- A round body: a radial gradient whose centre is pulled up and left — `cx = x − 0.35·rx`,
+  `cy = y − 0.45·ry`, `r ≈ 2·rx` — with stops `0 $light`, `0.45 $body`, `1 $shade`.
+- A flat face (card, button): `$surface` for the first 60–65%, falling to `$glow` at the far corner,
+  plus `"shadow": { "color": "$shadow", "blur": 22, "y": 10 }`.
+- A small glossy part (heart, badge, gem): `$accentLight → $accent`, light at the upper left.
+- One highlight: a white ellipse at 35–55% alpha, upper left, rotated about −30°, a quarter of the
+  form's width. In an eye: a big glint up-left and a small one down-right.
+- Gradient coordinates are in the node's own space: a path drawn around `0,0` and placed with `x`/`y`
+  takes gradient coordinates around `0,0` too.
+
+```json
+{ "id": "torso", "type": "ellipse", "cx": 160, "cy": 184, "rx": 70, "ry": 80,
+  "fill": { "type": "radial", "cx": 135, "cy": 148, "r": 150, "stops": [
+    { "offset": 0, "color": "$light" }, { "offset": 0.45, "color": "$body" }, { "offset": 1, "color": "$shade" } ] } },
+{ "id": "shine", "type": "ellipse", "origin": [124, 136], "cx": 124, "cy": 136, "rx": 17, "ry": 9, "rotation": -32, "fill": "#FFFFFF66" }
+```
+
+**4. Ground it, and make the ground react.** An ellipse under the subject, about 0.9 × its width and a
+seventh as tall, filled `$shadow`. One binding shrinks it while the subject is in the air:
+
+```json
+{ "target": "shadow.scaleX", "expr": "clamp(1 + prop(\"buddy.y\") / 110, 0.5, 1.1)", "mode": "mul" }
+```
+
+**5. A face.** One egg shape can be the whole character: head and body in one. Each eye is 20–24% of
+the head's width; the eye centres sit about 1.5 eye-widths apart, at or just below the middle of the
+head. The pupil is 60% of the eye, in `$ink`, clipped to the eye white (`"clip": "eyeWhiteL"`). The
+mouth is small — 12–15% of the head's width — between the eyes and a little below them; cheeks sit
+just outside and below the eyes.
+
+**6. One line weight, round everything.** Choose once: no outlines at all (soft and shaded, as the
+starters are), or the same ink outline on every form. Stroke width is the artboard width / 100 (3–3.5
+at 320; an icon glyph 5 at 240) with `"cap": "round", "join": "round"`. Corner radius: 16–20 for a
+card, 6 for a small tile, half the height for a pill. An icon glyph is 45–50% of its button.
+
+**7. Break the symmetry.** Tilt the card −4°, hang the badge off one corner, give the floaters three
+different sizes, let one leaf be lighter than the other. Odd counts read better than even ones.
+
+**8. Words: decide who draws them.** A mascot, an icon or a spot illustration carries no words: the
+host's interface sets them beside it (crisper, translatable), and `description` says what copy belongs
+with it. A whole screen — an empty state with its headline, a toast, a card with a number — includes
+them. Words that never change are baked into plain paths, one per letter, to paste into `nodes`
+(`wisp text "Nothing here yet" --font Inter-Bold.ttf --size 22 --align center --x 200 --y 262 -o
+headline.json`; no font ships with the document). Live words (`${count}`, a host string) are a `text`
+node with `wisp font embed` (§7.4). Use a font file you may redistribute — an open-licensed family
+such as Inter, Noto Sans or DejaVu Sans; a system font's licence may not allow embedding it. One
+family, two sizes: the headline is the artboard width / 16, bold, `$ink`; the line under it is the
+width / 26, regular, `mute`. Centre both under the art, 20–28 px below it and 8–10 px apart. A button
+is a pill (radius half its height) in `$ink` or `$accent` with a white label.
+
+## Motion: the numbers
+
+| Move | Duration | Easing | Amount |
+|---|---|---|---|
+| Press, while held | 0.08 s | `outQuad` | scale 0.92–0.95. Answer on `pointerdown`, not on `click`; release on `pointerup` **and** `pointerleave` so nothing sticks down |
+| Release, pop | 0.3–0.5 s | `outBack` | overshoot to 1.15–1.25, back through 0.96, rest |
+| Anticipation, before any big move | 0.08–0.12 s | `inQuad` | 10–30% of the move in the **opposite** direction: shrink before a pop, squash before a jump |
+| Jump | 0.24 s up, 0.2 s down | `outQuad` up, `inQuad` down | height 15% of the artboard; `scaleY 1.1 / scaleX 0.93` rising, `0.9 / 1.09` landing, settle 0.3 s `outBack` |
+| Toggle, slide | 0.25–0.35 s | `outBack` | 4–8% past the target |
+| Entrance | 0.2–0.5 s per part | `outCubic` to slide or fade, `outBack` to pop | from 12–26 px away at opacity 0, or scale 0.01 → 1; parts start **0.06–0.08 s apart**, back to front |
+| Turning off, leaving | 0.2–0.4 s | `outQuad` | quieter than arriving: a dip, no burst |
+| Swap between two looks (play ↔ pause, off ↔ on) | 0.14 s out, 0.3 s in | `inQuad` out, `outBack` in | the old look shrinks to 0.6–0.7 and fades; the new one starts 0.06 s **before** the old is gone and pops from 0.6 to 1, its parts 0.05 s apart |
+| Burst (ring, rays, sparks) | 0.4–0.5 s | `outCubic` | leaves on the overshoot, not at the click; ring radius ×3–4 while its stroke thins 7 → 0.5 and it fades; 6–10 particles, life 0.45–0.9 s, speed 150–300 |
+| Breathe (idle) | 2.8–3.2 s loop | default (`inOutSine`) | `scaleY 1.03 / scaleX 0.985`, inhale 42% of the cycle |
+| Float (idle) | 4 s loop | default | 4–6 px; floaters as `osc` at 0.15–0.3 Hz, each with its own `phase` |
+| Blink | 0.22 s, every 2.4–5.2 s | §3.2 | |
+| Gaze | spring `smooth` 0.06 pupils, 0.16 face, 0.3 body | | pupils travel a third of the eye's radius |
+
+- **Nothing a person causes moves linearly.** `linear` is for spinners and marching dashes.
+- **Squash and stretch keep volume**: `scaleX × scaleY ≈ 1` at every key, with `origin` on the floor.
+- **Never everything at once.** Stagger starts by 0.06–0.08 s. A part that hangs off another (sprout,
+  ear, hair, badge) peaks 0.1–0.3 s later, or follows with `output: "lag"` (§3.85).
+- **A change of look is two moves, not a crossfade.** A transition `duration` between two states
+  blends every property in unison, so the old look and the new one ghost through each other. Give
+  each direction its own one-shot clip, played by the state it leads to (the `icon` starter's
+  `turnOn` and `turnOff`): a `once` clip holds its last frame, so the state stays in the new look.
+  Keep the transition into that state at 0.05–0.08 s. What loops in only one look (falling drops, a
+  spinner) is an emitter or a clip on a second layer, switched by `is("layer", "state")`.
+- **A control rests; a character breathes.** No loop in a button's initial state; idle motion stays
+  under 5% scale and 6 px.
+- A track holds its first key's value until that key's time, so a part enters late by *starting its
+  keys late* — no padding keys. Keep every keyframe segment at least 0.034 s, and scale above 0
+  (`0.01`, not `0`: `L207`).
+
+## Done means all five, then the look
+
+`wisp check` runs the first four; the fifth is you:
 
 1. **validate**: no errors.
 2. **lint**: nothing you cannot justify in one sentence (`--strict` fails on warnings).
@@ -54,14 +214,37 @@ the authored position). `pop.sim.json` drives it and states what must be true (�
 4. **continuity**: no `L210` pop (a 1–3 frame burst far above the frames around it, §5) unless declared.
 5. **you looked at the sheet**: joints attached, states visibly distinct, nothing clipped.
 
+Then hold the result against this list. Each line can be checked in the JSON as well as on the sheet,
+so check it either way before you say you are done:
+
+| The usual failure | How to tell | Fix |
+|---|---|---|
+| Flat single-colour fills | the main forms have no gradient `fill` | rule 3 |
+| Nothing has depth | no `shadow` and no ground ellipse | rules 3 and 4 |
+| A small subject in an empty artboard | `wisp inspect` bounds: the subject's box is under half the shorter side | rule 2: scale the art up or shrink the artboard |
+| Clipped at the extreme pose | bounds at the top of the jump or the end of the burst leave the artboard | rule 2: 8% margin |
+| Raw colours | `#000`, `#FFF`, `#F00` in nodes; a colour used once that is in no role | rule 1 |
+| Muddy overlays | a translucent accent on top of the body | rule 1: a light, nearly opaque tint |
+| Everything centred and mirrored | every `cx` is the artboard's middle, every pair is identical | rule 7 |
+| Linear or default-only motion | no `outBack`, `inQuad` or `outCubic` in the clips | the motion table |
+| Everything moves at once | every track's first key is at `t: 0` | stagger |
+| A tap answers late, or not at all | no `pointerdown` listener, no pressed pose | the first row of the motion table |
+| A switch that crossfades | the two looks are states joined by a transition `duration` over 0.1 s, with no one-shot clip between them | one clip per direction: the swap row of the motion table |
+| States look alike on the sheet | two rows of `--states` you cannot tell apart | make the pose differ in silhouette, not only colour |
+| An idle that is dead, or busy | nothing loops in the initial state; or it moves more than 5% | breathe or float, calmly |
+
 Before guessing a key name, ask `wisp schema --search <text>`. Then read on: §1 how it thinks, §2 the
 format, §3 recipes, §4 components, §5 verifying, §6 mistakes, §7 text, rest and strings.
+`wisp skill authoring` prints the long-form workflow (layer planning, springs, debugging and the two
+full widget recipes: a form companion and "cry when the user leaves"); `wisp skill cookbook` the 14
+one-idea recipes.
 
 ---
 
 ## 1. Mental model (one screen)
 
-- **Rest is identity.** `x`, `y`, `rotation` (deg, clockwise), `scaleX/y`, `skewX` (deg), `opacity`
+- **Rest is identity.** `x`, `y`, `rotation` (deg, clockwise: about a hinge on the right, a positive
+  angle lifts the left end), `scaleX/y`, `skewX` (deg), `opacity`
   default to no-op values and the artwork is drawn where it was authored. A document with no clips
   renders its rest pose.
 - **Rotation is numeric inside clips, shortest-path in crossfades.** Keyframes inside a clip
@@ -120,7 +303,7 @@ node), `blend` (canvas composite mode), `note`.
 | `ellipse` | `cx`, `cy`, `rx`, `ry`, `fill`, `stroke`, `fillRule`, `shadow` |
 | `rect` | `cx`, `cy`, `width`, `height`, `radius` (center-based, like `ellipse`) |
 | `text` | `text` (supports `${expr}` / `${expr:N}` templates), `font` (key of `fonts`), `size` (animatable), `at` `[x, y]` (baseline anchor, default `origin`), `align` (`left`\|`center`\|`right`), `letterSpacing` (animatable), `lineHeight`, `maxWidth` (px > 0, static shrink-to-fit; read-only `fitSize`), `fill`, `stroke`, `shadow` (always `"nonzero"`; no `fillRule`) — 0.2 preview (§7.4) |
-| `emitter` | `particle` (a path/ellipse/rect **without** `id`), `colors` (optional `Color[]`: each particle takes one at spawn as its solid fill), `rate`, `max`, `life`, `speed`, `angle`, `spawnX`, `spawnY`, `gravity`, `drag`, `spin`, `scaleOverLife`, `opacityOverLife` |
+| `emitter` | `particle` (a path/ellipse/rect **without** `id`), `colors` (optional `Color[]`: each particle takes one at spawn as its solid fill), `rate`, `max`, `life`, `speed`, `angle`, `spawnX`, `spawnY`, `gravity`, `drag`, `spin`, `scaleOverLife`, `opacityOverLife` (each a `[start, end]` pair, not timed keys) |
 
 Paint: `fill` (color, gradient `{"type":"linear"|"radial", …, "stops":[{"offset":0,"color":"#fff"}]}`,
 or `null`), `stroke` `{color, width, cap?, join?, dash?, trimStart?, trimEnd?, trimOffset?, dashOffset?}` (§3.14), `shadow` `{color, blur, x?, y?}`, `fillRule`
@@ -213,10 +396,12 @@ most of a sub-0.3 s clip: short one-shots (blinks) must set `duration` explicitl
 eats the clip (§3.2).
 
 Actions: `{"fire": triggerName}`, `{"set": {"input": value | "expression"}}`, `{"toggle": boolInput}`,
-`{"emit": eventName, "data"?: any}`. An action's `set` is visible to transitions from the next step.
+`{"emit": eventName, "data"?: any}` (`data` is literal JSON, never an expression). An action's `set` is
+visible to transitions from the next step.
 
 Listeners: `on` is `pointerdown`, `pointerup`, `click`, `pointerenter`, `pointerleave`,
-`pointermove`; `target` is a node id (omit ⇒ the whole artboard; an emitter is `E148`); optional
+`pointermove`; `target` is a node id or a group (omit ⇒ the whole artboard, and only while the pointer is inside
+it; an emitter is `E148`); optional
 `when` expression; optional `pass: true` to let the next listener under the pointer also fire.
 
 ### 2.6 Expressions
@@ -282,7 +467,8 @@ never raise it to satisfy a per-frame limit.
 Signatures and engine limits (SPEC §17, `E170`) are in `docs/FORMAT.md`. `wisp schema --search <text>`
 lists every key with type, default and animatable flag; `wisp typegen <file> -o out.d.ts` writes a
 document's TypeScript host contract; `wisp --help` lists every command (`export --html`, `record`,
-`diff`, `text`, `font embed`, `dev`, `mcp`, …).
+`diff`, `text`, `font embed`, `dev`, `mcp`, …). `wisp skill authoring|cookbook|format|spec` prints the
+longer documents that ship with the package.
 `wisp record <file> --script s.json -o out.mp4` encodes a sim script with ffmpeg; `WISP_ENCODE_WRAPPER`
 (a command prefix, such as a job queue's run command) runs ffmpeg through it, unset or `off` directly.
 Use `-o out.webm`, `-o out.mov` (ProRes 4444), or `-o frames/` (numbered PNGs) to preserve alpha. MP4 and GIF composite transparency over white. Override the artboard with `--background '#rrggbb'` or `--background transparent`.
@@ -566,76 +752,43 @@ Listeners fire front-most first and stop
 after the first unless it sets `"pass": true`. The last listener has no `target`, so it is the whole
 artboard and runs after every shape listener.
 
-### 3.13 Cry when the user leaves
+### 3.13 Presence: "the user left", and nothing sticks down
 
 `pointer.present` is false both before the first pointer event and after leave, so "left" needs a
-visited latch — a tiny `presence` layer that fires the mood triggers:
+visited latch: a small `presence` layer (`never → here → gone → back`) whose `gone` state fires the
+mood, with `after: 4` on `here → gone` to forgive brief exits. Never put `when: "!pointer.present"`
+directly on a mood layer (it is true at load), and never use `pointer.inside` for "away" (false over
+page buttons). The full layer is in `wisp skill authoring` (section 8).
 
-```json
-{ "name": "presence", "initial": "never",
-  "states": {
-    "never": {},
-    "here": {},
-    "gone": { "onEnter": [{ "fire": "cry" }] },
-    "back": { "onEnter": [{ "fire": "calm" }] }
-  },
-  "transitions": [
-    { "from": "never", "to": "here", "when": "pointer.present", "duration": 0 },
-    { "from": "here", "to": "gone", "when": "!pointer.present", "after": 4, "duration": 0 },
-    { "from": "gone", "to": "back", "when": "pointer.present", "duration": 0 },
-    { "from": "back", "to": "here", "when": "pointer.present && !is(\"mood\", \"cry\")", "duration": 0 }
-  ] }
-```
-
-The `after: 4` forgives brief exits (the transition only fires if still away after 4 s in `here`).
-Do not put `when: "!pointer.present"` directly on the mood layer — it is true at load, so the baby
-would start out crying. Do not use `pointer.inside` for "away" either: with window tracking it is
-false whenever the cursor is over page buttons. Touch end is not a leave, so lifting a finger
-never triggers this.
+**Nothing sticks down.** An artboard-wide `pointermove` or `pointerup` listener does not fire while the
+pointer is outside the artboard, and a leave keeps `pointer.down` true. A press released outside
+therefore never reaches your `pointerup`: also clear the pressed input on `pointerleave` of the
+target (the `icon` starter does), or drive the pressed state from a level such as
+`pointer.down && pointer.inside` instead of from paired events.
 
 ### 3.14 Stroke trim and marching dashes (SPEC §3.3)
 
 `stroke.trimStart` (default `0`), `stroke.trimEnd` (default `1`), `stroke.trimOffset` (default `0`), and `stroke.dashOffset` (default `0`, px) are all animatable on `path`, `ellipse`, and `rect` nodes. Trim never affects `fill`.
 
-- **Draw-on checkmark / signature**: start with `"trimEnd": 0` and animate `check.stroke.trimEnd` from `0` to `1` (`outCubic`) in a `"loop": "once"` clip, paired with a slight `outBack` scale pop on the parent group (see `examples/cookbook/check-draw.wisp.json`).
+- **Draw-on checkmark / signature**: start with `"trimEnd": 0` and animate `check.stroke.trimEnd` from `0` to `1` (`outCubic`) in a `"loop": "once"` clip, paired with a slight `outBack` scale pop on the parent group (see `examples/cookbook/check-draw.wisp.json`). To draw it *off* again, run `trimStart` up to `1` as well: a stroke with `trimStart = trimEnd = 1` is invisible, exactly like the rest pose `0, 0`.
 - **Looping spinner**: set a fixed short span (`"trimStart": 0, "trimEnd": 0.28`) on a circular path starting at 12 o'clock (`M cx (cy-r) A r r 0 1 1 (cx-0.01) (cy-r) Z`) and loop `arc.stroke.trimOffset` linearly `0 -> 1` (wraps seamlessly with two pieces at the seam; see `examples/cookbook/spinner.wisp.json`).
 - **Progress ring**: bind `arc.stroke.trimEnd` directly to a `0..1` number input through a smooth spring (`{ "target": "arc.stroke.trimEnd", "expr": "clamp(progress, 0, 1)", "mode": "set", "spring": { "smooth": 0.12 } }`; see `examples/cookbook/progress-ring-trim.wisp.json`).
 - **Marching ants**: set `"dash": [12, 8]` and loop `stroke.dashOffset` from `0` to `20` (the sum of the dash array) linearly.
 
 ### 3.15 Form companion (watch the caret, hide for the password, react to submit)
 
-A creature above a login form — the complete example with sim scripts is
-`examples/proof/login-buddy/` ("Pip"). Host contract (in `description`): `typing` (bool), `caret`
-(number 0..1 across the field), `password` (bool), `success` / `error` (triggers). Four layers:
-`base` (breathe, §3.1), `blink` (§3.2), `mood` (one-shots returning via `onDone`, §3.11) and `arms`
-(poses). Map `caret` to the field's pixels once, in the expressions (here x 96…384 at y 320), and
-make gaze one ternary per property — covered beats typing beats pointer:
+A creature above a login form. Host contract: `typing` (bool), `caret` (number 0..1 across the field),
+`password` (bool), `success` / `error` (triggers). Four layers: `base` (breathe, §3.1), `blink` (§3.2),
+`mood` (one-shots returning via `onDone`, §3.11) and `arms` (poses). Gaze is one ternary per property —
+covered beats typing beats pointer — so the spring glides between targets:
 
 ```json
-{ "target": "pupilL.x", "expr": "password ? 0 : (typing ? aimX(\"pupilL\", 96 + 288 * caret, 320, 10, 260) : lookX(\"pupilL\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } },
-{ "target": "head.rotation", "expr": "password ? 0 : (typing ? aimX(\"head\", 96 + 288 * caret, 320, 16, 320) * 0.7 : lookX(\"head\", 12, 320) * 0.7)", "mode": "add", "spring": { "smooth": 0.16 }, "clamp": [-14, 14] },
-{ "target": "caretBar.cx", "expr": "96 + 288 * caret", "mode": "set", "spring": { "smooth": 0.28 } }
+{ "target": "pupilL.x", "expr": "password ? 0 : (typing ? aimX(\"pupilL\", 96 + 288 * caret, 320, 10, 260) : lookX(\"pupilL\", 10, 280))", "mode": "add", "spring": { "smooth": 0.09 } }
 ```
 
-`password ? 0 : …` inside the expression lets the spring glide the gaze home when the hands come
-up (a `weight` switch would cut it). `aimX` is a true vector, so the eyes converge a little under
-the nose and look *down* at the field's ends: correct, do not flatten it. Covering is a pose layer
-with a peek that happens only while still covered (`after` + `when` combine with AND, §2.5):
-
-```json
-"poses": { "cover": { "armL.rotation": 193, "armR.rotation": -193 },
-           "peek":  { "$extends": "cover", "fingL1.x": -10, "fingL3.x": 10 } },
-{ "name": "arms", "initial": "down",
-  "states": { "down": {}, "covered": { "pose": "cover" }, "peek": { "pose": "peek" } },
-  "transitions": [
-    { "from": ["covered", "peek"], "to": "down", "when": "!password", "duration": 0.5 },
-    { "from": "down", "to": "covered", "when": "password", "duration": 0.55 },
-    { "from": "covered", "to": "peek", "after": 1.8, "when": "password", "duration": 0.45 } ] }
-```
-
-Choose `193` (not the equivalent `-167`) so the arm swings outside the body (§1); over 0.55 s of
-`inOutSine` it reads as a swing. Guard the blink with `"when": "!password"` or Pip blinks under its
-hands. Verify the caret takeover in a sim with the pointer parked on the *opposite* side.
+Covering the eyes is a pose layer with a peek that fires only while still covered (`after` + `when`
+combine with AND, §2.5); guard the blink with `"when": "!password"`. The complete skeleton, with the
+arm poses and the angle trap, is in `wisp skill authoring` (section 9).
 
 ---
 
@@ -663,12 +816,14 @@ streams and particles. Build the rig once, then place it:
 ]
 ```
 
-That is `examples/mascot/mascot-everywhere.wisp.json`: one `mascot` component (four layers:
+That is `examples/mascot/mascot-everywhere.wisp.json` in the repository: one `mascot` component (four layers:
 `ambient`, `mood`, `blink`, `react`) placed four times, each card with its own mood input. The rules
 that matter while authoring:
 
 - **Inputs go down, events come up.** `inputs` maps a component input to a constant or to an
-  expression in the *parent's* scope, re-evaluated every step (a mapping wins over `set`). A trigger
+  expression in the *parent's* scope, re-evaluated every step. A mapping wins over the component's
+  own `set`/`toggle` every step (click-to-toggle inside a mapped instance silently reverts), and a
+  host reaches only root inputs: expose one root input per thing a host must set, and map it down. A trigger
   mapping fires when its condition turns true. An event emitted inside reaches the host with
   `source` set to the instance path; a parent listens with `{ "on": "event", "from": "welcomeMascot",
   "name": "poked", "do": [ … ] }` (one step later). The component's inputs are its whole interface: a
@@ -736,7 +891,8 @@ end the press with no click), `set` (inputs; a string input takes the text as wr
 component, §4), `values` (`eq|gt|lt|gte|lte|near` + `tol`; `eq` also compares strings), `drawn` /
 `notDrawn` (node ids that must / must not emit a visible path; `"tears#*"` matches particles),
 `bounds` (`within: [x,y,w,h]`, `minWidth`, `minHeight`), `events` (emitted since the previous
-`expect`) and `settled` (§7.5). An unknown input or trigger in `set`/`fire` is `E143`, a wrong kind
+`expect`) and `settled` (§7.5). A `values` key may also name an input (`"liked": { "eq": true }`),
+the cleanest way to assert host-visible state. An unknown input or trigger in `set`/`fire` is `E143`, a wrong kind
 `E144`. The sim steps at 60 fps and evaluates a step's `expect` **before** its drives, so put an
 `expect` at least one frame after the drive it checks. A state-only test can pass while the face is
 missing: add `drawn`.
@@ -776,8 +932,9 @@ script, and the output lists it: `"continuity": { "ignore": ["eyeL.scaleY"], "li
 A step's `snapshot` is a file inside `--out dir` (default `out/` beside the script; never outside
 it — prefer a bare name). An existing file is `SNAPSHOT_EXISTS` unless `--force`; `--no-snapshots`
 skips them. `sheet --states`, `--layer` and `--clip` **hold** the row's layer in its state (its
-transitions off), and so do `render`/`inspect --state layer=state` (they print `note: holding …`),
-so input-guarded and self-exiting states show their real pose under default inputs. A whole-document
+transitions off), and so do `render`/`inspect --state layer=state` (they print `note: holding …`;
+`--t` then counts from that state's entry), so input-guarded and self-exiting states show their real
+pose under default inputs. A whole-document
 `--states` grid of a phone-sized document is scaled to fit 1600 px and the raster caps, which proves
 nothing is missing and shows no detail: sheet **one layer with the inputs it depends on**. An
 explicit `--scale` is honoured; if it breaks a cap the error says what fits.
@@ -831,6 +988,9 @@ you meant to publish.
 | jitter at rest | two bindings fight one property, or a spring too stiff for 60 fps | `L212` |
 | loop visibly jumps | first and last key values differ | `L201` |
 | nothing on screen | off-artboard with nothing driving it in, `opacity: 0`, `visible: false`, transparent/zero-area shape | `L209`, `L214`, `wisp render` |
+| `L214` on a shape that exists only to be pressed | a fully transparent fill hit-tests fine but is flagged | give it a barely visible fill (`#80808001`) |
+| `L207` on a grow-from-nothing reveal | a scale key of `0` | start at `0.01` |
+| a ring or burst pops on its first frame | its authored rest value differs from the clip's invisible first key, and a short crossfade mixes the two | author the rest value equal to the first key |
 | three screens of text on top of each other | a group moved with `origin` where it needed `x`/`y` (no lint sees overlapping `text`) | `wisp inspect` bounds (§2.2) |
 | too many particles | `rate · life_max > max` | `L208` |
 | two states flip forever | mutually true conditions | `L213`, `wisp:transition-loop` in the trace |
@@ -890,29 +1050,22 @@ gauge colors) — reads the smoothed value in lockstep, while `getInput` returns
 }
 ```
 
-**Do not route states on a smoothed input.** Everything that reads the input sees the *smoothed*
-value, including `when` conditions (they evaluate the smoothed value, not the target), so
-`when: "round(page) == 1"` on a smoothed `page` flips at the half-way point of the travel — in front
-of the user, while the incoming screen is already on screen. Every "entrance" state that hides
-content then snaps it invisible mid-slide: a flash. `--check-continuity` reports it as a run of
-`L210`s, which is honest but late.
-
-The shape that works — and it is also how you get parallax — is **smooth in the binding, not in the
-input**:
+**Do not route states on a smoothed input.** `when` conditions read the *smoothed* value too, so
+`when: "round(page) == 1"` flips half-way through the travel, in front of the user. Keep a paging or
+detent input a plain step and **smooth in the binding** — one spring per strip, which is also how you
+get parallax (`wisp skill authoring`, section 4):
 
 ```json
 "inputs": { "page": { "type": "number", "default": 0, "min": 0, "max": 2 } },
 "bindings": [
-  { "target": "bgStrip.x",   "expr": "-214 * page", "mode": "set", "spring": { "smooth": 0.46 } },
-  { "target": "textStrip.x", "expr": "-351 * page", "mode": "set", "spring": { "smooth": 0.36 } },
-  { "target": "artStrip.x",  "expr": "-429 * page", "mode": "set", "spring": { "smooth": 0.42 } }
+  { "target": "bgStrip.x",  "expr": "-214 * page", "mode": "set", "spring": { "smooth": 0.46 } },
+  { "target": "artStrip.x", "expr": "-429 * page", "mode": "set", "spring": { "smooth": 0.42 } }
 ]
 ```
 
-`page` stays a plain step, so `when: "page == 1"` routes at the click, while the incoming screen is
-still off-artboard, and each strip gets its own spring and its own travel — a cascade instead of one
-rigid slide. Use `smooth` on the input itself only where *nothing routes on it* (a gauge value that
-drives a trim and a color blend).
+Use `smooth` on the input itself only where nothing routes on it (a gauge value driving a trim and a
+color blend). When a component needs both, keep the raw input in the parent and map it to a smoothed
+input of the component.
 
 ### 7.4 Text nodes with `${…}` templates (preview)
 
@@ -929,8 +1082,8 @@ emits one ordinary `path` op, always `nonzero` (`fillRule` on text is `E102`; `E
 ```
 
 `font embed` subsets with no other tools: `--from-doc` keeps every literal character in text nodes
-using that font plus `0–9 + - . e` for numeric templates; `--chars "…"` or `--range
-ascii|latin1|digits` add more. It keeps composite glyphs' parts, so a subset never changes layout,
+using that font plus `0–9 + - . e` for numeric templates; `--chars "…"` names the characters yourself
+instead (the two are exclusive); `--range ascii|latin1|digits` adds a preset to either. It keeps composite glyphs' parts, so a subset never changes layout,
 and prints what it kept. A host that sends arbitrary strings needs those ranges embedded up front.
 
 ```sh
@@ -949,7 +1102,9 @@ never does:
 - **Something reads the clock**: `time`, `dt`, `state.time`, `noise()` or `pointer.idle`, anywhere —
   including a binding whose output nobody notices.
 - **An `after` exit is pending** (a random blink timer always is), or a layer is crossfading.
-- **A spring, smoothed input or binding is still moving**, or a particle is alive.
+- **A spring, smoothed input or binding is still moving**, or a particle is alive. An underdamped
+  `output: "lag"` spring rings on for a second or two after it looks still: where a control must
+  sleep, write the follow-through as lagged keys or use near-critical damping.
 
 `settled` is false before the first `advance`, and any state-changing call (an effective `setInput`,
 `fire`, a pointer call, `forceState`) clears it. Ask at a moment that should be quiet, and pin rest
@@ -978,18 +1133,7 @@ wrong kind `E144`, a trigger must be fired — because a silent no-op frame is w
 Embed the glyphs a host may send (`--range ascii` at least): `L216` fires when a text node shows a
 string input whose font does not cover printable ASCII.
 
-**A host string that must fit a pill** (0.2.5): give the `text` node `maxWidth` (px > 0, static)
-equal to the pill's inner width so long strings shrink to fit in the same step with no settling
-frame, while short strings stay at `size`:
-
-```json
-"inputs": { "label": { "type": "string", "default": "Save", "maxLength": 48 } },
-"nodes": [
-  { "id": "pill", "type": "rect", "cx": 120, "cy": 40, "width": 160, "height": 44, "radius": 22, "fill": "#1e293b" },
-  { "id": "pillText", "type": "text", "text": "${label}", "font": "ui", "size": 20, "maxWidth": 132,
-    "at": [120, 47], "align": "center", "fill": "#ffffff" }
-]
-```
-
-`fitSize` scales both glyphs and `lineHeight` while `letterSpacing` stays in px; inspect it via
-read-only `value("pillText.fitSize")` (cannot be targeted or read by `prop()`).
+**A host string that must fit a pill** (0.2.5): give the `text` node `"maxWidth"` (px, static) equal
+to the pill's inner width, with `"align": "center"`. Long strings shrink to fit in the same step,
+short ones stay at `size`; read the result as `value("pillText.fitSize")` (read-only). Worked example:
+`wisp skill authoring` (section 4.2).
