@@ -31,6 +31,7 @@ export function importLottie(source: string, fallback = "Imported Lottie"): Impo
     ctx.sourceFr = fr;
     const clock = new Timeline(ip, op, fr, ctx);
     if (root.ddd === 1 || root.ddd === true) ctx.loss({ path: "/ddd" }, "3D", "3D composition projection omitted");
+    if (root.slots !== undefined && Object.keys(object(root.slots, { path: "/slots" })).length) ctx.loss({ path: "/slots" }, "SLOT", "composition slot overrides omitted");
     const nodes = composition(root.layers, { path: "/layers" }, clock, compositionAssets(root));
     const name = text(root.nm, fallback);
     const doc: WispDoc = { wisp: "0.1", name, description: `Imported from Lottie. No host inputs or pointer listeners.`, artboard: { width, height, background: null }, nodes };

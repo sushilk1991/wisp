@@ -36,6 +36,7 @@ export class ImportContext {
   sourceFr = 1;
   readonly findings: Finding[] = [];
   private readonly seen = new Set<string>();
+  private readonly inspected = new WeakSet<Obj>();
   private readonly ids = new Set<string>();
   private readonly suffixes = new Map<string, number>();
   private segments = 0;
@@ -50,6 +51,24 @@ export class ImportContext {
     if (this.findings.length >= MAX_NODES) invalid(site, "too many import findings");
     this.seen.add(key);
     this.findings.push({ ...diag(code, site.path, message, "see the Lottie import report for fidelity limits", "warning"), layer: site.layer, category });
+  }
+
+  /** Find expressions even where conversion skips the containing layer or modifier. */
+  inspectExpressions(data: Obj, site: Site): void {
+    if (this.inspected.has(data)) return;
+    this.inspected.add(data);
+    const visit = (value: unknown, location: Site, depth: number): void => {
+      if (!value || typeof value !== "object") return;
+      checkDepth(depth, location);
+      if (!Array.isArray(value)) {
+        const prop = value as Obj;
+        if (Object.hasOwn(prop, "k") && typeof prop.x === "string") this.loss(location, "EXPRESSION", "expression omitted and never evaluated");
+      }
+      for (const [name, child] of Object.entries(value)) {
+        if (child && typeof child === "object") visit(child, at(location, name.replace(/~/g, "~0").replace(/\//g, "~1")), depth + 1);
+      }
+    };
+    visit(data, site, 0);
   }
 
   id(name: string, site: Site): string {

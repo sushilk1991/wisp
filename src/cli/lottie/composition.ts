@@ -61,7 +61,7 @@ function simpleMatte(layer: Layer, clock: Timeline): boolean {
   if (type !== 4 || layer.parent !== undefined || data.hd || data.ddd || data.ao || data.bm || data.tt || data.ef || data.masksProperties) return false;
   if ((data.ip !== undefined && finite(data.ip, at(site, "ip")) > clock.ip)
     || (data.op !== undefined && finite(data.op, at(site, "op")) < clock.op)) return false;
-  const opaque = (xf: Obj | undefined) => !xf?.o || ((xf.o as Obj).a !== 1 && (xf.o as Obj).k === 100);
+  const opaque = (xf: Obj | undefined) => !xf?.o || ((xf.o as Obj).a !== 1 && (xf.o as Obj).k === 100 && !(xf.o as Obj).x);
   if (!opaque(data.ks as Obj | undefined)) return false;
   let items = array(data.shapes, at(site, "shapes")) as Obj[];
   while (items.length === 1 && items[0]?.ty === "gr" && !items[0].hd && !items[0].bm) {
@@ -126,6 +126,7 @@ export function composition(raw: unknown, site: Site, clock: Timeline, assets: M
   const clippedSources = new Set<Layer>();
   for (const [i, layer] of layers.entries()) {
     const { data, site, type } = layer;
+    ctx.inspectExpressions(data, site);
     const deferred: Record<number, [string, string]> = { 2: ["IMAGE", "image"], 5: ["TEXT", "live text"], 6: ["AUDIO", "audio"], 13: ["3D", "camera"] };
     if (![0, 1, 3, 4].includes(type)) {
       const [code, label] = deferred[type] ?? ["LAYER", `layer type ${type}`];

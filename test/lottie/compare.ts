@@ -7,6 +7,7 @@ import { renderToCanvas } from "../../src/cli/raster.ts";
 import { createInstance, parse } from "../../src/core/index.ts";
 import type { Diagnostic, WispDoc } from "../../src/core/types.ts";
 import type { Finding } from "../../src/cli/lottie/source.ts";
+import { visualFindings } from "./coverage.ts";
 import { cache, fixtures, orientationRendererHash, orientationRendererPath, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
 
 const [output = "out/lottie-corpus/latest", ...selectors] = process.argv.slice(2);
@@ -64,7 +65,11 @@ function frameNumbers(source: Source, referenceStart: number, playableFrames: nu
 }
 
 const rank = (frame: Frame) => Math.max(frame.foregroundMean / thresholds.foregroundMean, frame.affectedPixels / thresholds.affectedPixels);
-const visualWarnings = (warnings: Finding[]) => warnings.filter((w) => !["LOTTIE_MARKER", "LOTTIE_SPATIAL_SAMPLED", "LOTTIE_POLYSTAR_SAMPLED", "LOTTIE_ORIENTATION_SAMPLED"].includes(w.code));
+const primaryLoss = (warnings: Finding[]) => {
+  const findings = visualFindings(warnings);
+  return findings.find(({ code }) => code === "LOTTIE_TIME_REMAP") ??
+    findings.find(({ code, category }) => category === "dropped" && code !== "LOTTIE_MATTE_SOURCE") ?? findings[0];
+};
 
 async function measure(browser: Browser, fixture: Fixture & { local?: string }): Promise<Result> {
   const target = join(output, fixture.id);
@@ -93,7 +98,7 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
   const cli = spawnSync(process.execPath, ["bin/wisp.mjs", "import", "lottie", input, "-o", wispPath, "--report", join(target, "import-report.json"), "--json"], { encoding: "utf8", timeout: 30_000, maxBuffer: 10 * 1024 * 1024 });
   if (cli.error || ![0, 1].includes(cli.status ?? -1)) throw new Error(`CLI failed for ${fixture.id}: ${cli.error ?? cli.stderr}`);
   const { warnings, diagnostics }: { warnings: Finding[]; diagnostics: Diagnostic[] } = JSON.parse(cli.stdout);
-  const result: Result = { id: fixture.id, oracle, imported: cli.status === 0, supported: cli.status === 0 && !visualWarnings(warnings).length,
+  const result: Result = { id: fixture.id, oracle, imported: cli.status === 0, supported: cli.status === 0 && !visualFindings(warnings).length,
     within: false, reason: diagnostics[0]?.message ?? "", warnings, diagnostics, frames: [] };
   const importedDoc = result.imported ? parse(readFileSync(wispPath, "utf8")).doc : undefined;
   if (result.imported && !importedDoc) throw new Error(`CLI wrote invalid Wisp for ${fixture.id}`);
@@ -191,7 +196,7 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
     if (!result.referenceRepeat) result.reason = "reference changed after repeat seek";
     else if (!hasReference) result.reason = "reference was empty at every probe";
     else if (!result.reason && !result.within) {
-      const firstVisual = visualWarnings(warnings)[0];
+      const firstVisual = primaryLoss(warnings);
       result.reason = firstVisual ? `${firstVisual.code} at ${firstVisual.layer ?? firstVisual.path}: ${firstVisual.message}` : "unexplained pixel delta";
     }
   } catch (error) {
