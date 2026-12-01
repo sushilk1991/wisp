@@ -52,6 +52,20 @@ describe("Lottie import", () => {
     expect(warnings).toMatchObject([{ code: "LOTTIE_SHAPE", category: "dropped", path: "/layers/0/shapes/2", layer: "Outer" }]);
   });
 
+  it("reports opacity on overlapping layer, group and precomp paint, but preserves a single draw", () => {
+    const fixture = readFileSync(new URL("../lottie/fixtures/group-opacity.json", import.meta.url), "utf8");
+    const { doc, warnings } = converted(fixture);
+    expect(warnings.map(({ code, path, layer, category }) => [code, path, layer, category]).sort()).toEqual([
+      ["LOTTIE_GROUP_OPACITY", "/layers/0/ks/o", "Two overlapping fills", "approximated"],
+      ["LOTTIE_GROUP_OPACITY", "/layers/1/shapes/0/it/3/o", "Fill and stroke", "approximated"],
+      ["LOTTIE_GROUP_OPACITY", "/layers/2/ks/o", "Precomp overlap", "approximated"],
+    ]);
+    expect(doc.nodes.find(({ id }) => id === "Single_draw")?.opacity).toBe(0.5);
+    const animated = JSON.parse(fixture);
+    animated.layers[0].ks.o = { a: 1, k: [{ t: 0, s: [100] }, { t: 60, s: [50] }] };
+    expect(converted(JSON.stringify(animated)).warnings).toEqual(warnings);
+  });
+
   it.each([
     ["{", ""], ["null", ""], [composition([], { w: 100_000 }), "/w"],
     [composition([null]), "/layers/0"], [composition([layer(1, "A", [], { parent: 1 })]), "/layers/0/parent"],

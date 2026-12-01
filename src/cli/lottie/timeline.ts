@@ -158,6 +158,21 @@ export function positionCurves(data: Obj, site: Site, ctx: ImportContext): [Curv
   return position(data, site, ctx).axes;
 }
 
+/** A fill and a stroke are separate paint operations, even on one contour. */
+function hasMultiplePaints(nodes: Node[]): boolean {
+  let count = 0;
+  const pending = [...nodes];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (node.type === "group") pending.push(...node.children);
+    else if ("fill" in node || "stroke" in node) {
+      count += Number("fill" in node && node.fill != null) + Number("stroke" in node && node.stroke != null);
+      if (count >= 2) return true;
+    }
+  }
+  return false;
+}
+
 export function shapeTransform(data: Obj, site: Site, clock: Timeline, id: string, children: Node[], inheritOnly = false, autoOrient?: Site): GroupNode {
   const { ctx } = clock;
   const curve = (key: string, fallback: number, dimension?: number) => data[key] === undefined
@@ -170,7 +185,11 @@ export function shapeTransform(data: Obj, site: Site, clock: Timeline, id: strin
   const motion = position(data, site, ctx);
   const [px, py] = motion.axes;
   const r = autoOrient ? sampleOrientation(motion, authoredRotation, clock.ip, clock.op, ctx, autoOrient, (c, frame) => sample(c, frame, lerp)) : authoredRotation;
-  const opacity = inheritOnly ? undefined : field(id, "opacity", curve("o", 100), "o", (v) => clamp(v / 100, 0, 1));
+  const alpha = inheritOnly ? undefined : curve("o", 100);
+  if (alpha && (alpha.rest !== 100 || alpha.keys.length) && hasMultiplePaints(children)) {
+    ctx.loss(at(site, "o"), "GROUP_OPACITY", "scope opacity applied to each draw because Wisp cannot isolate the composite", "approximated");
+  }
+  const opacity = alpha && field(id, "opacity", alpha, "o", (v) => clamp(v / 100, 0, 1));
   const group: GroupNode = { id, type: "group", children, rotation: field(id, "rotation", r, "r"), opacity };
   if (!ax.keys.length && !ay.keys.length && !axis.keys.length && !axis.rest) {
     group.origin = [ax.rest, ay.rest];

@@ -65,6 +65,8 @@ export function generateCoverage(results: CorpusResult[], write: boolean): void 
   }
   const archive = [1, 2].flatMap((v) => unpackLottie(readFileSync(`test/lottie/fixtures/dotlottie-v${v}.lottie`)).warnings);
   const authored = authoredLosses();
+  const opacity = importLottie(readFileSync("test/lottie/fixtures/group-opacity.json", "utf8"));
+  if (!opacity.doc || opacity.warnings.filter(({ code }) => code === "LOTTIE_GROUP_OPACITY").length !== 3) reject("opacity fixture lost a scope finding");
   const rows: [string, string, string[], string[]?][] = [
     ["Shape layers, groups, rectangles, ellipses and solid layers", "Mapped", ["shapes-group-order", "shapes-rectangle-round", "shapes-ellipse", "layers-solid-layer"]],
     ["2D parenting, split position, skew and layer in/out", "Mapped", ["layers-parent-interleaved", "layers-null-parent", "transform-position-split", "transform-group-skew-axis", "layers-time-range"]],
@@ -75,6 +77,7 @@ export function generateCoverage(results: CorpusResult[], write: boolean): void 
     ["Curved position and path orientation", "Sampled", ["properties-position-path-ease", "properties-position-path-auto-orient"], ["SPATIAL_SAMPLED", "ORIENTATION_SAMPLED"]],
     ["Stroke trim, including common sequential trim", "Mapped with limits", ["shape-modifiers-trim-simultaneously", "useanimations-check"], ["TRIM_CROSSING"]],
     ["Nested and repeated precomps, in-point, positive stretch and viewport", "Flattened", ["layers-precomp-nested", "layers-precomp-time-start", "layers-precomp-time-stretch"]],
+    ["Layer, group and precomp opacity", "Single draw exact, multiple draws approximated", ["group-opacity"], ["GROUP_OPACITY"]],
     ["Non-affine time remaps", "Approximated", ["noto-glowing-star"], ["TIME_REMAP"]],
     ["Opaque geometric masks and one opaque unstroked alpha silhouette", "Mapped", ["layers-mask", "authored-composition-checks"]],
     ["Mask union and complex track mattes", "Dropped", ["layers-mask-multiple", "layers-matte-above"], ["MASK", "MATTE", "MATTE_SOURCE"]],
@@ -88,7 +91,7 @@ export function generateCoverage(results: CorpusResult[], write: boolean): void 
     id === "authored-composition-checks" ? "[authored composition checks](../test/cli/import-lottie.test.ts)" :
     `[${id}](../test/lottie/fixtures/${id}.${id.startsWith("dotlottie-") ? "lottie" : "json"})`;
   const lines = rows.map(([feature, status, probes, codes = []]) => {
-    const warnings = probes.flatMap((id) => byId.get(id)?.warnings ?? (id === "declared-loss" ? authored : id.startsWith("dotlottie-") ? archive : []));
+    const warnings = probes.flatMap((id) => byId.get(id)?.warnings ?? (id === "declared-loss" ? authored : id === "group-opacity" ? opacity.warnings : id.startsWith("dotlottie-") ? archive : []));
     for (const code of codes) if (!warnings.some((finding) => finding.code === `LOTTIE_${code}`)) reject(`${feature}: missing report LOTTIE_${code}`);
     return `| ${feature} | ${status} | ${probes.map(link).join(", ")} |`;
   });

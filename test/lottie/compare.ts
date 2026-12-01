@@ -11,7 +11,7 @@ import { visualFindings } from "./coverage.ts";
 import { cache, fixtures, orientationRendererHash, orientationRendererPath, rendererHash, rendererPath, sha256, type Fixture } from "./cache.ts";
 
 const [output = "out/lottie-corpus/latest", ...selectors] = process.argv.slice(2);
-const authored = ["painted-parent", "fractional-clock", "sampled-polystar"].map((id) => {
+const authored = ["painted-parent", "fractional-clock", "sampled-polystar", "group-opacity"].map((id) => {
   const local = `test/lottie/fixtures/${id}.json`;
   return { id, local, name: id, licence: "MIT", sha256: sha256(readFileSync(local)), url: "", coverage: "authored regression" };
 });
@@ -172,7 +172,15 @@ async function measure(browser: Browser, fixture: Fixture & { local?: string }):
       const current = importedDoc ? renderAt(importedDoc, seconds, scale) : createCanvas(w, h);
       const diff = createCanvas(w, h), heatmap = diff.getContext("2d").createImageData(w, h);
       const referencePixels = refCtx.getImageData(0, 0, w, h).data;
-      const metrics = compare(referencePixels, current.getContext("2d").getImageData(0, 0, w, h).data, heatmap.data);
+      const actualCtx = current.getContext("2d");
+      const metrics = compare(referencePixels, actualCtx.getImageData(0, 0, w, h).data, heatmap.data);
+      if (fixture.id === "group-opacity" && index === 0) {
+        const probes = [["layer", 30, 20], ["group", 20, 50], ["precomp", 30, 80], ["single", 66, 20]] as const;
+        const pixel = (ctx: typeof actualCtx, x: number, y: number) => Array.from(ctx.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data);
+        const samples = probes.map(([scope, x, y]) => ({ scope, point: [x, y], reference: pixel(refCtx, x, y), wisp: pixel(actualCtx, x, y) }));
+        writeFileSync(join(target, "pixels.json"), JSON.stringify(samples, null, 2) + "\n");
+        console.log(JSON.stringify({ opacityPixels: samples }));
+      }
       const controlError = (doc: WispDoc) => compare(referencePixels, renderAt(doc, seconds, scale).getContext("2d").getImageData(0, 0, w, h).data).foregroundMean;
       result.frames.push({ frame, seconds, ...metrics, ...(controls && {
         linearized: controlError(controls.linearized), frozenParents: controlError(controls.frozenParents),

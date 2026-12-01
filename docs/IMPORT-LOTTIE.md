@@ -38,6 +38,7 @@ animation.
 | Curved position and path orientation | Sampled | `properties-position-path-ease`, `properties-position-path-auto-orient` |
 | Stroke trim, including common sequential trim | Mapped with limits | `shape-modifiers-trim-simultaneously`, `useanimations-check` |
 | Nested and repeated precomps, in-point, positive stretch and viewport | Flattened | `layers-precomp-nested`, `layers-precomp-time-start`, `layers-precomp-time-stretch` |
+| Layer, group and precomp opacity | Single draw exact, multiple draws approximated | [group-opacity](../test/lottie/fixtures/group-opacity.json) |
 | Non-affine time remaps | Approximated | `noto-glowing-star` |
 | Opaque geometric masks and one opaque unstroked alpha silhouette | Mapped | `layers-mask`, [authored composition checks](../test/cli/import-lottie.test.ts) |
 | Mask union and complex track mattes | Dropped | `layers-mask-multiple`, `layers-matte-above` |
@@ -61,6 +62,18 @@ and may leave a visibly different image. Stroke trim does not trim the fill. Ani
 are held at their first value, and Wisp applies its own miter limit. Unsupported paint scope, gradient
 stop topology, morph topology, gradient strokes, and source-only compositing can also change the
 picture. The [coverage tests](../test/lottie/coverage.ts) tie the table to corpus and authored fixtures.
+
+### Group opacity
+
+Lottie’s SVG renderer applies layer, group and precomp opacity to the composite. Wisp’s group opacity
+multiplies into each paint operation. A single fill or stroke preserves the operation, subject to
+rasterizer rounding. A translucent scope with multiple possible draws reports `LOTTIE_GROUP_OPACITY`
+at the opacity property. A fill and stroke on one shape count as separate draws.
+
+The [opacity fixture](../test/lottie/fixtures/group-opacity.json) measured **6.677%** foreground mean
+difference and **26.595%** affected pixels. In the overlap of the layer, group and precomp examples,
+reference RGBA was `[0,0,255,128]` and Wisp was `[85,0,170,191]`. At the single-draw control the
+values were `[0,0,255,128]` and `[0,0,255,127]`.
 
 ## Interactive Two Hearts
 

@@ -150,6 +150,11 @@ The 47 entries above include 31 targeted upstream fixtures, 10 Noto animations a
 
 **Allow gradients on a stroke.** Wisp currently accepts a solid `stroke.color` and already has reusable linear and radial gradient semantics for fills. A future proposal could use that same local-space paint type for the stroke pass. Keep the stroke geometry, caps, joins, trim and dash rules independent of paint. A scan of all 47 source files found gradient strokes in **two files**. It is the one reported visual blocker in `shape-style-stroke-gradient` (91.27% worst foreground error). Its second occurrence is inside a precomp in `noto-fire`, so that file still needs composition work. These are source and report counts. Any improvement requires a prototype and a fidelity run.
 
+**Isolate scope opacity.** Draw overlapping children to a transparent compositing surface and apply
+the scope opacity once to the combined result. The corpus reports this reduction in **one of 47
+files** (Noto Partying Face). The authored opacity fixture reproduces the mismatch in a layer, a shape
+group and a precomp. A single paint operation can already use Wisp opacity.
+
 ## Changes to the Phase 3 brief after Phase 2
 
 - Prioritize flattened precomps with correct clocks and rectangular clipping, then add single-geometry masks and positive-duration marker clips. Defer component reuse for retimed precomps, multiple-mask Boolean operations and luma/soft mattes until the loss inventory justifies them.
