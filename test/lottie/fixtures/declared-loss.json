@@ -16,6 +16,16 @@
         {"ty": "rp", "nm": "Copies", "c": {"k": 2, "x": "value + 2"}},
         {"ty": "mm", "nm": "Merge"}
       ]
+    },
+    {"ty": 4, "ind": 5, "nm": "Outer fill",
+      "shapes": [
+        {"ty": "gr", "nm": "Outer", "it": [
+          {"ty": "gr", "nm": "Inner", "it": [
+            {"ty": "rc", "p": {"k": [40, 40]}, "s": {"k": [20, 20]}, "r": {"k": 0}}
+          ]},
+          {"ty": "fl", "c": {"k": [0, 0, 1]}}
+        ]}
+      ]
     }
   ]
 }

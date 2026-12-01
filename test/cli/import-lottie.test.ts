@@ -53,6 +53,14 @@ describe("Lottie import", () => {
     expect(warnings).toMatchObject([{ code: "LOTTIE_SHAPE", category: "dropped", path: "/layers/0/shapes/2", layer: "Outer" }]);
   });
 
+  it("reports an outer fill that reaches geometry two groups deep", () => {
+    const input = readFileSync(new URL("../lottie/fixtures/declared-loss.json", import.meta.url), "utf8");
+    const { warnings } = converted(input);
+    expect(warnings.filter(({ code }) => code === "LOTTIE_PAINT_SCOPE")).toMatchObject([
+      { path: "/layers/4/shapes/0/it/0/it", layer: "Outer fill", category: "dropped" },
+    ]);
+  });
+
   it("reports opacity on overlapping layer, group and precomp paint, but preserves a single draw", () => {
     const fixture = readFileSync(new URL("../lottie/fixtures/group-opacity.json", import.meta.url), "utf8");
     const { doc, warnings } = converted(fixture);

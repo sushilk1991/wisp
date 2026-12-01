@@ -32,6 +32,7 @@ animation.
 | Shape layers, groups, rectangles, ellipses and solid layers | Mapped | `shapes-group-order`, `shapes-rectangle-round`, `shapes-ellipse`, `layers-solid-layer` |
 | 2D parenting, split position, skew and layer in/out | Mapped | `layers-parent-interleaved`, `layers-null-parent`, `transform-position-split`, `transform-group-skew-axis`, `layers-time-range` |
 | Cubic easing, per-axis easing, hold keys and fixed-topology paths | Mapped | `properties-bezier-ease`, `properties-multidimensional-ease`, `properties-position-hold` |
+| Outer fills on nested geometry | Reported omission | [declared-loss](../test/lottie/fixtures/declared-loss.json) |
 | Solid fills, fill rules, common strokes and constant dash lengths | Mapped | `shape-style-winding-evenodd`, `shape-style-stroke-dash` |
 | Linear/radial fill gradients in supported scopes | Mapped | `properties-gradient-ease`, `shape-style-gradient-linear-alpha`, `shape-style-gradient-radial-highlight` |
 | Rounded stars and stable animated outline topology | Mapped or sampled | `shapes-star-round`, [sampled-polystar](../test/lottie/fixtures/sampled-polystar.json) |
@@ -62,6 +63,9 @@ and may leave a visibly different image. Stroke trim does not trim the fill. Ani
 are held at their first value, and Wisp applies its own miter limit. Unsupported paint scope, gradient
 stop topology, morph topology, gradient strokes, and source-only compositing can also change the
 picture. The [coverage tests](../test/lottie/coverage.ts) tie the table to corpus and authored fixtures.
+
+An enclosing fill that reaches into a nested group in Lottie is reported as `LOTTIE_PAINT_SCOPE`
+at the inner geometry’s scope. Local fills still import where present.
 
 ### Group opacity
 
