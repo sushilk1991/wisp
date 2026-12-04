@@ -501,6 +501,53 @@ animations there is and a player for nearly every platform
 ([runtimes](https://docs.lottiefiles.com/en/runtimes)). Wisp has none of that yet. A longer comparison is
 in [docs/COMPARISON.md](docs/COMPARISON.md).
 
+## Installation
+
+The npm package is `wisp-anim`. It requires Node.js 20 or newer and CI tests Node 20, 22 and 24.
+
+Install the CLI globally with `npm install -g wisp-anim`, then run `wisp --version`.
+For a project dependency, use your package manager:
+
+| Package manager | Install | Run the CLI |
+| --- | --- | --- |
+| npm | `npm install wisp-anim` | `npx wisp --version` |
+| pnpm | `pnpm add wisp-anim` | `pnpm exec wisp --version` |
+| Yarn | `yarn add wisp-anim` | `yarn wisp --version` |
+
+For a one-off run, use `npx wisp-anim --version`. The package also includes the JavaScript engine and
+web player. The Rust core, WebAssembly adapter, C ABI and mobile players build from a source checkout.
+[Platform build guides](docs/PLATFORMS.md)
+
+## Lottie import
+
+`wisp import-lottie` converts Lottie JSON and dotLottie v1/v2 into editable Wisp nodes, clips and
+tracks. `wisp import lottie` is equivalent. Download [Two Hearts](examples/lottie/two-hearts.lottie.json)
+and try it with the installed CLI.
+
+```sh
+wisp import-lottie two-hearts.lottie.json -o two-hearts.wisp.json --report two-hearts.import.json
+wisp validate two-hearts.wisp.json
+wisp render two-hearts.wisp.json -o two-hearts.png --t 0.5
+```
+
+For a dotLottie archive, pass an animation ID from its manifest. For example, select `fallback`
+from [this sample archive](test/lottie/fixtures/dotlottie-v2.lottie).
+
+```sh
+wisp import-lottie dotlottie-v2.lottie --animation fallback -o fallback.wisp.json --report fallback.import.json
+```
+
+Omit `--animation` to use the manifest’s initial animation or its first entry. The importer maps shapes,
+fills, common strokes, 2D transforms, fixed-topology morphs and markers. It samples curved motion and
+approximates some compositing and time remaps. It omits images, live text, audio, 3D, effects and
+expressions, among other features. [Full coverage and fidelity limits](docs/IMPORT-LOTTIE.md)
+
+Warnings identify the affected source location and explain what changed or was omitted. Use `--report`
+to save them as JSON on success, or `--json` to print the result and diagnostics for scripts. Inputs are
+limited to 8 MiB for JSON and 16 MiB for dotLottie, with at most 64 MiB of declared ZIP expansion.
+Wisp also bounds output size, tree depth and conversion work. The importer never evaluates source
+expressions or fetches remote assets.
+
 ## Quick start
 
 You need Node.js 20 or newer.

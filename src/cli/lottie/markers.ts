@@ -29,11 +29,15 @@ function mixTrack(a: Value, b: Value, u: number): Value {
   return a;
 }
 
-function sliceTrack(target: string, keys: Keyframe[], clock: Timeline, site: Site): Value | Keyframe[] {
+function sliceTrack(target: string, keys: Keyframe[], clock: Timeline, site: Site, pathSegments: number): Value | Keyframe[] {
   const curve: Curve<Value> = { rest: keys[0].v, keys: keys.map(({ t, v, ease }) => ({ frame: t, value: v,
     from: typeof v === "boolean" ? "hold" : (ease ?? "linear") as SegmentEase, source: {} })) };
   const dot = target.indexOf(".");
-  const initial = clock.add(target.slice(0, dot), target.slice(dot + 1), curve, site, mixTrack as Mix<Value>, (v) => v);
+  const initial = clock.add(target.slice(0, dot), target.slice(dot + 1), curve, site, mixTrack as Mix<Value>, (v) => {
+    // Even a reused string is emitted again in the serialized marker clip.
+    if (pathSegments) clock.ctx.reservePath(pathSegments, site);
+    return v;
+  });
   return clock.tracks[target] ?? initial;
 }
 
@@ -46,6 +50,7 @@ export function installPlayback(doc: WispDoc, markers: unknown, clock: Timeline)
   const inputs = nullDict<InputDef>();
   const states: Record<string, State> = { playback: { clip: "playback" } };
   const transitions: Transition[] = [];
+  const pathSizes = new Map<string, number>();
   let markerKeys = 0;
   for (const [i, entry] of list.entries()) {
     const site = { path: `/markers/${i}` };
@@ -67,7 +72,14 @@ export function installPlayback(doc: WispDoc, markers: unknown, clock: Timeline)
     const slice = new Timeline(clock.seconds(start), clock.seconds(start + frames), 1, ctx);
     const tracks = nullDict<Value | Keyframe[]>();
     for (const [target, keys] of Object.entries(clock.tracks)) {
-      const track = sliceTrack(target, keys, slice, site);
+      let segments = pathSizes.get(target) ?? 0;
+      if (target.endsWith(".d") && !segments) {
+        const path = parsePath(keys[0].v as string);
+        if (!path.ok) invalid(site, "cannot slice an invalid path track");
+        segments = path.segs.length;
+        pathSizes.set(target, segments);
+      }
+      const track = sliceTrack(target, keys, slice, site, segments);
       markerKeys += Array.isArray(track) ? track.length : 1;
       if (markerKeys > 100_000) invalid(site, "marker clips exceed the import keyframe budget");
       tracks[target] = track;

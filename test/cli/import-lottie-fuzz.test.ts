@@ -5,6 +5,7 @@ import { expect, it } from "vitest";
 import { importLottie } from "../../src/cli/import-lottie.ts";
 import { run } from "../../src/cli/main.ts";
 import { parse } from "../../src/core/index.ts";
+import { MAX_TREE_DEPTH } from "../../src/core/limits.ts";
 
 function seeded(seed: number) {
   return (count: number) => {
@@ -31,6 +32,23 @@ const precomp = {
 const mask = { mode: "a", inv: false, pt: prop({ v: [[0, 0], [40, 0], [40, 40]], i: [[0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0]], c: true }), o: prop(100), x: prop(0) };
 const masked = { ...root, layers: [{ ...shape, masksProperties: [mask] }] };
 const marked = { ...root, markers: [{ cm: "beat", tm: 4, dr: 5 }] };
+
+it("rejects mask stacks at the expanded tree depth limit", () => {
+  const input = (count: number) => JSON.stringify({
+    ...root, layers: [{ ...shape, masksProperties: Array.from({ length: count }, () => ({ ...mask, mode: "i" })) }],
+  });
+  expect(importLottie(input(MAX_TREE_DEPTH - 2)).doc).toBeDefined();
+  const start = performance.now();
+  const result = importLottie(input(MAX_TREE_DEPTH - 1));
+  expect(performance.now() - start).toBeLessThan(2_000);
+  expect(result.doc).toBeUndefined();
+  expect(result.diagnostics).toEqual([
+    expect.objectContaining({
+      severity: "error", code: "LOTTIE_INPUT", path: "/layers/0/masksProperties", message: expect.stringContaining("depth limit"),
+    }),
+  ]);
+});
+
 const values = [undefined, null, false, true, "constructor", 0, -1, 1e100, "", [], [null], { a: 1, k: [null] }, { a: 0, k: ["bad"] }];
 const mutationGroups = [
   { name: "layers", doc: root, fields: ["layers", ...["ty", "ind", "parent", "ip", "op", "ks", "ks/o", "shapes", "ef"].map((p) => `layers/0/${p}`)] },

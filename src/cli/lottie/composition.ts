@@ -25,11 +25,12 @@ function clipContents(nodes: Node[], shape: RectNode | PathNode, id: string): No
   return [shape, { id, type: "group", clip: shape.id, children: nodes }];
 }
 
-function masks(nodes: Node[], layer: Layer, clock: Timeline, id: string): Node[] {
+function masks(nodes: Node[], layer: Layer, clock: Timeline, id: string, depth: number): Node[] {
   if (layer.data.masksProperties === undefined) return nodes;
   const site = at(layer.site, "masksProperties"), { ctx } = clock;
   const active = array(layer.data.masksProperties, site).map((value, i) => ({ site: at(site, i), data: object(value, at(site, i)) }))
     .filter(({ data }) => data.mode !== "n");
+  if (!active.length) return nodes;
   for (const [index, entry] of active.entries()) {
     const { data, site } = entry;
     const fixed = (field: string, expected: number) => data[field] === undefined || (() => {
@@ -41,6 +42,16 @@ function masks(nodes: Node[], layer: Layer, clock: Timeline, id: string): Node[]
       return nodes;
     }
   }
+  // Each mask adds a group around the existing content, including nested precomps.
+  const maskedDepth = depth + active.length;
+  checkDepth(maskedDepth - 1, site);
+  const checkContents = (children: Node[], level: number): void => {
+    for (const node of children) {
+      checkDepth(level, site);
+      if (node.type === "group") checkContents(node.children, level + 1);
+    }
+  };
+  checkContents(nodes, maskedDepth);
   const outlines = active.map(({ site, data }) => ({ site, curve: readCurve(data.pt, at(site, "pt"), ctx, rawShape) }));
   if (outlines.some(({ curve }) => curve.rest.at(-1)?.[0] !== "Z" || curve.keys.some((key) => !arePathsMorphCompatible(curve.rest, key.value)))) {
     for (const { site } of outlines) ctx.loss(site, "MASK", "mask stack omitted because an outline is open or changes topology");
@@ -194,7 +205,8 @@ export function composition(raw: unknown, site: Site, clock: Timeline, assets: M
       if (width <= 0 || height <= 0) invalid(site, "precomposition viewport must be positive");
       children = clipContents(children, { type: "rect", id: ctx.id(`${id}_viewport`, site), cx: width / 2, cy: height / 2, width, height }, ctx.id(`${id}_viewport_content`, site));
     }
-    children = masks(children, layer, clock, id);
+    const matte = mattes.get(layer);
+    children = masks(children, layer, clock, id, 1 + ancestors.length + Number(!!matte));
     let branch = transform(layer, id, children, false);
     branch.visible = ip >= layerIn && ip < layerOut;
     const gates = [{ t: clock.seconds(ip), v: branch.visible }];
@@ -202,7 +214,6 @@ export function composition(raw: unknown, site: Site, clock: Timeline, assets: M
     if (layerOut > ip && layerOut < op && layerIn < layerOut) gates.push({ t: clock.seconds(layerOut), v: false });
     clock.put(id, "visible", gates, site);
     for (const parent of ancestors) branch = transform(parent, ctx.id(`${id}_parent_${parent.site.layer}`, site), [branch], true);
-    const matte = mattes.get(layer);
     if (matte) {
       let clip = matteClips.get(matte);
       if (!clip) {

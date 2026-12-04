@@ -1,15 +1,17 @@
 # Changelog
 
-Wisp's package version follows the spec revision it implements (`docs/SPEC.md`). The file format is
-`"wisp": "0.1"` throughout: every document written for an earlier revision still loads.
+Wisp’s package version covers the tools and players, with format semantics documented in
+`docs/SPEC.md`. The file format is `"wisp": "0.1"` throughout.
 
-## Unreleased
+## 0.4.0 — 2026-12-04
 
 ### Make things
 
-- `wisp import lottie` converts supported shapes and motion from Lottie JSON and dotLottie to
+- `wisp import-lottie` converts supported shapes and motion from Lottie JSON and dotLottie to
   editable Wisp nodes and clips. It reports approximations and omissions at their source locations.
   [Import guide](docs/IMPORT-LOTTIE.md) · [Interactive Two Hearts](examples/lottie/).
+- Imports enforce work limits on duration marker clips and mask nesting during conversion and report
+  the source location when either limit is exceeded.
 
 ## 0.3.0 — 2026-12-01
 
