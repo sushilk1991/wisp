@@ -1,0 +1,394 @@
+[
+  {
+    "id": "layers-parent-interleaved",
+    "name": "layers/parent-interleaved",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/parent-interleaved.json",
+    "licence": "CC0 1.0",
+    "sha256": "ce7357e5d831e609d0744e832d74ea369c27014ec2e92c5d6bef3ad139725263",
+    "coverage": "Independent paint order"
+  },
+  {
+    "id": "layers-null-parent",
+    "name": "layers/null-parent",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/null-parent.json",
+    "licence": "CC0 1.0",
+    "sha256": "3c134582c2db920c2afaa5fe79387cc76a7c3787938ba18a73558933a281d97f",
+    "coverage": "Null parent"
+  },
+  {
+    "id": "layers-time-range",
+    "name": "layers/time-range",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/time-range.json",
+    "licence": "CC0 1.0",
+    "sha256": "5d120c5242830ee7ef7af70e32344383de98a3d94045fd4df1a8cfbec46b56a9",
+    "coverage": "Layer in and out points"
+  },
+  {
+    "id": "layers-precomp-time-start",
+    "name": "layers/precomp-time-start",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/precomp-time-start.json",
+    "licence": "CC0 1.0",
+    "sha256": "e29e0b269f3428a09a16c210a528ef03115dc3772f09b44f06d1272145b164c3",
+    "coverage": "Nested clock offset"
+  },
+  {
+    "id": "layers-precomp-time-stretch",
+    "name": "layers/precomp-time-stretch",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/precomp-time-stretch.json",
+    "licence": "CC0 1.0",
+    "sha256": "773f1b95e355c31d0e7f66d720afe1d7295de6c6a801afc99fed5ed31d3ceaed",
+    "coverage": "Nested clock stretch"
+  },
+  {
+    "id": "layers-precomp-nested",
+    "name": "layers/precomp-nested",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/precomp-nested.json",
+    "licence": "CC0 1.0",
+    "sha256": "a771b745a9dc9c8b15c21cc6436f759bc8f0ba60c78b60abbffc211412729af5",
+    "coverage": "Nested precomp references"
+  },
+  {
+    "id": "layers-mask",
+    "name": "layers/mask",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/mask.json",
+    "licence": "CC0 1.0",
+    "sha256": "ea3f222ae775bf7ac8cc3c07ac58d90d6ba0310af668a5c75b713422faa7febf",
+    "coverage": "Ordinary mask"
+  },
+  {
+    "id": "layers-mask-multiple",
+    "name": "layers/mask-multiple",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/mask-multiple.json",
+    "licence": "CC0 1.0",
+    "sha256": "5e670448fa5b6ffcf4f4348741083e2abc37ce90b224602a9fadee836c6ee685",
+    "coverage": "Mask composition"
+  },
+  {
+    "id": "layers-matte-above",
+    "name": "layers/matte-above",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/matte-above.json",
+    "licence": "CC0 1.0",
+    "sha256": "5adbb2960e272fb37568788a116b7305ba59c52445628ff7119459fd7b5f78c6",
+    "coverage": "Explicit matte relation"
+  },
+  {
+    "id": "layers-solid-layer",
+    "name": "layers/solid-layer",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/solid-layer.json",
+    "licence": "CC0 1.0",
+    "sha256": "a47b40971befec6b9c5af0fbcc8b2a9f80e5e45d7bb37437e84144452460818f",
+    "coverage": "Solid layer"
+  },
+  {
+    "id": "layers-image-layer",
+    "name": "layers/image-layer",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/layers/image-layer.json",
+    "licence": "CC0 1.0",
+    "sha256": "d7b3124d37c2ccfda9d53149b42b071362fb076b199479b1bd6948e089999c30",
+    "coverage": "Image loss report"
+  },
+  {
+    "id": "properties-bezier-ease",
+    "name": "properties/bezier-ease",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/bezier-ease.json",
+    "licence": "CC0 1.0",
+    "sha256": "74d17c515769619469e8c97edaeba1d5859111abc9339b175cc2096bc3f321a2",
+    "coverage": "Animated contour and easing"
+  },
+  {
+    "id": "properties-multidimensional-ease",
+    "name": "properties/multidimensional-ease",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/multidimensional-ease.json",
+    "licence": "CC0 1.0",
+    "sha256": "92476047615e3cc3968be044d8a91879e9d067248eb4a1ac8321dc7916b46559",
+    "coverage": "Per-dimension easing"
+  },
+  {
+    "id": "properties-position-ease",
+    "name": "properties/position-ease",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/position-ease.json",
+    "licence": "CC0 1.0",
+    "sha256": "52b3548d7ed429fe799af5500224ec2849b1e2da080e39473cf684856aca5d47",
+    "coverage": "Eased position"
+  },
+  {
+    "id": "properties-position-hold",
+    "name": "properties/position-hold",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/position-hold.json",
+    "licence": "CC0 1.0",
+    "sha256": "ab8e07f3c7417318f3a9e0a87fea97e67647dd23d1c12df7d485efa8fd463d50",
+    "coverage": "Hold transitions"
+  },
+  {
+    "id": "properties-position-path-ease",
+    "name": "properties/position-path-ease",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/position-path-ease.json",
+    "licence": "CC0 1.0",
+    "sha256": "a20fb089cd6796a33b5b5c2a011bf2b690818c3b31c9b48ad66ae29ac19b522b",
+    "coverage": "Spatial easing"
+  },
+  {
+    "id": "properties-position-path-auto-orient",
+    "name": "properties/position-path-auto-orient",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/position-path-auto-orient.json",
+    "licence": "CC0 1.0",
+    "sha256": "611ec3bd9802dfa61eb9e0616436224e49e3150a00aa72f8bc364f88209d9ef9",
+    "coverage": "Orientation along a path"
+  },
+  {
+    "id": "properties-gradient-ease",
+    "name": "properties/gradient-ease",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/properties/gradient-ease.json",
+    "licence": "CC0 1.0",
+    "sha256": "881fe828be1a30af5b22e7d865c4eaa1a4f3ffbec032ed86ce705b3565acffd7",
+    "coverage": "Gradient animation"
+  },
+  {
+    "id": "shape-modifiers-trim-individually",
+    "name": "shape-modifiers/trim-individually",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-modifiers/trim-individually.json",
+    "licence": "CC0 1.0",
+    "sha256": "0da1d09c1ab17e4fd0160a3a898c5fbe7ef7672737402066d4f1e54f0ae5eabc",
+    "coverage": "Independent trims"
+  },
+  {
+    "id": "shape-modifiers-trim-simultaneously",
+    "name": "shape-modifiers/trim-simultaneously",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-modifiers/trim-simultaneously.json",
+    "licence": "CC0 1.0",
+    "sha256": "c2b1c6bb4766927dc82af1908514ff108cd10ed36407e9f35b2cf6e0124a5157",
+    "coverage": "Combined trim"
+  },
+  {
+    "id": "shape-style-gradient-linear-alpha",
+    "name": "shape-style/gradient-linear-alpha",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-style/gradient-linear-alpha.json",
+    "licence": "CC0 1.0",
+    "sha256": "6d6f8c3d68a28612bcb09940d944f8b90d8826fa7e30c14addfee98a710f7c4c",
+    "coverage": "Independent alpha stops"
+  },
+  {
+    "id": "shape-style-gradient-radial-highlight",
+    "name": "shape-style/gradient-radial-highlight",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-style/gradient-radial-highlight.json",
+    "licence": "CC0 1.0",
+    "sha256": "1cea3d5aa5af1b56c366d993d729a8ff9a206c89a3474f481d3c7aa4590d1e85",
+    "coverage": "Focal point"
+  },
+  {
+    "id": "shape-style-stroke-dash",
+    "name": "shape-style/stroke-dash",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-style/stroke-dash.json",
+    "licence": "CC0 1.0",
+    "sha256": "6c8212d5a7d8ca8bd80e39042bbb0d40c1059e5c6900b5c5fbc0eb1b6aba7fd2",
+    "coverage": "Dash rhythm"
+  },
+  {
+    "id": "shape-style-stroke-gradient",
+    "name": "shape-style/stroke-gradient",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-style/stroke-gradient.json",
+    "licence": "CC0 1.0",
+    "sha256": "8d7a30e0acdbb17e8908033d5ece0b9725751cf54bc7457d1585e7db945976d7",
+    "coverage": "Gradient stroke loss"
+  },
+  {
+    "id": "shape-style-winding-evenodd",
+    "name": "shape-style/winding-evenodd",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shape-style/winding-evenodd.json",
+    "licence": "CC0 1.0",
+    "sha256": "0f065b0b96f5fc5d9002abba29336a11f21cd8eb7b9abafc0429c467709f52fd",
+    "coverage": "Compound holes"
+  },
+  {
+    "id": "shapes-group-order",
+    "name": "shapes/group-order",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shapes/group-order.json",
+    "licence": "CC0 1.0",
+    "sha256": "9ca3c6d7eb69156f92ad8c76bc12d50f9699d2a04b4ff055f7fb049d0fdd0a29",
+    "coverage": "Ordered group paint scopes"
+  },
+  {
+    "id": "shapes-rectangle-round",
+    "name": "shapes/rectangle-round",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shapes/rectangle-round.json",
+    "licence": "CC0 1.0",
+    "sha256": "d20aa4ff57af013d834b6be30d0f712631831995ed49adb4cadf470f85cbca6d",
+    "coverage": "Rounded primitive"
+  },
+  {
+    "id": "shapes-ellipse",
+    "name": "shapes/ellipse",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shapes/ellipse.json",
+    "licence": "CC0 1.0",
+    "sha256": "c18ac400f3d79368068cc857402efcc82f5577459da3189643465a7650312a1a",
+    "coverage": "Ellipse primitive"
+  },
+  {
+    "id": "shapes-star-round",
+    "name": "shapes/star-round",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/shapes/star-round.json",
+    "licence": "CC0 1.0",
+    "sha256": "5de6943a61062afb4402da77964352734e40bb762b0724307bf258dc5591b2f4",
+    "coverage": "Rounded polystar"
+  },
+  {
+    "id": "transform-group-skew-axis",
+    "name": "transform/group-skew-axis",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/transform/group-skew-axis.json",
+    "licence": "CC0 1.0",
+    "sha256": "f867b9cd8abce25deb94c86d4142bc894c78d620e2b2e08dbbec267223563d38",
+    "coverage": "Skew axis"
+  },
+  {
+    "id": "transform-position-split",
+    "name": "transform/position-split",
+    "url": "https://raw.githubusercontent.com/LottieFiles/test-files/ba025450fad1441f4194a62c69e00f1d5913a533/data/transform/position-split.json",
+    "licence": "CC0 1.0",
+    "sha256": "082bb4d42966985b55f26e634ff9775153cd99f82b51d7e3943dc7c4f7e65c41",
+    "coverage": "Split coordinates"
+  },
+  {
+    "id": "noto-two-hearts",
+    "name": "Noto Two Hearts",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f495/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "0dd10406edd7c8ef16372581833dfea6963387cb86f5798f91b415dc8ff4b0c4",
+    "coverage": "Animated parenting, pivots and temporal easing",
+    "local": "examples/lottie/two-hearts.lottie.json"
+  },
+  {
+    "id": "noto-glowing-star",
+    "name": "Noto Glowing Star",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f31f/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "6a2654898edd8c50b76c08600850641eaec8d0098b753f2f5b4829fbd64f62bf",
+    "coverage": "Deeply reused parent chains, sequencing",
+    "local": "test/lottie/vendor/noto-glowing-star.json"
+  },
+  {
+    "id": "noto-snail",
+    "name": "Noto Snail",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f40c/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "db6f9bc723aa5b3edb73c6a216a63fccf10b8f79eda418058429ce704269735a",
+    "coverage": "Parented paths and morphing motion",
+    "local": "test/lottie/vendor/noto-snail.json"
+  },
+  {
+    "id": "noto-rocket",
+    "name": "Noto Rocket",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "2b6daf24cee4de340073838a7d97d07c097f2d3919b676d0e4e5fed8a2f23453",
+    "coverage": "Nested layers and strokes",
+    "local": "test/lottie/vendor/noto-rocket.json"
+  },
+  {
+    "id": "noto-fire",
+    "name": "Noto Fire",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "96199d8e8fea7d90196b95b9a9e56b13af43e3817efe037bd9aa1e5215579838",
+    "coverage": "Time remap and gradient stroke",
+    "local": "test/lottie/vendor/noto-fire.json"
+  },
+  {
+    "id": "noto-party-popper",
+    "name": "Noto Party Popper",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f389/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "eab1fd7070bffd2965c12a80d2d91cff76683af65019f142acf9a553ee877b5c",
+    "coverage": "Alpha mattes, gradients and parenting",
+    "local": "test/lottie/vendor/noto-party-popper.json"
+  },
+  {
+    "id": "noto-waving-hand",
+    "name": "Noto Waving Hand",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f44b/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "11f8511c925e8ee908685b494a1cad1a2ea34f09a82c5c540d8e4805fe236dd6",
+    "coverage": "Animated opacity, scale and a matte",
+    "local": "test/lottie/vendor/noto-waving-hand.json"
+  },
+  {
+    "id": "noto-partying-face",
+    "name": "Noto Partying Face",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f973/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "6cc02b10d9471287c26b188d5a9b64899da86543fde29b60ed5e5caf69776c3d",
+    "coverage": "Masks, precomp and repeating motion",
+    "local": "test/lottie/vendor/noto-partying-face.json"
+  },
+  {
+    "id": "noto-red-heart",
+    "name": "Noto Red Heart",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/2764_fe0f/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "7925790edd7ec4a4da6ccb9491c61a2e03705182e7db263f12d8e46a8fcddb79",
+    "coverage": "Compact editable shape animation",
+    "local": "test/lottie/vendor/noto-red-heart.json"
+  },
+  {
+    "id": "noto-basketball",
+    "name": "Noto Basketball",
+    "url": "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c0/lottie.json",
+    "licence": "CC BY 4.0",
+    "sha256": "e493569a08cbed487dad1b6bb196ce6741fce125323331b9bb95f7170ab55fbd",
+    "coverage": "Repeated precomps and track mattes",
+    "local": "test/lottie/vendor/noto-basketball.json"
+  },
+  {
+    "id": "useanimations-menu",
+    "name": "useAnimations menu",
+    "url": "https://useanimations.com/icons/menu.json",
+    "licence": "MIT",
+    "sha256": "ab82b1cc8724f84da9d27c8dd103b90da65c943ccb65be51b2cea8863eb386fd",
+    "coverage": "Stroke ordering",
+    "local": "test/lottie/vendor/useanimations-menu.json"
+  },
+  {
+    "id": "useanimations-camera",
+    "name": "useAnimations camera",
+    "url": "https://useanimations.com/icons/camera.json",
+    "licence": "MIT",
+    "sha256": "b642b79dce3bb7cc8d63e78188b70837c6158a8df77ca0fe7fb9f8cba29f6cc0",
+    "coverage": "Animated layer scale",
+    "local": "test/lottie/vendor/useanimations-camera.json"
+  },
+  {
+    "id": "useanimations-calendar",
+    "name": "useAnimations calendar",
+    "url": "https://useanimations.com/icons/calendar.json",
+    "licence": "MIT",
+    "sha256": "efc0a075571d96d7a7af218193e29445c9326e85a815713e5a61863b32619d00",
+    "coverage": "Parallel strokes with trim",
+    "local": "test/lottie/vendor/useanimations-calendar.json"
+  },
+  {
+    "id": "useanimations-check",
+    "name": "useAnimations check",
+    "url": "https://useanimations.com/icons/check.json",
+    "licence": "MIT",
+    "sha256": "3599dd9ea8da6e54fdb655a0932809f342d83e2744e7e1bd70f1c85bfbbde4a6",
+    "coverage": "Draw-on and opacity swap",
+    "local": "test/lottie/vendor/useanimations-check.json"
+  },
+  {
+    "id": "useanimations-loading",
+    "name": "useAnimations loading",
+    "url": "https://useanimations.com/icons/loading.json",
+    "licence": "MIT",
+    "sha256": "25f016f046497a8ad3d1301987938fc4c27561c5cbf56ce2386aa13dfa706443",
+    "coverage": "Rotating and fading trimmed lines",
+    "local": "test/lottie/vendor/useanimations-loading.json"
+  },
+  {
+    "id": "useanimations-download",
+    "name": "useAnimations download",
+    "url": "https://useanimations.com/icons/download.json",
+    "licence": "MIT",
+    "sha256": "84ec5378485b944a52281730288db9cb7128fe5609f5d12add4772498cf3006c",
+    "coverage": "Transform, nested animation and masks",
+    "local": "test/lottie/vendor/useanimations-download.json"
+  }
+]

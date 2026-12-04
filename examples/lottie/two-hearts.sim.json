@@ -1,0 +1,28 @@
+{
+  "until": 1.8,
+  "steps": [
+    {"at": 0.20, "snapshot": "rest.png", "expect": {
+      "states": {"main": "playback", "reaction": "rest"},
+      "values": {"reaction.scaleX": {"eq": 0.95}, "heart_1_parent_Null_Heart_1.rotation": {"eq": 0}}
+    }},
+    {"at": 0.28, "pointer": [780, 410]},
+    {"at": 0.54, "snapshot": "hover.png", "expect": {
+      "states": {"main": "playback", "reaction": "hover"},
+      "bounds": {"reaction": {"within": [12, 12, 1000, 1000], "minWidth": 200}},
+      "values": {"reaction.scaleX": {"gt": 1.08}, "reaction.rotation": {"gt": 2}, "heart_1_parent_Null_Heart_1.rotation": {"gt": 2}}
+    }},
+    {"at": 0.60, "down": [780, 410]},
+    {"at": 0.84, "snapshot": "pressed.png", "expect": {
+      "states": {"main": "playback", "reaction": "pressed"},
+      "bounds": {"reaction": {"within": [12, 12, 1000, 1000], "minWidth": 200}},
+      "values": {"reaction.scaleX": {"lt": 0.9}, "halo.opacity": {"gt": 0.85}, "heart_1_parent_Null_Heart_1.rotation": {"gt": 2.7, "lt": 3.1}}
+    }},
+    {"at": 0.95, "up": [780, 410]},
+    {"at": 1.18, "expect": {"states": {"reaction": "hover"}}},
+    {"at": 1.23, "pointer": [-10, -10]},
+    {"at": 1.52, "expect": {
+      "states": {"main": "playback", "reaction": "rest"},
+      "values": {"reaction.scaleX": {"eq": 0.95}, "reaction.rotation": {"near": 0, "tol": 0.6}, "heart_1_parent_Null_Heart_1.rotation": {"eq": 0}}
+    }}
+  ]
+}

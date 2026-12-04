@@ -39,6 +39,21 @@ npx wisp check hello.wisp.json --sheet hello.png
 Use `npx {{name}}` when the package is not installed: `npx wisp` alone would fetch a different package
 of that name from npm.
 
+## Import Lottie
+
+Download [Two Hearts](https://github.com/{{repository}}/blob/main/examples/lottie/two-hearts.lottie.json)
+and convert it to editable Wisp shapes and clips.
+
+```sh
+npx {{name}} import-lottie two-hearts.lottie.json -o two-hearts.wisp.json --report two-hearts.import.json
+npx {{name}} validate two-hearts.wisp.json
+npx {{name}} render two-hearts.wisp.json -o two-hearts.png --t 0.5
+```
+
+For a dotLottie archive, pass the `.lottie` file as input and add `--animation <id>` to select an
+animation from its manifest. The [import guide](https://github.com/{{repository}}/blob/main/docs/IMPORT-LOTTIE.md)
+covers the supported features and source-located warnings.
+
 ## Teach your agent
 
 ```sh

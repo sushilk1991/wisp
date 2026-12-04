@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Two Hearts · Wisp</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #fffaf9; color: #482638; font: 1rem/1.5 system-ui, sans-serif; text-align: center; }
+      main { padding-block: 1rem; }
+      h1 { margin: 0; font-size: 1.6rem; }
+      p { margin: .25rem 0 1rem; }
+      wisp-player { display: block; width: min(88vw, 63vh, 36rem); aspect-ratio: 1; margin: auto; overflow: hidden; border: 1px solid #f3ccd5; border-radius: 1.5rem; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Two Hearts</h1>
+      <p>Move over the hearts, then press and hold.</p>
+      <script src="../../dist/wisp.player.iife.min.js"></script>
+      <wisp-player src="two-hearts.wisp.json" pointer="canvas" role="img" aria-label="Two animated pink hearts"></wisp-player>
+    </main>
+  </body>
+</html>
