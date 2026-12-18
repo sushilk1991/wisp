@@ -1,0 +1,311 @@
+{
+ "seed": 7,
+ "until": 33,
+ "note": "Every pose is reachable by name, an unknown name falls back to idle, and the blink never runs while sleepy.",
+ "steps": [
+  {
+   "at": 0.0,
+   "expect": {
+    "states": {
+     "pose": "idle",
+     "react": "none",
+     "blink": "open"
+    },
+    "drawn": [
+     "torso",
+     "eyeBallL",
+     "eyeBallR",
+     "smile",
+     "curlStroke",
+     "diaper"
+    ]
+   }
+  },
+  {
+   "at": 0.5,
+   "set": {
+    "pose": "wave"
+   }
+  },
+  {
+   "at": 1.2,
+   "expect": {
+    "states": {
+     "pose": "wave"
+    },
+    "values": {
+     "armR.x": {
+      "near": 175,
+      "tol": 0.5
+     }
+    }
+   }
+  },
+  {
+   "at": 1.3,
+   "set": {
+    "pose": "sleepy"
+   }
+  },
+  {
+   "at": 2.0,
+   "expect": {
+    "states": {
+     "pose": "sleepy"
+    },
+    "values": {
+     "sleepEyeL.opacity": {
+      "eq": 1
+     },
+     "eyeL.opacity": {
+      "eq": 0
+     }
+    },
+    "drawn": [
+     "sleepEyeL",
+     "sleepEyeR",
+     "mouthO"
+    ]
+   }
+  },
+  {
+   "at": 4.0,
+   "expect": {
+    "states": {
+     "blink": "open"
+    },
+    "drawn": [
+     "z1"
+    ]
+   }
+  },
+  {
+   "at": 6.0,
+   "expect": {
+    "states": {
+     "blink": "open"
+    }
+   }
+  },
+  {
+   "at": 8.0,
+   "expect": {
+    "states": {
+     "pose": "sleepy",
+     "blink": "open"
+    }
+   }
+  },
+  {
+   "at": 10.0,
+   "expect": {
+    "states": {
+     "pose": "sleepy",
+     "blink": "open"
+    }
+   }
+  },
+  {
+   "at": 12.0,
+   "expect": {
+    "states": {
+     "pose": "sleepy",
+     "blink": "open"
+    }
+   }
+  },
+  {
+   "at": 12.1,
+   "set": {
+    "pose": "happy"
+   }
+  },
+  {
+   "at": 12.85,
+   "expect": {
+    "states": {
+     "pose": "happy"
+    },
+    "values": {
+     "happyEyeL.opacity": {
+      "eq": 1
+     },
+     "pal.y": {
+      "lt": -10
+     }
+    },
+    "drawn": [
+     "mouthOpen",
+     "tongue"
+    ]
+   }
+  },
+  {
+   "at": 13.0,
+   "set": {
+    "pose": "curious"
+   }
+  },
+  {
+   "at": 14.2,
+   "expect": {
+    "states": {
+     "pose": "curious"
+    },
+    "values": {
+     "question.opacity": {
+      "eq": 1
+     },
+     "eyeR.scaleX": {
+      "gt": 1.15
+     },
+     "pal.rotation": {
+      "gt": 3
+     }
+    },
+    "drawn": [
+     "questionHook"
+    ]
+   }
+  },
+  {
+   "at": 14.3,
+   "set": {
+    "pose": "celebrate"
+   }
+  },
+  {
+   "at": 15.0,
+   "expect": {
+    "states": {
+     "pose": "celebrate"
+    },
+    "values": {
+     "armL.y": {
+      "near": 79,
+      "tol": 0.5
+     },
+     "armR.y": {
+      "near": 79,
+      "tol": 0.5
+     }
+    }
+   }
+  },
+  {
+   "at": 15.1,
+   "set": {
+    "pose": "feeding"
+   }
+  },
+  {
+   "at": 16.0,
+   "expect": {
+    "states": {
+     "pose": "feeding"
+    },
+    "values": {
+     "halfEyeL.opacity": {
+      "eq": 1
+     },
+     "mouthO.opacity": {
+      "eq": 1
+     }
+    },
+    "drawn": [
+     "halfEyeBallL",
+     "halfEyeBallR",
+     "mouthO"
+    ]
+   }
+  },
+  {
+   "at": 20.4,
+   "expect": {
+    "drawn": [
+     "milk"
+    ]
+   }
+  },
+  {
+   "at": 21.0,
+   "set": {
+    "pose": "dancing"
+   }
+  },
+  {
+   "at": 21.7,
+   "expect": {
+    "states": {
+     "pose": "idle"
+    }
+   }
+  },
+  {
+   "at": 21.8,
+   "set": {
+    "pose": "wave"
+   }
+  },
+  {
+   "at": 22.5,
+   "set": {
+    "pose": "idle"
+   }
+  },
+  {
+   "at": 23.2,
+   "expect": {
+    "states": {
+     "pose": "idle"
+    },
+    "values": {
+     "smile.opacity": {
+      "eq": 1
+     },
+     "eyeL.opacity": {
+      "eq": 1
+     }
+    }
+   }
+  },
+  {
+   "at": 25.5,
+   "expect": {
+    "states": {
+     "blink": "blink"
+    },
+    "values": {
+     "blinkL.scaleY": {
+      "lt": 0.4
+     },
+     "blinkR.scaleY": {
+      "lt": 0.4
+     }
+    }
+   }
+  },
+  {
+   "at": 25.8,
+   "expect": {
+    "states": {
+     "blink": "open"
+    },
+    "values": {
+     "blinkL.scaleY": {
+      "gt": 0.95
+     }
+    }
+   }
+  },
+  {
+   "at": 33.0,
+   "expect": {
+    "states": {
+     "pose": "idle",
+     "react": "none"
+    }
+   }
+  }
+ ]
+}

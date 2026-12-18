@@ -1,0 +1,298 @@
+{
+ "seed": 3,
+ "until": 24,
+ "note": "Every trigger plays its one-shot over the current pose, emits `reacted` once at the end, and hands back to the pose.",
+ "steps": [
+  {
+   "at": 0.3,
+   "fire": "boop"
+  },
+  {
+   "at": 0.6,
+   "expect": {
+    "states": {
+     "react": "boop",
+     "pose": "idle"
+    },
+    "values": {
+     "happyEyeL.opacity": {
+      "gt": 0.95
+     }
+    }
+   }
+  },
+  {
+   "at": 1.6,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "idle"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 1.7,
+   "fire": "yay"
+  },
+  {
+   "at": 2.15,
+   "expect": {
+    "states": {
+     "react": "yay"
+    },
+    "values": {
+     "pal.y": {
+      "lt": -15
+     }
+    },
+    "drawn": [
+     "burst#*"
+    ]
+   }
+  },
+  {
+   "at": 4.0,
+   "expect": {
+    "states": {
+     "react": "none"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 4.1,
+   "set": {
+    "pose": "wave"
+   }
+  },
+  {
+   "at": 4.8,
+   "fire": "pee"
+  },
+  {
+   "at": 5.3,
+   "expect": {
+    "states": {
+     "react": "pee",
+     "pose": "wave"
+    },
+    "drawn": [
+     "peeDrop"
+    ]
+   }
+  },
+  {
+   "at": 6.6,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "wave"
+    },
+    "events": [
+     "reacted"
+    ],
+    "values": {
+     "armR.x": {
+      "near": 175,
+      "tol": 0.5
+     }
+    }
+   }
+  },
+  {
+   "at": 6.7,
+   "fire": "poo"
+  },
+  {
+   "at": 7.4,
+   "expect": {
+    "states": {
+     "react": "poo"
+    },
+    "values": {
+     "cheekL.scaleX": {
+      "gt": 1.4
+     },
+     "eyeL.scaleX": {
+      "gt": 1.2
+     }
+    }
+   }
+  },
+  {
+   "at": 8.8,
+   "expect": {
+    "states": {
+     "react": "none"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 8.9,
+   "set": {
+    "pose": "feeding"
+   }
+  },
+  {
+   "at": 9.6,
+   "fire": "feed"
+  },
+  {
+   "at": 10.3,
+   "expect": {
+    "states": {
+     "react": "feed",
+     "pose": "feeding"
+    },
+    "drawn": [
+     "hearts#*",
+     "happyEyeL"
+    ]
+   }
+  },
+  {
+   "at": 12.0,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "feeding"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 12.1,
+   "fire": "sleep"
+  },
+  {
+   "at": 12.2,
+   "set": {
+    "pose": "sleepy"
+   }
+  },
+  {
+   "at": 13.0,
+   "expect": {
+    "states": {
+     "react": "sleep"
+    },
+    "values": {
+     "mouthO.ry": {
+      "gt": 10
+     }
+    }
+   }
+  },
+  {
+   "at": 15.4,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "sleepy",
+     "blink": "open"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 15.5,
+   "set": {
+    "pose": "idle"
+   }
+  },
+  {
+   "at": 15.5,
+   "fire": "wake"
+  },
+  {
+   "at": 16.1,
+   "expect": {
+    "states": {
+     "react": "wake",
+     "pose": "idle"
+    },
+    "values": {
+     "body.scaleY": {
+      "gt": 1.05
+     },
+     "armL.y": {
+      "lt": 90
+     }
+    }
+   }
+  },
+  {
+   "at": 18.0,
+   "expect": {
+    "states": {
+     "react": "none"
+    },
+    "events": [
+     "reacted"
+    ]
+   }
+  },
+  {
+   "at": 18.1,
+   "fire": "poo"
+  },
+  {
+   "at": 18.4,
+   "fire": "boop"
+  },
+  {
+   "at": 18.5,
+   "expect": {
+    "states": {
+     "react": "boop"
+    },
+    "events": []
+   }
+  },
+  {
+   "at": 19.6,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "idle"
+    },
+    "events": [
+     "reacted"
+    ],
+    "values": {
+     "smile.opacity": {
+      "eq": 1
+     },
+     "eyeL.opacity": {
+      "eq": 1
+     },
+     "eyeL.scaleY": {
+      "near": 1,
+      "tol": 0.01
+     }
+    }
+   }
+  },
+  {
+   "at": 24.0,
+   "expect": {
+    "states": {
+     "react": "none",
+     "pose": "idle"
+    }
+   }
+  }
+ ]
+}
