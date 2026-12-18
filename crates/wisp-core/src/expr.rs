@@ -390,6 +390,11 @@ pub trait Environment {
     fn seed(&self) -> u32 {
         0
     }
+    /// Whether the string input `name` currently holds exactly `text` (SPEC §20). Anything that is
+    /// not a string input never does.
+    fn text_equals(&mut self, _name: &str, _text: &str) -> bool {
+        false
+    }
 }
 
 pub fn truth(value: bool) -> f64 {
@@ -425,6 +430,19 @@ impl Expr {
         }
     }
 
+    /// The input name and literal of `name == "text"` / `name != "text"`, in either order.
+    pub fn string_comparison(&self) -> Option<(&str, &str)> {
+        match &self.kind {
+            Kind::Binary(Op::Eq | Op::Ne, a, b) => match (&a.kind, &b.kind) {
+                (Kind::Name(name), Kind::Text(text)) | (Kind::Text(text), Kind::Name(name)) => {
+                    Some((name, text))
+                }
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     pub fn text(&self) -> Option<&str> {
         if let Kind::Text(text) = &self.kind {
             Some(text)
@@ -448,6 +466,10 @@ impl Expr {
             }
             Kind::Binary(Op::And, a, b) => truth(a.eval(env) != 0.0 && b.eval(env) != 0.0),
             Kind::Binary(Op::Or, a, b) => truth(a.eval(env) != 0.0 || b.eval(env) != 0.0),
+            Kind::Binary(op, ..) if self.string_comparison().is_some() => {
+                let (name, text) = self.string_comparison().unwrap_or_default();
+                truth(env.text_equals(name, text) == (*op == Op::Eq))
+            }
             Kind::Binary(op, a, b) => {
                 let (a, b) = (a.eval(env), b.eval(env));
                 match op {
@@ -649,6 +671,25 @@ mod tests {
         assert_eq!(env.0, ["a"]);
         assert!(parse("3 +").is_err());
         assert!(parse("prop('unterminated)").is_err());
+    }
+    #[test]
+    fn string_inputs_compare_with_literals_in_either_order() {
+        struct Texts;
+        impl Environment for Texts {
+            fn name(&mut self, _name: &str) -> f64 {
+                0.0
+            }
+            fn text_equals(&mut self, name: &str, text: &str) -> bool {
+                name == "pose" && text == "wave"
+            }
+        }
+        let eval = |source: &str| parse(source).unwrap().eval(&mut Texts);
+        assert_eq!(eval("pose == \"wave\""), 1.0);
+        assert_eq!(eval("'wave' == pose"), 1.0);
+        assert_eq!(eval("pose != \"wave\""), 0.0);
+        assert_eq!(eval("pose == \"idle\""), 0.0);
+        assert_eq!(eval("pose != 'idle' && 1"), 1.0);
+        assert_eq!(eval("other == \"wave\""), 0.0);
     }
     #[test]
     fn random_sequences_match_the_reference_stream() {

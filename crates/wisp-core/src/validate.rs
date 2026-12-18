@@ -1998,7 +1998,7 @@ impl<'a> Validator<'a> {
                         "E182",
                         path,
                         format!("String input {name:?} used in a numeric expression."),
-                        "Use the exact input name on its own in a text template.",
+                        "Use the exact input name on its own in a text template, or compare it with a quoted literal: name == \"text\".",
                     );
                 } else if !expr::GLOBALS.contains(&name.as_str())
                     && !(state && expr::STATE_NAMES.contains(&name.as_str()))
@@ -2019,6 +2019,13 @@ impl<'a> Validator<'a> {
                 }
             }
             Kind::Unary(_, a) => self.expression_node(a, path, state, action, false),
+            // SPEC §20: a string input compared with a quoted literal, `pose == "wave"`.
+            Kind::Binary(..)
+                if node.string_comparison().is_some_and(|(name, _)| {
+                    self.inputs
+                        .and_then(|inputs| inputs.get(name))
+                        .is_some_and(|def| kind(def) == "string")
+                }) => {}
             Kind::Binary(_, a, b) => {
                 for child in [a, b] {
                     self.expression_node(child, path, state, action, false);

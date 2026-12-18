@@ -1140,7 +1140,9 @@ Text only the application knows arrives as a string input (SPEC §20):
 ```
 
 `${title}` inserts it; the template body must be exactly the input name, and a string input means
-nothing else in expressions (`${title + "!"}` or arithmetic is `E182`). Control characters are
+one other thing in expressions: a comparison with a quoted literal, `pose == "wave"` or `pose != "idle"`,
+which is how a host picks a state by name (`setString("pose", "wave")`; one state per value, `when:
+"pose == \"wave\""`). Anything else (`${title + "!"}`, arithmetic, `<`) is `E182`. Control characters are
 stripped and the value cut to `maxLength` code points. Set it with `--set title=Saved` on `render`,
 `sheet` and `inspect` (the text is taken as written; `42` stays a string), `{ "set": { "title":
 "Saved" } }` in a sim step or an action. Names and kinds are checked — an unknown input is `E143`, a

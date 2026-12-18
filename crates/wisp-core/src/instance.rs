@@ -992,6 +992,12 @@ impl Environment for Eval<'_> {
     fn seed(&self) -> u32 {
         self.view.seed
     }
+    fn text_equals(&mut self, name: &str, text: &str) -> bool {
+        self.program.inputs.get_index_of(name).is_some_and(|index| {
+            matches!(self.program.inputs[index], InputDef::String { .. })
+                && self.view.step_inputs[index].text() == text
+        })
+    }
 }
 
 impl Engine {

@@ -3,6 +3,15 @@
 Wisp’s package version covers the tools and players, with format semantics documented in
 `docs/SPEC.md`. The file format is `"wisp": "0.1"` throughout.
 
+## Unreleased
+
+### Make things
+
+- **Choose a state by name.** A string input can be compared with a quoted literal in any
+  expression, `pose == "wave"` or `pose != "idle"`, so a host picks a mood with
+  `setString("pose", "wave")` instead of keeping a numbered input in step with its names. Both
+  engines; any other use of a string input in an expression is still `E182`.
+
 ## 0.4.0 — 2026-12-04
 
 ### Make things

@@ -8,6 +8,7 @@
  * - Removing control characters while keeping `\n`
  * - `${name}` template substitution in text nodes, literal `$${name}` escape, missing glyphs -> glyph 0
  * - `E182` when a string input is used inside any numeric expression
+ * - `name == "text"` / `name != "text"`: the one comparison a string input takes part in
  * - `set` actions with literal string values (visible on next step, emitted `input` event)
  * - Changing a string input clears `settled` (§19)
  */
@@ -266,5 +267,65 @@ describe("§20 string inputs: validation (E182, E144, E103, E170) and lint (L216
     const diags = lint(parsed.doc!);
     expect(diags.some((d) => d.code === "L216")).toBe(false);
     expect(diags.some((d) => d.code === "L205" && d.path.includes("title"))).toBe(false);
+  });
+});
+
+describe("§20 string inputs: comparison with a quoted literal", () => {
+  const routed = (transitions: unknown[]) => ({
+    machine: {
+      inputs: { pose: { type: "string", default: "idle" } },
+      layers: [layer({ idle: {}, wave: {}, other: {} }, { transitions })],
+    },
+  });
+
+  it("§20: `pose == \"wave\"` routes a transition, in either order, and `!=` returns", () => {
+    const inst = mk(
+      routed([
+        { from: "idle", to: "wave", when: 'pose == "wave"', duration: 0 },
+        { from: "wave", to: "idle", when: "pose != 'wave'", duration: 0 },
+      ]),
+    );
+    step(inst, 2);
+    expect(inst.states()).toEqual({ l: "idle" });
+    inst.setInput("pose", "wave");
+    step(inst, 2);
+    expect(inst.states()).toEqual({ l: "wave" });
+    inst.setInput("pose", "Wave"); // exact, case-sensitive match
+    step(inst, 2);
+    expect(inst.states()).toEqual({ l: "idle" });
+
+    const flipped = mk(routed([{ from: "idle", to: "other", when: "'other' == pose", duration: 0 }]));
+    flipped.setInput("pose", "other");
+    step(flipped, 2);
+    expect(flipped.states()).toEqual({ l: "other" });
+  });
+
+  it("§20: compared strings work in bindings and weights as 1/0", () => {
+    const inst = mk({
+      nodes: [{ id: "r", type: "rect", width: 20, height: 20, fill: "#fff" }],
+      machine: { inputs: { pose: { type: "string", default: "idle" } }, layers: [layer({ a: {} })] },
+      bindings: [{ target: "r.x", expr: '(pose == "wave") * 10 + (pose != "idle") * 1', mode: "set" }],
+    });
+    step(inst);
+    expect(inst.value("r.x")).toBe(0);
+    inst.setInput("pose", "wave");
+    step(inst);
+    expect(inst.value("r.x")).toBe(11);
+  });
+
+  it("§20: any other use of a string input or literal is still an error", () => {
+    expectCode(routed([{ from: "idle", to: "wave", when: "pose == 1" }]), "E182");
+    expectCode(routed([{ from: "idle", to: "wave", when: 'pose < "wave"' }]), "E182");
+    expectCode(routed([{ from: "idle", to: "wave", when: '"wave" == "wave"' }]), "E150");
+    // A literal compared with a number input is not a string comparison.
+    expectCode(
+      {
+        machine: {
+          inputs: { n: { type: "number" } },
+          layers: [layer({ a: {}, b: {} }, { transitions: [{ from: "a", to: "b", when: 'n == "1"' }] })],
+        },
+      },
+      "E150",
+    );
   });
 });

@@ -405,7 +405,7 @@ export const ERRORS: CodeMeta[] = [
   { code: "E170", meaning: "engine limit exceeded (SPEC §17: size, nodes, depth, segments, keyframes, layers/states/transitions)" },
   { code: "E180", meaning: "(text preview) the text node references a missing embedded font" },
   { code: "E181", meaning: "(text preview) malformed, unsupported, or oversized embedded font" },
-  { code: "E182", meaning: "(text preview) a string input used in a numeric expression" },
+  { code: "E182", meaning: "(text preview) a string input used in a numeric expression other than `name == \"text\"`" },
   { code: "E190", meaning: "(components) unknown component in `of`" },
   { code: "E191", meaning: "(components) nested in a cycle or deeper than 4" },
   { code: "E192", meaning: "(components) unknown or wrongly typed input on an instance" },

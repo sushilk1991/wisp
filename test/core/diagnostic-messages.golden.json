@@ -147,7 +147,7 @@
   "expr.string_input_in_numeric": {
     "code": "E182",
     "message": "String input \"label\" cannot be used in a numeric expression (column 1).",
-    "hint": "String inputs are only usable directly as \"${label}\" in a text node's template."
+    "hint": "String inputs are only usable directly as \"${label}\" in a text node's template, or compared with a quoted literal: label == \"text\"."
   },
   "expr.transition_only_var": {
     "code": "E152",

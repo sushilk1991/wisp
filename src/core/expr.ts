@@ -384,7 +384,7 @@ export function validateExprAst(ast: ExprNode, ctx: ExprValidateContext): ExprEr
             code: "E182",
             column: node.pos + 1,
             message: `String input "${node.name}" cannot be used in a numeric expression (column ${node.pos + 1}).`,
-            hint: `String inputs are only usable directly as "\${${node.name}}" in a text node's template.`,
+            hint: `String inputs are only usable directly as "\${${node.name}}" in a text node's template, or compared with a quoted literal: ${node.name} == "text".`,
           });
           return;
         }
@@ -416,6 +416,8 @@ export function validateExprAst(ast: ExprNode, ctx: ExprValidateContext): ExprEr
         visit(node.arg, false);
         return;
       case "binary":
+        // SPEC §20: a string input may be compared with a quoted literal, `pose == "wave"`.
+        if (stringComparison(node, stringInputSet)) return;
         visit(node.left, false);
         visit(node.right, false);
         return;
@@ -485,6 +487,27 @@ export function validateExprAst(ast: ExprNode, ctx: ExprValidateContext): ExprEr
 
   visit(ast, false);
   return errors;
+}
+
+/**
+ * The string input and literal of `name == "text"` / `name != "text"` (either order), when one side
+ * names a string input; otherwise null. With no input set, any bare name qualifies (evaluation then
+ * asks the environment, which answers only for string inputs).
+ */
+export function stringComparison(
+  node: ExprNode,
+  stringInputs?: ReadonlySet<string>,
+): { name: string; text: string } | null {
+  if (node.kind !== "binary" || (node.op !== "==" && node.op !== "!=")) return null;
+  const { left, right } = node;
+  const pair =
+    left.kind === "ident" && right.kind === "str"
+      ? { name: left.name, text: right.value }
+      : left.kind === "str" && right.kind === "ident"
+        ? { name: right.name, text: left.value }
+        : null;
+  if (pair === null) return null;
+  return stringInputs === undefined || stringInputs.has(pair.name) ? pair : null;
 }
 
 /** Walk an AST and invoke visitor on every node (handy for validation & lint). */
@@ -643,6 +666,12 @@ export function evalExpr(node: ExprNode, env: ExprEvalEnv): number {
       }
       if (node.op === "||") {
         return evalExpr(node.left, env) !== 0 || evalExpr(node.right, env) !== 0 ? 1 : 0;
+      }
+      const cmp = stringComparison(node);
+      if (cmp !== null) {
+        // Only a string input has a text value; anything else never equals a literal.
+        const equal = env.getStringInput?.(cmp.name) === cmp.text;
+        return equal === (node.op === "==") ? 1 : 0;
       }
       const l = evalExpr(node.left, env);
       const r = evalExpr(node.right, env);
