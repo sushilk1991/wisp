@@ -1,40 +1,80 @@
-use super::{transform, DisplayList, DrawOp, Mask, Pixmap, PixmapMut, ResolvedPaint, Rgba, View};
+use super::{transform, DisplayList, DrawOp, Mask, Pixmap, PixmapMut, ResolvedPaint, View};
+use crate::cache::{
+    draw_op_bits_eq, SurfaceKey, DEFAULT_MAX_SURFACE_BYTES, MIN_SURFACE_PIXELS,
+};
 use std::sync::Arc;
 use wisp_core::geometry;
 
-const MAX_PREFIX_OPS: usize = 32;
-const MIN_PIXELS: usize = 256 * 256;
-const MAX_BYTES: usize = 8 * 1024 * 1024;
+const MAX_PREFIX_OPS: usize = 256;
 
-#[derive(Default)]
 pub(crate) struct PrefixCache {
-    key: Option<Key>,
+    enabled: bool,
+    max_bytes: usize,
+    key: Option<SurfaceKey>,
+    /// Previous frame's prefix window (up to `MAX_PREFIX_OPS`) so stabilized ops
+    /// beyond the current checkpoint are detected and promoted incrementally.
     previous: Vec<DrawOp>,
     snapshot: Option<Pixmap>,
+    /// Op index captured in `snapshot`.
+    checkpoint: usize,
     /// Clip coverage and saved clip stack at the checkpoint. Together with the
     /// pixels this is the complete painter state a suffix replays from.
     clip: Option<Arc<Mask>>,
     stack: Vec<Option<Arc<Mask>>>,
     ready: bool,
-    checked: usize,
 }
 
-#[derive(PartialEq)]
-struct Key {
-    width: u32,
-    height: u32,
-    artboard: [f64; 2],
-    background: Option<Rgba>,
-    view: View,
+impl Default for PrefixCache {
+    fn default() -> Self {
+        Self::new(true, DEFAULT_MAX_SURFACE_BYTES)
+    }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Prefix {
     Draw,
     Restore(usize),
     Capture(usize),
+    /// Restore `restore`, draw `restore..capture`, capture extended snapshot at `capture`.
+    Advance {
+        restore: usize,
+        capture: usize,
+    },
 }
 
 impl PrefixCache {
+    pub(crate) fn new(enabled: bool, max_bytes: usize) -> Self {
+        Self {
+            enabled,
+            max_bytes,
+            key: None,
+            previous: Vec::new(),
+            snapshot: None,
+            checkpoint: 0,
+            clip: None,
+            stack: Vec::new(),
+            ready: false,
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.key = None;
+        self.previous.clear();
+        self.snapshot = None;
+        self.checkpoint = 0;
+        self.clip = None;
+        self.stack.clear();
+        self.ready = false;
+    }
+
+    pub(crate) fn snapshot_ref(&self) -> Option<&Pixmap> {
+        self.ready.then_some(self.snapshot.as_ref()).flatten()
+    }
+
+    pub(crate) fn has_restored_clip(&self) -> bool {
+        self.ready && self.clip.is_some()
+    }
+
     pub(crate) fn prepare(
         &mut self,
         pixels: &PixmapMut<'_>,
@@ -42,54 +82,51 @@ impl PrefixCache {
         view: View,
     ) -> Prefix {
         let bytes = pixels.as_ref().data().len();
-        if bytes / 4 < MIN_PIXELS || bytes > MAX_BYTES {
-            *self = Self::default();
+        if !self.enabled || bytes / 4 < MIN_SURFACE_PIXELS || bytes > self.max_bytes {
+            self.clear();
             return Prefix::Draw;
         }
-        let key = Key {
-            width: pixels.width(),
-            height: pixels.height(),
-            artboard: [list.width, list.height],
-            background: list.background,
-            view,
-        };
-        if self.key.as_ref() != Some(&key) {
+        let key = SurfaceKey::new(pixels.width(), pixels.height(), list, view);
+        if self.key != Some(key) {
             self.ready = false;
-            self.checked = 0;
+            self.checkpoint = 0;
             self.previous.clear();
             self.key = Some(key);
         }
-        // Any op is replayable from a pixel snapshot plus the clip mask and
-        // saved clip stack at the checkpoint.
         let window = &list.ops[..list.ops.len().min(MAX_PREFIX_OPS)];
         let common = self
             .previous
             .iter()
             .zip(window)
-            .take_while(|(previous, current)| previous == current)
+            .take_while(|(previous, current)| draw_op_bits_eq(previous, current))
             .count();
-        if self.ready && common == self.previous.len() {
-            return Prefix::Restore(common);
-        }
-        let checked = if self.ready {
-            0
+
+        let action = if self.ready && self.checkpoint <= common {
+            if common > self.checkpoint
+                && worth_caching(&window[self.checkpoint..common], pixels, view)
+            {
+                Prefix::Advance {
+                    restore: self.checkpoint,
+                    capture: common,
+                }
+            } else {
+                Prefix::Restore(self.checkpoint)
+            }
         } else {
-            self.checked.min(common)
+            self.ready = false;
+            self.checkpoint = 0;
+            if common > 0 && worth_caching(&window[..common], pixels, view) {
+                Prefix::Capture(common)
+            } else {
+                Prefix::Draw
+            }
         };
-        self.ready = false;
-        // A full-buffer copy has a cost. Cache only when repainting a large
-        // gradient or blurred shadow in the stable prefix would cost more.
-        if window[checked..common]
-            .iter()
-            .any(|op| expensive(op, pixels, view))
-        {
-            self.previous.truncate(common);
-            return Prefix::Capture(common);
-        }
-        self.checked = common;
-        self.previous.truncate(common);
-        self.previous.extend(window[common..].iter().cloned());
-        Prefix::Draw
+
+        // Always remember the latest prefix window so newly stabilized ops
+        // (e.g. a sky gradient finishing a transition) can advance the checkpoint.
+        self.previous.clear();
+        self.previous.extend_from_slice(window);
+        action
     }
 
     pub(crate) fn restore(&self, pixels: &mut PixmapMut<'_>) {
@@ -106,10 +143,12 @@ impl PrefixCache {
 
     pub(crate) fn capture(
         &mut self,
+        checkpoint: usize,
         pixels: &PixmapMut<'_>,
         clip: Option<&Arc<Mask>>,
         stack: &[Option<Arc<Mask>>],
     ) {
+        self.checkpoint = checkpoint;
         self.clip = clip.cloned();
         self.stack.clear();
         self.stack.extend_from_slice(stack);
@@ -125,8 +164,25 @@ impl PrefixCache {
     }
 }
 
-fn expensive(op: &DrawOp, pixels: &PixmapMut<'_>, view: View) -> bool {
-    large_gradient(op, pixels, view) || large_shadow(op, pixels, view)
+/// Cost gate: a full-surface snapshot copy has a small fixed cost (~0.06 ms).
+/// Cache when the stable range contains a large gradient, a large blurred shadow,
+/// or cumulative painted coverage exceeding 35% of the surface.
+pub(crate) fn worth_caching(ops: &[DrawOp], pixels: &PixmapMut<'_>, view: View) -> bool {
+    let surface_area = pixels.width() as f32 * pixels.height() as f32;
+    if surface_area <= 0.0 {
+        return false;
+    }
+    let mut painted_area = 0.0_f32;
+    for op in ops {
+        if large_gradient(op, pixels, view) || large_shadow(op, pixels, view) {
+            return true;
+        }
+        painted_area += op_covered_area(op, pixels, view);
+        if painted_area >= 0.35 * surface_area {
+            return true;
+        }
+    }
+    false
 }
 
 fn large_gradient(op: &DrawOp, pixels: &PixmapMut<'_>, view: View) -> bool {
@@ -144,6 +200,7 @@ fn large_gradient(op: &DrawOp, pixels: &PixmapMut<'_>, view: View) -> bool {
         return false;
     }
     covered_area(segs, *world, view, pixels)
+        >= 0.25 * pixels.width() as f32 * pixels.height() as f32
 }
 
 /// A blurred shadow of a large solid shape allocates and blurs a cropped layer,
@@ -164,35 +221,60 @@ fn large_shadow(op: &DrawOp, pixels: &PixmapMut<'_>, view: View) -> bool {
     if *opacity <= 0.0 || shadow.color[3] <= 0.0 {
         return false;
     }
-    // The silhouette uses the fill when present, otherwise the stroke.
     let painted = match (fill, stroke) {
         (Some(fill), _) => !super::transparent(fill),
         (None, Some(stroke)) => stroke.width > 0.0 && stroke.color[3] > 0.0,
         (None, None) => false,
     };
-    // Below one device pixel the blur is skipped and only a copy is left.
     let radius = ((shadow.blur * 0.5).min(64.0) * geometry::matrix_max_scale(view.matrix)).round();
-    painted && radius >= 1.0 && covered_area(segs, *world, view, pixels)
+    painted
+        && radius >= 1.0
+        && covered_area(segs, *world, view, pixels)
+            >= 0.25 * pixels.width() as f32 * pixels.height() as f32
 }
 
-/// Whether a path covers at least a quarter of the surface, bounding the
-/// control-point hull. Only a cost heuristic: exact coverage is not needed.
+fn op_covered_area(op: &DrawOp, pixels: &PixmapMut<'_>, view: View) -> f32 {
+    let DrawOp::Path {
+        fill,
+        stroke,
+        segs,
+        transform: world,
+        opacity,
+        ..
+    } = op
+    else {
+        return 0.0;
+    };
+    if *opacity <= 0.0 {
+        return 0.0;
+    }
+    let painted = fill.as_ref().is_some_and(|f| !super::transparent(f))
+        || stroke
+            .as_ref()
+            .is_some_and(|s| s.width > 0.0 && s.color[3] > 0.0);
+    if !painted {
+        return 0.0;
+    }
+    covered_area(segs, *world, view, pixels)
+}
+
+/// Approximate covered area of a path in device pixels, bounding the control-point hull
+/// with zero heap allocations.
 fn covered_area(
     segs: &[super::Segment],
     world: super::Mat,
     view: View,
     pixels: &PixmapMut<'_>,
-) -> bool {
-    let Some(path) = super::path(segs) else {
-        return false;
+) -> f32 {
+    let Some([left, top, right, bottom]) = crate::cache::segments_bounds(segs) else {
+        return 0.0;
     };
     let matrix = transform(geometry::multiply(view.matrix, world));
-    let bounds = path.bounds();
     let mut corners = [
-        tiny_skia::Point::from_xy(bounds.left(), bounds.top()),
-        tiny_skia::Point::from_xy(bounds.right(), bounds.top()),
-        tiny_skia::Point::from_xy(bounds.left(), bounds.bottom()),
-        tiny_skia::Point::from_xy(bounds.right(), bounds.bottom()),
+        tiny_skia::Point::from_xy(left, top),
+        tiny_skia::Point::from_xy(right, top),
+        tiny_skia::Point::from_xy(left, bottom),
+        tiny_skia::Point::from_xy(right, bottom),
     ];
     matrix.map_points(&mut corners);
     let extent = |coord: fn(&tiny_skia::Point) -> f32, limit: u32| {
@@ -200,6 +282,5 @@ fn covered_area(
         let high = corners.iter().map(coord).fold(f32::NEG_INFINITY, f32::max);
         (high.min(limit as f32) - low.max(0.0)).max(0.0)
     };
-    let area = extent(|p| p.x, pixels.width()) * extent(|p| p.y, pixels.height());
-    area >= 0.25 * pixels.width() as f32 * pixels.height() as f32
+    extent(|p| p.x, pixels.width()) * extent(|p| p.y, pixels.height())
 }
