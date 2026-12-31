@@ -2,7 +2,10 @@
 //! tests for `RasterCache`: incremental static-prefix advancement, dirty-region
 //! culling, bounded LRU shadow caching, and bounded LRU gradient caching.
 use std::path::PathBuf;
-use wisp_core::display::{DisplayList, DrawOp, ResolvedPaint};
+use std::sync::Arc;
+use wisp_core::display::{DisplayList, DrawOp, ResolvedPaint, ResolvedStroke};
+use wisp_core::geometry::Segment;
+use wisp_core::model::{Cap, FillRule, Join, Mat, Rgba, Stop};
 use wisp_core::Instance;
 use wisp_raster::{draw, new_pixmap, Fit, Pixmap, RasterCacheConfig, Rasterizer, View};
 
@@ -385,4 +388,225 @@ fn gradient_lru_cache_is_exact_and_strictly_bounded() {
         stats.gradient_evictions >= 3,
         "expected bounded LRU gradient evictions: {stats:?}"
     );
+}
+
+const IDENTITY: Mat = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+const RED: Rgba = [1.0, 0.0, 0.0, 1.0];
+const GREEN: Rgba = [0.0, 1.0, 0.0, 1.0];
+const BLUE: Rgba = [0.0, 0.0, 1.0, 1.0];
+const GREY: Rgba = [0.4, 0.4, 0.4, 1.0];
+
+fn rect_segs([x0, y0, x1, y1]: [f64; 4]) -> Arc<[Segment]> {
+    [
+        Segment::Move([x0, y0]),
+        Segment::Line([x1, y0]),
+        Segment::Line([x1, y1]),
+        Segment::Line([x0, y1]),
+        Segment::Close,
+    ]
+    .into()
+}
+
+fn path_op(
+    segs: Arc<[Segment]>,
+    transform: Mat,
+    fill: Option<ResolvedPaint>,
+    stroke: Option<ResolvedStroke>,
+) -> DrawOp {
+    DrawOp::Path {
+        id: "p".into(),
+        segs,
+        stroke_segs: None,
+        transform,
+        opacity: 1.0,
+        fill,
+        stroke,
+        fill_rule: FillRule::Nonzero,
+        shadow: None,
+        blend: None,
+    }
+}
+
+fn rect_op(rect: [f64; 4], color: Rgba) -> DrawOp {
+    path_op(
+        rect_segs(rect),
+        IDENTITY,
+        Some(ResolvedPaint::Solid { color }),
+        None,
+    )
+}
+
+fn clip_op(rect: [f64; 4]) -> DrawOp {
+    DrawOp::Clip {
+        segs: rect_segs(rect),
+        transform: IDENTITY,
+        fill_rule: FillRule::Nonzero,
+    }
+}
+
+fn list_320(ops: Vec<DrawOp>) -> DisplayList {
+    DisplayList {
+        width: 320.0,
+        height: 320.0,
+        background: None,
+        ops,
+    }
+}
+
+/// Changing a clip while the previous one is still the memoized straddle source
+/// must rebuild the mask, whether the old mask was freed at `Restore` (its address
+/// is up for reuse) or intersected in place.
+#[test]
+fn nested_clips_straddling_dirty_tiles_do_not_inherit_stale_masks() {
+    let (left, right) = ([24.0, 24.0, 116.0, 180.0], [124.0, 24.0, 290.0, 180.0]);
+    let straddler = [30.0, 30.0, 280.0, 170.0];
+    let siblings = vec![
+        DrawOp::Save,
+        clip_op(left),
+        rect_op(straddler, RED),
+        DrawOp::Restore,
+        DrawOp::Save,
+        clip_op(right),
+        rect_op(straddler, BLUE),
+        DrawOp::Restore,
+    ];
+    let narrowing = vec![
+        clip_op([24.0, 24.0, 290.0, 180.0]),
+        rect_op(straddler, RED),
+        clip_op(right),
+        rect_op(straddler, BLUE),
+    ];
+    for (name, nested) in [("siblings", siblings), ("narrowing", narrowing)] {
+        let mut ops = vec![
+            rect_op([0.0, 0.0, 320.0, 320.0], GREY),
+            rect_op([100.0, 100.0, 140.0, 140.0], GREEN),
+            DrawOp::Save,
+            clip_op([20.0, 20.0, 300.0, 300.0]),
+        ];
+        ops.extend(nested);
+        ops.push(DrawOp::Restore);
+        // Static content away from the dirty tiles makes incremental replay profitable.
+        ops.push(rect_op([10.0, 200.0, 310.0, 310.0], GREEN));
+        let mut list = list_320(ops);
+
+        let mut renderer = Rasterizer::default();
+        let mut cached = new_pixmap(320, 320).unwrap();
+        let mut reference = new_pixmap(320, 320).unwrap();
+        for frame in 0..8 {
+            list.ops[1] = rect_op([100.0, 100.0, 140.0 - f64::from(frame), 140.0], GREEN);
+            assert_frame_byte_identical(
+                &mut renderer,
+                &mut cached,
+                &mut reference,
+                &list,
+                View::scaled(1.0),
+                &format!("{name} frame {frame}"),
+            );
+        }
+        let stats = renderer.cache_stats();
+        assert!(stats.dirty_frames > 0, "{name}: {stats:?}");
+    }
+}
+
+/// An opaque-stop radial whose focal point is on or outside its circle (or whose
+/// circle is empty) leaves pixels unpainted, so its layer must not bake in the backdrop.
+#[test]
+fn off_center_radial_gradient_does_not_cache_its_backdrop() {
+    // (r, fx, whether the gradient covers every pixel and so stays cacheable)
+    let cases = [
+        (40.0, 170.0, true),
+        (40.0, 199.995, false),
+        (40.0, 200.0, false),
+        (40.0, 230.0, false),
+        (0.0, 160.0, false),
+        (0.0, 170.0, false),
+    ];
+    for (r, fx, cacheable) in cases {
+        let gradient = path_op(
+            rect_segs([100.0, 100.0, 220.0, 220.0]),
+            IDENTITY,
+            Some(ResolvedPaint::Radial {
+                cx: 160.0,
+                cy: 160.0,
+                r,
+                fx,
+                fy: 160.0,
+                stops: [(0.0, RED), (1.0, BLUE)]
+                    .map(|(offset, color)| Stop { offset, color })
+                    .into(),
+            }),
+            None,
+        );
+        let mut renderer = Rasterizer::with_config(RasterCacheConfig {
+            enable_prefix_cache: false,
+            enable_dirty_region: false,
+            ..RasterCacheConfig::default()
+        });
+        let mut cached = new_pixmap(320, 320).unwrap();
+        let mut reference = new_pixmap(320, 320).unwrap();
+        for frame in 0..8 {
+            let backdrop = if frame < 4 { GREEN } else { GREY };
+            let list = list_320(vec![
+                rect_op([0.0, 0.0, 320.0, 320.0], backdrop),
+                gradient.clone(),
+            ]);
+            assert_frame_byte_identical(
+                &mut renderer,
+                &mut cached,
+                &mut reference,
+                &list,
+                View::scaled(1.0),
+                &format!("r={r} fx={fx} frame {frame}"),
+            );
+        }
+        let stats = renderer.cache_stats();
+        assert_eq!(stats.gradient_hits > 0, cacheable, "r={r} fx={fx}: {stats:?}");
+    }
+}
+
+/// `scale(3, 1) * rotate(45deg)` stretches by 3 while both matrix columns only have
+/// length sqrt(5), and points the square cap's corner along the stretched axis.
+#[test]
+fn square_cap_stroke_under_rotated_nonuniform_scale_stays_inside_dirty_bounds() {
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let line: Arc<[Segment]> = [Segment::Move([-5.0, 0.0]), Segment::Line([5.0, 0.0])].into();
+    // Sweep one tile so the stroke's edges cross every tile-boundary alignment.
+    for offset in 0..32 {
+        let mut renderer = Rasterizer::default();
+        let mut cached = new_pixmap(320, 320).unwrap();
+        let mut reference = new_pixmap(320, 320).unwrap();
+        for frame in 0..6 {
+            let stroke = ResolvedStroke {
+                color: if frame % 2 == 0 { RED } else { BLUE },
+                width: 20.0,
+                cap: Cap::Square,
+                join: Join::Bevel,
+                dash: None,
+                dash_offset: None,
+            };
+            let matrix = [
+                3.0 * half,
+                half,
+                -3.0 * half,
+                half,
+                100.0 + f64::from(offset),
+                80.0,
+            ];
+            let list = list_320(vec![
+                rect_op([0.0, 0.0, 320.0, 320.0], GREY),
+                path_op(line.clone(), matrix, None, Some(stroke)),
+                rect_op([10.0, 200.0, 310.0, 310.0], GREEN),
+            ]);
+            assert_frame_byte_identical(
+                &mut renderer,
+                &mut cached,
+                &mut reference,
+                &list,
+                View::scaled(1.0),
+                &format!("offset {offset} frame {frame}"),
+            );
+        }
+        let stats = renderer.cache_stats();
+        assert!(stats.dirty_frames > 0, "offset {offset}: {stats:?}");
+    }
 }

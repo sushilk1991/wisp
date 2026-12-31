@@ -734,6 +734,7 @@ impl Rasterizer {
         if let Some(started) = blit_started {
             profile.add_nanos(PrefixCopy, started.elapsed().as_nanos());
         }
+        self.cache.dirty.reset_masks_for_frame();
         self.cache.dirty.prev_frame = Some(target);
         self.cache.dirty.record_ops_only(&list.ops);
         self.stack.clear();
@@ -1158,15 +1159,15 @@ fn draw_gradient_cached(
     }
     cache.misses += 1;
     // Two-hit admission: skip offscreen allocation & region scan for animated gradients.
-    if !cache.record_seen(key.content_hash) || !exact_blend(pixels, clip) {
+    let bytes = w as usize * h as usize * 4;
+    if !cache.admit(key.content_hash, bytes) || !exact_blend(pixels, clip) {
         pixels.fill_path(fill_path, built_fill, rule, matrix, clip);
         return;
     }
     // Render directly into `pixels` (100% identical to uncached) and capture the
     // resulting exact `[x0..x1, y0..y1]` region into the bounded LRU cache.
     pixels.fill_path(fill_path, built_fill, rule, matrix, clip);
-    let bytes = w as usize * h as usize * 4;
-    let mut data = cache.take_buffer(bytes);
+    let mut data = vec![0; bytes];
     let stride = pixels.width() as usize * 4;
     let src = pixels.as_ref().data();
     let row_bytes = w as usize * 4;
@@ -1197,6 +1198,19 @@ fn is_opaque_axis_aligned_integer_rect(
     };
     if stops.is_empty() || stops.iter().any(|s| s.color[3] < 1.0) {
         return false;
+    }
+    if let ResolvedPaint::Radial {
+        cx, cy, r, fx, fy, ..
+    } = fill
+    {
+        // tiny-skia leaves pixels transparent unless the focal point is strictly inside
+        // the circle. Both margins exceed its 1/4096 "nearly equal" tolerance, within
+        // which it treats the focal point as on the circle or the circle as empty.
+        let focal_distance = (*fx as f32 - *cx as f32).hypot(*fy as f32 - *cy as f32);
+        let r = *r as f32;
+        if !(r > 1e-3 && focal_distance * 1.001 < r) {
+            return false;
+        }
     }
     // Match canonical 4-corner axis-aligned rectangle paths: M, L, L, L, Close (or extra L back to start).
     let [p0, p1, p2, p3] = match segs {
@@ -1498,10 +1512,10 @@ fn draw_shadow_cached(
         cache.misses += 1;
         // Two-hit admission: moving per-frame shadows render into reusable scratch
         // memory instead of thrashing the LRU cache.
-        if cache.admit(key.content_hash) {
-            let mut data = cache.take_buffer(bytes);
+        if cache.admit(key.content_hash, bytes) {
+            let mut data = vec![0; bytes];
             if render_shadow_layer(
-                &mut data[..bytes],
+                &mut data,
                 [w, h],
                 path,
                 local,
@@ -1514,34 +1528,16 @@ fn draw_shadow_cached(
                 &mut scratch.blur_rows,
                 &mut scratch.blur_totals,
             ) {
-                match cache.insert(key, segs, sil_paint, data) {
-                    Ok(cached) => {
-                        pixels.draw_pixmap(
-                            x0 as i32,
-                            y0 as i32,
-                            cached,
-                            &compose,
-                            Transform::identity(),
-                            clip,
-                        );
-                    }
-                    Err(data) => {
-                        if let Some(layer) = tiny_skia::PixmapRef::from_bytes(&data[..bytes], w, h)
-                        {
-                            pixels.draw_pixmap(
-                                x0 as i32,
-                                y0 as i32,
-                                layer,
-                                &compose,
-                                Transform::identity(),
-                                clip,
-                            );
-                        }
-                        cache.recycle_buffer(data);
-                    }
+                if let Some(cached) = cache.insert(key, segs, sil_paint, data) {
+                    pixels.draw_pixmap(
+                        x0 as i32,
+                        y0 as i32,
+                        cached,
+                        &compose,
+                        Transform::identity(),
+                        clip,
+                    );
                 }
-            } else {
-                cache.recycle_buffer(data);
             }
             return;
         }

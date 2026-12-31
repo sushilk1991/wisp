@@ -24,7 +24,6 @@ pub const DEFAULT_MAX_SURFACE_BYTES: usize = 8 * 1024 * 1024;
 /// Minimum surface area in pixels before full-surface snapshots are considered.
 pub(crate) const MIN_SURFACE_PIXELS: usize = 64 * 64;
 
-const SPARE_BUFFERS: usize = 8;
 /// Tile size (in device pixels) for the dirty-region bitset grid.
 pub(crate) const TILE_SIZE: u32 = 32;
 
@@ -682,7 +681,6 @@ struct ShadowEntry {
     segs: Arc<[Segment]>,
     paint: ShadowPaintOwned,
     data: Vec<u8>,
-    bytes: usize,
     last_used: u64,
 }
 
@@ -712,7 +710,6 @@ pub(crate) struct ShadowLruCache {
     max_bytes: usize,
     max_entries: usize,
     entries: Vec<ShadowEntry>,
-    spare: Vec<Vec<u8>>,
     recent_hashes: [u64; 64],
     recent_cursor: usize,
     bytes: usize,
@@ -735,7 +732,6 @@ impl ShadowLruCache {
             max_bytes,
             max_entries,
             entries: Vec::new(),
-            spare: Vec::new(),
             recent_hashes: [0; 64],
             recent_cursor: 0,
             bytes: 0,
@@ -748,7 +744,6 @@ impl ShadowLruCache {
 
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
-        self.spare.clear();
         self.recent_hashes.fill(0);
         self.recent_cursor = 0;
         self.bytes = 0;
@@ -757,8 +752,9 @@ impl ShadowLruCache {
     /// Returns true if `hash` was seen recently (admit to LRU cache),
     /// otherwise records it and returns false so one-off animated shadows
     /// render directly in reusable scratch memory.
-    pub(crate) fn admit(&mut self, hash: u64) -> bool {
-        if !self.enabled || self.max_entries == 0 {
+    /// Layers that can never fit the byte budget are always refused.
+    pub(crate) fn admit(&mut self, hash: u64, bytes: usize) -> bool {
+        if !self.enabled || self.max_entries == 0 || bytes > self.max_bytes {
             return false;
         }
         // Avoid colliding with the zero sentinel in empty ring slots.
@@ -796,41 +792,7 @@ impl ShadowLruCache {
         self.hits += 1;
         let entry = &mut self.entries[idx];
         entry.last_used = self.clock;
-        PixmapRef::from_bytes(
-            &entry.data[..entry.bytes],
-            entry.key.size[0],
-            entry.key.size[1],
-        )
-    }
-
-    pub(crate) fn take_buffer(&mut self, bytes: usize) -> Vec<u8> {
-        let pick = self
-            .spare
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.capacity() >= bytes)
-            .min_by_key(|(_, b)| b.capacity())
-            .or_else(|| self.spare.iter().enumerate().max_by_key(|(_, b)| b.capacity()))
-            .map(|(i, _)| i);
-        let mut buf = match pick {
-            Some(i) => self.spare.swap_remove(i),
-            None => Vec::new(),
-        };
-        buf.clear();
-        buf.resize(bytes, 0);
-        buf
-    }
-
-    pub(crate) fn recycle_buffer(&mut self, mut buf: Vec<u8>) {
-        if self.spare.len() < SPARE_BUFFERS {
-            buf.clear();
-            self.spare.push(buf);
-        } else if let Some(smallest) = self.spare.iter_mut().min_by_key(|b| b.capacity()) {
-            if smallest.capacity() < buf.capacity() {
-                buf.clear();
-                *smallest = buf;
-            }
-        }
+        PixmapRef::from_bytes(&entry.data, entry.key.size[0], entry.key.size[1])
     }
 
     pub(crate) fn insert(
@@ -839,10 +801,10 @@ impl ShadowLruCache {
         segs: &Arc<[Segment]>,
         paint: ShadowPaintRef<'_>,
         data: Vec<u8>,
-    ) -> Result<PixmapRef<'_>, Vec<u8>> {
-        let bytes = key.size[0] as usize * key.size[1] as usize * 4;
+    ) -> Option<PixmapRef<'_>> {
+        let bytes = data.capacity();
         if !self.enabled || self.max_entries == 0 || bytes > self.max_bytes {
-            return Err(data);
+            return None;
         }
         while !self.entries.is_empty()
             && (self.entries.len() >= self.max_entries || self.bytes + bytes > self.max_bytes)
@@ -854,9 +816,8 @@ impl ShadowLruCache {
                 .min_by_key(|(_, e)| e.last_used)
             {
                 let evicted = self.entries.swap_remove(lru_idx);
-                self.bytes = self.bytes.saturating_sub(evicted.bytes);
+                self.bytes = self.bytes.saturating_sub(evicted.data.capacity());
                 self.evictions += 1;
-                self.recycle_buffer(evicted.data);
             } else {
                 break;
             }
@@ -872,16 +833,10 @@ impl ShadowLruCache {
             segs: segs.clone(),
             paint: owned_paint,
             data,
-            bytes,
             last_used: self.clock,
         });
         let entry = self.entries.last().unwrap();
-        Ok(PixmapRef::from_bytes(
-            &entry.data[..entry.bytes],
-            entry.key.size[0],
-            entry.key.size[1],
-        )
-        .expect("shadow entry dimensions match allocated buffer"))
+        PixmapRef::from_bytes(&entry.data, entry.key.size[0], entry.key.size[1])
     }
 }
 
@@ -939,7 +894,6 @@ struct GradientLayerEntry {
     segs: Arc<[Segment]>,
     fill: ResolvedPaint,
     data: Vec<u8>,
-    bytes: usize,
     last_used: u64,
 }
 
@@ -958,7 +912,6 @@ pub(crate) struct GradientLruCache {
     max_bytes: usize,
     max_entries: usize,
     entries: Vec<GradientLayerEntry>,
-    spare: Vec<Vec<u8>>,
     /// Tracks content hashes seen on the previous frame so one-off animated
     /// gradients that change every single frame aren't needlessly allocated and
     /// cached on their first appearance (2-hit admission).
@@ -988,7 +941,6 @@ impl GradientLruCache {
             max_bytes,
             max_entries,
             entries: Vec::new(),
-            spare: Vec::new(),
             prev_seen: Vec::new(),
             curr_seen: Vec::new(),
             bytes: 0,
@@ -1001,7 +953,6 @@ impl GradientLruCache {
 
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
-        self.spare.clear();
         self.prev_seen.clear();
         self.curr_seen.clear();
         self.bytes = 0;
@@ -1020,7 +971,12 @@ impl GradientLruCache {
         self.bytes
     }
 
-    pub(crate) fn record_seen(&mut self, hash: u64) -> bool {
+    /// Returns true if `hash` was drawn last frame and a layer of `bytes` can fit
+    /// the budget; otherwise the gradient should be drawn directly.
+    pub(crate) fn admit(&mut self, hash: u64, bytes: usize) -> bool {
+        if !self.enabled || self.max_entries == 0 || bytes > self.max_bytes {
+            return false;
+        }
         if self.curr_seen.len() < 256 {
             self.curr_seen.push(hash);
         }
@@ -1044,41 +1000,7 @@ impl GradientLruCache {
         self.hits += 1;
         let entry = &mut self.entries[idx];
         entry.last_used = self.clock;
-        PixmapRef::from_bytes(
-            &entry.data[..entry.bytes],
-            entry.key.rect[2],
-            entry.key.rect[3],
-        )
-    }
-
-    pub(crate) fn take_buffer(&mut self, bytes: usize) -> Vec<u8> {
-        let pick = self
-            .spare
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.capacity() >= bytes)
-            .min_by_key(|(_, b)| b.capacity())
-            .or_else(|| self.spare.iter().enumerate().max_by_key(|(_, b)| b.capacity()))
-            .map(|(i, _)| i);
-        let mut buf = match pick {
-            Some(i) => self.spare.swap_remove(i),
-            None => Vec::new(),
-        };
-        buf.clear();
-        buf.resize(bytes, 0);
-        buf
-    }
-
-    fn recycle_buffer(&mut self, mut buf: Vec<u8>) {
-        if self.spare.len() < SPARE_BUFFERS {
-            buf.clear();
-            self.spare.push(buf);
-        } else if let Some(smallest) = self.spare.iter_mut().min_by_key(|b| b.capacity()) {
-            if smallest.capacity() < buf.capacity() {
-                buf.clear();
-                *smallest = buf;
-            }
-        }
+        PixmapRef::from_bytes(&entry.data, entry.key.rect[2], entry.key.rect[3])
     }
 
     pub(crate) fn insert(
@@ -1088,9 +1010,8 @@ impl GradientLruCache {
         fill: &ResolvedPaint,
         data: Vec<u8>,
     ) -> Option<PixmapRef<'_>> {
-        let bytes = key.rect[2] as usize * key.rect[3] as usize * 4;
+        let bytes = data.capacity();
         if !self.enabled || self.max_entries == 0 || bytes > self.max_bytes {
-            self.recycle_buffer(data);
             return None;
         }
         while !self.entries.is_empty()
@@ -1103,9 +1024,8 @@ impl GradientLruCache {
                 .min_by_key(|(_, e)| e.last_used)
             {
                 let evicted = self.entries.swap_remove(lru_idx);
-                self.bytes = self.bytes.saturating_sub(evicted.bytes);
+                self.bytes = self.bytes.saturating_sub(evicted.data.capacity());
                 self.evictions += 1;
-                self.recycle_buffer(evicted.data);
             } else {
                 break;
             }
@@ -1117,15 +1037,10 @@ impl GradientLruCache {
             segs: segs.clone(),
             fill: fill.clone(),
             data,
-            bytes,
             last_used: self.clock,
         });
         let entry = self.entries.last().unwrap();
-        PixmapRef::from_bytes(
-            &entry.data[..entry.bytes],
-            entry.key.rect[2],
-            entry.key.rect[3],
-        )
+        PixmapRef::from_bytes(&entry.data, entry.key.rect[2], entry.key.rect[3])
     }
 }
 
@@ -1261,6 +1176,13 @@ pub(crate) fn transform_bbox([left, top, right, bottom]: [f32; 4], matrix: Trans
     Some([x0, y0, x1, y1])
 }
 
+/// Largest factor by which the linear part of `matrix` stretches any vector.
+/// The longest column underestimates this under rotated non-uniform scale or skew.
+fn max_singular_value(matrix: Transform) -> f64 {
+    let [a, b, c, d] = [matrix.sx, matrix.ky, matrix.kx, matrix.sy].map(f64::from);
+    ((a + d).hypot(b - c) + (a - d).hypot(b + c)) * 0.5
+}
+
 /// Conservative device-pixel bounding box of a `DrawOp::Path` (including fill,
 /// stroke, miter/cap overhang, anti-aliasing, and shadow blur + offset).
 /// Zero heap allocations.
@@ -1298,7 +1220,7 @@ pub(crate) fn op_device_bounds(
     let matrix = transform(geometry::multiply(view.matrix, *world));
     let [mut x0, mut y0, mut x1, mut y1] = transform_bbox(local_bbox, matrix).ok_or(())?;
 
-    let scale = f64::from(matrix.sx.hypot(matrix.ky).max(matrix.sy.hypot(matrix.kx)));
+    let scale = max_singular_value(matrix);
     if !scale.is_finite() {
         return Err(());
     }
@@ -1315,11 +1237,16 @@ pub(crate) fn op_device_bounds(
                 y1 = y1.max(sy1);
             }
         }
-        let join_factor = match s.join {
-            model::Join::Miter => 10.0 * 0.5,
-            model::Join::Round | model::Join::Bevel => 0.75,
+        // Farthest outline point from the path, in half-widths.
+        let join_reach = match s.join {
+            model::Join::Miter => 10.0,
+            model::Join::Round | model::Join::Bevel => 1.0,
         };
-        stroke_pad = s.width * scale * join_factor;
+        let cap_reach = match s.cap {
+            model::Cap::Square => std::f64::consts::SQRT_2,
+            model::Cap::Butt | model::Cap::Round => 1.0,
+        };
+        stroke_pad = s.width * 0.5 * scale * f64::max(join_reach, cap_reach);
         if !stroke_pad.is_finite() {
             return Err(());
         }
@@ -1517,7 +1444,9 @@ pub(crate) struct DirtyFrameState {
     dirty_mask: Option<Mask>,
     dirty_mask_ready: bool,
     combined_mask: Option<Mask>,
-    combined_mask_src: Option<usize>,
+    /// Clip that `combined_mask` was built from. Held (not just its address) so a
+    /// freed mask cannot be reallocated at, or mutated behind, the same pointer.
+    combined_mask_src: Option<Arc<Mask>>,
     /// Counts consecutive frames where dirty-region culling was unprofitable
     /// (e.g. full-body character animations like `baby`), so we avoid copying
     /// the full framebuffer every frame until the scene stabilizes.
@@ -1545,6 +1474,8 @@ impl DirtyFrameState {
         self.unprofitable_streak = 0;
     }
 
+    /// Called on both sides of an incremental frame: masks are only valid for one
+    /// dirty grid, and a clip held past the frame would force its owner to copy it.
     pub(crate) fn reset_masks_for_frame(&mut self) {
         self.dirty_mask_ready = false;
         self.combined_mask_src = None;
@@ -1902,10 +1833,12 @@ impl DirtyFrameState {
                 &self.grid,
             ),
             Some(c) => {
-                let ptr = Arc::as_ptr(c) as usize;
                 let width = self.grid.width;
                 let height = self.grid.height;
-                let needs_rebuild = self.combined_mask_src != Some(ptr)
+                let needs_rebuild = self
+                    .combined_mask_src
+                    .as_ref()
+                    .is_none_or(|src| !Arc::ptr_eq(src, c))
                     || self
                         .combined_mask
                         .as_ref()
@@ -1928,7 +1861,7 @@ impl DirtyFrameState {
                         let end = y as usize * w + x1 as usize;
                         dst[start..end].copy_from_slice(&src[start..end]);
                     });
-                    self.combined_mask_src = Some(ptr);
+                    self.combined_mask_src = Some(c.clone());
                 }
                 self.combined_mask.as_ref().unwrap()
             }
@@ -2064,5 +1997,48 @@ impl RasterCache {
         self.dirty.clear();
         self.shadows.clear();
         self.gradients.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Large layers evicted by small ones must release their memory, and the
+    /// reported size must be the memory actually held.
+    #[test]
+    fn large_then_small_layers_stay_within_max_bytes() {
+        const MAX_BYTES: usize = 100_000;
+        let segs: Arc<[Segment]> = [Segment::Move([0.0, 0.0])].into();
+        let fill = ResolvedPaint::Solid { color: [0.0; 4] };
+        let mut shadows = ShadowLruCache::new(true, MAX_BYTES, 8);
+        let mut gradients = GradientLruCache::new(true, MAX_BYTES, 8);
+        let matrix = Transform::identity();
+        let rule = FillRule::Winding;
+
+        for (i, side) in [150_u32, 150, 20, 20, 90, 20, 150, 20].into_iter().enumerate() {
+            let bytes = (side * side * 4) as usize;
+            let paint = ShadowPaintRef::Fill(&fill);
+            let key =
+                ShadowKey::new(matrix, [side, side], i, [0.0; 4], rule, 1.0, &segs, paint);
+            assert!(shadows.insert(key, &segs, paint, vec![0; bytes]).is_some());
+            let held: usize = shadows.entries.iter().map(|e| e.data.capacity()).sum();
+            assert_eq!(shadows.bytes(), held);
+            assert!(held <= MAX_BYTES, "shadow insert {i}: {held}");
+
+            let key =
+                GradientLayerKey::new(matrix, [i as u32, 0, side, side], rule, 1.0, &segs, &fill);
+            assert!(gradients.insert(key, &segs, &fill, vec![0; bytes]).is_some());
+            let held: usize = gradients.entries.iter().map(|e| e.data.capacity()).sum();
+            assert_eq!(gradients.bytes(), held);
+            assert!(held <= MAX_BYTES, "gradient insert {i}: {held}");
+        }
+
+        // A buffer with slack is charged for its capacity, not its pixel count.
+        let mut slack = Vec::with_capacity(MAX_BYTES + 1);
+        slack.resize(20 * 20 * 4, 0);
+        let key = GradientLayerKey::new(matrix, [99, 0, 20, 20], rule, 1.0, &segs, &fill);
+        assert!(gradients.insert(key, &segs, &fill, slack).is_none());
+        assert!(gradients.bytes() <= MAX_BYTES);
     }
 }
